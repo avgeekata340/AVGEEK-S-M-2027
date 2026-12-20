@@ -95,6 +95,10 @@ body.min #unhide{display:block}
  #pause span,#full,#readings div:nth-child(3){display:none}
  header button,#aux button{padding:0 6px;font-size:10px}
 }
+#qualityRow{border-top:1px solid #ffffff26;display:flex;align-items:center;justify-content:space-between;padding:12px 0 15px;gap:8px;font-size:11px;color:#ecece9}
+#qualityRow select{background:#161719;color:white;font:inherit;border:1px solid #505254;padding:7px 9px;border-radius:2px;touch-action:manipulation}
+#fps{font-size:10px;color:#c3c5c4;font-variant-numeric:tabular-nums}
+@media(max-height:490px){#qualityRow{padding:6px 0 8px}#qualityRow select{padding:4px 7px}}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -129,6 +133,10 @@ body.min #unhide{display:block}
 <div id="data" hidden></div>
 <div class="options" id="select"><button data-mode="runway">Pistten kalkış</button><button data-mode="air">Havada</button><button data-mode="landing">Yaklaşma</button></div>
 <p id="modeInfo"></p>
+<div id="qualityRow"><label for="quality">Görüntü</label><output id="fps"></output>
+<select id="quality" aria-label="Görüntü kalitesi">
+<option value="fast">Akıcı</option><option value="balanced" selected>Dengeli</option><option value="sharp">Net</option>
+</select></div>
 <section id="guide">
 <div>Gaz artır / azalt <kbd>W / S</kbd></div><div>Tam gaz / rölanti <kbd>Shift / X</kbd></div>
 <div>Burun yukarı / aşağı <kbd>↓ / ↑</kbd></div>
@@ -140,4 +148,4 @@ body.min #unhide{display:block}
 <div class="group"><button id="start" class="white">Uçuşa başla →</button><button id="reset" hidden>Yeniden başlat</button></div>
 </div></section>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="./">Hangara dön</a></div>
-<script defer src="fly.js?v=f9264e7cb3ad"></script></body></html>
+<script defer src="fly.js?v=0fd74b881799"></script></body></html>
