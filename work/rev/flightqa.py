@@ -37,6 +37,14 @@ with sync_playwright() as pw:
  p.wait_for_function('window.ready||!document.getElementById("home").hidden',polling=100)
  assert p.evaluate('!!window.ready'),errors
  print('ready',mobile,flush=True)
+ widths=p.evaluate("""()=>['fast','sharp','balanced'].map(q=>{
+    const input=document.getElementById('quality')
+    input.value=q
+    input.dispatchEvent(new Event('change'))
+    return document.getElementById('sim').width
+ })""")
+ assert widths[0]<=widths[2]<widths[1],widths
+ print('quality widths',widths,flush=True)
  def shot(n):
   p.screenshot(path='demo-'+n+'.jpg',quality=94,timeout=120000)
   print(n,flush=True)
@@ -68,6 +76,9 @@ with sync_playwright() as pw:
   p.evaluate('document.querySelector("[data-mode=air]").click();document.getElementById("start").click();frame()')
   shot('ucus')
   p.keyboard.press('2');p.evaluate('frame()');shot('hud')
+  for idx in (3,4):
+   p.keyboard.press(str(idx))
+   assert p.eval_on_selector('#cams','(e,i)=>e.children[i-1].getAttribute("aria-pressed")',idx)=='true'
   p.keyboard.press('Escape')
   assert p.evaluate('!document.querySelector("#tray").hidden')
   p.evaluate('document.querySelector("[data-mode=runway]").click();document.getElementById("start").click()')
