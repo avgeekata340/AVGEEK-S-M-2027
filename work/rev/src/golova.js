@@ -123,7 +123,7 @@ function airLights(root){
   for(let z=-r.length/2;z<=r.length/2;z+=30){
    for(let k of [-1,1]){
     push(x+k*23.2,.29,z,Math.abs(z)>r.length/2-450?0xffbd68:0xfff2db)
-    if(z%60===0||z%60===-20||z%60===-30)push(x-Math.sign(x)*170+k*13,.22,z,0x2f70ff)
+    if((z+r.length/2)%60===0)push(x-Math.sign(x)*170+k*13,.22,z,0x2f70ff)
    }
    push(x,.09,z,0xfff5d5)
   }
@@ -165,7 +165,7 @@ function indicators(scene){
    const angle=Math.atan2(cam.position.y-g.position.y,dz)*180/pi
    const size=Math.max(1.43,Math.min(17,dz*.00295))
    for(let j=0;j<4;j++){
-    markers[j].material.color.set(angle>2.5+j/3?0xfffbde:0xff2111)
+    markers[j].material.color.set(angle>3.5-j/3?0xfffbde:0xff2111)
     markers[j].scale.set(size,size*.71,1)
     markers[j].material.opacity=.98*Math.min(1,(6400-dz)/2200)
    }
@@ -178,7 +178,7 @@ export function golova(scene,t){
  batch(buildings,false)
  t.northBuilt=buildings
  airLights(root)
- const beacon=glow(root,0,56,-359,0xff3623,6,blob('#fff'))
+ const beacon=glow(root,0,56,-359,0xff3623,6,blob('#ffffff'))
  const papi=indicators(scene)
  return (time,cam)=>{
   const dist=cam.position.distanceTo(root.position)
