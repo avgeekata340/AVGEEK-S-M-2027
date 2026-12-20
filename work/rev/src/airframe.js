@@ -53,7 +53,15 @@ export function airframe(scene,jet){
    m.roughness=.72;m.metalness=.12
   }
   if(m.name.includes('polikarbonat')){
-   m.transparent=true;m.opacity=.48;m.transmission=0;m.depthWrite=false;m.side=T.FrontSide;m.envMapIntensity=1.53
+   m.transparent=true;m.opacity=.55;m.transmission=0;m.depthWrite=false;m.side=T.FrontSide;m.envMapIntensity=1.64
+   // Fresnel falloff keeps the pilot visible but separates the bubble from bright terrain.
+   m.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+     float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.8);
+     diffuseColor.a=min(.93,diffuseColor.a+.38*grazing);
+     outgoingLight+=vec3(.25,.285,.32)*grazing;
+     #include <opaque_fragment>`)
+   }
   }
   // Keep the baked Blender material values and photo UVs, limit harsh coat glints.
   if(m.name.includes('88-0021')||m.name.includes('Gece siyahı')){
