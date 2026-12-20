@@ -26,7 +26,24 @@ with sync_playwright() as pw:
   p.evaluate('frame()')
   print(p.evaluate('document.querySelector("#ias").textContent'),flush=True)
   shot('tel')
-  p.evaluate('document.getElementById("stick").dispatchEvent(new PointerEvent("pointerdown",{pointerId:1,clientX:86,clientY:204}))') if False else None
+  session=p.context.new_cdp_session(p)
+  def finger(ctrl,kind,u,v):
+   rect=p.query_selector(ctrl).bounding_box()
+   pt={'x':rect['x']+rect['width']*u,'y':rect['y']+rect['height']*v}
+   session.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if kind=='touchEnd' else [pt]})
+  finger('#throttle','touchStart',.5,.55)
+  finger('#throttle','touchMove',.5,.02)
+  finger('#throttle','touchEnd',.5,.02)
+  assert int(p.input_value('#throttle'))>=95
+  finger('#stick','touchStart',.5,.5)
+  finger('#stick','touchMove',.87,.63)
+  assert p.eval_on_selector('#nub','e=>e.style.transform') not in ['','translate(0px, 0px)']
+  p.evaluate('frame(180)')
+  finger('#stick','touchEnd',.87,.63)
+  assert p.eval_on_selector('#nub','e=>e.style.transform')==''
+  p.touchscreen.tap(*p.evaluate('()=>{let r=document.getElementById("pause").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}'))
+  assert p.evaluate('!document.querySelector("#tray").hidden')
+  print('touch throttle, stick and pause OK',flush=True)
  else:
   p.evaluate('document.querySelector("[data-mode=air]").click();document.getElementById("start").click();frame()')
   shot('ucus')
