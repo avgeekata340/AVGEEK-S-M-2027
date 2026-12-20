@@ -46,6 +46,10 @@ function terminal(root){
     rod(g,silver,[k*43.5,y(j),z+j*4],[k*43.5,y(j+1),z+(j+1)*4],.37,.37,6)
    }
   }
+  for(let side of [-1,1]){
+   const wall=grid(1,12,(a,b)=>[35*side,15.1+a*(.74+5.1*Math.sin(pi*b)-side*1.13),z+b*32],side<0)
+   mesh(g,wall,glass)
+  }
   const strip=box(g,glass,0,16.21,z+1.15,76,.29,2.15);strip.rotation.z=-.032
   strip.rotation.x=-.39
  }
@@ -98,12 +102,26 @@ function service(g){
    box(g,silver,side*102,22,z,1,1.6,4.8)
    for(let j=0;j<4;j++)box(g,charcoal,side*102.57,22,z+1.8-j*1.2,.33,1.13,.97)
   }
-  for(let i=0;i<12;i++){
-   const lot=group(g,side*(93+pick()*35),0,48*i-263)
+  for(let i=0;i<10;i++){
+   const lot=group(g,side*(78+pick()*11),0,66*(i%7-3)+16*(i<7?1:-1))
+   lot.rotation.y=side*(i%3===0?pi:.11)
    box(lot,i%2?silver:amber,0,1.22,0,2.58,1.83,5.9)
    box(lot,glass,0,2.63,-1.72,2.48,1.02,2.31)
    box(lot,roof,0,3.24,-1.72,2.58,.21,2.47)
    for(const z of [-1.9,2.04])rod(lot,tyre,[-1.44,.54,z],[1.44,.54,z],.54,.54,7)
+  }
+ }
+ // Cars on the landside of the passenger terminal, outside the apron.
+ for(let side of [-1,1]){
+  for(let j=0;j<124;j++){
+   const row=Math.floor(j/16),col=j%16
+   if(pick()<.18)continue
+   const car=group(g,side*(18.5+row*15),0,696+(col*5-37.5)*2.7)
+   const m=[steel,roof,stone,stripe,silver,charcoal][Math.floor(pick()*6)]
+   box(car,m,0,.74,0,4.55,.87,1.88)
+   box(car,glass,.19,1.29,0,2.7,.57,1.77)
+   box(car,m,.19,1.61,0,2.62,.13,1.78)
+   for(const x of [-1.49,1.55])rod(car,tyre,[x,.36,-.975],[x,.36,.975],.36,.36,6)
   }
  }
  // Landside forecourt with drop-off canopies, traffic islands and coach stands.
@@ -178,11 +196,15 @@ export function golova(scene,t){
  batch(buildings,false)
  t.northBuilt=buildings
  airLights(root)
+ const sock=group(root,439,8.1,1130)
+ rod(root,silver,[439,0,1130],[439,8.1,1130],.122,.054)
+ for(let i=0;i<5;i++)rod(sock,i%2?roof:stripe,[.76*i,-.1*i,0],[.76*(i+1),-.1*(i+1),0],.59-i*.079,.51-i*.079)
  const beacon=glow(root,0,56,-359,0xff3623,6,blob('#ffffff'))
  const papi=indicators(scene)
  return (time,cam)=>{
   const dist=cam.position.distanceTo(root.position)
-  root.visible=dist<17000
+  root.visible=dist<13700
+  sock.rotation.y=.38+.21*Math.sin(1.7*time);sock.rotation.z=.083*Math.sin(3.5*time)
   beacon.material.opacity=time%1.5<.125?.99:.09
   papi(cam)
  }
