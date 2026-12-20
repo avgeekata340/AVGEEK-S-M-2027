@@ -7,6 +7,8 @@ import {engineSound} from './sound.js'
 import {Flight,kts,feet} from './flight.js'
 import {instruments} from './hud.js'
 import {clamp} from './geo.js'
+import {controls} from './keys.js'
+import {routes,byKey,direction,nextTarget} from './airports.js'
 const el=id=>document.getElementById(id)
 const set=(id,v)=>{const e=el(id);if(e.textContent!==String(v))e.textContent=v}
 const press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',b)}
@@ -32,6 +34,17 @@ async function init(){
  let mode=touch?'air':'runway',running=false,paused=false,hidden=false
  let last=0,acc=0,pan=null,hold=false,x=0,y=0,notice='',until=0,dirty=true
  const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
+ const {key:binding,action}=controls(el,clear)
+ const field=el('field')
+ for(const r of routes)field.add(new Option(r.label+' · '+r.length.toLocaleString('tr-TR')+' m',r.key))
+ const requested=new URLSearchParams(location.search)
+ field.value=byKey(requested.get('pist')).key
+ if(['runway','air','landing'].includes(requested.get('mod')))mode=requested.get('mod')
+ field.onchange=()=>{
+  if(!paused){f.reset('runway',field.value);view(3)}
+  select(mode)
+ }
+ el('keyDialog').addEventListener('close',()=>select(mode))
  const notify=s=>{notice=s;until=f.time+2.25}
  // Fixed sample grid during flight. Changing speed or orbit must never drop resolution.
  const quality=el('quality')
@@ -63,17 +76,23 @@ async function init(){
  }
  function ui(v){hidden=v;document.body.classList.toggle('min',v);el('fade').hidden=v}
  function select(m){
-  mode=m;set('modeInfo',modes[m])
+  mode=m
+  const resume=paused&&m===f.mode&&field.value===f.origin.key
+  const r=byKey(field.value)
+  set('location',r.name.toLocaleUpperCase('tr-TR')+' / '+r.number)
+  const tip=touch?modes[m]:m==='runway'?binding('full')+' ile tam gaz ver. 140 kt hızda '+binding('up')+' tuşuna bas. Kalkınca bırak ve '+binding('gear')+' ile takımı topla.':m==='landing'?'Pist hizasındasın. Temasta '+binding('idle')+' ile gazı kes, '+binding('chute')+' ile paraşütü aç, '+binding('brake')+' ile frenle.':'Kamerayı fareyle döndür. '+binding('target')+' ile hedef pisti değiştir, '+binding('hide')+' ile arayüzü gizle.'
+  set('modeInfo',tip)
+  el('navTarget').title='Hedef pisti değiştir · '+binding('target')
   for(let b of el('select').children)press(b,b.dataset.mode===m)
-  set('start',paused&&m===f.mode?'Devam et →':'Uçuşa başla →')
-  el('reset').hidden=!paused||m!==f.mode
+  set('start',resume?'Devam et →':paused?'Yeni uçuş →':'Uçuşa başla →')
+  el('reset').hidden=!resume
  }
  for(const b of el('select').children)b.onclick=()=>select(b.dataset.mode)
  function release(){x=y=0;el('nub').style.transform=''}
  function clear(){release();pan=null;hold=false;keys.clear()}
  function start(fresh){
-  if(fresh||!paused||mode!==f.mode){
-   f.reset(mode);view(0);until=0;acc=0
+  if(fresh||!paused||mode!==f.mode||field.value!==f.origin.key){
+   f.reset(mode,field.value);view(0);until=0;acc=0
   }
   clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
@@ -87,6 +106,7 @@ async function init(){
   set('intro',Math.floor(f.time/60)+' dk '+Math.floor(f.time%60)+' sn   ·   '+(f.travel/1000).toFixed(2)+' km   ·   '+Math.round(f.peakSpeed)+' kt azami hız')
   const data=el('data');data.hidden=false;data.replaceChildren()
   const rows=[['En yüksek irtifa (AGL)',Math.round(f.maxAgl*feet)+' ft'],['G aralığı',f.minG.toFixed(1)+' / '+f.peak.toFixed(1)]]
+  if(f.touchdown)rows.push(['İniş pisti',f.touchdown.label])
   if(f.contactId)rows.push(['Temas',Math.round(f.touchSpeed)+' kt · '+f.impact.toFixed(1)+' m/s'],['Yerde alınan yol',Math.round(f.runout)+' m'])
   for(const [key,val] of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=val;d.append(key,b);data.append(d)}
   if(average)set('fps',Math.round(average)+' FPS')
@@ -94,22 +114,25 @@ async function init(){
   select(f.mode);el('scroll').scrollTop=0
  }
  const actions={
-  KeyG:()=>notify(f.toggleGear()),KeyB:()=>{f.speedbrake=!f.speedbrake},
-  KeyP:()=>notify(f.toggleChute()),KeyX:()=>f.power=0,ShiftLeft:()=>f.power=1,ShiftRight:()=>f.power=1,
-  KeyH:()=>ui(!hidden),KeyM:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
-  KeyR:()=>start(true),Escape:()=>stop()
+  gear:()=>notify(f.toggleGear()),speed:()=>{f.speedbrake=!f.speedbrake},
+  chute:()=>notify(f.toggleChute()),idle:()=>f.power=0,full:()=>f.power=1,
+  hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
+  target:()=>notify('Hedef · '+nextTarget(f).label),restart:()=>start(true),pause:()=>stop()
  }
- buttons.forEach((b,i)=>{b.onclick=actions['Digit'+(i+1)]=()=>view(i)})
- for(let [id,key] of Object.entries({gear:'KeyG',speed:'KeyB',chute:'KeyP',pause:'Escape',hide:'KeyH',unhide:'KeyH',audio:'KeyM'}))el(id).onclick=actions[key]
+ buttons.forEach((b,i)=>{b.onclick=actions['view'+i]=()=>view(i)})
+ for(const id of ['gear','speed','chute','pause','hide','audio'])el(id).onclick=actions[id]
+ el('unhide').onclick=actions.hide;el('navTarget').onclick=actions.target
  el('start').onclick=()=>start(false);el('reset').onclick=()=>start(true)
  el('full').hidden=!document.fullscreenEnabled
  el('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>notify('Tam ekran kullanılamıyor'))}
  el('throttle').oninput=e=>f.power=Number(e.target.value)/100
  addEventListener('keydown',e=>{
-  if(!running){if(e.code==='Escape'&&paused&&!e.repeat){select(f.mode);start(false)}return}
+  if(el('keyDialog').open)return
+  if(!running){if(e.code==='Escape'&&paused&&!e.repeat){field.value=f.origin.key;select(f.mode);start(false)}return}
   if(e.metaKey||e.altKey||e.ctrlKey)return
-  if(!actions[e.code]&&!/^(Space|Arrow(Left|Right|Down|Up)|Key[WSADQE])$/.test(e.code))return
-  e.preventDefault();keys.add(e.code);if(!e.repeat)actions[e.code]?.()
+  const id=action(e.code)
+  if(!id)return
+  e.preventDefault();keys.add(e.code);if(!e.repeat)actions[id]?.()
  })
  addEventListener('keyup',e=>keys.delete(e.code))
  addEventListener('blur',clear)
@@ -132,24 +155,30 @@ async function init(){
  canvas.onwheel=e=>cams.closer(e.deltaY)
  function hint(){
   if(f.time<until)return notice
-  if(f.contactId&&f.onGround)return f.power>.05?(touch?'Gazı sıfırla':'X  ·  Gazı kes'):f.deployed||f.speed<10||f.released?(touch?'Frene basılı tut':'Boşluk  ·  Fren'):(touch?'Paraşütü aç':'P  ·  Paraşütü aç')
-  if(f.onGround)return f.ias*kts>139?(touch?'Kolu aşağı çek':'↓  ·  Burnu kaldır'):f.power<.89?(touch?'Sağdaki gazı yükselt':'Shift  ·  Tam gaz'):'140 kt hıza ulaş'
-  if(f.gearDown&&f.vel.y>1&&f.mode==='runway')return touch?'Takımı topla':'G  ·  Takımı topla'
+  if(f.contactId&&f.onGround)return f.power>.05?(touch?'Gazı sıfırla':binding('idle')+'  ·  Gazı kes'):f.deployed||f.speed<10||f.released?(touch?'Frene basılı tut':binding('brake')+'  ·  Fren'):(touch?'Paraşütü aç':binding('chute')+'  ·  Paraşütü aç')
+  if(f.onGround)return f.ias*kts>139?(touch?'Kolu aşağı çek':binding('up')+'  ·  Burnu kaldır'):f.power<.89?(touch?'Sağdaki gazı yükselt':binding('full')+'  ·  Tam gaz'):'140 kt hıza ulaş'
+  if(f.gearDown&&f.vel.y>1&&f.mode==='runway')return touch?'Takımı topla':binding('gear')+'  ·  Takımı topla'
   if(f.agl<120&&f.vel.y<-1&&!f.gearDown)return 'İniş takımı kapalı'
-  if(f.mode==='landing'&&!f.contactId&&f.agl<12)return touch?'Temasta gazı kes':'Temasta X ile gazı kes'
-  if(f.time<4&&f.mode==='air')return touch?'Sol kol  ·  Yön ve yükseliş':'Yön tuşları  ·  Uçuş kontrolü'
+  if(f.mode==='landing'&&!f.contactId&&f.agl<12)return touch?'Temasta gazı kes':'Temasta '+binding('idle')+' ile gazı kes'
+  if(f.time<4&&f.mode==='air')return touch?'Sol kol  ·  Yön ve yükseliş':[binding('left'),binding('right'),binding('up'),binding('down')].join(' ')+'  ·  Uçuş kontrolü'
   return ''
  }
  function readings(){
+  el('navTarget').hidden=f.onGround
+  if(!f.onGround){
+   const d=direction(f)
+   el('arrow').style.transform='rotate('+d.delta+'rad)'
+   set('targetName',f.target.label+'  ·  '+(d.distance/1000).toFixed(1)+' km')
+  }
   set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
   set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')
   const pct=Math.round(f.power*100);set('powerN',pct+'%');el('throttle').value=pct
   el('power').classList.toggle('hot',f.burner>.05);set('ab',f.burner>.05?'A/B':'GAZ')
-  press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.deployed);press(el('brake'),hold||keys.has('Space'))
+  press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.deployed);press(el('brake'),hold||key('brake'))
   set('gear',f.gear>.01&&f.gear<.99?'Takım…':'Takım')
   const story=hint();set('story',story);el('story').hidden=!story
  }
- const key=(...list)=>Number(list.some(k=>keys.has(k)))
+ const key=id=>{for(const code of keys)if(action(code)===id)return 1;return 0}
  const step=1/120
  function tick(now){
   const dt=last?Math.min(.20,Math.max(0,(now-last)/1000)):0
@@ -159,10 +188,10 @@ async function init(){
   }
   last=now
   if(running){
-   const p=clamp(y+key('ArrowDown')-key('ArrowUp'),-1,1)
-   const u={gas:key('KeyW')-key('KeyS'),brake:hold||keys.has('Space'),
-    roll:clamp(x+key('ArrowRight','KeyD')-key('ArrowLeft','KeyA'),-1,1)*.48,
-    pitch:p*(f.onGround?.83:f.gearDown?.53:.44),yaw:key('KeyE')-key('KeyQ')}
+   const p=clamp(y+key('up')-key('down'),-1,1)
+   const u={gas:key('more')-key('less'),brake:hold||key('brake'),
+    roll:clamp(x+key('right')-key('left'),-1,1)*.48,
+    pitch:p*(f.onGround?.83:f.gearDown?.53:.44),yaw:key('rudderR')-key('rudderL')}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
    readings()
@@ -193,7 +222,7 @@ async function init(){
    e.preventDefault()
   }
  }
- size();addEventListener('resize',size);select(mode);view(3);tick(0)
+ f.reset('runway',field.value);size();addEventListener('resize',size);select(mode);view(3);tick(0)
  el('load').hidden=true;panel.hidden=false;window.ready=true
 }
 init().catch(e=>{
