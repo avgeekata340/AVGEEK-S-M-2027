@@ -31,7 +31,7 @@ export function instruments(canvas){
    g.shadowBlur=0
    return
   }
-  const F=focal/u,cy=-F*Math.tan(.107),Y=cy+F*Math.tan(f.aoa-.107)
+  const F=focal/u,cy=-F*Math.tan(.107),Y=F*Math.tan(f.aoa-.107)
   g.save()
   g.beginPath();g.roundRect(-207,-276,414,390,18);g.clip()
   g.fillStyle='#80ff7d';g.strokeStyle='#80ff7d';g.lineWidth=1.55
@@ -39,7 +39,7 @@ export function instruments(canvas){
   g.save();g.translate(0,cy);g.rotate(f.roll)
   for(let i=-175;i<=180;i+=5){
    const p=f.pitch-i*rad
-   if(Math.abs(p)>.42)continue
+   if(Math.abs(p)>.42||cy+F*Math.tan(p)<-189)continue
    let y=F*Math.tan(p)
    if(i===0){line(-193,y,-29,y);line(29,y,193,y);continue}
    for(let sign of [-1,1]){
