@@ -1,27 +1,32 @@
-import {Vector3,Quaternion} from 'three'
+import {Quaternion} from 'three'
+import {byKey,stripAt,arrival} from './airports.js'
 import {V,clamp,mix,rad,approach,up} from './geo.js'
 const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
 export const kts=1.943844,feet=3.28084, runway=3200
 export class Flight {
  constructor(surface=()=>0){ this.surface=surface;this.reset() }
- reset(mode='runway'){
+ reset(mode='runway',key='B0'){
+  const r=this.origin=byKey(key)
+  const facing=new Quaternion().setFromAxisAngle(up,r.sign===1?0:Math.PI)
+  this.touchdown=null
   const final=mode==='landing'||mode===true
   const modeAir=mode==='air'
-  this.mode=mode
+  this.mode=mode;this.target=arrival(this)
   this.fieldAlt=this.surface.msl||0
   this.impact=0;this.touchSpeed=0;this.travel=0;this.peak=1;this.runout=0;this.travelAtTouch=0;this.minG=1;this.peakSpeed=0;this.maxAgl=0
   this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
-  Object.assign(this,{pos:final?V(0,82,1290):V(0,0,-120),vel:final?V(0,-4.05,-79):V(),
-   frame:new Quaternion(),att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
+  Object.assign(this,{pos:V(r.x,r.h+(final?82:0),r.threshold+r.sign*(final?1290:-120)),vel:final?V(0,-4.05,-79*r.sign):V(),
+   frame:facing,att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
    gear:1,gearDown:true,power:final?.194:0,spool:final?.194:0,burner:0,speedbrake:false,brake:0,
    heading:0,speed:final?79.1:0,ias:final?79:0,thrust:0,time:0,onGround:!final,
    hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,
    crash:'',vertical:final?-4.05:0,pitch:0,roll:0,mach:0,agl:final?82:0,contactId:0})
   if(modeAir){
-   Object.assign(this,{pos:V(-220,565,2850),vel:V(0,0,-186),ias:174,speed:186,agl:565-this.surface(-220,2850),
+   const x=r.x-220*r.sign,z=r.threshold+2850*r.sign,y=r.h+565
+   Object.assign(this,{pos:V(x,y,z),vel:V(0,0,-186*r.sign),ias:174,speed:186,agl:y-this.surface(x,z),
      onGround:false,hasFlown:true,power:.388,spool:.388,gear:0,gearDown:false,aoa:.032})
   }
-  if(final){this.frame.setFromAxisAngle(ax,-Math.atan2(4.05,79));this.aoa=.184}
+  if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,79)));this.aoa=.184}
   this.orient()
  }
  toggleChute(){
@@ -90,7 +95,7 @@ export class Flight {
   let force=this.thrust*Math.cos(this.aoa)-drag
   this.nz=approach(this.nz,ground?1:normal/mass/g,9,dt)
   if(ground){
-   let field=Math.abs(this.pos.x)>23.5||this.pos.z>30||this.pos.z<-runway-30
+   const field=!stripAt(this.pos,5)
    let roll=field?.14:.018
    force-=Math.min(mass*g*(roll+this.brake*.44),Math.max(0,mass*v/dt+force))
    this.vel.addScaledVector(fwd,force*dt/mass)
@@ -114,8 +119,12 @@ export class Flight {
   if(!ground&&this.agl<=0){
    let rate=-this.vel.y
    this.impact=rate;this.contactTime=this.time;this.touchSpeed=this.ias*kts;this.travelAtTouch=this.travel;this.touchPoint=this.pos.clone()
+   const hit=stripAt(this.pos)
+   this.touchdown=hit?byKey(hit.id+(this.vel.z>0?'1':'0')):null
    if(this.gear<.97)this.crash='İniş takımı kapalı'
-   else if(rate>7.4||Math.abs(this.roll)>.24||this.pitch<-.09||this.pitch>.32||Math.abs(this.pos.x)>23.5||this.pos.z<-runway-30||this.pos.z>20)this.crash='Sert iniş veya pist dışı temas'
+   else if(!hit)this.crash='Pist dışına iniş'
+   else if(rate>7.4||Math.abs(this.roll)>.24||this.pitch<-.09||this.pitch>.32)this.crash='Sert iniş'
+   else if(Math.abs(this.vel.x)>10)this.crash='Pist eksenine hizalanamadın'
    this.pos.y=terrain;this.agl=0;this.vel.y=0
    this.onGround=true;this.contactId++;this.touch=1;this.shake=clamp(rate/5,.26,1)
    this.aoa=clamp(this.pitch,0,.21)
