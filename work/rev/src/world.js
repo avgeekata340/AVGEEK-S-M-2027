@@ -2,6 +2,9 @@ import * as T from 'three'
 import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,paint,blob,glow,rng,poly,batch} from './geo.js'
 import {landscape} from './landscape.js'
 import {base} from './base.js'
+import {golova} from './golova.js'
+import {plateau} from './airports.js'
+import {numbers,valley,localFrame,taxiNetwork,gateLines} from './fieldpaint.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {elevations,SIZE} from './land.js'
 const suns=-.91,sun=V(Math.sin(suns),.272,-Math.cos(suns)).normalize()
@@ -99,12 +102,13 @@ function terrain(scene,t){
   c.font='800 630px sans-serif';c.textAlign='center';c.fillStyle='white';c.scale(1,1.73);c.fillText('18',512,529,929)
  })
  const mobile=matchMedia('(pointer:coarse)').matches
+ const marks=numbers()
  const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
  matl.onBeforeCompile=s=>{
-  for(const [k,v] of Object.entries({baseShadows:t.shadows,pave:t.aerial_asphalt_01,grit:t.asphalt_02,rock:t.cracked_concrete_02,ident:number,ident2:reverse}))s.uniforms[k]={value:v}
+  for(const [k,v] of Object.entries({northSigns:marks,terminalShadow:t.northShadows,baseShadows:t.shadows,pave:t.aerial_asphalt_01,grit:t.asphalt_02,rock:t.cracked_concrete_02,ident:number,ident2:reverse}))s.uniforms[k]={value:v}
   s.vertexShader='varying float heightM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;')
   s.fragmentShader=`varying float heightM;
-  uniform sampler2D baseShadows,pave,grit,rock,ident,ident2;
+  uniform sampler2D northSigns,terminalShadow,baseShadows,pave,grit,rock,ident,ident2;
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
   float hashPad(vec2 x){return fract(52.982*fract(dot(x,vec2(.06711056,.00583715))));}
   `+s.fragmentShader.replace('#include <map_fragment>',`
@@ -147,6 +151,7 @@ function terrain(scene,t){
   steppe*=.69+cut*1.85+ridge*.58;
   vec3 ground=mix(mix(steppe,hay,mask),mountain,alps);
   ground=mix(ground,dust*.83,1.-smoothstep(-40.,-20.,heightM));
+  ${valley}
   // The two carriageways follow the same curve as the moving cars.
   float lateral=x-(1030.-226.*sin(y*.00071)-85.*sin(y*.00177));
   float shoulder=abs(abs(lateral)-8.2);
@@ -163,6 +168,7 @@ function terrain(scene,t){
     if(min(blocks.x,blocks.y)<5.6)ground=highwayCol;
   }
   if(x>790.&&x<1650.&&abs(y-924.)<5.4)ground=vec3(.117,.11,.096);
+  ${localFrame}
   float rwy=max(X-28.,-Y-58.);
   float main=max(X-22.8,-Y);
   float taxi=max(abs(x+170.)-12.,abs(y-1600.)-1580.);
@@ -179,6 +185,7 @@ function terrain(scene,t){
   float clear=abs(x+170.)-12.;
   float fork=length(max(vec2(0.),vec2(29.-abs(x+170.),29.-off)));
   if(x>-170.&&off<29.&&x< -141.)taxi=min(taxi,17.-fork);
+  ${taxiNetwork}
   float asphalt=min(rwy,min(min(apron,sub),min(taxi,ext)));
   asphalt=min(asphalt,road);
   float blend=1.-smoothstep(-.13,.37+.62*seed,asphalt);
@@ -204,16 +211,20 @@ function terrain(scene,t){
     float hz=clamp(df.y,.0001,50.);
     float hx=clamp(df.x,.0001,12.);
     float white=0.,yellow=0.,red=0.;
-    if(road<0.){
+    if(road<0.&&!north){
      asphaltCol*=.71;
      white=dash(x+472.,.135,hx)*dash(mod(y,14.)-7.,3.5,hz);
      if(abs(y-1225.)<30.&&x< -494.)white=dash(mod(y,3.2)-1.6,.074,hz);
     }
     if(main<.1){
       white=dash(X-22.3,.23,hx);
-      if(Y>80.)white=max(white,dash(x,.45,hx)*dash(mod(y+10.,60.)-30.,15.,hz));
+      if(Y>(north?117.:80.))white=max(white,dash(x,.45,hx)*dash(mod(y+10.,60.)-30.,15.,hz));
       if(Y<46.&&X<21.7&&X>.57)white=max(white,dash(Y-22.,15.,hz)*dash(mod(X,3.52)-1.98,.935,hx));
-      if(Y<79.&&Y>42.&&X<10.){
+      if(north&&Y>=48.&&Y<=110.&&X<12.){
+        float slot=(west?0.:1.)+(northing>0.?2.:0.);
+        float u=(west?-x:x)*sign(-northing)/24.+.5;
+        white=max(white,texture2D(northSigns,vec2((slot+u)*.25,(Y-48.)/62.)).a);
+      }else if(!north&&Y<79.&&Y>42.&&X<10.){
         vec2 p=(vec2(x,y<1600.?Y-60.:60.-Y))/vec2(19.,31.)+.5;
         white=max(white,y<1600.?texture2D(ident,p).a:texture2D(ident2,vec2(1.-p.x,p.y)).a);
       }
@@ -243,6 +254,7 @@ function terrain(scene,t){
         if(x<-269.&&x>-395.)white=max(white,dash(abs(slot)-30.,.14,hz));
       }
     }
+    ${gateLines}
     vec3 paint=vec3(.64,.626,.568)*(.63+.92*flake+gritFine*1.2+fine*.83);
     asphaltCol=mix(asphaltCol,paint,white*.93);
     asphaltCol=mix(asphaltCol,vec3(.92,.555,.065),yellow*.91);
@@ -252,6 +264,10 @@ function terrain(scene,t){
   }
   vec2 st=(vec2(x,y)+vec2(768.,336.))/vec2(1024.,4096.);
   float shadow=(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)?texture2D(baseShadows,st).r:1.;
+  if(north){
+   vec2 uv2=(xy+vec2(1032.,-10452.))/vec2(1024.,4096.);
+   shadow=(uv2.x>0.&&uv2.x<1.&&uv2.y>0.&&uv2.y<1.)?texture2D(terminalShadow,uv2).r:1.;
+  }
   ground*=.36+.64*shadow;
   #ifdef LAMBERT
     // Approximate the cool sky contribution of the desktop environment map.
@@ -292,8 +308,10 @@ function terrain(scene,t){
 }
 export function world(scene,r,t){
  const sky=atmosphere(scene,r,t);strip(scene,t)
- const tick=base(scene,t),outside=landscape(scene,t)
- t.shadows=groundShadows(r,t);const turf=terrain(scene,t)
+ const tick=base(scene,t),outside=landscape(scene,t),north=golova(scene,t)
+ t.shadows=groundShadows(r,t.built,V(768,0,-336))
+ t.northShadows=groundShadows(r,t.northBuilt,V(1032,-plateau,10452))
+ const turf=terrain(scene,t)
  const root=group(scene),tex=blob('#ffffff')
  function shade(x,z,w,d,opacity){
   let o=mesh(root,new T.PlaneGeometry(w,d),flat(0x07090f,{map:tex,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),x,.009,z)
@@ -302,7 +320,7 @@ export function world(scene,r,t){
  shade(0,0,8,18,.6)
  let wheels=[[-1.26,1.215],[1.26,1.215],[0,-2.727]].map(([x,z])=>shade(x,z,1.33,1.44,.9))
  return (f,t,cam)=>{
-  sky(f,t,cam);tick(t,f);outside(t,f,cam);turf(cam)
+  sky(f,t,cam);tick(t,f);outside(t,f,cam);turf(cam);north(t,cam)
   root.visible=f.agl<4
   root.position.copy(f.pos);root.position.y-=f.agl;root.rotation.y=-f.heading*rad
   root.children[0].material.opacity=.59*clamp(1-f.agl*.27)
@@ -311,18 +329,18 @@ export function world(scene,r,t){
 }
 
 // Orthographic shadow atlas in runway coordinates. The base is static.
-function groundShadows(r,t){
+function groundShadows(r,built,offset){
  const n=matchMedia('(pointer:coarse)').matches?512:1024
  const atlas=new T.WebGLRenderTarget(n,n*4,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
- const stamp=new T.ShaderMaterial({depthWrite:false,depthTest:false,side:T.DoubleSide,
- vertexShader:`void main(){
-    vec3 wp=(modelMatrix*vec4(position,1.)).xyz;
-    vec2 st=(vec2(wp.x,-wp.z)+vec2(768.,336.)+wp.y*vec2(2.902,-2.257))/vec2(1024.,4096.);
+ const stamp=new T.ShaderMaterial({uniforms:{offset:{value:offset}},depthWrite:false,depthTest:false,side:T.DoubleSide,
+ vertexShader:`uniform vec3 offset;void main(){
+    vec3 wp=(modelMatrix*vec4(position,1.)).xyz+offset;
+    vec2 st=(vec2(wp.x,-wp.z)+wp.y*vec2(2.902,-2.257))/vec2(1024.,4096.);
     gl_Position=vec4(st*2.-1.,0.,1.);
  }`,fragmentShader:'void main(){gl_FragColor=vec4(0.,0.,0.,1.);}'})
  const scene=new T.Scene();scene.background=new T.Color(0xffffff)
- t.built.updateWorldMatrix(true,true)
- t.built.traverse(m=>{
+ built.updateWorldMatrix(true,true)
+ built.traverse(m=>{
   if(!m.isMesh)return
   const p=new T.Mesh(m.geometry,stamp)
   p.frustumCulled=false;p.matrixAutoUpdate=false;p.matrix.copy(m.matrixWorld);scene.add(p)
