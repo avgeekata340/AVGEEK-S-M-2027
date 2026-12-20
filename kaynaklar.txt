@@ -1,0 +1,81 @@
+AVGEEK   /   SOLOTÜRK 88-0021
+Uçak incelemesi • F-16C
+
+Bu çalışmada Blender ile oluşturulmuş üç boyutlu gövde ve fotoğraf
+projeksiyonundan elde edilmiş PNG UV dokuları kullanılmıştır. Tasarım
+bağımsız bir çalışmadır. Resmî uçak çizimi veya onaylı simülasyon değildir.
+
+İskele, kuyruk ve gövde ayrıntıları
+Jim van de Burgt, Fairford, 22 Temmuz 2024
+88-0021, 2024, c-s, F-16C Fighting Falcon, Fairford, Turkey - 0018
+https://commons.wikimedia.org/wiki/File:88-0021,_2024,_c-s,_F-16C_Fighting_Falcon,_Fairford,_Turkey_-_0018_(53998856271).jpg
+CC0 1.0 • https://creativecommons.org/publicdomain/zero/1.0/
+
+Sancak, kuyruk ve kanopi altı
+Erişim, İstanbul Teknofest, 29 Nisan 2023
+Solotürk kalkış için pistte
+https://commons.wikimedia.org/wiki/File:Solot%C3%BCrk_kalk%C4%B1%C5%9F_i%C3%A7in_pistte.jpg
+CC BY-SA 4.0 • https://creativecommons.org/licenses/by-sa/4.0/
+
+Üst kanat, yatay stabilize ve milliyet işareti
+Tim Felce (Airwolfhound), F16 - RIAT 2014, 12 Temmuz 2014
+https://commons.wikimedia.org/wiki/File:F16_-_RIAT_2014_(14777783585).jpg
+CC BY-SA 2.0 • https://creativecommons.org/licenses/by-sa/2.0/
+
+Alt kanat, hava alığı ve gövde altı
+Bernardo Fernandez copado, The Royal International Air Tattoo 2018 DSC 4144 (cropped)
+https://commons.wikimedia.org/wiki/File:The_Royal_International_Air_Tattoo_2018_DSC_4144_(cropped).jpg
+CC BY 2.0 • https://creativecommons.org/licenses/by/2.0/
+
+Kaynakların parçaları kırpıldı, perspektifi düzeltildi, yansımaları dengelendi
+ve UV yüzeylerine yeniden örneklendi. Parlak bölgelerde diğer açıdan malzeme
+alındı. Üst ve alt kanatlar için farklı yıllarda fotoğraflanmış SOLOTÜRK
+uçakları kullanıldı. Bu uçaklar 88-0021 ile aynı gövde olarak doğrulanmadı.
+Fotoğraflarda görünmeyen ayrıntıların konumu ve ölçüsü yaklaşık olarak
+modellendi. Amblem ve marka hakları ilgili sahiplerine aittir.
+
+Uyarlanmış fotoğraf dokuları ve dokulu model CC BY-SA 4.0 kapsamındadır.
+https://creativecommons.org/licenses/by-sa/4.0/
+Stüdyo aydınlatması Greg Zaal, Poly Haven, Blender studio.exr (CC0).
+Görüntüleyici Three.js (MIT), Barlow, Barlow Condensed ve IBM Plex Mono (OFL).
+Yazılım ve yazı tipi lisansları kaynak paketinin Lisanslar klasöründedir.
+
+Art yakıcı için incelenen gerçek fotoğraflar
+U.S. Air Force • Nellis, 16 Mart 2023, 230316-F-ZB805-0254.
+https://commons.wikimedia.org/wiki/File:230316-F-ZB805-0254_-_Shaw_performs_as_core_wing_during_Red_Flag-Nellis_23-2.jpg
+U.S. Air Force • F110 testi, Hill AFB, Utah, Haziran 2025.
+https://commons.wikimedia.org/wiki/File:Afterburner_blasts_from_GE_F110_jet_engine_during_test_at_Hill_Air_Force_Base_-_Utah_-_June_2025.jpg
+Bu iki kareye bakılarak alevin uzunluğu, genişliği ve parlaklık dağılımı
+uyarlandı. Mor renk tercihi görselleştirmeye aittir. Motorun gerçek
+fiziksel ölçümünü veya hız değerini temsil etmez.
+
+Kumandalar ve fren paraşütü için ek karşılaştırmalar
+Alan Wilson • General Dynamics F-16C '91-0011' (Solo Turk), 2013.
+https://commons.wikimedia.org/wiki/File:General_Dynamics_F-16C_91-0011_(Solo_Turk)_(9152682897).jpg
+CC BY-SA 2.0 • https://creativecommons.org/licenses/by-sa/2.0/
+İnceleme görseli yeniden boyutlandırıldı ve kırpıldı. Aynı lisans geçerlidir.
+Kubbede görülen şerit dizilimi, iplerin birleşim noktası ve uçağa göre
+yaklaşık büyüklük için bu örnek kullanıldı. 88-0021 ile birebir aynı
+paraşütün kullanıldığı doğrulanmadı. Kapalı yuva için 88-0021'in 2024
+fotoğrafına, flaperon için yukarıda belirtilen 2018 alt kanat fotoğrafına
+bakıldı. Alt kanat ve yuva ayrıntıları bu iki fotoğraftan kırpıldı.
+
+Küçük alt kanatçıklar ve burun takımı kapağı
+Soldaki imza ve karşılaştırmadaki profil Jim van de Burgt'un 88-0021
+görüntüsünden kırpıldı (CC0). Sağdaki amblem ve kapak çizgileri Erişim'in
+yukarıdaki 2023 Teknofest fotoğrafından kırpılıp perspektifi düzeltildi
+(CC BY-SA 4.0). Fotoğraflar farklı yıllara aittir, işaretler aynı gösteri
+gününde birlikte kullanılmış olarak doğrulanmadı.
+
+Apron ve aydınlatma
+Alexander Scholten • Derelict Airfield 02, Poly Haven.
+https://polyhaven.com/a/derelict_airfield_02
+Görüntü, 360 derecelik uzak arka plan ve HDR çevre aydınlatması için
+kullanılmıştır. Görüntüdeki yapılar üç boyutlu bina modeli değildir.
+Dimitrios Savva ve Rico Cilliers • Concrete Floor Worn 001, Poly Haven.
+https://polyhaven.com/a/concrete_floor_worn_001
+Rob Tuytel • Aerial Asphalt 01, Poly Haven.
+https://polyhaven.com/a/aerial_asphalt_01
+Beton, normal, pürüzlülük ve asfalt doku kaynakları. Poly Haven varlıkları CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Menü başlıklarında Montserrat (OFL), küçük yazılarda IBM Plex Mono (OFL) kullanılmıştır.
