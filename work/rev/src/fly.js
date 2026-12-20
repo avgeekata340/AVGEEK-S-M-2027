@@ -18,7 +18,7 @@ const modes={
 }
 async function init(){
  const canvas=el('sim'),hud=el('hud')
- const r=new T.WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'})
+ const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  r.shadowMap.enabled=!touch;r.shadowMap.type=T.PCFSoftShadowMap
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.02
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,70000)
@@ -33,10 +33,25 @@ async function init(){
  let last=0,acc=0,pan=null,hold=false,x=0,y=0,notice='',until=0,dirty=true
  const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
  const notify=s=>{notice=s;until=f.time+2.25}
+ // Fixed sample grid during flight. Changing speed or orbit must never drop resolution.
+ const quality=el('quality')
+ const profiles=touch?{fast:[1.36,620000],balanced:[2,1320000],sharp:[2.65,2200000]}:
+  {fast:[1,1450000],balanced:[1.6,2620000],sharp:[2.25,5200000]}
+ try{
+  const cached=localStorage.getItem('bozkir-display')
+  if(Object.hasOwn(profiles,cached))quality.value=cached
+ }catch{}
+ let count=0,elapsed=0,average=0
+ quality.onchange=()=>{
+  try{localStorage.setItem('bozkir-display',quality.value)}catch{}
+  count=elapsed=average=0;size()
+ }
  function size(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-  const ratio=Math.min(devicePixelRatio,touch?1.4:1.6,Math.sqrt((touch?780000:2350000)/(innerWidth*innerHeight)))
-  r.setPixelRatio(ratio);r.setSize(innerWidth,innerHeight,false)
+  const [limit,budget]=profiles[quality.value]
+  const ratio=Math.min(Math.max(devicePixelRatio,quality.value==='sharp'?1.35:1),limit,Math.sqrt(budget/(innerWidth*innerHeight)))
+  r.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+  set('fps',canvas.width+' × '+canvas.height)
   const d=Math.min(devicePixelRatio,2)
   hud.width=innerWidth*d;hud.height=innerHeight*d;dirty=true
  }
@@ -59,7 +74,7 @@ async function init(){
   if(fresh||!paused||mode!==f.mode){
    f.reset(mode);view(0);until=0;acc=0
   }
-  clear();running=true;paused=false;last=0;dirty=true
+  clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
   try{audio.start()}catch{set('audio','Ses yok')}
  }
@@ -73,6 +88,7 @@ async function init(){
   const rows=[['En yüksek irtifa (AGL)',Math.round(f.maxAgl*feet)+' ft'],['G aralığı',f.minG.toFixed(1)+' / '+f.peak.toFixed(1)]]
   if(f.contactId)rows.push(['Temas',Math.round(f.touchSpeed)+' kt · '+f.impact.toFixed(1)+' m/s'],['Yerde alınan yol',Math.round(f.runout)+' m'])
   for(const [key,val] of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=val;d.append(key,b);data.append(d)}
+  if(average)set('fps',Math.round(average)+' FPS')
   select(f.mode);el('scroll').scrollTop=0
  }
  const actions={
@@ -135,6 +151,10 @@ async function init(){
  const step=1/120
  function tick(now){
   const dt=last?Math.min(.20,Math.max(0,(now-last)/1000)):0
+  if(running&&last&&now>last){
+   elapsed+=now-last;count++
+   if(elapsed>=1000){average=count*1000/elapsed;elapsed=count=0}
+  }
   last=now
   if(running){
    const p=clamp(y+key('ArrowDown')-key('ArrowUp'),-1,1)
@@ -146,7 +166,7 @@ async function init(){
    readings()
   }
   if(running||dirty){
-   const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1)
+   const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=touch?35:32
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(245,innerWidth*.19),0,innerWidth,innerHeight)
