@@ -112,7 +112,7 @@ function plant(scene,t){
   }
  })
  leaves.wrapS=leaves.wrapT=T.RepeatWrapping;leaves.repeat.set(3,3)
- const canopyMat=mat(0xe7e2a4,.014,.93,{map:leaves,alphaTest:.58,side:T.DoubleSide})
+ const canopyMat=mat(0xe7e2a4,.014,.93,{map:leaves,alphaTest:.46,alphaToCoverage:true,side:T.DoubleSide})
  canopyMat.onBeforeCompile=s=>{
   s.vertexShader='varying float halfShade;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     halfShade=(position.y*.42+.76)*(1.+.24*sin(position.x*28.+position.z*44.));`)
@@ -138,7 +138,73 @@ function plant(scene,t){
   d.position.set(x+size*1.58,y+.164,z+size*1.18);d.scale.set(3.74*size,2.95*sw,1)
   d.rotation.set(-pi/2,0,-.66);d.updateMatrix();shade.setMatrixAt(i++,d.matrix)
  }
- scene.add(stem,crowns,shade)
+ // Keep all branch clusters near the camera. Farther away a single softly
+ // filtered crown replaces 136 tiny triangles and their high-frequency cutouts.
+ const outline=paint(128,128,c=>{
+  const pick=rng(572)
+  c.fillStyle='#685f4c';c.fillRect(61,66,6,60)
+  for(let i=0;i<310;i++){
+   const a=i*2.4,sz=5+pick()*9,r=Math.sqrt(pick())*(1+.11*Math.sin(a*7))
+   const x=64+47*r*Math.sin(a),y=48+34*r*Math.cos(a)
+   const v=Math.floor(124+94*(1-y/92)+pick()*35)
+   c.fillStyle='rgb('+v+','+v+','+v+')'
+   c.beginPath();c.arc(x,y,sz,0,tau);c.fill()
+  }
+ })
+ outline.anisotropy=1
+ const coarse=new T.MeshBasicMaterial({map:outline,transparent:true,depthWrite:false})
+ coarse.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
+   vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
+   mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+   gl_Position=projectionMatrix*mvPosition;`)
+ }
+ const trees=new T.InstancedMesh(new T.PlaneGeometry(1,1),coarse,positions.length)
+ const proxy=new Float32Array(positions.length*16),colors=new Float32Array(positions.length*3)
+ const woody=stem.instanceMatrix.array.slice(),leafy=crowns.instanceMatrix.array.slice(),tones=crowns.instanceColor.array.slice()
+ for(let k=0;k<positions.length;k++){
+  const [x,y,z,size]=positions[k]
+  d.position.set(x,y+size*.49,z);d.rotation.set(0,0,0)
+  d.scale.set(size*(.30+.47*leafy[k*96+5]/size),size,1);d.updateMatrix()
+  d.matrix.toArray(proxy,k*16)
+  const color=new T.Color().fromArray(tones,k*18).multiplyScalar(1.1)
+  color.toArray(colors,k*3);trees.setColorAt(k,color)
+ }
+ for(const o of [trees,stem,crowns]){
+  o.frustumCulled=false
+  o.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  if(o.instanceColor)o.instanceColor.setUsage(T.DynamicDrawUsage)
+ }
+ scene.add(stem,crowns,trees,shade)
+ const previous=V(1e8,0,0)
+ let oldFov=-1
+ const close=new Uint8Array(positions.length)
+ return cam=>{
+  if(cam.position.distanceToSquared(previous)<24*24&&Math.abs(cam.fov-oldFov)<1)return
+  previous.copy(cam.position);oldFov=cam.fov
+  const limit=clamp(176/Math.tan(cam.fov*pi/360),240,1600)
+  let near=0,far=0
+  for(let k=0;k<positions.length;k++){
+   const [x,y,z,size]=positions[k]
+   const d2=(x-previous.x)**2+(z-previous.z)**2+(y-previous.y)**2
+   const cutoff=limit*(.54+size*.052)*(close[k]?1.15:1)
+   if(d2<cutoff*cutoff){
+    close[k]=1
+    stem.instanceMatrix.array.set(woody.subarray(16*k,16*k+16),16*near)
+    crowns.instanceMatrix.array.set(leafy.subarray(96*k,96*k+96),96*near)
+    crowns.instanceColor.array.set(tones.subarray(18*k,18*k+18),18*near++)
+   }else{
+    close[k]=0
+    trees.instanceMatrix.array.set(proxy.subarray(16*k,16*k+16),16*far)
+    trees.instanceColor.array.set(colors.subarray(3*k,3*k+3),3*far++)
+   }
+  }
+  stem.count=near;crowns.count=near*6;trees.count=far
+  for(const o of [trees,stem,crowns])for(const buf of [o.instanceMatrix,o.instanceColor]){
+   if(!buf||o.count===0)continue
+   buf.clearUpdateRanges();buf.addUpdateRange(0,o.count*buf.itemSize);buf.needsUpdate=true
+  }
+ }
 }
 function traffic(scene,t){
  const white=mat(0xe8e6dc),rubber=mat(0x191a1b),wind=mat(0x31404d,.53,.25),grey=mat(0x9a9d98,.55,.39)
@@ -169,16 +235,19 @@ function traffic(scene,t){
    vehicles.push([v,rand()*6600,rand()>.5?1:-1,truck?20:29+rand()*8,rand()<.75?10.06:6.39])
   }
  }
- return time=>{
+ return (time,cam)=>{
   for(let [v,start,s,spd,lane] of vehicles){
    let z=(start+time*spd*s+660000)%6600-5100,x=highway(z)+lane*s
+   const dist2=(cam.position.x-x)**2+(cam.position.z-z)**2+cam.position.y**2
+   v.visible=dist2<Math.min(7000,38000/cam.fov)**2
+   if(!v.visible)continue
    v.position.set(x,t.ground(x,z)+.13,z);v.rotation.y=(s>0?pi:0)+Math.atan((highway(z+2)-highway(z-2))*.25)
   }
  }
 }
 export function landscape(scene,t){
  const houses=estate(scene,t)
- plant(scene,t)
+ const vegetation=plant(scene,t)
  const tick=traffic(scene,t)
  const waterMat=mat(0x135356,.18,.38,{side:T.DoubleSide})
  const t1={value:0}
@@ -193,6 +262,6 @@ export function landscape(scene,t){
  water.rotation.x=-pi/2;water.castShadow=false
  return (time,f,cam)=>{
   houses.visible=Math.hypot(cam.position.x-1490,cam.position.z+860)<11900
-  t1.value=time;tick(time)
+  t1.value=time;tick(time,cam);vegetation(cam)
  }
 }
