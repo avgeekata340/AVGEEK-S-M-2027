@@ -6,6 +6,7 @@ export function cameras(cam,ground){
  function change(i=0){
   mode=i;last=-1;az=tilt=0;zoom=1
  }
+ const vibrationScale=matchMedia('(pointer:coarse)').matches?.32:.72
  const orbit=(dx,dy)=>{if(mode===0||mode===3){az-=dx*.006;tilt=clamp(tilt+dy*.004,-.85,1.06)}}
  const closer=dy=>zoom=clamp(zoom*Math.exp(.001*dy),.55,2.3)
  function update(f,dt,snap=false){
@@ -13,8 +14,8 @@ export function cameras(cam,ground){
   const portrait=cam.aspect<1, fit=Math.max(1,1.2/cam.aspect)
   let fov=35,rate=0,range=0,roll=0
   const center=V(0,2,0).applyQuaternion(f.att).add(f.pos)
-  const vib=f.shake*.085+(f.onGround?.0048*clamp(f.speed/60):.0014)+f.burner*.0028
-  const shake=V(Math.sin(f.time*73),Math.sin(f.time*94),Math.sin(f.time*91)).multiplyScalar(vib)
+  const vib=f.shake*.085+vibrationScale*((f.onGround?.0048*clamp(f.speed/60):.0014)+f.burner*.0028)
+  const shake=V(Math.sin(f.time*31),Math.sin(f.time*43),Math.sin(f.time*37)).multiplyScalar(vib)
   cam.near=.36;cam.up.copy(up)
   if(mode===1){
    cam.position.copy(V(0,2.81,-3.63).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16)
