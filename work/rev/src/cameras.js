@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {nearestStrip} from './airports.js'
 import {V,rad,up,approach,clamp} from './geo.js'
 export const names=['Takip','Kokpit','Spotter','Sinematik']
 export function cameras(cam,ground){
@@ -22,9 +23,12 @@ export function cameras(cam,ground){
    cam.quaternion.copy(f.att);cam.rotateX(-.107);cam.rotateZ(shake.x*.05)
    fov=64;cam.near=.22
   }else if(mode===2){
-   if(snap){
-    track=0
-    spot.set(57,2.45,clamp(f.pos.z-388,-3090,-126))
+   const strip=nearestStrip(f.pos)
+   if(snap||track!==strip.id){
+    track=strip.id
+    const direction=f.vel.z===0?-f.origin.sign:Math.sign(f.vel.z)
+    const dz=strip.length*.5-120
+    spot.set(strip.x+(strip.id==='W'?-57:57),strip.h+2.45,clamp(f.pos.z+direction*388,strip.z-dz,strip.z+dz))
    }
    cam.position.copy(spot)
    target.copy(center)
