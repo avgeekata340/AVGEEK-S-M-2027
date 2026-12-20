@@ -28,7 +28,7 @@ def mat(n,c,metal=0,rough=.42,coat=0,alpha=1,png=None):
  m.diffuse_color=norm(c)
  for k,val in {'Base Color':norm(c),'Metallic':metal,'Roughness':rough,'Coat Weight':coat,'Coat Roughness':.19,'Alpha':alpha}.items():shader.inputs[k].default_value=val
  if png and not clay:
-  tex=m.node_tree.nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(str(ROOT/'texture'/(png+'.png')),check_existing=True)
+  tex=m.node_tree.nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(str(ROOT.parent/'texture'/(png+'.png')),check_existing=True)
   tex.location=(-360,260);tex.extension='EXTEND'
   m.node_tree.links.new(tex.outputs[0],shader.inputs[0])
  if alpha<1:
