@@ -87,7 +87,7 @@ function plant(scene,t){
   if(Math.abs(z+1600)<2030&&x>-656&&x<154)return
   if(!urban&&x>1250&&x<1750&&z<-512&&z>-1225)return
   if(Math.abs(z+924)<9&&x>765&&x<1660)return
-  const y=t.ground(x,z)
+  const y=t.meshHeight(x,z)
   if(y>320)return
   positions.push([x,y,z,size])
  }
@@ -280,7 +280,7 @@ function traffic(scene,t){
    const dist2=(cam.position.x-x)**2+(cam.position.z-z)**2+cam.position.y**2
    v.visible=dist2<Math.min(7000,38000/cam.fov)**2
    if(!v.visible)continue
-   v.position.set(x,t.ground(x,z)+.13,z);v.rotation.y=(s>0?pi:0)+Math.atan((highway(z+2)-highway(z-2))*.25)
+   v.position.set(x,t.meshHeight(x,z)+.10,z);v.rotation.y=(s>0?pi:0)+Math.atan((highway(z+2)-highway(z-2))*.25)
   }
  }
 }
