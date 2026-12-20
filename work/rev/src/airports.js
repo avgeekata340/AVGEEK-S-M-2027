@@ -23,8 +23,10 @@ export function nearestStrip(pos){
 }
 export function direction(f){
  const r=f.target,x=r.x-f.pos.x,z=f.pos.z-r.threshold
- const bearing=Math.atan2(x,z),delta=bearing-f.heading*Math.PI/180
- return {distance:Math.hypot(x,z),bearing:(Math.round(bearing*180/Math.PI)+360)%360||360,
+ const onAxis=Math.abs(x)<36&&z*r.sign<=0&&z*r.sign>=-r.length&&f.agl<100&&f.vel.z*r.sign<0
+ // Once over the threshold guide along the centreline, never back towards the pilot.
+ const bearing=Math.atan2(x,onAxis?z+r.sign*r.length:z),delta=bearing-f.heading*Math.PI/180
+ return {remaining:onAxis?Math.max(0,r.length+z*r.sign):null,distance:Math.hypot(x,z),bearing:(Math.round(bearing*180/Math.PI)+360)%360||360,
   delta:Math.atan2(Math.sin(delta),Math.cos(delta)),along:z*r.sign,cross:x*r.sign}
 }
 export function nextTarget(f){
