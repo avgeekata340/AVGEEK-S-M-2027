@@ -165,9 +165,10 @@ function plant(scene,t){
  for(let k=0;k<positions.length;k++){
   const [x,y,z,size]=positions[k]
   d.position.set(x,y+size*.49,z);d.rotation.set(0,0,0)
-  d.scale.set(size*(.30+.47*leafy[k*96+5]/size),size,1);d.updateMatrix()
+  d.scale.set(size*(.32+.84*leafy[k*96+5]/size),size,1);d.updateMatrix()
   d.matrix.toArray(proxy,k*16)
-  const color=new T.Color().fromArray(tones,k*18).multiplyScalar(1.1)
+  const color=new T.Color().fromArray(tones,k*18)
+  color.setRGB(color.r*.48,color.g*.42,color.b*.28)
   color.toArray(colors,k*3);trees.setColorAt(k,color)
  }
  for(const o of [trees,stem,crowns]){
