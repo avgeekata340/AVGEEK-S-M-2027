@@ -49,7 +49,8 @@ async function init(){
  function size(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
   const [limit,budget]=profiles[quality.value]
-  const ratio=Math.min(Math.max(devicePixelRatio,quality.value==='sharp'?1.35:1),limit,Math.sqrt(budget/(innerWidth*innerHeight)))
+  const target=quality.value==='sharp'?Math.max(1.35,devicePixelRatio*1.22):devicePixelRatio
+  const ratio=Math.min(target,limit,Math.sqrt(budget/(innerWidth*innerHeight)))
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio)
   set('fps',canvas.width+' × '+canvas.height)
   const d=Math.min(devicePixelRatio,2)
@@ -89,6 +90,7 @@ async function init(){
   if(f.contactId)rows.push(['Temas',Math.round(f.touchSpeed)+' kt · '+f.impact.toFixed(1)+' m/s'],['Yerde alınan yol',Math.round(f.runout)+' m'])
   for(const [key,val] of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=val;d.append(key,b);data.append(d)}
   if(average)set('fps',Math.round(average)+' FPS')
+  else set('fps',canvas.width+' × '+canvas.height)
   select(f.mode);el('scroll').scrollTop=0
  }
  const actions={
