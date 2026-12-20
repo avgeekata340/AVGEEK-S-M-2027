@@ -1,0 +1,166 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {textures,world,asset} from './world.js'
+import {airframe} from './airframe.js'
+import {cameras} from './cameras.js'
+import {engineSound} from './sound.js'
+import {Flight,kts,feet} from './flight.js'
+import {instruments} from './hud.js'
+import {clamp,rad} from './geo.js'
+const el=id=>document.getElementById(id)
+const set=(id,v)=>{const e=el(id);if(e.textContent!==String(v))e.textContent=v}
+const press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',b)}
+const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+const modes={
+ runway:touch?'Gazı en üste sürükle. 140 kt hızda soldaki kolu aşağı çek.':'Shift ile tam gaz ver. 140 kt hızda ↓ tuşunu basılı tut. Kalkınca bırak ve G ile takımı topla.',
+ air:touch?'Uçuşa havada başla. Soldaki kolla dön, alçalt veya yükselt. Sağda gaz kolu var.':'Yön tuşlarıyla uç. Fareyle kamerayı sürükle, tekerlekle yaklaş. H arayüzü gizler.',
+ landing:touch?'Pist hizasındasın. Temastan sonra gazı sıfırla, paraşütü aç ve frene basılı tut.':'Pist hizasındasın. Temastan sonra X ile gazı kes, P ile paraşütü aç ve Boşluk tuşunu basılı tut.'
+}
+async function init(){
+ const canvas=el('sim'),hud=el('hud')
+ const r=new T.WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'})
+ r.shadowMap.enabled=!touch;r.shadowMap.type=T.PCFSoftShadowMap
+ r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.02
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,70000)
+ const [t,{scene:jet}]=await Promise.all([textures(r),new GLTFLoader().loadAsync(asset('jet.glb'),e=>{
+  if(e.total)el('bar').value=e.loaded/e.total*85
+ })])
+ set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
+ await new Promise(ok=>setTimeout(ok,30))
+ const env=world(scene,r,t),ac=airframe(scene,jet),f=new Flight(t.ground),cams=cameras(cam,t.ground)
+ const audio=engineSound(),draw=instruments(hud),keys=new Set()
+ let mode=touch?'air':'runway',running=false,paused=false,hidden=false
+ let last=0,acc=0,pan=null,hold=false,x=0,y=0,notice='',until=0,dirty=true
+ const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
+ const notify=s=>{notice=s;until=f.time+2.25}
+ function size(){
+  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+  const ratio=Math.min(devicePixelRatio,touch?1.4:1.6,Math.sqrt((touch?780000:2350000)/(innerWidth*innerHeight)))
+  r.setPixelRatio(ratio);r.setSize(innerWidth,innerHeight,false)
+  const d=Math.min(devicePixelRatio,2)
+  hud.width=innerWidth*d;hud.height=innerHeight*d;dirty=true
+ }
+ function view(i){
+  cams.change(i);buttons.forEach((b,n)=>press(b,n===i))
+  document.body.classList.toggle('interior',i===1)
+  dirty=true
+ }
+ function ui(v){hidden=v;document.body.classList.toggle('min',v);el('fade').hidden=v}
+ function select(m){
+  mode=m;set('modeInfo',modes[m])
+  for(let b of el('select').children)press(b,b.dataset.mode===m)
+  set('start',paused&&m===f.mode?'Devam et →':'Uçuşa başla →')
+  el('reset').hidden=!paused||m!==f.mode
+ }
+ for(const b of el('select').children)b.onclick=()=>select(b.dataset.mode)
+ function release(){x=y=0;el('nub').style.transform=''}
+ function clear(){release();pan=null;hold=false;keys.clear()}
+ function start(fresh){
+  if(fresh||!paused||mode!==f.mode){
+   f.reset(mode);view(0);until=0;acc=0
+  }
+  clear();running=true;paused=false;last=0;dirty=true
+  panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
+  try{audio.start()}catch{set('audio','Ses yok')}
+ }
+ function stop(end=false){
+  if(!running)return
+  running=false;paused=!end;clear();audio.quiet();ui(false)
+  panel.hidden=false;el('flightui').hidden=true
+  set('title',end?f.crash||'İniş tamamlandı':'Uçuş duraklatıldı')
+  set('intro',Math.floor(f.time/60)+' dk '+Math.floor(f.time%60)+' sn   ·   '+(f.travel/1000).toFixed(2)+' km   ·   '+Math.round(f.peakSpeed)+' kt azami hız')
+  const data=el('data');data.hidden=false;data.replaceChildren()
+  const rows=[['En yüksek irtifa (AGL)',Math.round(f.maxAgl*feet)+' ft'],['G aralığı',f.minG.toFixed(1)+' / '+f.peak.toFixed(1)]]
+  if(f.contactId)rows.push(['Temas',Math.round(f.touchSpeed)+' kt · '+f.impact.toFixed(1)+' m/s'],['Yerde alınan yol',Math.round(f.runout)+' m'])
+  for(const [key,val] of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=val;d.append(key,b);data.append(d)}
+  select(f.mode);el('scroll').scrollTop=0
+ }
+ const actions={
+  KeyG:()=>notify(f.toggleGear()),KeyB:()=>{f.speedbrake=!f.speedbrake},
+  KeyP:()=>notify(f.toggleChute()),KeyX:()=>f.power=0,ShiftLeft:()=>f.power=1,ShiftRight:()=>f.power=1,
+  KeyH:()=>ui(!hidden),KeyM:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
+  KeyR:()=>start(true),Escape:()=>stop()
+ }
+ buttons.forEach((b,i)=>{b.onclick=actions['Digit'+(i+1)]=()=>view(i)})
+ for(let [id,key] of Object.entries({gear:'KeyG',speed:'KeyB',chute:'KeyP',pause:'Escape',hide:'KeyH',unhide:'KeyH',audio:'KeyM'}))el(id).onclick=actions[key]
+ el('start').onclick=()=>start(false);el('reset').onclick=()=>start(true)
+ el('full').hidden=!document.fullscreenEnabled
+ el('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>notify('Tam ekran kullanılamıyor'))}
+ el('throttle').oninput=e=>f.power=Number(e.target.value)/100
+ addEventListener('keydown',e=>{
+  if(!running){if(e.code==='Escape'&&paused&&!e.repeat){select(f.mode);start(false)}return}
+  if(e.metaKey||e.altKey||e.ctrlKey)return
+  if(!actions[e.code]&&!/^(Space|Arrow(Left|Right|Down|Up)|Key[WSADQE])$/.test(e.code))return
+  e.preventDefault();keys.add(e.code);if(!e.repeat)actions[e.code]?.()
+ })
+ addEventListener('keyup',e=>keys.delete(e.code))
+ addEventListener('blur',clear)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+ function pointer(node,down,move,up){
+  let id=null
+  node.onpointerdown=e=>{if(id!==null)return;node.setPointerCapture(id=e.pointerId);down(e)}
+  node.onpointermove=e=>{if(e.pointerId===id)move(e)}
+  node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{if(e.pointerId===id){id=null;up()}}
+ }
+ function move(e){
+  let a=stick.getBoundingClientRect(),dx=e.clientX-a.left-a.width/2,dy=e.clientY-a.top-a.height/2
+  const len=Math.max(a.width*.35,Math.hypot(dx,dy))
+  x=dx/len;y=dy/len
+  el('nub').style.transform='translate('+x*a.width*.35+'px,'+y*a.height*.35+'px)'
+ }
+ pointer(stick,move,move,release)
+ pointer(el('brake'),()=>hold=true,()=>{},()=>hold=false)
+ pointer(canvas,e=>pan=e,e=>{if(pan)cams.orbit(e.clientX-pan.clientX,e.clientY-pan.clientY);pan=e},()=>pan=null)
+ canvas.onwheel=e=>cams.closer(e.deltaY)
+ function hint(){
+  if(f.time<until)return notice
+  if(f.contactId&&f.onGround)return f.power>.05?(touch?'Gazı sıfırla':'X  ·  Gazı kes'):f.deployed||f.speed<10||f.released?(touch?'Frene basılı tut':'Boşluk  ·  Fren'):(touch?'Paraşütü aç':'P  ·  Paraşütü aç')
+  if(f.onGround)return f.ias*kts>139?(touch?'Kolu aşağı çek':'↓  ·  Burnu kaldır'):f.power<.89?(touch?'Sağdaki gazı yükselt':'Shift  ·  Tam gaz'):'140 kt hıza ulaş'
+  if(f.gearDown&&f.vel.y>1&&f.mode==='runway')return touch?'Takımı topla':'G  ·  Takımı topla'
+  if(f.agl<120&&f.vel.y<-1&&!f.gearDown)return 'İniş takımı kapalı'
+  if(f.mode==='landing'&&!f.contactId&&f.agl<12)return 'Burnu hafifçe kaldır'
+  if(f.time<4&&f.mode==='air')return touch?'Sol kol  ·  Yön ve yükseliş':'Yön tuşları  ·  Uçuş kontrolü'
+  return ''
+ }
+ function readings(){
+  set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
+  set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')
+  const pct=Math.round(f.power*100);set('powerN',pct+'%');el('throttle').value=pct
+  el('power').classList.toggle('hot',f.burner>.05);set('ab',f.burner>.05?'A/B':'GAZ')
+  press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.deployed);press(el('brake'),hold||keys.has('Space'))
+  set('gear',f.gear>.01&&f.gear<.99?'Takım…':'Takım')
+  const story=hint();set('story',story);el('story').hidden=!story
+ }
+ const key=(...list)=>Number(list.some(k=>keys.has(k)))
+ const step=1/120
+ function tick(now){
+  const dt=last?Math.min(.20,Math.max(0,(now-last)/1000)):0
+  last=now
+  if(running){
+   const p=clamp(y+key('ArrowDown')-key('ArrowUp'),-1,1)
+   const u={gas:key('KeyW')-key('KeyS'),brake:hold||keys.has('Space'),
+    roll:clamp(x+key('ArrowRight','KeyD')-key('ArrowLeft','KeyA'),-1,1)*.48,
+    pitch:p*(f.onGround?.83:f.gearDown?.53:.44),yaw:key('KeyE')-key('KeyQ')}
+   acc+=dt
+   while(acc>=step){f.step(step,u);acc-=step}
+   readings()
+  }
+  if(running||dirty){
+   const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1)
+   if(!running&&!paused&&!f.time&&cam.aspect>1.2)cam.setViewOffset(innerWidth,innerHeight,-Math.min(230,innerWidth*.17),0,innerWidth,innerHeight)
+   else if(cam.view?.enabled)cam.clearViewOffset()
+   env(f,f.time,cam);r.render(scene,cam);draw(f,cams.mode===1,hidden||!running)
+   dirty=false
+   if(running)audio.update(f,cams.mode,range,rate)
+   if(running&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
+  }
+  requestAnimationFrame(tick)
+ }
+ if(touch)el('guide').hidden=true
+ size();addEventListener('resize',size);select(mode);view(3);tick(0)
+ el('load').hidden=true;panel.hidden=false;window.ready=true
+}
+init().catch(e=>{
+ console.error(e);set('msg','Sahne yüklenemedi. WebGL 2 destekli güncel bir tarayıcıda tekrar dene.')
+ el('bar').hidden=true;el('home').hidden=false
+})
