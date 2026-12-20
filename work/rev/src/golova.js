@@ -47,7 +47,7 @@ function terminal(root){
    }
   }
   for(let side of [-1,1]){
-   const wall=grid(1,12,(a,b)=>[35*side,15.1+a*(.74+5.1*Math.sin(pi*b)-side*1.13),z+b*32],side<0)
+   const wall=grid(1,12,(a,b)=>[35*side,15.1+a*(.74+5.1*Math.sin(pi*b)-side*1.13),z+b*32],side>0)
    mesh(g,wall,glass)
   }
   const strip=box(g,glass,0,16.21,z+1.15,76,.29,2.15);strip.rotation.z=-.032
@@ -165,7 +165,7 @@ function airLights(root){
  root.add(lights)
 }
 function indicators(scene){
- const map=blob('#ffffff',27),systems=[]
+ const map=blob('#ffffff',42),systems=[]
  for(const r of routes){
   const g=group(scene,r.x-34*r.sign,r.h+.78,r.threshold-309*r.sign)
   const markers=[]
@@ -181,10 +181,10 @@ function indicators(scene){
    g.visible=dz>12&&dz<6400&&Math.abs(dx)<90+dz*.23
    if(!g.visible)continue
    const angle=Math.atan2(cam.position.y-g.position.y,dz)*180/pi
-   const size=Math.max(1.43,Math.min(17,dz*.00295))
+   const size=Math.max(1.45,Math.min(7.2,dz*.0069))
    for(let j=0;j<4;j++){
     markers[j].material.color.set(angle>3.5-j/3?0xfffbde:0xff2111)
-    markers[j].scale.set(size,size*.71,1)
+    markers[j].scale.set(size,size*.87,1)
     markers[j].material.opacity=.98*Math.min(1,(6400-dz)/2200)
    }
   }
