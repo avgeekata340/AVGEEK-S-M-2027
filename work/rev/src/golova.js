@@ -38,7 +38,7 @@ function terminal(root){
  for(let i=0;i<16;i++){
   const z=-256+32*i
   const arch=grid(1,18,(a,b)=>[(a-.5)*87,15.8+5.1*Math.sin(b*pi)+1.4*Math.cos(a*pi),z+32*b])
-  const skin=mesh(g,roof,arch)
+  const skin=mesh(g,arch,roof)
   skin.geometry.computeVertexNormals()
   for(let k of [-1,1]){
    for(let j=0;j<8;j++){
