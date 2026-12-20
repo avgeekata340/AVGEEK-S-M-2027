@@ -37,6 +37,8 @@ with sync_playwright() as pw:
  p.wait_for_function('window.ready||!document.getElementById("home").hidden',polling=100)
  assert p.evaluate('!!window.ready'),errors
  print('ready',mobile,flush=True)
+ # Capture the real menu before forcing the GPU buffer to resize three times.
+ p.screenshot(path='demo-'+('tel-menu' if mobile else 'menu')+'.jpg',quality=94,timeout=120000)
  widths=p.evaluate("""()=>['fast','sharp','balanced'].map(q=>{
     const input=document.getElementById('quality')
     input.value=q
@@ -48,7 +50,6 @@ with sync_playwright() as pw:
  def shot(n):
   p.screenshot(path='demo-'+n+'.jpg',quality=94,timeout=120000)
   print(n,flush=True)
- shot('tel-menu' if mobile else 'menu')
  if mobile:
   p.touchscreen.tap(*p.evaluate('()=>{let r=document.getElementById("start").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}'))
   p.evaluate('frame()')
