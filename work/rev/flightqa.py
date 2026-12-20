@@ -14,8 +14,9 @@ with sync_playwright() as pw:
   errors.append(str(e)[:600]);print(errors[-1],flush=True)
  p.on('pageerror',error)
  p.on('console',lambda m:error(m.text) if m.type=='error' else None)
- p.add_init_script("""window.q=[];window.requestAnimationFrame=f=>q.push(f);
- window.frame=(delta=100)=>{window.t=(window.t||0)+delta;q.splice(0).forEach(f=>f(window.t))}""")
+ clock="""window.q=[];window.requestAnimationFrame=f=>q.push(f);
+ window.frame=(delta=100)=>{window.t=(window.t||0)+delta;q.splice(0).forEach(f=>f(window.t))}"""
+ p.add_init_script(clock)
  url=os.getenv('URL','http://127.0.0.1:3000/ucus.html')
  offline='offline' in sys.argv
  if offline:
@@ -25,10 +26,14 @@ with sync_playwright() as pw:
   if not archive.exists():archive=root/'output'/archive.name
   with ZipFile(archive) as z:
    assert z.testzip() is None
-   url=Path(z.extract('AVGEEK-Ucus.html',scratch.name)).as_uri()
+   page=Path(z.extract('AVGEEK-Ucus.html',scratch.name)).read_text(encoding='utf-8')
   p.context.set_offline(True)
   p.on('request',lambda r:error(r.url[:120]) if r.url.startswith(('https:','http:')) else None)
- p.goto(url,wait_until='domcontentloaded')
+  # Managed Chrome blocks file://. Load exactly the extracted bytes in an isolated document.
+  p.evaluate(clock)
+  p.set_content(page,wait_until='domcontentloaded')
+ else:
+  p.goto(url,wait_until='domcontentloaded')
  p.wait_for_function('window.ready||!document.getElementById("home").hidden',polling=100)
  assert p.evaluate('!!window.ready'),errors
  print('ready',mobile,flush=True)
