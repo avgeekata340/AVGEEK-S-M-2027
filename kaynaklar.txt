@@ -79,3 +79,13 @@ https://polyhaven.com/a/aerial_asphalt_01
 Beton, normal, pürüzlülük ve asfalt doku kaynakları. Poly Haven varlıkları CC0.
 https://creativecommons.org/publicdomain/zero/1.0/
 Menü başlıklarında Montserrat (OFL), küçük yazılarda IBM Plex Mono (OFL) kullanılmıştır.
+
+Bozkır uçuş denemesi
+Kurgusal arazi ve yol ağı matematiksel olarak üretilmiştir. Uydu görüntüsü kullanılmaz.
+Pist, beton, çim ve gökyüzü kaynakları Poly Haven, CC0
+https://polyhaven.com/a/aerial_asphalt_01
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/cracked_concrete_02
+https://polyhaven.com/a/grass_ground
+https://polyhaven.com/a/kloppenheim_06_puresky
+Three.js ve GLTFLoader, MIT lisansı. https://threejs.org/
