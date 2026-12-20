@@ -84,6 +84,17 @@ body.min #unhide{display:block}
  #scroll{padding:16px 21px;max-height:96dvh;width:min(94vw,580px)}
  #scroll .row{margin:0 0 6px}#scroll h1{font-size:22px}#guide{display:grid;grid-template-columns:1fr 1fr;column-gap:15px;padding:5px 0;margin:7px 0}#guide>div{font-size:9px;line-height:2;gap:5px}#modeInfo{min-height:0;margin:8px 0}#scroll p{margin:5px 0;font-size:10px}.options{margin-top:7px}.options button{min-height:31px}#start,#reset{min-height:36px}
 }
+@media(pointer:coarse) and (orientation:landscape){
+ #scroll{width:clamp(360px,46vw,460px)}
+ #power{right:max(var(--offset),env(safe-area-inset-right))}
+ #stick{left:max(var(--offset),env(safe-area-inset-left))}
+ #story{bottom:54px}
+ #throttle{touch-action:none}
+}
+@media(max-width:720px) and (orientation:landscape){
+ #pause span,#full,#readings div:nth-child(3){display:none}
+ header button,#aux button{padding:0 6px;font-size:10px}
+}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
