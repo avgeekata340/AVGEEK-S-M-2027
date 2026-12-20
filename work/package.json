@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node rev/fields-test.mjs",
+    "build": "cd rev && node flightbuild.mjs && node menu.mjs",
+    "offline": "cd rev && python3 ucuspaketi.py"
   },
   "keywords": [],
   "author": "",
