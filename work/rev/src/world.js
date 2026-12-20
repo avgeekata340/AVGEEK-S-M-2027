@@ -253,7 +253,15 @@ function terrain(scene,t){
   vec2 st=(vec2(x,y)+vec2(768.,336.))/vec2(1024.,4096.);
   float shadow=(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)?texture2D(baseShadows,st).r:1.;
   ground*=.36+.64*shadow;
-  diffuseColor.rgb=ground; 
+  #ifdef LAMBERT
+    // Approximate the cool sky contribution of the desktop environment map.
+    // Vary reflectance slowly at grazing angles, preserving tyre and joint contrast.
+    float graze=1.-clamp(abs(vViewPosition.y)/max(range,.1),0.,1.);
+    float skyWeight=blend*(.64+.36*graze*graze)*(.38+.62*shadow);
+    diffuseColor.rgb=ground*vec3(1.22,1.37,1.61)+vec3(.061,.077,.112)*skyWeight;
+  #else
+    diffuseColor.rgb=ground;
+  #endif
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(.98,.74+gritFine*.57,blend);`)
  }
