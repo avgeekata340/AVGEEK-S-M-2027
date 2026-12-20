@@ -12,7 +12,7 @@ export async function textures(r){
  const tasks=['sky','aerial_asphalt_01','asphalt_02','grass_ground','cracked_concrete_02'].map(async k=>{
   let m=t[k]=await loader.loadAsync(asset(k+'.webp'))
   m.wrapS=T.RepeatWrapping
-  if(k!=='sky'){m.wrapT=T.RepeatWrapping;m.colorSpace=T.SRGBColorSpace;m.anisotropy=k==="aerial_asphalt_01"?2:1}
+  if(k!=='sky'){m.wrapT=T.RepeatWrapping;m.colorSpace=T.SRGBColorSpace;m.anisotropy=(k==='aerial_asphalt_01'||k==='asphalt_02')?4:1}
  })
  const [hdr]=await Promise.all([new HDRLoader().loadAsync(asset('sky.hdr')),...tasks])
  t.env=hdr;t.ground=elevations()
@@ -46,7 +46,8 @@ function atmosphere(scene,r,tex){
    #include <colorspace_fragment>
   }`
  }))
- sky.renderOrder=-100
+ // Draw the sky last among opaque geometry, after depth has rejected hidden pixels.
+ sky.renderOrder=100
  
  tex.env.mapping=T.EquirectangularReflectionMapping
  scene.environment=tex.env;scene.environmentIntensity=.655
@@ -97,7 +98,8 @@ function terrain(scene,t){
  const reverse=paint(1024,1024,c=>{
   c.font='800 630px sans-serif';c.textAlign='center';c.fillStyle='white';c.scale(1,1.73);c.fillText('18',512,529,929)
  })
- const matl=new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
+ const mobile=matchMedia('(pointer:coarse)').matches
+ const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
  matl.onBeforeCompile=s=>{
   for(const [k,v] of Object.entries({baseShadows:t.shadows,pave:t.aerial_asphalt_01,grit:t.asphalt_02,rock:t.cracked_concrete_02,ident:number,ident2:reverse}))s.uniforms[k]={value:v}
   s.vertexShader='varying float heightM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;')
@@ -121,7 +123,7 @@ function terrain(scene,t){
   float fence=max(abs(y-1600.)-1910.,max(x-168.,-x-622.));
   float mask=1.-smoothstep(-32.,124.,fence+118.*(mottle-.12));
   float seed=texture2D(grit,xy/104.).g;
-  float lane=sin(x*.631+seed*.354+sin(y*.006))*smoothstep(32.,48.,X);
+  float lane=sin(x*.631+seed*.354+sin(y*.006))*smoothstep(32.,48.,X)*(1.-smoothstep(2.,8.,df.x));
   hay*=.79+seed*1.3+.042*lane*mask+smoothstep(.25,.44,broad.r)*.51;
   hay*=1.-.37*dash(X-29.72,1.34+.85*seed,df.x)*mask;
   hay*=1.-.14*dash(X-64.,.4,df.x)*mask;
@@ -181,13 +183,13 @@ function terrain(scene,t){
   asphalt=min(asphalt,road);
   float blend=1.-smoothstep(-.13,.37+.62*seed,asphalt);
   ground*=1.-.36*exp(-max(0.,asphalt)*.61);
+  if(blend>0.){
   vec3 grain=texture2D(pave,xy*.124).rgb;
   float longrun=texture2D(grit,vec2(x*.15,y*.007)).r;
   float fine=texture2D(pave,xy*1.8).r;
   float rub=texture2D(grit,vec2(x*1.83,y*.0113)).g;
   float mf=texture2D(pave,vec2(x*.769,y*.0039)).g;
   float rut=texture2D(grit,vec2(x*.79,y*.0034)).g;
-  if(blend>0.){
     float chip=texture2D(pave,xy*.017).r;
     vec3 asphaltCol=grain*vec3(.755,.697,.633)*(.29+1.37*gritFine+1.6*chip+1.35*longrun+.67*fine);
     vec2 span=vec2(4.55,6.);
@@ -195,12 +197,12 @@ function terrain(scene,t){
     vec2 gap=abs(fract(cells+.5)-.5)*span;
     float seam=min(gap.x,gap.y);
     float joint=max(dash(gap.x,.012,df.x),dash(gap.y,.012,df.y));
-    float variation=hashPad(floor(cells));
+    float variation=mix(hashPad(floor(cells)),.5,smoothstep(1.,5.,max(df.x,df.y)));
     asphaltCol*=.93+.14*variation;
     if(apron<.1||sub<.1)asphaltCol=mix(asphaltCol,vec3(flake)*1.33,.61);
     if(rwy<0.&&main>0.&&ext>0.)asphaltCol*=.56;
-    float hz=clamp(df.y,.0001,2.);
-    float hx=clamp(df.x,.0001,2.);
+    float hz=clamp(df.y,.0001,50.);
+    float hx=clamp(df.x,.0001,12.);
     float white=0.,yellow=0.,red=0.;
     if(road<0.){
      asphaltCol*=.71;
@@ -245,13 +247,13 @@ function terrain(scene,t){
     asphaltCol=mix(asphaltCol,paint,white*.93);
     asphaltCol=mix(asphaltCol,vec3(.92,.555,.065),yellow*.91);
     asphaltCol=mix(asphaltCol,vec3(.55,.048,.023),red*.91);
-    asphaltCol*=1.-joint*.49*nearGround;
+    asphaltCol*=1.-joint*.49*nearGround*(1.-smoothstep(.55,3.7,max(df.x,df.y)));
     ground=mix(ground,asphaltCol,blend);
   }
   vec2 st=(vec2(x,y)+vec2(768.,336.))/vec2(1024.,4096.);
   float shadow=(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)?texture2D(baseShadows,st).r:1.;
   ground*=.36+.64*shadow;
-  diffuseColor.rgb=ground;
+  diffuseColor.rgb=ground; 
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(.98,.74+gritFine*.57,blend);`)
  }
@@ -263,19 +265,27 @@ function terrain(scene,t){
  const plane=mesh(scene,geo,matl);plane.castShadow=false
  const tufts=grid(2,1,(a,b)=>[(b-.5)*.052*(1-a),a*.34,.1*a*a])
  let grassMat=mat(0xb0995b,.015,1,{side:T.DoubleSide})
- const blades=new T.InstancedMesh(tufts,grassMat,18600),dummy=new T.Object3D()
- for(let i=0;i<blades.count;i++){
+ const patches=Array.from({length:32},()=>[]),dummy=new T.Object3D()
+ for(let i=0;i<18600;i++){
   let x=(rand()<.5?-1:1)*(28.06+rand()**2*65),z=-rand()*3200
   if(x<0&&[40,640,1100,1600,2100,2560,3160].some(v=>Math.abs(z+v)<11.1))x=-x
   dummy.position.set(x,0,z);dummy.scale.setScalar(.28+rand()*.91);dummy.rotation.y=rand()*tau
-  dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix);blades.setColorAt(i,new T.Color().setScalar(.18+rand()*.7))
+  dummy.updateMatrix();patches[Math.floor(-z/100)].push([dummy.matrix.clone(),new T.Color().setScalar(.18+rand()*.7)])
  }
- scene.add(blades)
+ const grass=patches.map(rows=>{
+  const blades=new T.InstancedMesh(tufts,grassMat,rows.length)
+  rows.forEach(([matrix,color],i)=>{blades.setMatrixAt(i,matrix);blades.setColorAt(i,color)})
+  scene.add(blades);return blades
+ })
+ return cam=>{
+  const allowed=Math.abs(cam.position.x)<270&&cam.position.y<114
+  for(let i=0;i<grass.length;i++)grass[i].visible=allowed&&Math.abs(cam.position.z+100*i+50)<170
+ }
 }
 export function world(scene,r,t){
  const sky=atmosphere(scene,r,t);strip(scene,t)
  const tick=base(scene,t),outside=landscape(scene,t)
- t.shadows=groundShadows(r,t);terrain(scene,t)
+ t.shadows=groundShadows(r,t);const turf=terrain(scene,t)
  const root=group(scene),tex=blob('#ffffff')
  function shade(x,z,w,d,opacity){
   let o=mesh(root,new T.PlaneGeometry(w,d),flat(0x07090f,{map:tex,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),x,.009,z)
@@ -284,7 +294,7 @@ export function world(scene,r,t){
  shade(0,0,8,18,.6)
  let wheels=[[-1.26,1.215],[1.26,1.215],[0,-2.727]].map(([x,z])=>shade(x,z,1.33,1.44,.9))
  return (f,t,cam)=>{
-  sky(f,t,cam);tick(t,f);outside(t,f,cam)
+  sky(f,t,cam);tick(t,f);outside(t,f,cam);turf(cam)
   root.visible=f.agl<4
   root.position.copy(f.pos);root.position.y-=f.agl;root.rotation.y=-f.heading*rad
   root.children[0].material.opacity=.59*clamp(1-f.agl*.27)
