@@ -164,11 +164,11 @@ async function init(){
   return ''
  }
  function readings(){
-  el('navTarget').hidden=f.onGround
-  if(!f.onGround){
+  el('navTarget').hidden=f.onGround&&!f.contactId
+  if(!el('navTarget').hidden){
    const d=direction(f)
    el('arrow').style.transform='rotate('+d.delta+'rad)'
-   set('targetName',f.target.label+'  ·  '+(d.distance/1000).toFixed(1)+' km')
+   set('targetName',f.target.label+'  ·  '+(d.remaining===null?(d.distance/1000).toFixed(1)+' km':Math.round(d.remaining)+' m kaldı'))
   }
   set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
   set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')
