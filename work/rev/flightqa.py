@@ -1,0 +1,41 @@
+from playwright.sync_api import sync_playwright
+import sys,os
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
+ mobile='phone' in sys.argv
+ w,h=(844,390) if mobile else (1200,700)
+ p=b.new_page(viewport={'width':w,'height':h},has_touch=mobile,is_mobile=mobile)
+ p.set_default_timeout(150000)
+ errors=[]
+ def error(e):
+  errors.append(str(e)[:600]);print(errors[-1],flush=True)
+ p.on('pageerror',error)
+ p.on('console',lambda m:error(m.text) if m.type=='error' else None)
+ p.add_init_script("""window.q=[];window.requestAnimationFrame=f=>q.push(f);
+ window.frame=(delta=100)=>{window.t=(window.t||0)+delta;q.splice(0).forEach(f=>f(window.t))}""")
+ p.goto(os.getenv('URL','http://127.0.0.1:3000/ucus.html'),wait_until='domcontentloaded')
+ p.wait_for_function('window.ready||!document.getElementById("home").hidden',polling=100)
+ assert p.evaluate('!!window.ready'),errors
+ print('ready',mobile,flush=True)
+ def shot(n):
+  p.screenshot(path='demo-'+n+'.jpg',quality=94,timeout=120000)
+  print(n,flush=True)
+ shot('tel-menu' if mobile else 'menu')
+ if mobile:
+  p.touchscreen.tap(*p.evaluate('()=>{let r=document.getElementById("start").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}'))
+  p.evaluate('frame()')
+  print(p.evaluate('document.querySelector("#ias").textContent'),flush=True)
+  shot('tel')
+  p.evaluate('document.getElementById("stick").dispatchEvent(new PointerEvent("pointerdown",{pointerId:1,clientX:86,clientY:204}))') if False else None
+ else:
+  p.evaluate('document.querySelector("[data-mode=air]").click();document.getElementById("start").click();frame()')
+  shot('ucus')
+  p.keyboard.press('2');p.evaluate('frame()');shot('hud')
+  p.keyboard.press('Escape')
+  assert p.evaluate('!document.querySelector("#tray").hidden')
+  p.evaluate('document.querySelector("[data-mode=runway]").click();document.getElementById("start").click()')
+  p.keyboard.press('Shift');p.evaluate('frame()')
+  assert p.evaluate('document.getElementById("throttle").value==="100"')
+  shot('pist')
+ b.close()
+ assert not errors,errors
