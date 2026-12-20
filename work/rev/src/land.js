@@ -17,7 +17,8 @@ export function elevations(){
   if(d<1)return 0
   // The northern valley has a level platform and unobstructed final approaches.
   const rim=Math.hypot(Math.max(0,Math.abs(x+520)-855),Math.max(0,Math.abs(z+12500)-2920))
-  if(rim<=0)return plateau
+  const township=Math.hypot(Math.max(0,Math.abs(x-530)-244),Math.max(0,Math.abs(z+12600)-1080))
+  if(rim<=0||township<=0)return plateau
   const it=lakeDist(x,z),r=Math.sqrt(x*x+(z+1600)**2)
   if(it<1110)return -61
   let mountains=0,flat=0,amp=1
@@ -36,7 +37,7 @@ export function elevations(){
   val*=ease(d/825)*cut
   if(Math.abs(x-1490)<510&&Math.abs(z+860)<685)val*=ease(Math.max((Math.abs(x-1490)-282)/214,(Math.abs(z+860)-425)/255))
   const height=mix(-61,6,ease((it-1110)/370))+val*ease((it-1340)/1720)-6*ease((it-1300)/600)
-  return mix(plateau,height,ease(rim/1630))
+  return mix(plateau,height,ease(Math.min(rim/1630,township/870)))
  }
  ground.msl=1014
  return ground
