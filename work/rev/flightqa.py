@@ -1,5 +1,8 @@
 from playwright.sync_api import sync_playwright
 import sys,os
+from pathlib import Path
+from zipfile import ZipFile
+from tempfile import TemporaryDirectory
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
  mobile='phone' in sys.argv
@@ -13,7 +16,19 @@ with sync_playwright() as pw:
  p.on('console',lambda m:error(m.text) if m.type=='error' else None)
  p.add_init_script("""window.q=[];window.requestAnimationFrame=f=>q.push(f);
  window.frame=(delta=100)=>{window.t=(window.t||0)+delta;q.splice(0).forEach(f=>f(window.t))}""")
- p.goto(os.getenv('URL','http://127.0.0.1:3000/ucus.html'),wait_until='domcontentloaded')
+ url=os.getenv('URL','http://127.0.0.1:3000/ucus.html')
+ offline='offline' in sys.argv
+ if offline:
+  scratch=TemporaryDirectory()
+  root=Path(__file__).resolve().parents[2]
+  archive=root/'AVGEEK-Ucus.zip'
+  if not archive.exists():archive=root/'output'/archive.name
+  with ZipFile(archive) as z:
+   assert z.testzip() is None
+   url=Path(z.extract('AVGEEK-Ucus.html',scratch.name)).as_uri()
+  p.context.set_offline(True)
+  p.on('request',lambda r:error(r.url[:120]) if r.url.startswith(('https:','http:')) else None)
+ p.goto(url,wait_until='domcontentloaded')
  p.wait_for_function('window.ready||!document.getElementById("home").hidden',polling=100)
  assert p.evaluate('!!window.ready'),errors
  print('ready',mobile,flush=True)
@@ -55,4 +70,5 @@ with sync_playwright() as pw:
   assert p.evaluate('document.getElementById("throttle").value==="100"')
   shot('pist')
  b.close()
+ if offline:scratch.cleanup()
  assert not errors,errors
