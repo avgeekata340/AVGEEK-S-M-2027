@@ -133,6 +133,39 @@ export function base(scene,t){
  }
  // Administrative side, clear of the taxi lanes and the threshold.
  tower(group(built,-472,0,-1224))
+ // Apron service bays and the two-storey dispatch office, facing the access road.
+ for(const [z,bays] of [[-1152,true],[-1308,false]]){
+  const office=group(built,-502,0,z),h=bays?6.6:8.1
+  box(office,cement,0,.085,0,49,.17,46)
+  box(office,ivory,-9,h/2,0,18,h,36)
+  box(office,zinc,-9,h,0,19.4,.54,37.4)
+  box(office,trim,-9,h+.29,0,18.5,.12,36.5)
+  box(office,bays?red:olive,.08,h-.81,0,.22,.58,36.12)
+  for(let i=-1;i<=1;i++){
+   const u=i*11.2
+   box(office,zinc,-10,h+.74,u,2.6,1,4)
+   for(let k of [-1,1])rod(office,shadow,[-10,h+1.23,u+k],[-10,h+1.32,u+k],.8,.8,16)
+   if(bays){
+    box(office,shadow,.1,2.7,u,.23,5.4,9.9)
+    for(let j=0;j<7;j++)box(office,j===4?windows:trim,.24,.51+j*.724,u,.12,.688,9.5)
+    for(let k of [-1,1])rod(office,yellow,[1.2,0,u+5*k],[1.2,1.26,u+5*k],.106)
+    for(let k of [-1,1])box(office,ivory,12,.18,u+4.77*k,23,.012,.105)
+   }else{
+    for(let y of [2.1,5.53]){
+     box(office,windows,.12,y,u,.21,1.97,10)
+     for(let j=-2;j<=2;j++)box(office,zinc,.25,y,u+j*2,.16,2,.107)
+     box(office,trim,.55,y+1.09,u,1.4,.17,10.34)
+    }
+   }
+  }
+  if(!bays){
+   box(office,zinc,.8,1.7,0,1.45,3.4,4.8)
+   box(office,windows,1.57,1.64,0,.11,3,3.7)
+   box(office,olive,2.4,3.45,0,5,.33,6.7)
+   for(let k of [-1,1])rod(office,zinc,[4.4,0,3*k],[4.4,3.4,3*k],.093)
+  }
+  sign(signs,bays?'ARFF':'OPS',-501.62,h-.81,z,bays?'#fff':'#f2ead6',bays?'#a82b1d':'#343c32',5.2,.97)
+ }
  for(let j=0;j<6;j++){
   let x=-543-j%3*27,z=-1485-Math.floor(j/3)*27
   rod(built,ivory,[x,0,z],[x,8,z],10,10,32)
