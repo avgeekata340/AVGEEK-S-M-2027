@@ -18,7 +18,7 @@ export function instruments(canvas){
   const head=String(Math.round(f.heading)%360||360).padStart(3,'0')
   if(!inside){
    if(hide||f.onGround||w/h<.88)return
-   const x=f.pos.x,z=f.pos.z+1600,brg=Math.atan2(-x,z)
+   const x=f.pos.x-f.target.x,z=f.pos.z-f.target.threshold,brg=Math.atan2(-x,z)
    const delta=Math.atan2(Math.sin(brg-f.heading*rad),Math.cos(brg-f.heading*rad))
    const offset=clamp(delta*133,-146,146),y= -h*.5/u+108
    g.shadowColor='#000';g.shadowBlur=4;g.lineWidth=1.45;g.strokeStyle='#fff';g.fillStyle='#fff'
@@ -27,7 +27,7 @@ export function instruments(canvas){
    for(let i=-5;i<=5;i++)line(i*28,2,i*28,i%2?6:9)
    g.translate(offset,0)
    g.fillStyle='#fff';g.beginPath();g.moveTo(-5,-3);g.lineTo(0,-10);g.lineTo(5,-3);g.fill()
-   txt('PİST   '+(Math.hypot(x,z)/1000).toFixed(1)+' km',0,-22,12)
+   txt(f.target.number+'   '+(Math.hypot(x,z)/1000).toFixed(1)+' km',0,-22,12)
    g.shadowBlur=0
    return
   }
@@ -78,6 +78,7 @@ export function instruments(canvas){
   }
   line(-5,17,0,10,5,17);txt(head,0,28,14)
   g.restore()
+  txt(f.target.number+'  '+(Math.hypot(f.target.x-f.pos.x,f.target.threshold-f.pos.z)/1852).toFixed(1)+' NM',0,86,12)
   if(f.gearDown)txt(f.gear<.99?'GEAR':'LDG',-152,cy+163,14)
   if(f.speedbrake)txt('SPD BRK',144,cy+163,13)
   if(f.agl<60&&!f.gearDown&&f.vel.y<0)txt('GEAR',0,45,18)
