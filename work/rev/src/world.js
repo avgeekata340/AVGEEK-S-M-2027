@@ -6,7 +6,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {elevations,SIZE} from './land.js'
 const suns=-.91,sun=V(Math.sin(suns),.272,-Math.cos(suns)).normalize()
 const rand=rng(99554)
-export const asset=n=>'konya/'+n
+export const asset=n=>globalThis.packedFlight?.[n]||'konya/'+n
 export async function textures(r){
  const t={},loader=new T.TextureLoader()
  const tasks=['sky','aerial_asphalt_01','asphalt_02','grass_ground','cracked_concrete_02'].map(async k=>{
@@ -255,7 +255,7 @@ function terrain(scene,t){
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(.98,.74+gritFine*.57,blend);`)
  }
- const N=360,dist=a=>a*(6200+Math.pow(Math.abs(a),4.2)*38500)
+ const N=matchMedia('(pointer:coarse)').matches?216:360,dist=a=>a*(6200+Math.pow(Math.abs(a),4.2)*38500)
  const geo=grid(N,N,(a,b)=>{
   let x=dist(2*b-1),z=dist(2*a-1)-1600
   return [x,t.ground(x,z),z]
@@ -294,7 +294,8 @@ export function world(scene,r,t){
 
 // Orthographic shadow atlas in runway coordinates. The base is static.
 function groundShadows(r,t){
- const atlas=new T.WebGLRenderTarget(1024,4096,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
+ const n=matchMedia('(pointer:coarse)').matches?512:1024
+ const atlas=new T.WebGLRenderTarget(n,n*4,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
  const stamp=new T.ShaderMaterial({depthWrite:false,depthTest:false,side:T.DoubleSide,
  vertexShader:`void main(){
     vec3 wp=(modelMatrix*vec4(position,1.)).xyz;
