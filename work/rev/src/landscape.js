@@ -3,7 +3,8 @@ import {V,group,mesh,mat,flat,box,bulb,rod,grid,paint,blob,batch,rng,tau,pi,clam
 import {highway,lakeDist,noise} from './land.js'
 const rand=rng(34819)
 function estate(scene,t){
- const district=group(scene)
+ const district=group(scene),north=group(scene),shadows=group(scene),northShade=group(scene)
+ const shadowMat=flat(0x191716,{transparent:true,opacity:.43,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})
  const white=mat(0xb3afa0),dark=mat(0x3d443d,.22,.82),detail=mat(0x8b8e89,.42),tile=mat(0x783e2c,.03,.92)
  const facade=paint(384,256,(c,w,h)=>{
   c.fillStyle='#dbd7c9';c.fillRect(0,0,w,h)
@@ -25,7 +26,8 @@ function estate(scene,t){
  const clay=[0xd6c1a0,0xe4d3b8,0xf2efdf,0xc99f8a,0xbabaa4].map(c=>mat(c,.05,.8,{map:facade}))
  function block(x,z,floors,w,d,red){
   let storey=3.17,h=storey*floors
-  const lot=group(district,x,0,z)
+  const northern=z<-7000,baseY=t.ground(x,z)
+  const lot=group(northern?north:district,x,baseY,z)
   const wall=box(lot,clay[Math.floor(rand()*clay.length)],0,h*.5,0,w,h,d)
   wall.geometry=wall.geometry.clone()
   let uv=wall.geometry.attributes.uv
@@ -50,7 +52,7 @@ function estate(scene,t){
    box(lot,white,-w*.22,h+1.17,d*.3,.91,2.64,1.31)
    rod(lot,detail,[w*.14,h+2.2,-1.8],[w*.14,h+2.2,1.8],.75,.75,14)
   }
-  const sh=mesh(scene,new T.PlaneGeometry(w+1.3,d+.65),flat(0x191716,{transparent:true,opacity:.43,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),x,.068,z)
+  const sh=mesh(northern?northShade:shadows,new T.PlaneGeometry(w+1.3,d+.65),shadowMat,x,baseY+.068,z)
   sh.rotation.x=-pi/2
   let p=sh.geometry.attributes.position
   for(let i=0;i<4;i++)if(p.getX(i)>0)p.setXY(i,p.getX(i)+h*2.9,p.getY(i)-h*2.25)
@@ -63,8 +65,20 @@ function estate(scene,t){
   }
   for(let s of [-1,1])box(district,white,x,.58,z+48*s,90,1.16,.29)
  }
- batch(district,false)
- return district
+ const urban=rng(738)
+ for(let col=0;col<4;col++)for(let row=0;row<8;row++){
+  if(urban()<.17)continue
+  const x=395+90*col,z=-12264-96*row
+  for(const side of [-1,1]){
+   const floors=2+Math.floor(urban()*4)
+   block(x+side*20,z+urban()*26-13,floors,15+7*urban(),19+8*urban(),floors<4)
+  }
+ }
+ for(const g of [north,district,shadows,northShade])batch(g,false)
+ return cam=>{
+  district.visible=shadows.visible=Math.hypot(cam.position.x-1490,cam.position.z+860)<9000
+  north.visible=northShade.visible=Math.hypot(cam.position.x-530,cam.position.z+12600)<9000
+ }
 }
 function plant(scene,t){
  const positions=[]
@@ -98,6 +112,29 @@ function plant(scene,t){
   for(let s of [-1,1])for(let k=0;k<10;k++){
    tree(x+(rand()-.5)*88,z+s*(30+rand()*17),5+rand()*8,true)
   }
+ }
+ // Plant outside runway safety strips and leave both approach light corridors clear.
+ const north=rng(390)
+ for(let z=-15440;z<-7100;z+=18+20*north()){
+  for(const k of [-1,1]){
+   if(north()<.71)tree(highway(z)+k*(24+13*north()),z,5+8*north())
+   if(z<-10060&&z>-14500&&north()<.81)tree(-520+k*(708+75*north()),z,5+10*north())
+  }
+ }
+ for(let k of [-1,1]){
+  for(let i=0;i<80;i++){
+   const z=-10052-i*21
+   if(z>-11646)tree(-520+17*k,z,6+3*north())
+  }
+  for(let j=0;j<8;j++)for(let i=0;i<4;i++)for(let m=0;m<4;m++){
+   tree(395+90*i+k*(34+3*north()),-12234-96*j-16*m,4+6*north(),true)
+  }
+ }
+ for(let i=0;i<90;i++){
+  const x=(north()<.5?-1:1)*(365+2100*north())-520,z=-6100-9300*north()
+  if(z< -9700&&z> -14900&&x> -1350&&x<850)continue
+  if(Math.abs(z+10014)<160||Math.abs(z+12600)<160)continue
+  for(let k=0;k<12;k++)tree(x+north()*132-66,z+north()*166-83,4+north()*11)
  }
  const stem=new T.InstancedMesh(new T.CylinderGeometry(.012,.022,.67,5).translate(0,.32,0),mat(0x473829,.01,1),positions.length)
  const foliage=new T.IcosahedronGeometry(1,0)
@@ -188,6 +225,7 @@ function plant(scene,t){
   for(let k=0;k<positions.length;k++){
    const [x,y,z,size]=positions[k]
    const d2=(x-previous.x)**2+(z-previous.z)**2+(y-previous.y)**2
+   if(d2>9300*9300&&cam.fov>12)continue
    const cutoff=limit*(.54+size*.052)*(close[k]?1.15:1)
    if(d2<cutoff*cutoff){
     close[k]=1
@@ -231,14 +269,14 @@ function traffic(scene,t){
    box(car,white,k*.64,.78,truck?-5.13:-2.31,.36,.18,.059)
   }
   batch(car,false)
-  for(let j=0;j<5;j++){
+  for(let j=0;j<10;j++){
    let v=j===0?car:car.clone();if(j)scene.add(v)
-   vehicles.push([v,rand()*6600,rand()>.5?1:-1,truck?20:29+rand()*8,rand()<.75?10.06:6.39])
+   vehicles.push([v,rand()*17200,rand()>.5?1:-1,truck?20:29+rand()*8,rand()<.75?10.06:6.39])
   }
  }
  return (time,cam)=>{
   for(let [v,start,s,spd,lane] of vehicles){
-   let z=(start+time*spd*s+660000)%6600-5100,x=highway(z)+lane*s
+   let z=(start+time*spd*s+1720000)%17200-15700,x=highway(z)+lane*s
    const dist2=(cam.position.x-x)**2+(cam.position.z-z)**2+cam.position.y**2
    v.visible=dist2<Math.min(7000,38000/cam.fov)**2
    if(!v.visible)continue
@@ -262,7 +300,7 @@ export function landscape(scene,t){
  const water=mesh(scene,new T.PlaneGeometry(4700,4000),waterMat,-5080,-42,-2460)
  water.rotation.x=-pi/2;water.castShadow=false
  return (time,f,cam)=>{
-  houses.visible=Math.hypot(cam.position.x-1490,cam.position.z+860)<11900
+  houses(cam)
   t1.value=time;tick(time,cam);vegetation(cam)
  }
 }
