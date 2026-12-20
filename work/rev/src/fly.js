@@ -6,7 +6,7 @@ import {cameras} from './cameras.js'
 import {engineSound} from './sound.js'
 import {Flight,kts,feet} from './flight.js'
 import {instruments} from './hud.js'
-import {clamp,rad} from './geo.js'
+import {clamp} from './geo.js'
 const el=id=>document.getElementById(id)
 const set=(id,v)=>{const e=el(id);if(e.textContent!==String(v))e.textContent=v}
 const press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',b)}
@@ -118,7 +118,7 @@ async function init(){
   if(f.onGround)return f.ias*kts>139?(touch?'Kolu aşağı çek':'↓  ·  Burnu kaldır'):f.power<.89?(touch?'Sağdaki gazı yükselt':'Shift  ·  Tam gaz'):'140 kt hıza ulaş'
   if(f.gearDown&&f.vel.y>1&&f.mode==='runway')return touch?'Takımı topla':'G  ·  Takımı topla'
   if(f.agl<120&&f.vel.y<-1&&!f.gearDown)return 'İniş takımı kapalı'
-  if(f.mode==='landing'&&!f.contactId&&f.agl<12)return 'Burnu hafifçe kaldır'
+  if(f.mode==='landing'&&!f.contactId&&f.agl<12)return touch?'Temasta gazı kes':'Temasta X ile gazı kes'
   if(f.time<4&&f.mode==='air')return touch?'Sol kol  ·  Yön ve yükseliş':'Yön tuşları  ·  Uçuş kontrolü'
   return ''
  }
@@ -147,7 +147,10 @@ async function init(){
   }
   if(running||dirty){
    const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1)
-   if(!running&&!paused&&!f.time&&cam.aspect>1.2)cam.setViewOffset(innerWidth,innerHeight,-Math.min(230,innerWidth*.17),0,innerWidth,innerHeight)
+   if(!running&&!paused&&!f.time&&cam.aspect>1.2){
+    cam.fov=touch?35:32
+    cam.setViewOffset(innerWidth,innerHeight,-Math.min(245,innerWidth*.19),0,innerWidth,innerHeight)
+   }
    else if(cam.view?.enabled)cam.clearViewOffset()
    env(f,f.time,cam);r.render(scene,cam);draw(f,cams.mode===1,hidden||!running)
    dirty=false
@@ -156,7 +159,18 @@ async function init(){
   }
   requestAnimationFrame(tick)
  }
- if(touch)el('guide').hidden=true
+ if(touch){
+  el('guide').hidden=true
+  stick.style.display='block'
+  el('throttle').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);adjust(e)}
+  el('throttle').onpointermove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))adjust(e)}
+  function adjust(e){
+   const box=e.currentTarget.getBoundingClientRect()
+   f.power=clamp((box.bottom-e.clientY-7)/(box.height-14))
+   e.currentTarget.value=Math.round(f.power*100)
+   e.preventDefault()
+  }
+ }
  size();addEventListener('resize',size);select(mode);view(3);tick(0)
  el('load').hidden=true;panel.hidden=false;window.ready=true
 }
