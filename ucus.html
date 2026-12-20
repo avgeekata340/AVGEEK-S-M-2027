@@ -99,6 +99,30 @@ body.min #unhide{display:block}
 #qualityRow select{background:#161719;color:white;font:inherit;border:1px solid #505254;padding:7px 9px;border-radius:2px;touch-action:manipulation}
 #fps{font-size:10px;color:#c3c5c4;font-variant-numeric:tabular-nums}
 @media(max-height:490px){#qualityRow{padding:6px 0 8px}#qualityRow select{padding:4px 7px}}
+#location{font:inherit;font-size:10px;color:#b6bdc1;letter-spacing:.04em}
+#fieldRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0}
+#fieldRow select{background:#151619;color:#fff;font:inherit;padding:10px 8px;border:1px solid #454547;border-radius:2px;min-width:0;flex:1}
+#fieldRow label{color:#ddd}
+#settings{min-height:32px;border-color:#47494c;padding:0 10px;font-size:11px}
+#keyNote{font-size:10px;color:#ffcf76}
+#keyDialog{background:#101113;color:#eee;border:1px solid #45474c;width:min(600px,94vw);padding:20px 24px;max-height:94dvh}
+#keyDialog::backdrop{background:#000b}
+#keyDialog h2{font:800 23px Head;letter-spacing:-.03em;margin:0 0 6px}
+#keyDialog p{font-size:11px;margin:4px 0 10px}
+#keyDialog #keyStatus{min-height:26px;color:#e8d4aa}
+#bindings{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;max-height:54dvh;overflow:auto;scrollbar-width:thin;touch-action:pan-y}
+#bindings div{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #333;padding:6px 0;gap:6px;font-size:11px;touch-action:pan-y}
+#bindings button{padding:0 10px;min-width:79px;min-height:30px;touch-action:pan-y}
+#keyDialog .group{justify-content:space-between;margin-top:14px}
+#keySave{flex:1}
+#navTarget{position:fixed;top:72px;left:var(--offset);font-size:11px;padding:0 10px;min-height:31px;background:#101518b8}
+#navTarget span{font-size:14px;display:inline-block}
+#navTarget[hidden]{display:none}
+#scroll .options{margin-top:9px}
+#intro{margin-bottom:5px}
+@media(max-height:570px){#fieldRow select{padding:6px}#fieldRow{margin-top:6px}#qualityRow{padding:5px 0 7px}#navTarget{top:48px;font-size:10px;min-height:26px}#bindings{max-height:43dvh}#keyDialog{padding:10px 15px}#keyDialog h2{font-size:18px}#keyDialog .group{margin-top:6px}}
+@media(max-width:620px){#navTarget{top:94px;font-size:10px}#bindings{grid-template-columns:1fr}#keyDialog{padding:14px}#fieldRow{gap:6px}#fieldRow select{padding:7px 4px;font-size:11px}}
+@media(max-height:400px) and (min-width:621px){#scroll .row{margin:0}#modeInfo{font-size:10px}#scroll h1{font-size:19px}#scroll{padding:11px 16px}}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -108,6 +132,7 @@ body.min #unhide{display:block}
 <nav id="cams"><button>Takip</button><button>Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
 <div class="group"><button id="audio" title="Sesi aç veya kapat · M">Ses açık</button><button id="hide" title="Arayüzü gizle · H">Gizle</button>
 <button id="full" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></svg></button></div></header>
+<button id="navTarget" title="Hedef pisti değiştir" hidden><span id="arrow">↑</span><b id="targetName"></b></button>
 <div id="story" role="status" hidden></div>
 <footer>
 <div id="readings">
@@ -127,10 +152,12 @@ body.min #unhide{display:block}
 </div>
 <button id="unhide" aria-label="Arayüzü göster">◉</button>
 <section id="tray" hidden><div id="scroll">
-<div class="row"><a id="exit" href="./">← HANGAR</a><small>BOZKIR &nbsp; / &nbsp; 36–18</small></div>
+<div class="row"><a id="exit" href="./">← HANGAR</a><small id="location">BOZKIR · 36</small><button id="settings">Ayarlar</button></div>
 <h1 id="title">F-16C SOLOTÜRK</h1>
-<p id="intro">Tek harita · 3.200 m pist · 88-0021</p>
+<p id="intro">Bozkır ve Gölova · 3 pist · 88-0021</p>
 <div id="data" hidden></div>
+<p id="keyNote" hidden>Tuşlar yalnızca bu sekmede saklanıyor.</p>
+<div id="fieldRow"><label for="field">Pist başı</label><select id="field" aria-label="Meydan ve pist başı"></select></div>
 <div class="options" id="select"><button data-mode="runway">Pistten kalkış</button><button data-mode="air">Havada</button><button data-mode="landing">Yaklaşma</button></div>
 <p id="modeInfo"></p>
 <div id="qualityRow"><label for="quality">Görüntü</label><output id="fps"></output>
@@ -147,5 +174,12 @@ body.min #unhide{display:block}
 </section>
 <div class="group"><button id="start" class="white">Uçuşa başla →</button><button id="reset" hidden>Yeniden başlat</button></div>
 </div></section>
+<dialog id="keyDialog" aria-labelledby="keyTitle">
+<h2 id="keyTitle">Ayarlar · Tuş düzeni</h2>
+<p>Çakışan tuşlar yer değiştirir. Esc menüye ayrılmıştır.</p>
+<p id="keyStatus" role="status"></p>
+<div id="bindings"></div>
+<div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
+</dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="./">Hangara dön</a></div>
-<script defer src="fly.js?v=73a10024ae0a"></script></body></html>
+<script defer src="fly.js?v=b0d160e00fec"></script></body></html>
