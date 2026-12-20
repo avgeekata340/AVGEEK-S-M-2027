@@ -1,0 +1,99 @@
+import * as T from 'three'
+import {V,up,rad,clamp,mix,approach,blob,glow,group} from './geo.js'
+import {nozzle} from './nozzle.js'
+import {makePlume} from './plume.js'
+import {targets} from './surfaces.js'
+const smooth=T.MathUtils.smoothstep
+const point=(x,y,z)=>V((x-830)/104.5,(578-z)/104.5,-y/104.5)
+export function airframe(scene,jet){
+ const root=group(scene),mount=group(root),lights=group(root),joints=[]
+ mount.add(jet);jet.rotation.y=-Math.PI/2
+ const chute=jet.getObjectByName('DRAG_CHUTE')
+ const open=nozzle(jet)
+ const glowMat=blob('#ffffff')
+ const gear=[]
+ function pivot(prefix,pt){
+  const nodes=jet.children.filter(o=>o.name.startsWith(prefix+'_'))
+  if(!nodes.length)throw Error(prefix+' eksik')
+  const hub=group(jet,...pt.toArray())
+  for(const node of nodes){
+   hub.add(node);node.position.sub(pt)
+  }
+  return hub
+ }
+ for(let [side,k] of [['L',-1],['R',1],['N',0]]){
+  let nose=k===0
+  const axle=nose?point(545,0,554.6):point(957,k*132,543)
+  const hinge=nose?point(571,-12,460):point(981,64*k,430)
+  const wheel=pivot('05_WHEEL_'+side,axle)
+  const strut=pivot('05_STRUT_'+side,hinge)
+  const door=pivot('05_DOOR_'+side,nose?point(534,22,485):point(769,k*24,488))
+  strut.add(wheel);wheel.position.sub(hinge)
+  gear.push({strut,wheel,door,k,nose,hinge})
+ }
+ const mats=new Set()
+ jet.traverse(o=>{
+  const {control,axis}=o.userData
+  if(control)joints.push({o,axis:V(...axis).normalize(),control,ang:0})
+  if(!o.isMesh)return
+  const m=o.material
+  o.castShadow=true;o.receiveShadow=false
+  if(mats.has(m))return
+  mats.add(m)
+  if(m.map)m.map.anisotropy=4
+  if(m.name.includes('polikarbonat')){
+   m.transparent=true;m.opacity=.48;m.transmission=0;m.depthWrite=false;m.side=T.FrontSide;m.envMapIntensity=1.53
+  }
+  if(m.name.includes('88-0021')||m.name.includes('Gece siyahı')){
+   m.roughness=.537;m.metalness=.214;m.envMapIntensity=.89
+   if('clearcoat' in m){m.clearcoat=.07;m.clearcoatRoughness=.6}
+  }
+ })
+ if(joints.length!==11||!chute)throw Error('Uçak parçaları eksik')
+ const flame=makePlume(jet,point(1512,0,382))
+ const nav=[-1,1].map(k=>glow(lights,k*.828,2.06,-1.73,k<0?0xff2e1a:0x00ffa3,.35,glowMat,.9))
+ const strobe=glow(lights,0,5.18,7.04,0xff2710,.63,glowMat)
+ const spots=[-1,1].map(k=>glow(lights,k*.91,1,1,0xffe4b7,.55,glowMat))
+ let previous=-10
+ function update(f,dt,inside=false){
+  const snap=f.time<previous||f.time===0||previous<0
+  previous=f.time
+  root.visible=!inside
+  const g=smooth(f.gear,.13,.98),door=smooth(f.gear,0,.28)
+  // Pitch around the main tyres while rotating and set the oleos on impact.
+  root.position.copy(f.pos)
+  root.position.y+=1.215*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3)-f.touch*.068
+  root.quaternion.copy(f.att)
+  for(const leg of gear){
+   const {strut,wheel,nose,hinge,k}=leg
+   const retract=1-g
+   strut.visible=g>.004
+   strut.position.copy(hinge)
+   strut.position.y+=f.touch*.07
+   strut.rotation.order='ZXY'
+   strut.rotation.x=-k*retract*.52
+   strut.rotation.z=(nose?1:-1)*retract*(nose?1.96:1.74)
+   strut.rotation.y=nose?clamp(f.yaw+.68*f.bank,-1,1)*.44*(1-smooth(f.ias,5,37))*g:0
+   wheel.rotation.z=f.spin*(nose?35.35/23.64:1)
+   wheel.rotation.x=k*retract*1.08
+   leg.door.visible=door>.002
+   leg.door.rotation.x=-(nose?1:k)*(1-door)*1.66
+  }
+  const desired=targets([f.speedBrakeAngle,f.flap,clamp(f.aoa/rad*1.36+1.5,-2,25),f.stick*18+f.aoa*16,f.bank*19,-f.yaw*23])
+  for(let j of joints){
+   let rate=(j.control.startsWith('BRAKE')?50:j.control.startsWith('LEF')?28:88)*dt
+   j.ang=snap?desired[j.control]:j.ang+clamp(desired[j.control]-j.ang,-rate,rate)
+   j.o.quaternion.setFromAxisAngle(j.axis,j.ang*rad)
+  }
+  chute.visible=f.cord>.001
+  if(chute.visible){
+   const inflate=Math.max(.018,f.chute)*(1+.012*Math.sin(f.time*8))
+   chute.scale.set(Math.max(.001,f.cord),inflate,inflate)
+   chute.rotation.set(.029*Math.sin(f.time*2.9),.018*Math.sin(f.time*2.21)+f.yaw*.095,clamp(f.pitch,-.14,.22)+.009*Math.sin(f.time*4.2))
+  }
+  for(const lamp of spots)lamp.visible=g>.98
+  strobe.material.opacity=f.time%1.56<.124?.99:.14
+  open(f.burner);flame.update(f.time,f.burner)
+ }
+ return {root,update,joints,gear}
+}

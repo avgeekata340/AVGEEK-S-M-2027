@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AVGEEK · Fotoğraf ve model</title>
+<style>
+@font-face{font-family:Barlow;src:FONT(barlow/latin-600-normal);font-weight:600}
+@font-face{font-family:Barlow;src:FONT(barlow/latin-ext-600-normal);font-weight:600;unicode-range:U+0100-024F}
+@font-face{font-family:Dial;src:FONT(barlow-condensed/latin-700-italic);font-style:italic;font-weight:700}
+@font-face{font-family:Dial;src:FONT(barlow-condensed/latin-ext-700-italic);font-style:italic;font-weight:700;unicode-range:U+0100-024F}
+*{box-sizing:border-box}body{background:#111518;color:#ebeeee;font:600 16px/1.5 Barlow,system-ui;margin:0;--gold:#e1be7d}
+main{max-width:1420px;width:92vw;margin:24px auto 38px}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{border-bottom:1px solid #ffffff21;padding:0 0 17px}
+.brand{font:italic 700 30px/1 Dial;letter-spacing:.04em}.brand small{color:var(--gold);margin-left:9px;font:14px Barlow;letter-spacing:.1em}
+h1{font:italic 700 clamp(32px,4vw,50px)/1 Dial;margin:27px 0 18px}
+a{color:var(--gold);text-decoration:none}a:hover{text-decoration:underline}
+nav{justify-content:start;gap:5px;margin-bottom:18px;flex-wrap:wrap}
+button{background:#1f262c;border:1px solid #ffffff1c;color:#d3d7da;border-radius:7px;font:inherit;padding:8px 16px;cursor:pointer}
+button[aria-pressed=true]{color:#12171a;background:var(--gold)}
+#holder{position:relative;border-radius:10px;overflow:hidden;--cut:49%;user-select:none;background:#232a2f}
+#holder>img{width:100%;height:auto;display:block;pointer-events:none}
+#holder #front{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#track{position:absolute;left:var(--cut);width:2px;height:100%;top:0;background:#fff;pointer-events:none;box-shadow:0 0 4px #0007}
+#track b{position:absolute;background:#f7f6f1;width:40px;height:40px;border-radius:100%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;font:25px sans-serif;color:#111619;box-shadow:0 3px 11px #0004}
+#slider{position:absolute;width:100%;height:100%;inset:0;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#holder:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+.badge,figcaption{font-size:13px;letter-spacing:.025em;color:white;padding:6px 12px;position:absolute;top:13px;left:14px;border-radius:6px;background:#0d151bd6;pointer-events:none}
+.badge.right{right:14px;left:auto}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{position:relative;display:flex;align-items:center;background:#1b2126;margin:0;border-radius:10px;overflow:hidden}
+figure img{width:100%;height:clamp(250px,36vw,470px);display:block;object-fit:contain}
+figure a{width:100%}figcaption{color:#eee}
+p{max-width:920px;color:#d1d7db;margin:16px 0}
+footer{border-top:1px solid #ffffff1e;padding-top:12px;color:#aab3b8;font-size:14px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:700px){#pair{grid-template-columns:1fr}main{margin:14px auto}button{font-size:14px;padding:7px 11px}
+h1{margin:20px 0 14px}.brand small{font-size:11px}.brand{font-size:24px}
+.badge,figcaption{font-size:11px;top:6px;left:6px;padding:3px 7px}.badge.right{right:6px}
+#track b{width:28px;height:28px;font-size:18px}figure img{height:auto;max-height:45vh}figure{min-height:130px}nav{margin-bottom:12px}header a{font-size:14px}}
+</style></head>
+<body><main>
+<header><div class="brand">AVGEEK <small>F-16C &nbsp; 88-0021</small></div><a href="./">3B incelemeye dön</a></header>
+<h1>SOLOTÜRK · Fotoğraf ve model</h1>
+<nav id="tabbar" aria-label="Karşılaştırma bölümleri"></nav>
+<div id="holder"><img src="inceleme/22-profil.jpg" alt="88-0021 Blender yan görünüşü">
+<img id="front" src="inceleme/fairford-88-0021.jpg" alt="88-0021 Fairford fotoğrafı">
+<div class="badge">Fotoğraf</div><div class="badge right">Blender</div>
+<div id="track"><b>↔</b></div>
+<input id="slider" type="range" min="0" max="1000" value="490" aria-label="Solda fotoğraf, sağda model"></div>
+<div id="pair" hidden>
+<figure><a target="_blank"><img alt="Referans fotoğrafı"></a><figcaption>Fotoğraf</figcaption></figure>
+<figure><a target="_blank"><img alt="3B model"></a><figcaption>3B model</figcaption></figure>
+</div>
+<p id="description"></p><footer><span id="credit"></span><a href="kaynaklar.txt" target="_blank">Kaynaklar ve lisanslar</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const sections=[
+ ['Profil','','','Çizgiyi sürükleyerek burun, kanopi, kuyruk ve tekerlekleri karşılaştır. Fotoğraf perspektifli, Blender görünümü ortografik. Fotoğraftaki haricî yakıt tankı bu modelde takılı değil.','Jim van de Burgt · 88-0021, Fairford, 2024 · CC0'],
+ ['Kanat','alt-kanat-foto','12-flaperon','Flaperon kanat ucuna kadar uzanmıyor. Dış uçtaki sabit parçada üç statik deşarj fitili var. Fotoğraf kanadı alttan, render ise üstten gösteriyor.','Bernardo Fernandez copado · RIAT, 2018 · CC BY 2.0 · Kırpılmış fotoğraf'],
+ ['Kuyruk','yuva-foto','23-yuva','Paraşüt yuvasının alt kenarına, yan antene ve egzoz çevresine bak. Fotoğrafta hava frenleri kapalı, modelde kapakların iç yüzeyi de görünüyor.','Jim van de Burgt · 88-0021, Fairford, 2024 · CC0 · Kırpılmış fotoğraf'],
+ ['İmza','imza','25-imza','Sol alt kanatçıkta K. Atatürk imzası bulunuyor. Büyütülünce kaynak fotoğrafın çözünürlük sınırı görülüyor.','Jim van de Burgt · Fairford, 2024 · CC0 · Kırpılmış fotoğraf'],
+ ['Amblem','amblem','26-amblem','Sağ alt kanatçıktaki 100. yıl işareti 2023 tarihli fotoğraftan alındı. Bu yerleşim 2024 yılı için doğrulanmadı.','Erişim · İstanbul, 2023 · CC BY-SA 4.0 · Kırpılmış fotoğraf'],
+ ['Paraşüt','soloturk-parasut','17-fren-parasutu','Kubbenin oranları ve iplerin toplandığı nokta 91-0011 fotoğrafından uyarlandı. 88-0021’de kullanılan paraşütün aynı olduğu doğrulanmadı.','Alan Wilson · SOLOTÜRK 91-0011, 2013 · CC BY-SA 2.0 · Kırpılmış fotoğraf'],
+ ['Art yakıcı','f16-nellis','20-mor','Fotoğrafta gece pozlaması alevin merkezini beyaza yaklaştırıyor. WebGL görünümünde açık lila merkez, matlaştırılmış mor kenar ve güce bağlı sönüş kullanıldı.','U.S. Air Force · F-16, Nellis, 2023 · 230316-F-ZB805-0254']
+]
+const tabs=sections.map(([name],index)=>{
+ let b=document.createElement('button');b.textContent=name;b.onclick=()=>select(index);$('tabbar').append(b);return b
+})
+function select(n){
+ let [name,ref,model,caption,license]=sections[n]
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',n===i))
+ $('holder').hidden=n!==0;$('pair').hidden=n===0
+ if(n)document.querySelectorAll('figure a').forEach((link,i)=>{
+  link.href='inceleme/'+(i?model:ref)+'.jpg'
+  link.firstElementChild.src=link.href;link.firstElementChild.alt=name+(i?' · Model':' · Referans')
+ })
+ $('description').textContent=caption;$('credit').textContent=license
+}
+$('slider').oninput=e=>$('holder').style.setProperty('--cut',e.target.value*.1+'%')
+select(0)
+</script></body></html>

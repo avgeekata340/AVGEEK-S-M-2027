@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hangar · F-16C SOLOTÜRK</title>
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Display;src:FONT(montserrat/latin-800-normal);font-weight:800;font-display:swap}
+@font-face{font-family:Display;src:FONT(montserrat/latin-ext-800-normal);font-weight:800;unicode-range:U+0100-024F}
+@font-face{font-family:Mono;src:FONT(ibm-plex-mono/latin-500-normal);font-display:swap}
+@font-face{font-family:Mono;src:FONT(ibm-plex-mono/latin-ext-500-normal);unicode-range:U+0100-024F}
+:root{color-scheme:dark;background:#0a0a0a;color:#f6f6f5;--line:#282828;--muted:#aaa;--pad:clamp(20px,5vw,95px);font:12px/1.4 Mono,monospace}
+*{box-sizing:border-box}
+body,figure,h1,dialog p{margin:0}
+a,button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;gap:10px;color:inherit;text-decoration:none;letter-spacing:.085em;font:inherit;border:0;background:none;padding:0;transition:color .18s,background .18s,border-color .18s}
+button{border-radius:0}button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:5px}
+svg{fill:none;stroke:currentColor;stroke-width:1.5;width:18px;height:18px;flex-shrink:0}
+header{border-bottom:1px solid #212121}
+nav,main{margin:auto;width:min(calc(100% - 2 * var(--pad)),max(950px,150svh),1440px)}
+nav,.title,figcaption,.bar,dialog div{display:flex;align-items:center;justify-content:space-between}
+nav{height:clamp(60px,8svh,84px);justify-content:start;gap:clamp(20px,3vw,48px);color:var(--muted)}
+nav>*{letter-spacing:.1em;font-size:11px;min-height:40px}
+nav a:hover,nav button:hover{color:white}
+nav span{position:relative;align-content:center;height:100%;color:white}
+nav span:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:white}
+#files{margin-left:auto;color:#eee;border:1px solid #3b3b3b;min-height:35px;padding:0 14px}
+#files svg,nav a svg{width:15px;height:15px}
+#files:hover,dialog a:hover,dialog button:hover,.bar button:hover,.secondary:hover{background:#252525}
+main{padding:clamp(20px,3.5svh,54px) 0 20px}
+.title{margin-bottom:clamp(16px,2.5svh,34px);align-items:flex-end;gap:20px}
+.over{display:flex;gap:14px;color:#b3b3b3;letter-spacing:.1em;font-size:11px;align-items:center;margin-bottom:10px}
+.over i{color:#575757;font-style:normal}
+h1{font:800 clamp(33px,3.6vw,64px)/1.04 Display,Arial,sans-serif;letter-spacing:-.043em}
+.actions{display:flex;gap:10px;align-items:center}
+.actions a{height:45px;letter-spacing:.07em;font:12px Mono;gap:14px;padding:0 20px}
+.primary{background:#f3f3f2;color:#0a0a0a}
+.primary:hover{background:#d9d9d9}
+.secondary{border:1px solid #3b3b3b;color:#ddd}
+figure{background:#131313}
+#image{display:block;width:100%;height:auto;aspect-ratio:2.64;object-fit:cover;object-position:50% 50%;cursor:zoom-in;touch-action:pan-y}
+#open{display:block;width:100%}
+figcaption{font-size:11px;letter-spacing:.06em;color:#bbb;padding-left:19px}
+.bar{gap:0;flex-shrink:0}
+.bar button{height:48px;width:54px;border-left:1px solid var(--line);color:#fff}
+.bar output{margin-right:21px;color:#898989}
+.bar b{font-weight:400;color:#fff}
+#thumbs{display:flex;gap:10px;margin-top:14px;overflow-x:auto;scrollbar-width:none}
+#thumbs button{display:block;border:1px solid transparent;padding:3px;min-width:0;flex:0 1 116px}
+#thumbs img{display:block;width:100%;height:clamp(42px,6svh,66px);object-fit:cover;opacity:.48;transition:opacity .2s}
+#thumbs button[aria-pressed=true]{border-color:white}
+#thumbs button:hover img,#thumbs button[aria-pressed=true] img{opacity:1}
+dialog{padding:24px;color:white;width:min(440px,93vw);border:1px solid #383838;background:#101010}
+dialog::backdrop{background:#000b;backdrop-filter:blur(6px)}
+dialog div{font:800 21px Display;letter-spacing:-.04em;margin-bottom:22px}
+dialog button{width:36px;height:36px;border:1px solid #333}
+dialog a{display:flex;justify-content:space-between;padding:18px 5px;border-top:1px solid #303030}
+dialog a small{color:#aaa}
+dialog#detail[open]{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;background:#060606;padding:0;border:0}
+#detail img{width:100%;height:100%;object-fit:contain;cursor:zoom-out}
+#detail button{position:absolute;right:20px;top:20px;background:#0a0a0a}
+@media(min-width:1000px) and (max-height:850px){nav,main{width:min(90vw,144svh)}#thumbs{margin-top:12px}#thumbs img{height:40px}.bar button{height:43px}}
+@media(max-width:830px){
+ nav{gap:22px}
+ .actions a{padding:0 13px;font-size:11px;height:42px;gap:9px}
+ .over{font-size:10px;gap:10px}
+}
+@media(max-width:700px){
+ nav{height:62px;gap:19px}
+ nav>*{font-size:10px;letter-spacing:.06em}
+ #files{padding:0 9px;gap:6px;min-height:32px}
+ nav a svg{display:none}
+ main{display:flex;flex-direction:column;padding-top:clamp(25px,5svh,46px);gap:0}
+ .title{display:contents}
+ .over{margin-bottom:10px}h1{font-size:clamp(33px,8.75vw,52px);margin-bottom:24px}
+ #image{height:auto;aspect-ratio:1.77;object-fit:cover}
+ .actions{order:3;margin-top:28px;display:grid;grid-template-columns:1fr 1.08fr}
+ .actions a{height:48px;padding:0 5px}
+ .bar button{width:42px;height:44px}
+ .bar output{margin-right:12px}
+ figcaption{font-size:10px;padding-left:12px;letter-spacing:.03em}
+ #thumbs{gap:5px;margin-top:13px}#thumbs img{height:auto;aspect-ratio:1.55}#thumbs button{padding:2px}
+}
+@media(max-width:365px){nav{gap:13px}#files svg{display:none}.over{gap:7px;font-size:9px}.bar button{width:34px}.bar output{margin-right:8px}.actions a{font-size:10px}}
+@media(min-width:701px) and (max-height:590px){nav{height:48px}main{padding-top:18px}.title{margin-bottom:15px}h1{font-size:30px}.over{margin-bottom:4px}#image{height:auto}}
+</style>
+</head>
+<body>
+<header><nav aria-label="Ana menü">
+<span aria-current="page">HANGAR</span>
+<a href="karsilastirma.html" id="compare">KARŞILAŞTIR <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+<button id="files" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>DOSYALAR</button>
+</nav></header>
+<main>
+<div class="title">
+<div><div class="over">TÜRK HAVA KUVVETLERİ <i>/</i> 88-0021</div>
+<h1>F-16C SOLOTÜRK</h1></div>
+<div class="actions">
+<a class="secondary" href="model.html#kumandalar"><svg viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>KUMANDALAR</a>
+<a class="primary" href="model.html">3B İNCELE <svg viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7"/></svg></a>
+</div></div>
+<figure aria-label="Uçak görselleri">
+<button id="open" aria-label="Görseli büyüt"><img id="image" alt="SOLOTÜRK sol arka açıdan" fetchpriority="high"></button>
+<figcaption><span id="caption" aria-live="polite">SOL ARKA GÖRÜNÜM</span>
+<div class="bar"><output><b id="count">01</b> / 05</output>
+<button id="prev" aria-label="Önceki görsel"><svg viewBox="0 0 24 24"><path d="M22 12H3m7-7-7 7 7 7"/></svg></button>
+<button id="next" aria-label="Sonraki görsel"><svg viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7"/></svg></button></div></figcaption>
+</figure>
+<div id="thumbs" role="group" aria-label="Açı seçimi"></div>
+</main>
+<dialog id="downloads" aria-label="Dosyalar"><div>Dosyalar<button aria-label="Kapat">✕</button></div>
+<a href="AVGEEK-88-0021.html" download>Çevrimdışı inceleme <small>HTML ↓</small></a>
+<a href="AVGEEK-88-0021.blend" download>Blender projesi <small>BLEND ↓</small></a>
+<a href="88-0021.glb" download>3B uçak modeli <small>GLB ↓</small></a>
+<a href="AVGEEK-kaynak.zip" download>Kaynak dosyaları <small>ZIP ↓</small></a>
+<a href="kaynaklar.txt" target="_blank">Fotoğraflar ve lisanslar <small>TXT ↗</small></a>
+</dialog>
+<dialog id="detail" aria-label="Büyük görsel"><img alt=""><button aria-label="Kapat">✕</button></dialog>
+<script>
+const get=id=>document.getElementById(id)
+const photos=[['14-kumanda','Sol arka görünüm'],['ucak','Sol ön görünüm'],['12-flaperon','Kanat ve flaperon'],['23-yuva','Kuyruk ve egzoz'],['17-fren-parasutu','Fren paraşütü']]
+let current=0
+const wide=matchMedia("(min-width:701px)")
+wide.addEventListener("change",()=>pick(current))
+const thumbs=photos.map(([file,label],i)=>{
+ const button=document.createElement('button'),pic=new Image()
+ pic.src='inceleme/'+file+'.jpg';pic.alt=''
+ button.append(pic);button.setAttribute('aria-label',label);button.onclick=()=>pick(i)
+ get('thumbs').append(button);return button
+})
+function pick(i){
+ current=(i+photos.length)%photos.length
+ const label=photos[current][1],src=thumbs[current].firstChild.src
+ get('caption').textContent=label.toLocaleUpperCase('tr')
+ get('image').src=current<2&&wide.matches?'inceleme/'+(current===0?'hangar':'hangarFront')+'.jpg':src;get('image').alt='SOLOTÜRK · '+label
+ get('image').style.objectFit=current===4&&!wide.matches?'contain':'cover'
+ get('count').textContent=String(current+1).padStart(2,'0')
+ const img=get('detail').querySelector('img')
+ img.src=src;img.alt=get('image').alt
+ thumbs.forEach((btn,index)=>btn.setAttribute('aria-pressed',index===current))
+}
+get('prev').onclick=()=>pick(current-1)
+get('next').onclick=()=>pick(current+1)
+get('files').onclick=()=>get('downloads').showModal()
+get('open').onclick=()=>get('detail').showModal()
+for(const d of document.querySelectorAll('dialog')){
+ d.querySelector('button').onclick=()=>d.close()
+ d.addEventListener('click',e=>{if(e.target===d||e.target.tagName==='IMG')d.close()})
+}
+window.addEventListener('keydown',e=>{
+ if(get('downloads').open||e.metaKey||e.altKey||e.ctrlKey)return
+ if(e.key==='ArrowRight')pick(current+1)
+ if(e.key==='ArrowLeft')pick(current-1)
+})
+let sx=0,sy=0,skip=false
+const stage=get('open')
+stage.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;skip=false},{passive:true})
+stage.addEventListener('touchend',e=>{
+ const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy
+ if(Math.abs(dx)>Math.max(30,Math.abs(dy)*1.2)){pick(current-Math.sign(dx));skip=true}
+},{passive:true})
+stage.addEventListener('click',e=>{if(skip){skip=false;e.stopImmediatePropagation()}},true)
+pick(0)
+</script></body></html>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#171a1c">
+<title>AVGEEK · SOLOTÜRK 88-0021</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 32'%3E%3Cpath fill='%23edc673' d='M0 32 21 0h8l7 32h-9l-4-20-4 7h3l2 7h-9l-4 6Z'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Barlow;src:FONT(barlow/latin-600-normal);font-weight:600}
+@font-face{font-family:Barlow;src:FONT(barlow/latin-ext-600-normal);font-weight:600;unicode-range:U+0100-024F}
+@font-face{font-family:Dial;src:FONT(barlow-condensed/latin-700-italic);font-style:italic;font-weight:700}
+@font-face{font-family:Dial;src:FONT(barlow-condensed/latin-ext-700-italic);font-style:italic;font-weight:700;unicode-range:U+0100-024F}
+@font-face{font-family:Mono;src:FONT(ibm-plex-mono/latin-500-normal)}
+:root{--gold:#dfbd7b;--dim:#c4cbcf;--pad:clamp(18px,3vw,58px);font:600 14px Barlow,system-ui,sans-serif;color:#f7f8f8;background:#121619;color-scheme:dark}
+*{box-sizing:border-box}
+body{overflow:hidden;margin:0;user-select:none}
+#studio,#poster{position:fixed;inset:0;background:radial-gradient(ellipse at 52% 93%,#73797d 0,#565c61 31%,#2d3338 66%,#15191d 100%)}
+#studio canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#studio canvas:active{cursor:grabbing}
+#poster{pointer-events:none;transition:opacity .42s;background:#1a1e20 url("inceleme/ucak.jpg") center center / contain no-repeat}
+#shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(9,13,17,.54),transparent 20%,transparent 65%,rgba(8,12,15,.69) 100%)}
+header,footer{position:fixed;left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between;gap:16px;pointer-events:none}
+header{top:clamp(18px,4vh,50px)}footer{bottom:clamp(20px,4.5vh,55px)}
+h1,.brand b{color:#e3e4e2}.brand .logo,#tag{color:#c9ac75}.brand,.row,nav,a,button{display:flex;align-items:center;gap:10px}
+.logo{width:43px;height:39px;color:var(--gold);fill:currentColor}
+.brand{font:italic 700 34px/1 Dial;letter-spacing:.015em;gap:8px}
+.brand b{font-weight:700;transform:skewX(-4deg) scaleX(1.13);transform-origin:left}
+.brand small{margin-left:22px;border-left:1px solid #ffffff49;padding:5px 0 5px 19px;color:#e1e4e6;font:12px Mono;letter-spacing:2px}
+a,button,nav{pointer-events:auto}
+a,button{cursor:pointer;justify-content:center;border:1px solid #ffffff34;border-radius:8px;min-width:42px;height:42px;color:inherit;font:inherit;text-decoration:none;background:#10141966;transition:background .17s,border-color .17s}
+button:hover,a:hover{background:#ffffff1f;border-color:#ffffff77}
+button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button svg,a svg,dialog svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+nav{background:#14191ed9;border:1px solid #ffffff2b;box-shadow:0 6px 24px #0002;backdrop-filter:blur(20px);padding:4px;gap:2px;border-radius:10px}
+nav button{transition:none;height:39px;min-width:58px;padding:0 15px;border:0;border-radius:6.5px;background:none;color:#ccd1d5;font-size:14px;white-space:nowrap}
+nav button.active{color:#151617;background:var(--gold)}
+#orbit.on,#ab.on{background:#453418cb;color:var(--gold);border-color:var(--gold)}
+#tag{margin:0 0 5px;display:flex;align-items:center;gap:10px;font:12px Mono;letter-spacing:1.45px;color:#c9ac75}
+#tag svg{width:26px;height:17px}
+h1{margin:0;font:italic 700 clamp(31px,3.5vw,66px)/1 Dial;letter-spacing:.025em}
+#deck{position:absolute;left:50%;transform:translateX(-50%);bottom:1px}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:59px;white-space:nowrap;font-size:12.5px;letter-spacing:.04em;color:#ecedefc9;transition:opacity .45s}
+#right{display:flex;align-items:center;gap:10px}
+#right button{height:46px;background-color:#10141991}#right button.on{color:var(--gold);border-color:var(--gold)}
+#right #ab{padding:0 14px}
+dialog{background:#191f23;color:#fafafa;border:1px solid #ffffff26;border-radius:14px;min-width:min(390px,90vw);max-width:460px;padding:26px;box-shadow:0 20px 70px #090c10ae}
+dialog::backdrop{background:#070a0f80;backdrop-filter:blur(6px)}
+dialog h2{margin:0 0 18px;font:italic 700 32px Dial}
+dialog p{line-height:1.54;color:#c9cfd3;font-size:14px}dialog a{background:#252c31;padding:10px 14px;margin-top:10px}
+dialog button{float:right}
+#loading{position:fixed;top:calc(4vh + 54px);left:var(--pad);font:12px Mono;color:var(--dim)}
+[hidden]{display:none!important}
+@media(max-width:1110px){nav button{min-width:52px;padding:0 11px}#ab span{display:none}#right #ab{padding:0 11px}}
+@media(max-width:920px){#deck{position:static;transform:none;order:3;width:100%;margin:auto;justify-content:center}footer{flex-wrap:wrap;gap:20px}#hint{display:none}#right{margin-left:auto}nav button{flex:1}h1{font-size:34px}.brand small{display:none}}
+@media(max-width:600px){.brand{font-size:26px}.logo{width:32px}#deck button{padding:0 6px;min-width:0;font-size:12px}.row{gap:6px}button{height:39px;min-width:37px}#right button{height:39px}#tag{font-size:10px}#poster{background-size:120% auto}}
+@media(max-height:500px){#deck{width:auto;order:0;position:absolute;left:49%;transform:translateX(-50%)}#deck button{min-width:0;font-size:11px;padding:0 7px;height:29px}footer,header{gap:3px}h1{font-size:23px}#tag{font-size:9px}#right{gap:5px}}
+
+@media (max-width:530px) and (max-height:500px){#deck{position:static;transform:none;width:100%;order:3}footer{gap:8px}.row{gap:5px}}
+@media (max-width:430px){dialog{width:92vw;max-width:92vw}footer{gap:13px}#deck button{font-size:11px;padding:0 4px}#deck button:nth-child(5){flex:1.55}}
+#stagebox{pointer-events:auto;position:fixed;right:var(--pad);bottom:calc(clamp(20px,4.5vh,55px) + 60px);display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid #ffffff33;border-radius:8px;background:#15191de0}
+#stage{width:97px;accent-color:var(--gold);cursor:pointer}
+#intensity{font:12px Mono;color:var(--gold);width:30px}
+@media(max-width:920px){#stagebox{bottom:calc(clamp(20px,4.5vh,55px) + 122px)}}@media(max-height:510px){#stagebox{bottom:auto;top:67px}}
+#surfaces{padding:0 14px;gap:8px}
+#surfaces[aria-expanded=true],#test.on{color:var(--gold);border-color:#e1c38bae;background:#3f3324dd}
+#panel{position:fixed;z-index:2;right:var(--pad);width:282px;top:calc(clamp(18px,4vh,50px) + 59px);max-height:calc(100dvh - 242px);overflow:auto;scrollbar-width:thin;padding:17px;border-radius:13px;background:#13181ced;box-shadow:0 16px 54px #040b1329;border:1px solid #f5f7ff2e}
+#panel h2{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;letter-spacing:.02em;font:italic 700 24px Dial}
+#panel button{font-size:13px;height:32px;min-width:32px}
+#panel .row{gap:6px}
+#panel .row button{flex:1}
+#axes{display:grid;gap:11px;margin:18px 0}
+#axes label{display:grid;grid-template-columns:auto 42px;align-items:center;gap:4px;font-size:13px;letter-spacing:.015em;color:#e4e7e6}
+#axes output{text-align:right;font:12px Mono;color:var(--gold)}
+#axes input{grid-column:1/-1;min-width:0;accent-color:var(--gold);height:17px;width:100%;cursor:pointer;margin:0}
+#panel .detail button{background:#262d32;color:#d8dddd}
+body.controls #stagebox{left:var(--pad);right:auto}
+@media(min-width:801px) and (max-height:750px){
+ #panel{top:78px;max-height:calc(100dvh - 168px);padding:12px}
+ #axes{gap:6px;margin:9px 0}#panel h2{margin-bottom:7px;font-size:21px}
+ #axes label{gap:0}
+}
+@media(max-width:800px) and (orientation:portrait){
+ #panel{top:auto;bottom:calc(clamp(20px,4.5vh,55px) + 122px);left:var(--pad);width:auto;padding:12px;max-height:36dvh}
+ #axes{grid-template-columns:1fr 1fr;gap:9px 17px;margin:10px 0}
+ #axes label{font-size:12px;grid-template-columns:auto 34px;gap:1px}
+ #axes output{font-size:11px}
+ #panel h2{font-size:20px;margin:0 0 7px}
+ #panel button{height:29px;font-size:12px}
+ body.controls #stagebox{bottom:auto;top:calc(4vh + 53px);font-size:12px;padding:7px}
+}
+@media(max-width:590px){#surfaces span{display:none}#surfaces{padding:0 7px}.row{gap:5px}}
+@media(orientation:landscape) and (max-height:600px){
+ #panel{top:66px;max-height:calc(100dvh - 136px);width:246px;padding:10px}
+ #axes{gap:8px 15px;grid-template-columns:1fr 1fr;margin:9px 0}
+ #axes label{font-size:11px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0}
+ #axes output{font-size:10px}#panel h2{font-size:19px;margin:0 0 6px}
+ #panel button{height:26px;font-size:11px}
+}
+
+#chute{padding:0 12px}#chute.on{background:#403422;color:var(--gold);border-color:var(--gold)}
+@media(max-width:1390px){#parachuteLabel{display:none}#chute{padding:0 8px}}
+@media(max-width:1170px){#ab span{display:none}}
+@media(max-width:1000px){#right{gap:5px}}
+@media(max-width:400px){#right button{min-width:32px;padding:0 5px!important}footer{column-gap:5px}h1{font-size:29px}}
+@media(max-width:340px){#right #orbit{display:none}}
+#field{padding:0 14px;gap:8px}#field.on{background:#201f1ac9;border-color:#f5cf85ba;color:var(--gold)}
+header button,header a{background:#1014199c}
+#shade{background:linear-gradient(180deg,rgba(6,11,16,.68),transparent 21%,transparent 65%,rgba(8,12,15,.77) 100%)}
+@media(max-width:740px){#field span{display:none}#field{padding:0 7px}}
+@media(max-width:590px){header,header .row{gap:5px}.brand{gap:5px}.logo{width:28px}.brand b{font-size:24px}header button,header a{min-width:33px;height:36px}}
+@media(max-width:359px){header a[download]{display:none}}
+</style></head>
+<body>
+<main id="studio" aria-label="SOLOTÜRK etkileşimli 3B uçak modeli"></main>
+<div id="poster"></div><div id="shade"></div>
+<header>
+<div class="brand"><svg class="logo" viewBox="0 0 47 40"><path d="M0 36 25 4h9l-7 10-15 22ZM25 24l9-13 9 25H32l-3-7-5 7h-8Z"/></svg><b>AVGEEK</b><small>F-16C</small></div>
+<div class="row">
+<button id="field" title="Stüdyoya geç · G" aria-label="Apron görünümü" aria-pressed="true" class="on" disabled><svg viewBox="0 0 24 24"><path d="M7 3h10l4 18H3L7 3Zm5 2v2m0 4v2m0 4v2M6 18h2m8 0h2"/></svg><span id="setting">Apron</span></button>
+<button id="surfaces"  aria-expanded="false" aria-label="Kumandalar" aria-controls="panel" title="Kumandalar · V" disabled><svg viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h4m4 0h10"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span>Kumandalar</span></button>
+<button id="help"  aria-label="Kullanım ve dosyalar" title="Kullanım ve dosyalar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
+<a href="88-0021.glb" download aria-label="GLB modelini indir" title="GLB modelini indir"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></a>
+<button id="fullscreen" aria-label="Tam ekran" title="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button>
+</div></header>
+<div id="loading">Model yükleniyor…</div>
+<aside id="panel" aria-label="Uçuş kumandaları" hidden>
+<h2>Kumanda yüzeyleri<button id="fold" aria-label="Kumandaları kapat">✕</button></h2>
+<div class="row"><button id="neutral">Nötr</button><button id="land">İniş</button><button id="test" aria-pressed="false">Dene</button></div>
+<div id="axes"></div>
+<div class="row detail"><button id="rearView">Arka</button><button id="brakeView">Frenler</button><button id="flapView">Kanat</button></div>
+</aside>
+<footer>
+<div><div id="tag"><svg viewBox="0 0 30 20"><rect width="30" height="20" rx="1" fill="#e30a17"/><circle cx="10" cy="10" r="5" fill="white"/><circle cx="11.25" cy="10" r="4" fill="#e30a17"/><path d="m14.6 10 4.5-1.53-2.76 3.92v-4.78l2.76 3.86Z" fill="white"/></svg>88-0021</div><h1>SOLOTÜRK</h1></div>
+<div id="hint">Döndürmek için sürükle · Yakınlaşmak için kaydır</div>
+<nav id="deck" aria-label="Model açıları"></nav>
+<label id="stagebox" hidden>Güç <input id="stage" type="range" min="10" max="100" step="1" value="100" aria-label="Art yakıcı gücü"><output id="intensity">%100</output></label><div id="right">
+<button id="chute" aria-label="Fren paraşütü" aria-pressed="false" title="Fren paraşütü · P" disabled><svg viewBox="0 0 24 24"><path d="M2 11a10 9 0 0 1 20 0Q19 9 16 11Q12 9 8 11Q5 9 2 11Zm0 0 10 10 10-10M8 11l4 10 4-10M8 11Q8 4 12 2q4 2 4 9"/></svg><span id="parachuteLabel">Paraşüt</span></button>
+<button id="detailChute" aria-label="Paraşüte yakınlaş veya uzaklaş" title="Paraşüte yakınlaş veya uzaklaş" hidden><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6M10 7v6M7 10h6"/></svg></button>
+<button id="orbit"  aria-label="Otomatik döndür" aria-pressed="false" title="Otomatik döndür"><svg viewBox="0 0 24 24"><path d="M15 17c4.3-.7 7-2.3 7-5 0-3-4.4-5-10-5S2 9 2 12c0 2.73 3.1 4.65 8.1 5.1M7 14l3.4 3.1L7 20.3"/></svg></button>
+<button id="ab" aria-pressed="false" aria-label="Art yakıcıyı göster" title="Art yakıcı"><svg viewBox="0 0 24 24"><path d="M13 2c1 7-5 7-4 12-2-1-3-2-3-4-4 6 0 12 6 12 8 0 10-9 4-15 0 2-1 3-1 3 0-4-1-7-2-8Z"/></svg><span>Art yakıcı</span></button>
+</div>
+</footer>
+<dialog><button id="close" aria-label="Kapat">✕</button><h2>Model inceleme</h2>
+<p>Fareyle veya tek parmakla sürükleyerek uçağı döndür. Tekerlekle ya da iki parmakla yakınlaş. Sağ tuşla sürükleyerek odağı kaydır.</p>
+<p>G ile apron ve stüdyo arasında geçiş yap. Alt görünümde zemin otomatik gizlenir. 1–6 tuşlarıyla açı seçebilirsin. Boşluk otomatik dönüşü, A tuşu art yakıcının görsel önizlemesini açar. Art yakıcı açıkken güç sürgüsü alevi uzatır veya kısaltır. Çift tıklama ilk açıya döner.</p>
+<p>P ile fren paraşütünü aç. Büyüteçle kubbeye yaklaş. P tuşuna tekrar basınca önizleme sıfırlanır. V ile kumandaları aç. B hava frenini, F flaperonları hareket ettirir. İniş düğmesi örnek bir konum seçer. Dene ile yüzeyleri sırayla hareket ettir. Açı değerleri görsel inceleme içindir.</p>
+<p>Bu sahne uçak incelemesi içindir. Apron üç boyutlu bir yüzeydir. Uzak manzara bir havaalanı panoramasıdır. Kaplama açık lisanslı fotoğraflardan uyarlandı. Görünmeyen bölgeler yaklaşık olarak eşlendi.</p>
+<a href="AVGEEK-88-0021.html" download>Çevrimdışı 3B görünümü indir</a>
+<a href="AVGEEK-88-0021.blend" download>Blender projesini indir</a>
+<a href="AVGEEK-kaynak.zip" download>PNG dokuları ve kaynak dosyalarını indir</a>
+<a href="karsilastirma.html" target="_blank">Modeli fotoğraflarla karşılaştır ↗</a>
+<a href="kaynaklar.txt" target="_blank">Fotoğraflar ve lisanslar ↗</a>
+</dialog>
+<script defer src="model.js"></script></body></html>

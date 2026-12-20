@@ -1,0 +1,198 @@
+import * as T from 'three'
+import {V,group,mesh,mat,flat,box,bulb,rod,grid,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
+import {highway,lakeDist,noise} from './land.js'
+const rand=rng(34819)
+function estate(scene,t){
+ const district=group(scene)
+ const white=mat(0xb3afa0),dark=mat(0x3d443d,.22,.82),detail=mat(0x8b8e89,.42),tile=mat(0x783e2c,.03,.92)
+ const facade=paint(384,256,(c,w,h)=>{
+  c.fillStyle='#dbd7c9';c.fillRect(0,0,w,h)
+  for(let j=0;j<3000;j++){c.fillStyle='rgba(65,47,36,.08)';c.fillRect(rand()*w,rand()*h,3,2)}
+  c.fillStyle='#8a857c';c.fillRect(0,3,w,6)
+  for(let i=0;i<2;i++){
+   let x=24+i*191;c.fillStyle='#9a9289';c.fillRect(x+4,58,140,118)
+   c.fillStyle='#58534c';c.fillRect(x,49,136,113)
+   c.fillStyle='#e2e4db';c.fillRect(x+6,54,128,109)
+   for(let k=0;k<2;k++){
+    let g=c.createLinearGradient(0,62,0,160);g.addColorStop(0,'#22282a');g.addColorStop(.35,'#516571');g.addColorStop(1,k?'#7e8383':'#39444b')
+    c.fillStyle=g;c.fillRect(x+11+k*61,60,56,96)
+    c.fillStyle='#dddacc42';c.fillRect(x+11+k*61,60,9,96)
+   }
+   c.fillStyle='#f0eadd';c.fillRect(x-4,161,146,7)
+  }
+ })
+ facade.wrapS=facade.wrapT=T.RepeatWrapping
+ const clay=[0xd6c1a0,0xe4d3b8,0xf2efdf,0xc99f8a,0xbabaa4].map(c=>mat(c,.05,.8,{map:facade}))
+ function block(x,z,floors,w,d,red){
+  let storey=3.17,h=storey*floors
+  const lot=group(district,x,0,z)
+  const wall=box(lot,clay[Math.floor(rand()*clay.length)],0,h*.5,0,w,h,d)
+  wall.geometry=wall.geometry.clone()
+  let uv=wall.geometry.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*Math.round((i<8?d:w)/5.2),uv.getY(i)*floors)
+  box(lot,white,0,.38,0,w+.47,.76,d+.47)
+  box(lot,dark,0,h,0,w+.93,.34,d+.93)
+  for(let s of [-1,1]){
+   for(let j=1;j<floors;j++){
+    box(lot,white,s*(w*.5+.72),j*storey,0,1.63,.23,d*.35)
+    box(lot,dark,s*(w*.5+1.42),j*storey+.54,0,.084,1.03,d*.35)
+   }
+   if(red){
+    const slab=box(lot,tile,s*w*.258,h+1.03,0,w*.57,.28,d+1.05)
+    slab.rotation.z=-s*Math.atan2(1.91,w*.52)
+   }
+  }
+  if(!red){
+   box(lot,white,0,h+.9,0,5.23,1.66,4.86)
+   for(let i of [-1,1])rod(lot,detail,[i*3.9,h,3],[i*3.9,h+1.53,3],1.29,1.25,12)
+   rod(lot,dark,[2,h,-3],[2,h+5.11,-3],.097,.044,7)
+  }else{
+   box(lot,white,-w*.22,h+1.17,d*.3,.91,2.64,1.31)
+   rod(lot,detail,[w*.14,h+2.2,-1.8],[w*.14,h+2.2,1.8],.75,.75,14)
+  }
+  const sh=mesh(scene,new T.PlaneGeometry(w+1.3,d+.65),flat(0x191716,{transparent:true,opacity:.43,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),x,.068,z)
+  sh.rotation.x=-pi/2
+  let p=sh.geometry.attributes.position
+  for(let i=0;i<4;i++)if(p.getX(i)>0)p.setXY(i,p.getX(i)+h*2.9,p.getY(i)-h*2.25)
+ }
+ for(let [i,j] of [[0,1],[1,1],[1,2],[2,1],[2,2],[2,3],[3,3],[3,2],[1,3],[0,3]]){
+  let x=1322+112*i,z=-604-128*j
+  for(let s of [-1,1]){
+   let h=2+Math.floor(rand()*5)
+   block(x+s*24,z+24*(rand()-.5),h,17+rand()*6,19+rand()*8,h<5)
+  }
+  for(let s of [-1,1])box(district,white,x,.58,z+48*s,90,1.16,.29)
+ }
+ batch(district,false)
+ return district
+}
+function plant(scene,t){
+ const positions=[]
+ function tree(x,z,size,urban=false){
+  if(Math.abs(x-highway(z))<20||lakeDist(x,z)<1370)return
+  if(Math.abs(z+1600)<2030&&x>-656&&x<154)return
+  if(!urban&&x>1250&&x<1750&&z<-512&&z>-1225)return
+  if(Math.abs(z+924)<9&&x>765&&x<1660)return
+  const y=t.ground(x,z)
+  if(y>320)return
+  positions.push([x,y,z,size])
+ }
+ for(let i=0;i<118;i++){
+  let x=(rand()-.50)*9800,z=rand()*10600-7000
+  for(let j=0;j<12+rand()*20;j++){
+   const l=rand()*200,a=rand()*tau
+   tree(x+Math.sin(a)*l,z+Math.cos(a)*l,4.8+rand()*10)
+  }
+ }
+ for(let z=-3430;z<435;z+=15){
+  if(rand()<.72)tree(-688+rand()*38,z,5+rand()*10)
+  if(rand()<.65)tree(238+rand()*34,z,4.8+rand()*9)
+  if(rand()<.34)tree(highway(z)+29+rand()*13,z,6+rand()*7)
+ }
+ for(let i=0;i<28;i++){
+  const x=rand()>.5?rand()*296+305:-rand()*285-738,z=rand()*3900-3500
+  for(let j=0;j<15;j++)tree(x+rand()*86,z+rand()*50,3.7+rand()*10)
+ }
+ for(let i=0;i<4;i++)for(let j=0;j<5;j++){
+  let x=1322+112*i,z=-604-128*j
+  for(let s of [-1,1])for(let k=0;k<10;k++){
+   tree(x+(rand()-.5)*88,z+s*(30+rand()*17),5+rand()*8,true)
+  }
+ }
+ const stem=new T.InstancedMesh(new T.CylinderGeometry(.012,.022,.67,5).translate(0,.32,0),mat(0x473829,.01,1),positions.length)
+ const foliage=new T.IcosahedronGeometry(1,0)
+ // Dappled and perforated canopies. The crown core occludes the far leaves.
+ const leaves=paint(256,256,(c,w,h)=>{
+  c.clearRect(0,0,w,h)
+  for(let i=0;i<690;i++){
+   let a=rand()*tau,x=w*rand(),y=h*rand()
+   let tone=95+rand()*160
+   c.fillStyle='rgb('+tone+','+tone+','+(tone*.92)+')'
+   c.beginPath();c.ellipse(x,y,4+rand()*7,3+rand()*3,a,0,tau);c.fill()
+  }
+ })
+ leaves.wrapS=leaves.wrapT=T.RepeatWrapping;leaves.repeat.set(3,3)
+ const canopyMat=mat(0xe7e2a4,.014,.93,{map:leaves,alphaTest:.58,side:T.DoubleSide})
+ canopyMat.onBeforeCompile=s=>{
+  s.vertexShader='varying float halfShade;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    halfShade=(position.y*.42+.76)*(1.+.24*sin(position.x*28.+position.z*44.));`)
+  s.fragmentShader='varying float halfShade;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=halfShade;')
+ }
+ const crowns=new T.InstancedMesh(foliage,canopyMat,positions.length*6)
+ const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1),flat(0x100e0c,{map:blob('#ffffff',27),transparent:true,opacity:.53,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),positions.length)
+ const d=new T.Object3D()
+ let i=0,j=0
+ for(let [x,y,z,size] of positions){
+  d.position.set(x,y-.65,z);d.rotation.set(0,0,0);d.scale.setScalar(size);d.updateMatrix();stem.setMatrixAt(i,d.matrix)
+  const sw=size*(rand()*.225+.12),clr=rand()
+  for(let k=0;k<6;k++){
+   let a=k*2.39,dist=(k===5?0:.59)*sw,high=k===5?.81:.54+rand()*.21
+   let scale=sw*(.51+rand()*.34)
+   d.position.set(x+dist*Math.cos(a),y+size*high-.51,z+dist*Math.sin(a))
+   d.scale.set(scale,size*(.151+rand()*.128),scale*.96)
+   d.rotation.set(.34*rand(),a,rand()*.35-.21);d.updateMatrix()
+   crowns.setMatrixAt(j,d.matrix)
+   const hue=new T.Color().setRGB(.089+clr*.154,.145+clr*.189,.107+clr*.099)
+   crowns.setColorAt(j++,hue.multiplyScalar(.5+high*.52+rand()*.41))
+  }
+  d.position.set(x+size*1.58,y+.164,z+size*1.18);d.scale.set(3.74*size,2.95*sw,1)
+  d.rotation.set(-pi/2,0,-.66);d.updateMatrix();shade.setMatrixAt(i++,d.matrix)
+ }
+ scene.add(stem,crowns,shade)
+}
+function traffic(scene,t){
+ const white=mat(0xe8e6dc),rubber=mat(0x191a1b),wind=mat(0x31404d,.53,.25),grey=mat(0x9a9d98,.55,.39)
+ const palettes=[0x762e24,0x223744,0x868885,0xd9d8cd,0xd3c799].map(c=>mat(c))
+ let vehicles=[]
+ for(let j=0;j<6;j++){
+  const car=group(scene),truck=j===0,paint=palettes[j%5]
+  box(car,paint,0,.78,0,truck?2.48:1.84,.78,truck?10.2:4.61)
+  if(truck){
+   box(car,white,0,2.43,1.17,2.48,2.62,7.72);box(car,paint,0,1.94,-4,2.45,1.99,2.01)
+   box(car,wind,0,2.35,-4,2.49,.73,2.08)
+   for(let s of [-1,1])for(let i=0;i<8;i++)box(car,grey,s*1.25,2.42,-2.58+i*1.05,.05,2.55,.042)
+  }else{
+   box(car,wind,0,1.37,.25,1.68,.6,2.56)
+   box(car,paint,0,1.69,.28,1.7,.12,2.31)
+   box(car,paint,0,1.41,.51,1.71,.62,.11)
+  }
+  for(let k of [-1,1]){
+   for(let z of truck?[-3.8,2.67,3.88]:[-1.58,1.58]){
+    let x=truck?1.25:.92
+    rod(car,rubber,[(x-.23)*k,.39,z],[(x+.08)*k,.39,z],.405,.405,12)
+   }
+   box(car,white,k*.64,.78,truck?-5.13:-2.31,.36,.18,.059)
+  }
+  batch(car,false)
+  for(let j=0;j<5;j++){
+   let v=j===0?car:car.clone();if(j)scene.add(v)
+   vehicles.push([v,rand()*6600,rand()>.5?1:-1,truck?20:29+rand()*8,rand()<.75?10.06:6.39])
+  }
+ }
+ return time=>{
+  for(let [v,start,s,spd,lane] of vehicles){
+   let z=(start+time*spd*s+660000)%6600-5100,x=highway(z)+lane*s
+   v.position.set(x,t.ground(x,z)+.13,z);v.rotation.y=(s>0?pi:0)+Math.atan((highway(z+2)-highway(z-2))*.25)
+  }
+ }
+}
+export function landscape(scene,t){
+ const houses=estate(scene,t)
+ plant(scene,t)
+ const tick=traffic(scene,t)
+ const waterMat=mat(0x135356,.18,.38,{side:T.DoubleSide})
+ const t1={value:0}
+ waterMat.onBeforeCompile=s=>{
+  s.uniforms.ripples={value:t.grass_ground};s.uniforms.flow=t1
+  s.vertexShader='varying vec2 wuv;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wuv=uv;')
+  s.fragmentShader='uniform sampler2D ripples;uniform float flow;varying vec2 wuv;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    vec2 dn=texture2D(ripples,wuv*vec2(27.,78.)+flow*.012).gr-vec2(.153,.15);
+    normal=normalize(normal+vec3(dn*.41,0.));`)
+ }
+ const water=mesh(scene,new T.PlaneGeometry(4700,4000),waterMat,-5080,-42,-2460)
+ water.rotation.x=-pi/2;water.castShadow=false
+ return (time,f,cam)=>{
+  houses.visible=Math.hypot(cam.position.x-1490,cam.position.z+860)<11900
+  t1.value=time;tick(time)
+ }
+}

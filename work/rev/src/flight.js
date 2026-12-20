@@ -1,0 +1,129 @@
+import {Vector3,Quaternion} from 'three'
+import {V,clamp,mix,rad,approach,up} from './geo.js'
+const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
+export const kts=1.943844,feet=3.28084, runway=3200
+export class Flight {
+ constructor(surface=()=>0){ this.surface=surface;this.reset() }
+ reset(mode='runway'){
+  const final=mode==='landing'||mode===true
+  const modeAir=mode==='air'
+  this.mode=mode
+  this.fieldAlt=this.surface.msl||0
+  this.impact=0;this.touchSpeed=0;this.travel=0;this.peak=1;this.runout=0;this.travelAtTouch=0;this.minG=1;this.peakSpeed=0;this.maxAgl=0
+  this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
+  Object.assign(this,{pos:final?V(0,82,1290):V(0,0,-120),vel:final?V(0,-4.05,-79):V(),
+   frame:new Quaternion(),att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
+   gear:1,gearDown:true,power:final?.194:0,spool:final?.194:0,burner:0,speedbrake:false,brake:0,
+   heading:0,speed:final?79.1:0,ias:final?79:0,thrust:0,time:0,onGround:!final,
+   hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,
+   crash:'',vertical:final?-4.05:0,pitch:0,roll:0,mach:0,agl:final?82:0,contactId:0})
+  if(modeAir){
+   Object.assign(this,{pos:V(-220,565,2850),vel:V(0,0,-186),ias:174,speed:186,agl:565-this.surface(-220,2850),
+     onGround:false,hasFlown:true,power:.388,spool:.388,gear:0,gearDown:false,aoa:.032})
+  }
+  if(final){this.frame.setFromAxisAngle(ax,-Math.atan2(4.05,79));this.aoa=.184}
+  this.orient()
+ }
+ toggleChute(){
+  if(this.deployed){this.deployed=false;this.released=true;this.detachAt=this.time;return 'Paraşüt ayrıldı'}
+  if(this.power>.79)return 'Paraşüt için önce gazı kes'
+  if(!this.onGround || this.speed<9 || this.released)return this.released?'Paraşüt kullanıldı':'Paraşüt için pistte en az 18 kt gerekli'
+  this.deployed=true;return 'Fren paraşütü açılıyor'
+ }
+ toggleGear(){
+  if(this.onGround)return 'İniş takımı yerde kilitli'
+  if(!this.gearDown && this.ias*kts>300)return 'İniş takımı için 300 kt altına in'
+  this.gearDown=!this.gearDown;return this.gearDown?'İniş takımı açılıyor':'İniş takımı toplanıyor'
+ }
+ orient(){
+  this.att.copy(this.frame).multiply(new Quaternion().setFromAxisAngle(ax,this.aoa))
+  let nose=front.clone().applyQuaternion(this.att),right=ax.clone().applyQuaternion(this.att)
+  this.heading=(Math.atan2(nose.x,-nose.z)/rad+360)%360
+  this.pitch=Math.asin(clamp(nose.y,-1,1))
+  this.roll=Math.atan2(-right.y,up.clone().applyQuaternion(this.att).y)
+ }
+ step(dt,u={}){
+  if(this.crash)return
+  this.time+=dt
+  let v=this.vel.length(),ground=this.onGround
+  const density=Math.pow(Math.max(.12,1-Math.max(0,this.pos.y+this.fieldAlt)*.00002256),4.256)
+  this.ias=v*Math.sqrt(density)
+  this.mach=v/Math.sqrt(1.4*287*Math.max(216,288-.0065*(this.pos.y+this.fieldAlt)))
+  const m=this.mach, qS=.5*1.225*density*v*v*area
+  this.power=clamp(this.power+(u.gas||0)*dt*.48)
+  if(this.deployed)this.power=Math.min(.3,this.power)
+  this.spool=approach(this.spool,Math.min(this.power,.8),this.power>this.spool?1.05:1.56,dt)
+  this.burner=approach(this.burner,this.spool>.765?clamp((this.power-.8)*5):0,4.5,dt)
+  this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
+  this.stick=approach(this.stick,u.pitch||0,6,dt)
+  this.bank=approach(this.bank,u.roll||0,6,dt)
+  this.yaw=approach(this.yaw,u.yaw||0,5,dt)
+  this.brake=approach(this.brake,u.brake?1:0,9,dt)
+  this.gear=clamp(this.gear+dt*(this.gearDown?.31:-.31))
+  this.flap=approach(this.flap,this.gearDown?20*clamp((270-this.ias*kts)/50):0,1.95,dt)
+  this.speedBrakeAngle=approach(this.speedBrakeAngle,this.speedbrake?(this.gearDown?43:60):0,3,dt)
+  this.cord=clamp(this.cord+dt*(this.deployed?1.5:-4))
+  this.chute=approach(this.chute,this.deployed?clamp((this.cord-.68)*3.125)*clamp((v-2)/16):0,4.2,dt)
+  this.touch=Math.max(0,this.touch-dt*1.6)
+  this.shake*=Math.exp(-dt*5)
+  let rotation=(this.yaw+.68*this.bank)*clamp(v/5)*(.43/(1+v*.064))
+  if(ground){
+   this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
+   this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
+  }else{
+   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:196)*clamp(this.ias/120,.32,1),6.4,dt)
+   this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
+  }
+  let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
+  const slope=4.3/(1+.35*clamp((m-.85)*3)), zero=.082+.0085*this.flap
+  const trim=clamp(lift.y,-1,1)
+  const cmd=clamp(trim+this.stick*(this.stick>0?(this.gear>.5?3:8):4),-3,9)
+  let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),-.18,.422)
+  if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
+  this.aoa=approach(this.aoa,target,ground?2.3:4.8,dt)
+  let cl=zero+slope*this.aoa
+  if(this.aoa>.32)cl-=(this.aoa-.32)*3.6
+  const normal=qS*cl+this.thrust*Math.sin(this.aoa)
+  const cd=.019+.047*this.gear+.082*cl*cl+.033*clamp((m-.82)*4)+.01*clamp(m-1)+(this.speedBrakeAngle*.00175)
+  this.peak=Math.max(this.peak,this.nz);this.minG=Math.min(this.minG,this.nz);this.peakSpeed=Math.max(this.peakSpeed,this.ias*kts);this.maxAgl=Math.max(this.maxAgl,this.agl)
+  let drag=qS*(cd+this.chute*this.chute*18/area)
+  let force=this.thrust*Math.cos(this.aoa)-drag
+  this.nz=approach(this.nz,ground?1:normal/mass/g,9,dt)
+  if(ground){
+   let field=Math.abs(this.pos.x)>23.5||this.pos.z>30||this.pos.z<-runway-30
+   let roll=field?.14:.018
+   force-=Math.min(mass*g*(roll+this.brake*.44),Math.max(0,mass*v/dt+force))
+   this.vel.addScaledVector(fwd,force*dt/mass)
+   if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24}
+   if(field && v>62)this.crash='Pist dışına çıktın'
+  }else{
+   this.vel.addScaledVector(fwd,force*dt/mass).addScaledVector(lift,normal*dt/mass).addScaledVector(right,this.yaw*clamp(this.ias/100)*4.5*dt)
+   this.vel.y-=g*dt
+   let dir=this.vel.clone().normalize()
+   if(this.vel.lengthSq()>1)this.frame.premultiply(new Quaternion().setFromUnitVectors(fwd,dir)).normalize()
+  }
+  this.pos.addScaledVector(this.vel,dt)
+  this.travel+=v*dt
+  if(this.contactId)this.runout=this.travel-this.travelAtTouch
+  if(Math.max(Math.abs(this.pos.x),Math.abs(this.pos.z+1600))>29700)this.crash='Harita sınırına ulaştın'
+  if(this.pos.y>17800)this.crash='İrtifa sınırına ulaştın' 
+  this.speed=this.vel.length()
+  const terrain=this.surface(this.pos.x,this.pos.z)
+  this.agl=this.pos.y-terrain
+  if(ground){this.pos.y=terrain;this.agl=0}
+  if(!ground&&this.agl<=0){
+   let rate=-this.vel.y
+   this.impact=rate;this.contactTime=this.time;this.touchSpeed=this.ias*kts;this.travelAtTouch=this.travel;this.touchPoint=this.pos.clone()
+   if(this.gear<.97)this.crash='İniş takımı kapalı'
+   else if(rate>7.4||Math.abs(this.roll)>.24||this.pitch<-.09||this.pitch>.32||Math.abs(this.pos.x)>23.5||this.pos.z<-runway-30||this.pos.z>20)this.crash='Sert iniş veya pist dışı temas'
+   this.pos.y=terrain;this.agl=0;this.vel.y=0
+   this.onGround=true;this.contactId++;this.touch=1;this.shake=clamp(rate/5,.26,1)
+   this.aoa=clamp(this.pitch,0,.21)
+   this.frame.setFromAxisAngle(up,-this.heading*rad);this.rollRate=0
+  }
+  this.vertical=approach(this.vertical,this.vel.y,6,dt)
+  this.wheelOmega=approach(this.wheelOmega,ground?v/.338:0,ground?25:(this.gearDown?.5:4),dt)
+  this.spin=(this.spin+this.wheelOmega*dt)%(2*Math.PI)
+  this.orient()
+ }
+}

@@ -1,0 +1,132 @@
+<!doctype html><html lang="tr"><head>
+<meta charset="UTF-8"><title>SOLOTÜRK · Uçuş</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e"><link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Head;src:FONT(montserrat/latin-800-normal);font-weight:800}
+@font-face{font-family:Head;src:FONT(montserrat/latin-ext-800-normal);font-weight:800;unicode-range:U+0100-024F}
+@font-face{font-family:Mono;src:FONT(ibm-plex-mono/latin-500-normal)}
+@font-face{font-family:Mono;src:FONT(ibm-plex-mono/latin-ext-500-normal);unicode-range:U+0100-024F}
+:root{background:#0c0c0c;color:#fcfcfc;--bg:#101314bf;--line:#ffffff40;--offset:clamp(15px,2.6vw,52px);font:12px/1.4 Mono,monospace;color-scheme:dark}
+*{box-sizing:border-box;user-select:none;touch-action:none}
+body{margin:0;overflow:hidden}
+[hidden]{display:none!important}
+button,a{border:1px solid var(--line);background:var(--bg);display:inline-flex;align-items:center;justify-content:center;color:#f8f8f7;font:inherit;cursor:pointer;letter-spacing:.03em;border-radius:2px;text-decoration:none;min-height:38px;gap:8px;padding:0 13px}
+button:hover,a:hover{background:#282929;color:#fff}button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}
+button[aria-pressed=true],.white{background:#f5f5f3;color:#131414;border-color:white}
+button:disabled{opacity:.45;cursor:default}button:active{filter:brightness(.85)}
+#sim,#hud,#fade,#load{position:fixed;inset:0;width:100%;height:100%}
+#hud,#fade{pointer-events:none}
+#fade{background:linear-gradient(#070a0e77,transparent 16%,transparent 76%,#06090e80)}
+#sim{cursor:grab}
+#sim:active{cursor:grabbing}
+#load{background:linear-gradient(#0c0c0c55,#0a0b0ed9),url('inceleme/hangar.jpg') center/cover;display:grid;place-content:center;text-align:center;gap:16px}
+#load strong{font:800 34px Head;letter-spacing:-1px}
+#load progress{width:100%;height:4px;accent-color:white}
+header,footer,.row,nav,.group,.options,#wheel{display:flex;align-items:center;gap:6px}
+header,footer{position:fixed;left:var(--offset);right:var(--offset);justify-content:space-between;pointer-events:none}
+header{top:calc(env(safe-area-inset-top) + 20px)}
+footer{bottom:calc(env(safe-area-inset-bottom) + 20px);align-items:end}
+header>*,footer>*{pointer-events:auto}
+header svg,footer svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linejoin:round;stroke-linecap:round}
+nav{gap:0}nav button+button{border-left:0}
+#scroll{max-height:89dvh;overflow:auto;scrollbar-width:thin;touch-action:pan-y}
+#scroll *{touch-action:pan-y}
+#tray{position:fixed;inset:0;display:grid;align-items:center;justify-items:start;padding-left:var(--offset);background:linear-gradient(90deg,#0009,transparent 76%)}
+#scroll{width:min(460px,94vw);padding:clamp(18px,3vw,34px);background:#0a0a0af5;border:1px solid #333}
+#scroll .row{justify-content:space-between;letter-spacing:.08em;margin-bottom:17px}
+#scroll .row a{border:0;padding:0;min-height:26px;background:none}
+#scroll .row small{font-size:10px;color:#aaa}
+#scroll h1{font:800 clamp(25px,4vw,34px)/1.09 Head;letter-spacing:-.045em;margin:0 0 10px}
+p{color:#bcbdbd;line-height:1.55;margin:10px 0 16px}
+.options{gap:5px;margin:18px 0 0}
+.options button{flex:1;padding:0 4px;min-height:41px}
+#modeInfo{min-height:40px;font-size:12px;color:#ddd}
+#guide{margin:16px 0;border:1px solid #292a2b;border-width:1px 0;padding:12px 0}
+#guide>div,#data>div{display:flex;justify-content:space-between;line-height:2.13;color:#bbb;gap:14px;font-size:11px}
+kbd,#data b{color:#fff;font:inherit}
+#start,#reset{flex:1}
+#start{padding:0 12px;min-height:45px;font-size:13px}
+#start:hover{background:#ddd;color:#000}
+#reset{min-height:45px}
+#story{display:flex;gap:9px;justify-content:center;align-items:center;padding:11px 18px;position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#0a1016be;border:1px solid #ffffff32;pointer-events:none;text-align:center;max-width:85vw;white-space:nowrap}
+#readings{display:flex;gap:17px;align-items:center;color:#fff;background:linear-gradient(90deg,#080a0caa,#11151989);padding:11px 15px;min-height:58px;pointer-events:none}
+#readings strong{font-size:21px;font-weight:400;display:block;line-height:1.14;letter-spacing:-.04em;white-space:nowrap}
+#readings label{display:block;font-size:10px;color:#e0e0dd;letter-spacing:.07em}
+#readings b{font-weight:400;font-size:11px;margin-left:5px;letter-spacing:0}
+#gear[aria-pressed=true],#aux button[aria-pressed=true]{color:#baffbc;border-color:#baffbc;background:#152619c9}
+#aux{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+#aux button{font-size:11px;padding:0 11px;min-height:39px}
+#power{position:fixed;right:var(--offset);bottom:100px;height:174px;width:41px;background:#0b0f14ae;display:flex;justify-content:center;align-items:center;flex-direction:column;gap:7px;border:1px solid #ffffff22}
+#power input{writing-mode:vertical-lr;direction:rtl;height:116px;width:33px;accent-color:#fff;cursor:pointer;margin:0}
+#power output,#power span{font-size:10px}#power.hot{background:#31204bc9;color:#edddff}
+#power.hot input{accent-color:#c09df5}
+#stick{position:fixed;left:var(--offset);bottom:99px;width:122px;height:122px;border-radius:50%;background:radial-gradient(circle,#15191c72 0,#15191c42 66%);border:1px solid #ffffff77;display:none}
+#stick::after,#stick::before{position:absolute;top:50%;width:100%;border-top:1px solid #ffffff45;content:''}#stick::before{transform:rotate(90deg)}
+#nub{position:absolute;left:calc(50% - 17px);top:calc(50% - 17px);width:34px;height:34px;border-radius:50%;border:1px solid white;background:#e3e6e8a6}
+#data{margin:10px 0}#data b{white-space:nowrap}
+#trace{width:100%;height:58px;display:block;border-bottom:1px solid #333}
+#exit{color:#ccc}
+body.interior #readings{visibility:hidden}
+body.min #flightui{display:none}
+#unhide{position:fixed;right:10px;top:10px;width:37px;padding:0;opacity:.45;display:none}
+body.min #unhide{display:block}
+#press{display:none}
+@media(pointer:coarse),(max-width:850px){#stick{display:block}#press{display:inline-flex}#readings{gap:10px;padding:8px 10px}#readings strong{font-size:16px}
+ #readings label, #readings b{font-size:9px}#aux button{min-height:36px;padding:0 8px}#power{height:160px;width:47px}
+ #story{bottom:87px;font-size:10px;padding:8px 10px}header,footer{gap:5px}button,a{font-size:11px;padding:0 9px}
+}
+@media(max-width:780px){#readings div:nth-child(4){display:none}#aux button{font-size:10px;padding:0 6px}.hideSmall{display:none}#tray{justify-items:center;padding-left:0}#scroll{max-height:94dvh}}
+@media(max-width:620px){:root{--offset:10px}header{top:12px;flex-wrap:wrap}nav{order:3;width:100%;justify-content:center}nav button{flex:1;min-height:34px}#aux{width:100%;justify-content:center}#aux button{flex:1;white-space:nowrap}footer{flex-direction:column;align-items:center;bottom:10px}
+ #story{bottom:124px;white-space:normal;width:90%}#readings{gap:19px;align-self:stretch;justify-content:center}#stick{bottom:167px;width:106px;height:106px}#power{bottom:166px}#scroll{padding:18px}#guide>div{font-size:10px;line-height:2.3}
+ body.interior #readings{display:none}body.interior #story{bottom:55px}}
+@media(max-height:520px){header{top:8px}footer{bottom:8px}#stick{width:90px;height:90px;bottom:70px}#power{bottom:70px;height:135px}#power input{height:88px}#story{bottom:65px;max-width:64%;white-space:normal}#readings{min-height:35px}button,a{min-height:32px}
+ #scroll{padding:16px 21px;max-height:96dvh;width:min(94vw,580px)}
+ #scroll .row{margin:0 0 6px}#scroll h1{font-size:22px}#guide{display:grid;grid-template-columns:1fr 1fr;column-gap:15px;padding:5px 0;margin:7px 0}#guide>div{font-size:9px;line-height:2;gap:5px}#modeInfo{min-height:0;margin:8px 0}#scroll p{margin:5px 0;font-size:10px}.options{margin-top:7px}.options button{min-height:31px}#start,#reset{min-height:36px}
+}
+</style></head>
+<body>
+<canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
+<div id="fade"></div><canvas id="hud"></canvas>
+<div id="flightui" hidden>
+<header><div class="row"><button id="pause" title="Duraklat · Esc"><svg viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></svg><span>Menü</span></button></div>
+<nav id="cams"><button>Takip</button><button>Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
+<div class="group"><button id="audio" title="Sesi aç veya kapat · M">Ses açık</button><button id="hide" title="Arayüzü gizle · H">Gizle</button>
+<button id="full" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></svg></button></div></header>
+<div id="story" role="status" hidden></div>
+<footer>
+<div id="readings">
+<div><label>HIZ</label><strong><span id="ias">0</span><b>KT</b></strong></div>
+<div><label>YERDEN</label><strong><span id="alt">0</span><b>FT</b></strong></div>
+<div><label>YÜK</label><strong><span id="nz">1.0</span><b>G</b></strong></div>
+<div><label>BAŞ</label><strong id="hdg">360°</strong></div>
+</div>
+<div id="aux">
+<button id="gear" title="İniş takımı · G">Takım</button>
+<button id="speed" title="Hava freni · B">Hava freni</button>
+<button id="chute" title="Fren paraşütü · P">Paraşüt</button>
+<button id="brake" title="Tekerlek freni · Boşluk">Fren</button>
+</div></footer>
+<div id="power"><output id="powerN">0%</output><input type="range" id="throttle" min="0" max="100" step="1" value="0" aria-label="Gaz"><span id="ab">GAZ</span></div>
+<div id="stick" aria-label="Sanal kumanda"><div id="nub"></div></div>
+</div>
+<button id="unhide" aria-label="Arayüzü göster">◉</button>
+<section id="tray" hidden><div id="scroll">
+<div class="row"><a id="exit" href="./">← HANGAR</a><small>BOZKIR &nbsp; / &nbsp; 36–18</small></div>
+<h1 id="title">F-16C SOLOTÜRK</h1>
+<p id="intro">Tek harita · 3.200 m pist · 88-0021</p>
+<div id="data" hidden></div>
+<div class="options" id="select"><button data-mode="runway">Pistten kalkış</button><button data-mode="air">Havada</button><button data-mode="landing">Yaklaşma</button></div>
+<p id="modeInfo"></p>
+<section id="guide">
+<div>Gaz artır / azalt <kbd>W / S</kbd></div><div>Tam gaz / rölanti <kbd>Shift / X</kbd></div>
+<div>Burun yukarı / aşağı <kbd>↓ / ↑</kbd></div>
+<div>Yatış / yön dümeni <kbd>← → / Q E</kbd></div>
+<div>İniş takımı / hava freni <kbd>G / B</kbd></div>
+<div>Paraşüt / tekerlek freni <kbd>P / Boşluk</kbd></div>
+<div>Kamera / duraklat <kbd>1–4 / Esc</kbd></div>
+</section>
+<div class="group"><button id="start" class="white">Uçuşa başla →</button><button id="reset" hidden>Yeniden başlat</button></div>
+</div></section>
+<div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="./">Hangara dön</a></div>
+<script defer src="fly.js"></script></body></html>
