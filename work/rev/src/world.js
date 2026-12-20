@@ -286,6 +286,19 @@ function terrain(scene,t){
   let x=dist(2*b-1),z=dist(2*a-1)-1600
   return [x,t.ground(x,z),z]
  },true,([x,y,z])=>[x,-z])
+ // Sample the same triangles used by the renderer. Distant slopes span hundreds
+ // of metres per triangle, so sampling continuous noise can leave trees floating.
+ const pos=geo.attributes.position
+ function segment(value){
+  let lo=0,hi=N
+  while(hi-lo>1){const m=(lo+hi)>>1;if(pos.getX(m)<value)lo=m;else hi=m}
+  return [lo,clamp((value-pos.getX(lo))/(pos.getX(hi)-pos.getX(lo)))]
+ }
+ t.meshHeight=(x,z)=>{
+  const [i,a]=segment(x),[j,b]=segment(z+1600),k=j*(N+1)+i,l=k+N+1
+  return a+b<=1?pos.getY(k)*(1-a-b)+pos.getY(k+1)*a+pos.getY(l)*b:
+                pos.getY(l+1)*(a+b-1)+pos.getY(k+1)*(1-b)+pos.getY(l)*(1-a)
+ }
  const plane=mesh(scene,geo,matl);plane.castShadow=false
  const tufts=grid(2,1,(a,b)=>[(b-.5)*.052*(1-a),a*.34,.1*a*a])
  let grassMat=mat(0xb0995b,.015,1,{side:T.DoubleSide})
@@ -308,10 +321,10 @@ function terrain(scene,t){
 }
 export function world(scene,r,t){
  const sky=atmosphere(scene,r,t);strip(scene,t)
- const tick=base(scene,t),outside=landscape(scene,t),north=golova(scene,t)
+ const tick=base(scene,t),north=golova(scene,t)
  t.shadows=groundShadows(r,t.built,V(768,0,-336))
  t.northShadows=groundShadows(r,t.northBuilt,V(1032,-plateau,10452))
- const turf=terrain(scene,t)
+ const turf=terrain(scene,t),outside=landscape(scene,t)
  const root=group(scene),tex=blob('#ffffff')
  function shade(x,z,w,d,opacity){
   let o=mesh(root,new T.PlaneGeometry(w,d),flat(0x07090f,{map:tex,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),x,.009,z)
