@@ -31,22 +31,34 @@ export function airframe(scene,jet){
   strut.add(wheel);wheel.position.sub(hinge)
   gear.push({strut,wheel,door,k,nose,hinge})
  }
- const mats=new Set()
+ const mats=new Set(),hairlines=[]
  jet.traverse(o=>{
   const {control,axis}=o.userData
   if(control)joints.push({o,axis:V(...axis).normalize(),control,ang:0})
   if(!o.isMesh)return
   const m=o.material
   o.castShadow=true;o.receiveShadow=false
+  if(m.name.startsWith('Panel ')){
+   hairlines.push(o);o.castShadow=false
+  }
   if(mats.has(m))return
   mats.add(m)
-  if(m.map)m.map.anisotropy=4
+  if(m.map)m.map.anisotropy=8
+  // A transmissive HUD lens triggered a second full scene pass in the external cameras.
+  if(m.name==='Optik'){
+   m.transmission=0;m.depthWrite=false;m.opacity=.36;m.side=T.FrontSide
+  }
+  if(m.name.startsWith('Panel ')){
+   m.transparent=true;m.depthWrite=false;m.side=T.FrontSide;m.forceSinglePass=true
+   m.roughness=.72;m.metalness=.12
+  }
   if(m.name.includes('polikarbonat')){
    m.transparent=true;m.opacity=.48;m.transmission=0;m.depthWrite=false;m.side=T.FrontSide;m.envMapIntensity=1.53
   }
+  // Keep the baked Blender material values and photo UVs, limit harsh coat glints.
   if(m.name.includes('88-0021')||m.name.includes('Gece siyahı')){
-   m.roughness=.537;m.metalness=.214;m.envMapIntensity=.89
-   if('clearcoat' in m){m.clearcoat=.07;m.clearcoatRoughness=.6}
+   m.envMapIntensity=.90
+   if('clearcoat' in m)m.clearcoatRoughness=Math.max(.38,m.clearcoatRoughness)
   }
  })
  if(joints.length!==11||!chute)throw Error('Uçak parçaları eksik')
@@ -55,10 +67,18 @@ export function airframe(scene,jet){
  const strobe=glow(lights,0,5.18,7.04,0xff2710,.63,glowMat)
  const spots=[-1,1].map(k=>glow(lights,k*.91,1,1,0xffe4b7,.55,glowMat))
  let previous=-10
- function update(f,dt,inside=false){
+ function update(f,dt,inside=false,cam=null,pixelHeight=0){
   const snap=f.time<previous||f.time===0||previous<0
   previous=f.time
   root.visible=!inside
+  if(cam&&!inside){
+   const px=pixelHeight/(2*Math.tan(cam.fov*rad*.5)*Math.max(1,cam.position.distanceTo(f.pos)))
+   const coverage=smooth(px,32,149)
+   for(const part of hairlines){
+    part.visible=coverage>.01
+    part.material.opacity=coverage*.85
+   }
+  }
   const g=smooth(f.gear,.13,.98),door=smooth(f.gear,0,.28)
   // Pitch around the main tyres while rotating and set the oleos on impact.
   root.position.copy(f.pos)
