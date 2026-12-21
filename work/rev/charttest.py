@@ -11,7 +11,7 @@ with sync_playwright() as p:
     page.on('pageerror',lambda e:errors.append(str(e)[:400]))
     page.on('console',lambda m:errors.append(m.text[:550]) if m.type=='error' else None)
     page.add_init_script('window.queue=[];window.requestAnimationFrame=f=>queue.push(f);window.step=()=>queue.splice(0).forEach(fn=>fn(window.time=(window.time||0)+100))')
-    page.goto('http://127.0.0.1:3000/ucus.html')
+    page.goto('http://127.0.0.1:3000/')
     page.wait_for_function('window.ready||!document.querySelector("#home").hidden',polling=100)
     assert page.evaluate('!!window.ready'),errors
     def press(selector):
@@ -30,24 +30,46 @@ with sync_playwright() as p:
     def openmap():
         assert page.evaluate('document.querySelector("#mapDialog").open')
     capture('menu')
-    press('#showMap');openmap();pins();capture('rota')
+    openmap();pins()
+    assert page.locator('#planStart').is_disabled()
+    assert page.locator('[data-mode], #navTarget, #fieldRow').count()==0
+    for a in ('LTAG','LTDB','LTAF'):
+        press('[data-port="'+a+'"]')
+        options=page.locator('#ends button')
+        assert options.count()==4
+        for i in range(4):
+            key=options.nth(i).get_attribute('data-end')
+            press('[data-end="'+key+'"]')
+            assert options.nth(i).get_attribute('aria-pressed')=='true'
+        press('#dismiss')
+    press('[data-port="LTAG"]');press('[data-end="LTAG-23L"]');capture('pistler');press('#dep')
+    press('#unsetFrom');assert page.locator('#planStart').is_disabled()
     press('[data-port="LTAF"]');press('#dep')
     assert page.input_value('#field').startswith('LTAF-')
     press('[data-port="LTDB"]')
-    page.eval_on_selector('#end','e=>e.value="LTDB-03R"')
-    press('#arr');press('#mapZoom');pins();capture('bolge');press('#mapClose')
+    press('[data-end="LTDB-03R"]')
+    press('#arr');capture('rota');press('#mapZoom');pins();capture('bolge');press('#mapZoom')
     assert page.input_value('#destination')=='LTDB-03R'
-    press('#preferences');capture('ayar')
-    page.eval_on_selector('#set-wind','e=>e.value=36');press('#prefSave')
+    press('#mapPrefs');capture('ayar')
+    page.eval_on_selector('#set-wind','e=>e.value=36');page.eval_on_selector('#prefSave','e=>e.scrollIntoView()');press('#prefSave')
     assert page.evaluate('JSON.parse(localStorage.getItem("avgeek.prefs.2")).wind')==36
-    press('[data-mode=air]');press('#start')
+    press('#planStart')
     page.evaluate('step()')
-    assert 'Çukurova' in page.inner_text('#targetName')
+    assert page.inner_text('#alt')=='0' and page.inner_text('#ias')=='0'
+    assert page.locator('#story').is_hidden()
     press('#mapLive');openmap()
     assert not page.locator('#dep').is_visible()
     press('[data-port="LTAG"]');press('#arr');page.evaluate('step()')
-    assert 'İncirlik' in page.inner_text('#targetName')
+    assert 'LTAG' in page.inner_text('#toName')
     capture('navigasyon');press('#mapClose')
+    press('#pause');press('#showMap')
+    press('#unsetFrom');press('#planStart')
+    page.evaluate('step()')
+    assert int(page.inner_text('#alt'))>500 and int(page.inner_text('#ias'))>120
+    if mobile:
+        press('#mapLive')
+        page.set_viewport_size(dict(width=390,height=844))
+        page.wait_for_timeout(200);pins();capture('dikey')
     assert not errors,errors
     print('PASS',tag,flush=True)
     browser.close()

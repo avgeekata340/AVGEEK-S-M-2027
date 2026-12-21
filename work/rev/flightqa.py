@@ -51,7 +51,10 @@ with sync_playwright() as pw:
   p.screenshot(path='demo-'+n+'.jpg',quality=94,timeout=120000)
   print(n,flush=True)
  if mobile:
-  p.touchscreen.tap(*p.evaluate('()=>{let r=document.getElementById("start").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}'))
+  for s in ('[data-port=LTAG]','#dep'):
+   r=p.locator(s).bounding_box()
+   p.touchscreen.tap(r['x']+r['width']/2,r['y']+r['height']/2)
+  p.touchscreen.tap(*p.evaluate('()=>{let r=document.getElementById("planStart").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}'))
   p.evaluate('frame()')
   print(p.evaluate('document.querySelector("#ias").textContent'),flush=True)
   shot('tel')
@@ -74,7 +77,7 @@ with sync_playwright() as pw:
   assert p.evaluate('!document.querySelector("#tray").hidden')
   print('touch throttle, stick and pause OK',flush=True)
  else:
-  p.evaluate('document.querySelector("[data-mode=air]").click();document.getElementById("start").click();frame()')
+  p.evaluate('for(const s of ["[data-port=LTDB]","#arr","#planStart"])document.querySelector(s).click();frame()')
   shot('ucus')
   p.keyboard.press('2');p.evaluate('frame()');shot('hud')
   for idx in (3,4):
@@ -82,7 +85,7 @@ with sync_playwright() as pw:
    assert p.eval_on_selector('#cams','(e,i)=>e.children[i-1].getAttribute("aria-pressed")',idx)=='true'
   p.keyboard.press('Escape')
   assert p.evaluate('!document.querySelector("#tray").hidden')
-  p.evaluate('document.querySelector("[data-mode=runway]").click();document.getElementById("start").click()')
+  p.evaluate('for(const s of ["#showMap","[data-port=LTAG]","#dep","#planStart"])document.querySelector(s).click()')
   p.keyboard.press('Shift');p.evaluate('frame()')
   assert p.evaluate('document.getElementById("throttle").value==="100"')
   shot('pist')

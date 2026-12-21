@@ -16,17 +16,17 @@ with sync_playwright() as pw:
    const draw=api[fn]
    api[fn]=function(...args){if(!window.skip)return draw.apply(this,args)}
  }""")
- p.goto('http://127.0.0.1:3000/ucus.html?pist=LTDB-03L&mod=landing')
+ p.goto('http://127.0.0.1:3000/ucus.html')
  p.wait_for_function('window.ready||!document.querySelector("#home").hidden',polling=100)
  assert p.evaluate('!!window.ready'),errors
  def shot(key):
   p.screenshot(path='demo-'+key+'.jpg',quality=95,timeout=130000)
   print(key,flush=True)
- assert p.input_value('#field')=='LTDB-03L'
- p.eval_on_selector('#start','e=>e.click()')
+ p.evaluate("""for(const s of ['[data-port=LTDB]','[data-end=LTDB-03L]','#arr','#planStart'])document.querySelector(s).click()""")
+ assert p.input_value('#destination')=='LTDB-03L' and not p.input_value('#field')
  p.evaluate('step(2)')
- assert '03L' in p.inner_text('#targetName')
- p.keyboard.press('2');p.evaluate('step(40)');shot('ova-hud')
+ assert int(p.inner_text('#alt'))>600
+ p.keyboard.press('2');p.evaluate('step(254)');shot('ova-hud')
  p.keyboard.press('3');p.evaluate('step(50)');shot('ova-spotter')
  p.keyboard.press('1');p.evaluate('step(9)')
  assert p.inner_text('#alt')=='0'

@@ -24,17 +24,17 @@ with sync_playwright() as pw:
  def assign(id,key):
   tap('[data-key="'+id+'"]')
   p.keyboard.press(key)
- tap('#settings')
+ tap('#mapPrefs');tap('#prefKeys')
  p.screenshot(path='demo-tuslar.jpg',quality=95)
  assign('full','g')
  assert p.inner_text('[data-key="gear"]')=='Sol Shift'
  tap('#keyCancel')
- tap('#settings')
+ tap('#mapPrefs');tap('#prefKeys')
  assert p.inner_text('[data-key="gear"]')=='G'
  assign('full','t');assign('gear','j')
  tap('#keySave')
  assert p.evaluate('JSON.parse(localStorage.getItem("avgeek.keys.v1")).full')=='KeyT'
- tap('#start')
+ tap('[data-port=LTAG]');tap('#dep');tap('#planStart')
  p.keyboard.press('Shift');p.evaluate('frame()')
  assert p.input_value('#throttle')=='0'
  p.keyboard.press('t');p.evaluate('frame()')
