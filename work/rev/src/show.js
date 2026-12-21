@@ -192,12 +192,12 @@ async function init(){
   if(!o.isMesh)return
   const m=o.material
   if(m.map)m.map.anisotropy=Math.min(r.capabilities.getMaxAnisotropy(),4)
-  if(m.name.includes('polikarbonat')){m.transparent=true;m.opacity=.44;m.transmission=0;m.depthWrite=false;m.side=T.FrontSide;m.envMapIntensity=1.8}
+  if(m.name.includes('polikarbonat')){m.transparent=true;m.opacity=.44;m.transmission=0;m.depthWrite=false;m.side=T.FrontSide;m.envMapIntensity=1.08}
   if(m.name.includes('88-0021')||m.name.includes('Gece siyahı')){
-   m.roughness=m.name.includes('88-0021')?.559:.48
-   m.metalness=.20
-   if('clearcoat' in m){m.clearcoat=.046;m.clearcoatRoughness=.54}
-   m.envMapIntensity=.88
+   m.roughness=m.roughnessMap?1:.655
+   m.metalness=m.metalnessMap?1:.105
+   if('clearcoat' in m){m.clearcoat=.023;m.clearcoatRoughness=.6}
+   m.envMapIntensity=.81
   }
  })
  function sun(col,int,...v){let d=new T.DirectionalLight(col,int);d.position.set(...v);scene.add(d)}
@@ -242,4 +242,3 @@ addEventListener('keydown',e=>{
  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();rotation(!oc?.autoRotate)}
 })
 init().catch(e=>{load.textContent='3B görünüm yüklenemedi. GLB dosyasını indirebilirsin.';console.error(e)})
-

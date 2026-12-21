@@ -3,7 +3,7 @@ import {V,group,mesh,mat,flat,box,bulb,rod,grid,paint,blob,batch,rng,tau,pi,clam
 import {airports,worldPoint} from './airports.js'
 import {highway,river,lakeDist,fieldMargin,water} from './land.js'
 const rand=rng(34819)
-function estate(scene,t){
+function estate(scene,t,prefs){
  const facade=paint(384,256,(c,w,h)=>{
   c.fillStyle='#dbd7c9';c.fillRect(0,0,w,h)
   for(let j=0;j<3000;j++){c.fillStyle='rgba(65,47,36,.08)';c.fillRect(rand()*w,rand()*h,3,2)}
@@ -40,15 +40,24 @@ function estate(scene,t){
    }
   }
  }
- const styles=[]
+ // District-sized instance buffers retain the skyline but skip hidden districts
+ // and roof hardware once those pieces cover less than a few pixels.
+ const zones=new Map()
+ for(const lot of layout){
+  const col=Math.floor(lot[0]/2900),row=Math.floor(lot[2]/2900),id=col+':'+row
+  if(!zones.has(id))zones.set(id,{x:2900*col+1450,z:2900*row+1450,lots:[],meshes:[]})
+  zones.get(id).lots.push(lot)
+ }
  function layer(geo,material,place){
-  const m=new T.InstancedMesh(geo,material,layout.length)
-  for(const [i,[x,y,z,w,h,b,tint]] of layout.entries()){
-   place(x,y,z,w,h,b);d.updateMatrix();m.setMatrixAt(i,d.matrix)
-   if(material===walls)m.setColorAt(i,new T.Color(tint))
-   if(material===flatRoof)m.setColorAt(i,new T.Color([0xeee4d6,0xb16f57,0xafafa5,0xbbac97,0xc9c9c9][i%5]))
+  for(const zone of zones.values()){
+   const m=new T.InstancedMesh(geo,material,zone.lots.length)
+   for(const [i,[x,y,z,w,h,b,tint]] of zone.lots.entries()){
+    place(x,y,z,w,h,b);d.updateMatrix();m.setMatrixAt(i,d.matrix)
+    if(material===walls)m.setColorAt(i,new T.Color(tint))
+    if(material===flatRoof)m.setColorAt(i,new T.Color([0xeee4d6,0xb16f57,0xafafa5,0xbbac97,0xc9c9c9][i%5]))
+   }
+   scene.add(m);zone.meshes.push(m)
   }
-  scene.add(m);styles.push(m)
  }
  const wall=new T.BoxGeometry(),uv=wall.attributes.uv
  for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*4,uv.getY(k)*5)
@@ -104,7 +113,15 @@ function estate(scene,t){
  }
  lead.side=T.DoubleSide;batch(links,false)
  return cam=>{
-  for(const [idx,o] of styles.entries())o.visible=cam.position.y<6500||idx<2
+  const scale=prefs.range*Math.min(2.5,35/cam.fov)
+  for(const zone of zones.values()){
+   const range=Math.hypot(cam.position.x-zone.x,cam.position.z-zone.z,cam.position.y)
+   const [wall,roof,plant,shade]=zone.meshes
+   wall.visible=range<2000+17500*scale
+   roof.visible=range<2100+7300*scale
+   plant.visible=range<2100+2850*scale
+   shade.visible=range<2000+8900*scale
+  }
   monument.visible=cam.position.distanceTo(monument.position)<12300
   for(const span of overpasses)span.visible=cam.position.distanceTo(span.position)<8200
  }
@@ -280,7 +297,7 @@ function traffic(scene,t){
  }
 }
 
-export function landscape(scene,t){
- const blocks=estate(scene,t),trees=plant(scene,t),drive=traffic(scene,t)
+export function landscape(scene,t,prefs){
+ const blocks=estate(scene,t,prefs),trees=plant(scene,t),drive=traffic(scene,t)
  return (time,f,cam)=>{blocks(cam);trees(cam);drive(time,cam)}
 }

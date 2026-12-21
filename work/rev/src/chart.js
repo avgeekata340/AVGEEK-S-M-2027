@@ -82,9 +82,13 @@ export function chart(el,f,change,clear){
   el('eta').textContent=km.toFixed(1)+' km  ·  '+(live&&f.speed<12?'Yerde':('≈ '+Math.floor(minutes)+' dk '+Math.floor(minutes*60%60)+' sn'))+(live?'':'  ·  354 kt')
   if(!dialog.open)return
   const w=view.clientWidth,h=view.clientHeight,wide=zoom===2
+  view.classList.toggle('wide',wide)
   const sx=wide?126000:Math.max(55500,Math.abs(a.x+3000)*2.58)
   const sz=wide?105000:Math.max(33000,Math.abs(a.z-2400)*2.65)
   const scale=Math.min(w/sx,h/sz),cx=wide?0:-3000,cz=wide?0:2400
+  if(wide){
+   el('boundary').setAttribute('opacity','.55')
+  }else el('boundary').setAttribute('opacity','0')
   const px=x=>(x-cx)*scale+w*.5,py=z=>(z-cz)*scale+h*.5
   el('cartography').setAttribute('viewBox',[cx-.5*w/scale,cz-.5*h/scale,w/scale,h/scale].join(' '))
   el('course').setAttribute('d','M'+a.x+' '+a.z+' L'+b.x+' '+b.z)

@@ -62,7 +62,7 @@ function atmosphere(scene,r,tex,prefs){
  scene.add(key,key.target,new T.HemisphereLight(0xe7edf4,0xbda897,.67))
  scene.fog=new T.FogExp2(0xd5e0e7,.000096)
  return (f,t,cam)=>{
-  key.shadow.needsUpdate=r.shadowMap.enabled&&(f.agl<48||f.time<.05);sky.position.copy(cam.position);
+  key.shadow.needsUpdate=r.shadowMap.enabled&&f.agl<48;sky.position.copy(cam.position);
   scene.fog.density=.000082/(prefs.range*(1+Math.max(0,cam.position.y)*.00019));sky.material.uniforms.tm.value=t;sky.material.uniforms.h.value=cam.position.y
   key.target.position.copy(f.pos);key.position.copy(f.pos).addScaledVector(sun,74)
  }
@@ -253,7 +253,7 @@ function terrain(scene,t){
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(mix(.98,.74+gritFine*.57,blend),.36+.35*gritFine,wet);`)
  }
- const N=mobile?32:44,step=10000/N,tiles=[]
+ const N=mobile?28:44,step=10000/N,tiles=[]
  for(let i=0;i<12;i++)for(let j=0;j<10;j++){
   const X=(i-6)*10000,Z=(j-5)*10000
   const geo=grid(N,N,(u,v)=>{
@@ -270,7 +270,7 @@ function terrain(scene,t){
     h(X+step,Z+step)*(a+b-1)+h(X+step,Z)*(1-b)+h(X,Z+step)*(1-a)
  }
  return (cam,prefs)=>{
-  const d=7900+Math.max(21000,25800*prefs.range+cam.position.y*4)
+  const d=7450+Math.max(17500,24300*prefs.range+cam.position.y*4)
   for(const {X,Z,o} of tiles)o.visible=Math.hypot(cam.position.x-X,cam.position.z-Z)<d
  }
 }
