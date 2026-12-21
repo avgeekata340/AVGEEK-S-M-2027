@@ -191,6 +191,13 @@ body.min #unhide{display:block}
  #pick{padding:10px 13px;width:257px;left:9px;transform:translateY(-50%)}.portHead{font-size:15px}.portMeta{margin:5px 0}#ends button,#pick .group button{min-height:33px}
  #mapNote{margin:6px 0 8px;font-size:9px}#routeSummary{width:auto}.mapFoot{flex-wrap:nowrap}#routeSummary button{width:25px;min-height:29px}
 }
+#mapTitle:focus{outline:0}
+.region{letter-spacing:0;background:#0e191bbb;padding:3px 5px;font-size:10px;bottom:6px;left:6px}
+.region a{font:inherit;color:#bdcfca;min-height:14px;border:0;background:none;padding:0;letter-spacing:0}
+.region a:hover{text-decoration:underline}
+@media(min-width:641px){#pick.east{left:auto;right:18px}}
+@media(max-width:700px){.region{font-size:8px}}
+#tracePath,#plane{pointer-events:none}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -229,14 +236,14 @@ body.min #unhide{display:block}
 <div class="group"><button id="preferences">Ayarlar</button><button id="start" class="white">Devam et</button><button id="reset" hidden>Yeniden başlat</button></div>
 </div></section>
 <dialog id="mapDialog" aria-labelledby="mapTitle">
-<div class="mapBar"><a id="mapHome" href="hangar.html">← HANGAR</a><h2 id="mapTitle">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
+<div class="mapBar"><a id="mapHome" href="hangar.html">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
 <button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
 <input type="hidden" id="field"><input type="hidden" id="destination">
 <div id="chart">
-<svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none"/></svg>
+<svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none" pointer-events="none"/><g fill="#ffd286" stroke="#252120" stroke-width="1.5" pointer-events="none"><circle id="depPoint" vector-effect="non-scaling-stroke"/><circle id="arrPoint" vector-effect="non-scaling-stroke"/></g></svg>
 <div id="plane" hidden><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z" fill="#faf5de" stroke="#182328"/></svg></div>
 <div id="scaleBar"></div><div class="north">K<svg viewBox="0 0 24 30"><path d="M12 0L23 30 12 22 1 30Z" fill="#ceddd9"/><path d="M12 0L12 22 1 30Z" fill="#839e96"/></svg></div>
-<div class="region">ADANA　/　TÜRKİYE</div><button id="mapZoom">Tüm bölge −</button>
+<div class="region"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a></div><button id="mapZoom">Tüm bölge −</button>
 <section id="pick" hidden aria-label="Meydan">
 <div class="portHead"><span id="portCode"></span><strong id="portName"></strong><button id="dismiss" aria-label="Kapat">×</button></div>
 <div class="portMeta"><span id="portSize"></span><span id="heading"></span></div><div id="ends" role="group" aria-label="Pist yönleri"></div>
@@ -262,4 +269,4 @@ body.min #unhide{display:block}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
-<script defer src="fly.js?v=325f9e2c6cc1"></script></body></html>
+<script defer src="fly.js?v=f9730e165cba"></script></body></html>
