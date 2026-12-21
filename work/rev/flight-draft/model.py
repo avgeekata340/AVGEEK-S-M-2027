@@ -35,8 +35,8 @@ def mat(n,c,metal=0,rough=.42,coat=0,alpha=1,png=None):
   shader.inputs['Transmission Weight'].default_value=.18
   m.surface_render_method='DITHERED'
  return m
-def coat(name):return mat('88-0021 • '+name,'979fa6',.22,.492,.078,png=name)
-lac=mat('Gece siyahı','979fa6' if clay else '141823',.34,.405,.21)
+def coat(name):return mat('88-0021 • '+name,'979fa6',.105,.645,.023,png=name)
+lac=mat('Gece siyahı','979fa6' if clay else '141823',.105,.655,.028)
 rim=mat('Conta','101217',.19,.53);line=mat('Panel kanalı','252830',.34,.51);groove=mat('Panel kenarı','696a70',.66,.33)
 dark=mat('Grafit','2c3038',.48,.38);inox=mat('Inox','b6c0c1',.77,.28);alloy=mat('Döküm','90918e',.63,.46)
 chrome=mat('Krom piston','dde1de',.91,.115);brass=mat('Pirinç','d4ab6a',.76,.27)
@@ -549,8 +549,8 @@ for i in range(20):
 
 # Aft beavertails: four independent outward opening split brake leaves.
 collection('07   Hava frenleri')
-cavity=mat('Fren iç astarı','656863',.38,.48)
-flange=mat('Fren takviyesi','96978a',.58,.4)
+cavity=mat('Fren iç astarı','65695f',.27,.68)
+flange=mat('Fren takviyesi','818579',.4,.59)
 for s in (-1,1):
  grid('Hava freni arka bölmesi',dark,40,1,lambda u,v:mix(fillet(1398,s,u,-1),fillet(1398,s,u,1),v),reverse=s>0)
  grid('Çatal iç duvar',dark,24,1,lambda u,v:mix(fillet(1331+67*u,s,0,-1),fillet(1331+67*u,s,0,1),v),reverse=s<0)
@@ -570,10 +570,10 @@ for s in (-1,1):
    rod(groove,(1408,s*(g-3),zaxis),(1408,s*(g+3),zaxis),3.34,N=18,n='Dişli yatak')
   with hinge(('BRAKE_U_' if k<0 else 'BRAKE_D_')+label(s),(1408,s*89,zaxis),(0,1,0),'Üst hava freni' if k<0 else 'Alt hava freni'):
    def skin(u,v,inner=False):
-    x=1409+u*(81-4.2*v-3.55*max(0,1-v*8)**2-3.53*max(0,8*v-7)**2)
-    y=lerp(66+7*u,112-.6*u,v)
+    x=1409+u*(80-5.8*v-5.3*max(0,1-v*6)**2-4.8*max(0,6*v-5)**2)
+    y=lerp(66+6.6*u,112-1.9*u-.65*u*u,v)
     thick=lerp(9.4-6*v**1.75,1.64,u)+.5*sin(pi*u)
-    return x,s*y,370+k*(max(.34,thick-2.2) if inner else thick)
+    return x,s*y,370+k*(max(.68,thick-1.32) if inner else thick)
    grid('Fren dış kaplama',L if s<0 else R,26,22,lambda u,v:skin(u,v),prof,s*k>0)
    grid('Fren iç kaplama',cavity,26,22,lambda u,v:skin(u,v,True),reverse=s*k<0)
    for b in [0,1]:
@@ -582,17 +582,26 @@ for s in (-1,1):
    # Formed channel ribs and pierced bearing plates.
    def inside(u,v,d):
     x,y,z=skin(u,v,True);return x,y,z-k*d
-   for r1 in [.078,.493,.922]:
-    curve('Nervür içi',flange,[inside(.03+i*.083,r1,.13) for i in range(12)],.71)
+   for r1 in [.06,.49,.94]:
+    curve('Nervür içi',flange,[inside(.03+i*.083,r1,.06) for i in range(12)],.4)
     for i in range(6):
      u=.095+.145*i
      rod(inox,inside(u,r1,.55),inside(u,r1,.91),.42,N=7,n='Fren perçini')
-   for u in [.064,.302,.55,.801,.931]:
-    curve('Enine takviye',flange,[inside(u,.064+i*.087,.2) for i in range(11)],.62)
+   for u in [.064,.318,.562,.795,.935]:
+    curve('Enine takviye',flange,[inside(u,.064+i*.087,.2) for i in range(11)],.39)
    for u in [.187,.427,.675]:
     for v in [.28,.71]:
-     rod(rim,inside(u,v,0),inside(u,v,.31),4.53,N=22,n='Erişim kapağı')
-     rod(dark,inside(u,v,.29),inside(u,v,.42),3.82,N=22,n='Yuva')
+     # Stamped reinforcement wells taper towards the outer edge.
+     a=5.68-u*.91;b=4.3-u*.67
+     def well(t,f,h):
+      return inside(u+cos(t)*a*f/80,v+sin(t)*b*f/41,h)
+     grid('Pres kıvrımı',flange,24,3,lambda t,r:well(T*t,1-.18*r,.08+.22*sin(pi*r)))
+     grid('İç yuva',dark,24,2,lambda t,r:well(T*t,.82-.818*r,.062))
+   for edge in [.058,.94]:
+    curve('Kenetli sac kenarı',flange,[inside(.05+i*.044,edge,.21) for i in range(21)],.32)
+   for v in [.25,.73]:
+    rod(rim,inside(.045,v-.07,.8),inside(.045,v+.07,.8),1.35,N=16,n='Fren pimi')
+    rod(inox,inside(.045,v-.08,.8),inside(.045,v+.08,.8),.78,N=12,n='Mil başlığı')
    for v in [.225,.753]:
     q=skin(.052,v,True)
     y=q[1]
