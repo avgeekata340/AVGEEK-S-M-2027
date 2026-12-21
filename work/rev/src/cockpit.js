@@ -1,0 +1,139 @@
+import * as T from 'three'
+import {group,box,mat,flat,mesh,rod,pipe,batch,paint,ring,pi,rad} from './geo.js'
+import {direction} from './airports.js'
+import {kts,feet} from './flight.js'
+
+// Forward instrument stack in camera coordinates. HUD subtends the same angle as the 2D symbology.
+export function cockpit(camera){
+ const cabin=group(camera),shell=group(cabin)
+ const graphite=mat(0x15191d,.16,.77),rubber=mat(0x080b0d,.11,.8),edge=mat(0x343a40,.26,.57)
+ const key=mat(0x292c2f,.22,.74),metal=mat(0x6a6e70,.58,.49),glass=mat(0xa0bfb9,.15,.44,{transparent:true,opacity:.069,depthWrite:false})
+ const green=flat(0x9ad987),amber=flat(0xffb739)
+ const face=(g,x,y,z,w,h,m)=>mesh(g,new T.PlaneGeometry(w,h),m,x,y,z)
+ function screw(x,y,z){
+  rod(shell,metal,[x,y,z-.004],[x,y,z],.0057,.0054,8)
+  box(shell,rubber,x,y,z+.0001,.008,.0017,.001).rotation.z=Math.sin(x*416+y*725)
+ }
+ // Combiner, support arms, bolts, sill, moulded windscreen seal and instrument coaming.
+ const outline=[[-.312,-.174],[-.312,.353],[-.263,.423],[.263,.423],[.312,.353],[.312,-.174]]
+ const lens=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y)))
+ mesh(cabin,new T.ShapeGeometry(lens),glass,0,0,-1.005)
+ for(let i=1;i<outline.length;i++)rod(shell,edge,[...outline[i-1],-1],[...outline[i],-1],.0036,.0036,8)
+ box(shell,graphite,0,-.536,-1.099,2.09,.51,.21)
+ box(shell,rubber,0,-.22,-1.016,.59,.102,.09)
+ for(const s of [-1,1]){
+  pipe(shell,graphite,[[s*.225,-.199,-1.04],[s*.406,-.213,-1.05],[s*.62,-.254,-1.021],[s*.75,-.34,-1],[s*1.07,-.53,-.94]],.056)
+  pipe(shell,rubber,[[s*.215,-.15,-1],[s*.387,-.16,-1],[s*.61,-.214,-1],[s*.724,-.291,-1],[s*1.07,-.495,-.95]],.015)
+  pipe(shell,edge,[[s*.288,-.22,-.97],[s*.334,-.129,-1.016],[s*.327,.16,-1.02]],.016)
+  rod(shell,graphite,[s*.317,-.166,-1],[s*.317,.19,-1],.017,.009)
+  rod(shell,rubber,[s*.28,-.198,-.986],[s*.417,-.207,-1],.027)
+  for(let i=0;i<3;i++)screw(s*.318,-.114+i*.14,-.986)
+  pipe(shell,graphite,[[s*.65,-.495,-.92],[s*.85,-.24,-1],[s*1.05,.15,-1.05],[s*1.18,.76,-1.16]],.045)
+  pipe(shell,edge,[[s*.68,-.495,-.92],[s*.88,-.24,-1],[s*1.08,.15,-1.05],[s*1.21,.76,-1.16]],.012)
+  for(let i=0;i<10;i++)box(shell,rubber,s*(.389+i*.013),-.197-i*.0023,-.97,.007,.021,.014)
+ }
+ const ink=paint(1024,512,(c,w,h)=>{
+  c.fillStyle='#191c1c';c.fillRect(0,0,w,h)
+  c.textAlign='center'
+  const rows=[['COM 1','COM 2','IFF','LIST','A–A','A–G'],['T-ILS','ALOW','STPT','CRUS','TIME','MARK'],['FIX','A-CAL','M-SEL','RCL','0','ENTR']]
+  rows.forEach((arr,j)=>arr.forEach((s,i)=>{
+   const x=94+167*i,y=98+139*j
+   c.fillStyle='#0d1010';c.fillRect(x-69,y-53,140,114)
+   c.fillStyle='#555959';c.fillRect(x-63,y-49,127,102)
+   c.fillStyle='#303434';c.fillRect(x-61,y-43,125,96)
+   c.fillStyle='#e2e1cd';c.font='bold 29px sans-serif';c.fillText(s,x,y+(j?0:10))
+   if(j){c.font='bold 36px monospace';c.fillText(j===1?i+1:i<3?i+7:i===3?'↶':i===4?'0':'↵',x,y+37)}
+  }))
+  c.font='25px monospace';c.fillStyle='#c9ccc4';c.fillText('BRT       DEPR       DCS       SEQ       FLIR',512,485)
+ })
+ box(shell,graphite,0,-.278,-.971,.428,.213,.064)
+ face(cabin,0,-.268,-.936,.356,.17,flat(0xffffff,{map:ink}))
+ const instruments=[]
+ for(const s of [-1,1]){
+  for(let k=0;k<3;k++){
+   const x=.194*s,y=-.218-.058*k
+   rod(shell,edge,[x,y,-.949],[x,y,-.923],.019,.018,16)
+   box(shell,metal,x,y,-.922,.004,.015,.001).rotation.z=s*(.6+k)
+  }
+  const x=.405*s,y=-.398
+  box(shell,rubber,x,y,-.959,.361,.363,.081)
+  box(shell,edge,x,y,-.921,.338,.337,.011)
+  box(shell,graphite,x,y,-.912,.327,.327,.012)
+  for(const k of [-1,1])for(const j of [-1,1])screw(x+k*.153,y+j*.152,-.9)
+  for(let b=-2;b<=2;b++)for(const k of [-1,1]){
+   box(shell,key,x+k*.146,y+b*.046,-.901,.029,.031,.015)
+   box(shell,key,x+b*.046,y+k*.146,-.901,.03,.026,.015)
+   box(shell,metal,x+b*.046,y+k*.146,-.893,.011,.002,.001)
+  }
+  const tex=paint(384,384,()=>{});tex.generateMipmaps=false;tex.minFilter=T.LinearFilter
+  face(cabin,x,y,-.903,.25,.25,flat(0xffffff,{map:tex,toneMapped:false}))
+  instruments.push(tex)
+  const panel=box(shell,graphite,s*.68,-.43,-.983,.19,.31,.086)
+  panel.rotation.y=-s*.16
+  for(let j=0;j<3;j++){
+   const y=-.339-.083*j
+   rod(shell,rubber,[s*.648,y,-.938],[s*.648,y,-.92],.039,.039,26)
+   ring(shell,metal,s*.648,y,-.916,.037,.0019)
+   for(let i=0;i<12;i++){
+    const q=i*pi/6
+    box(shell,metal,s*.648+.03*Math.sin(q),y+.03*Math.cos(q),-.913,.002,.006,.001).rotation.z=-q
+   }
+   for(let i=0;i<3;i++)box(shell,i===0?green:rubber,s*.731,y-.014+i*.016,-.927,.039,.008,.003)
+  }
+ }
+ const ded=paint(480,208,()=>{});ded.generateMipmaps=false;ded.minFilter=T.LinearFilter
+ box(shell,rubber,0,-.444,-.956,.38,.122,.083)
+ face(cabin,0,-.444,-.91,.323,.11,flat(0xffffff,{map:ded,toneMapped:false}))
+ const needles=[]
+ for(const s of [-1,1])for(let i=0;i<3;i++){
+  const g=group(cabin,s*.648,-.339-.083*i,-.91)
+  box(g,flat(0xe6e6d2),0,.012,0,.0025,.032,.002)
+  needles.push(g)
+ }
+ const speed=box(cabin,amber,-.36,-.127,-.988,.034,.011,.009)
+ const gear=box(cabin,green,.36,-.127,-.988,.034,.011,.009)
+ batch(shell,false)
+ cabin.traverse(o=>{o.castShadow=o.receiveShadow=false})
+ cabin.visible=false
+ let last=-1
+ function update(f,show){
+  const fresh=!cabin.visible
+  cabin.visible=show
+  if(!show)return
+  speed.visible=f.speedBrakeAngle>2;gear.visible=f.gear>.98
+  const vals=[f.ias/340,f.nz/9,f.agl/5000,f.spool/.8,f.mach/2,f.burner]
+  needles.forEach((o,i)=>o.rotation.z=2.2-4.4*vals[i])
+  if(!fresh&&f.time>=last&&f.time-last<.08)return
+  last=f.time
+  const d=direction(f)
+  for(let i=0;i<3;i++){
+   const tex=i===2?ded:instruments[i],c=tex.image.getContext('2d')
+   c.fillStyle='#061310';c.fillRect(0,0,480,384);c.fillStyle=c.strokeStyle='#91e09d';c.font='bold 22px monospace'
+   c.lineWidth=2.6
+   const text=(t,x,y)=>c.fillText(t,x,y)
+   const line=(...a)=>{c.beginPath();for(let j=0;j<a.length;j+=2)c.lineTo(a[j],a[j+1]);c.stroke()}
+   if(i===0){
+    text('HSD     NORM     HDG',33,33)
+    for(let j=1;j<4;j++){c.beginPath();c.arc(191,202,j*46,0,2*pi);c.stroke()}
+    line(191,186,191,224);line(172,204,210,204)
+    c.save();c.translate(191,202);c.rotate(d.delta);line(0,-22,0,-118,-10,-106,0,-118,10,-106);c.restore()
+    text(f.target.code+'    '+(d.distance/1852).toFixed(1)+' NM',42,368)
+   }else if(i===1){
+    text('FLT     G '+f.nz.toFixed(1)+'   '+Math.round(f.heading)+'°',25,36)
+    c.save();c.beginPath();c.arc(192,190,128,0,2*pi);c.clip();c.translate(192,190);c.rotate(f.roll);c.translate(0,f.pitch*180)
+    c.fillStyle='#193d59';c.fillRect(-380,-700,760,700);c.fillStyle='#58452e';c.fillRect(-380,0,760,700)
+    for(let j=-6;j<=6;j++)line(j?-36:-154,j*34,j?36:154,j*34)
+    c.restore();c.strokeStyle='#fff';line(130,191,176,191,191,207,206,191,253,191)
+    text(Math.round(f.ias*kts)+' KT   '+Math.round(f.agl*feet)+' FT',43,366)
+   }else{
+    c.font='30px monospace'
+    text('UHF  305.00    NAV  '+f.target.number,8,41)
+    text('STPT  '+f.target.code+'      '+Math.round(d.bearing)+'°',8,89)
+    text('RPM   '+Math.round(61+f.spool*47)+'%     M '+f.mach.toFixed(2),8,139)
+    text('SPD BRK  '+Math.round(f.speedBrakeAngle)+'°   '+(f.gearDown?'LDG':'UP'),8,187)
+   }
+   tex.needsUpdate=true
+  }
+ }
+ return update
+}
