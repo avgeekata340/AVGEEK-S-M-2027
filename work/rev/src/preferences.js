@@ -1,0 +1,35 @@
+export function preferences(el,mobile){
+ const spec=[
+  ['sharpness','Çözünürlük',80,120,100],['range','Görüş mesafesi',65,145,100],
+  ['reflection','Yansıma',0,125,85],['shake','Kamera titreşimi',0,150,75],
+  ['sensitivity','Kumanda hassasiyeti',55,150,100],['motor','Motor sesi',0,100,86],['wind','Rüzgâr sesi',0,100,88]
+ ]
+ const key='avgeek.prefs.2',state={},dlg=el('prefDialog')
+ let stored={}
+ try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ const rows=spec.map(([id,label,lo,hi,base])=>{
+  const l=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output')
+  slider.type='range';slider.min=lo;slider.max=hi;slider.id='set-'+id
+  state[id]=(Number.isFinite(stored[id])&&stored[id]>=lo&&stored[id]<=hi?stored[id]:base)/100
+  slider.oninput=()=>out.textContent=slider.value+'%'
+  l.append(label,slider,out);el('prefRows').append(l)
+  return {id,slider,base}
+ })
+ state.shadow=typeof stored.shadow==='boolean'?stored.shadow:!mobile
+ function fill(reset){
+  for(const {slider,id,base} of rows){slider.value=reset?base:Math.round(state[id]*100);slider.oninput()}
+  el('set-shadow').checked=reset?!mobile:state.shadow
+ }
+ el('preferences').onclick=()=>{fill(false);dlg.showModal()}
+ el('prefDefault').onclick=()=>fill(true)
+ el('prefCancel').onclick=()=>dlg.close()
+ el('prefSave').onclick=()=>{
+  const obj={shadow:el('set-shadow').checked}
+  state.shadow=obj.shadow
+  for(const {slider,id} of rows){obj[id]=+slider.value;state[id]=obj[id]/100}
+  try{localStorage.setItem(key,JSON.stringify(obj))}catch{el('prefNote').hidden=false}
+  dlg.close()
+  el('quality').onchange()
+ }
+ return state
+}
