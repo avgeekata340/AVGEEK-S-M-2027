@@ -124,15 +124,30 @@ def spline(data,steps=5):
 def prof(x,y,z):
  return (min(.972,(x-210)/1220),(490-z)/230)
 def finuv(x,y,z):return ((x-990)/590,(320-z)/300)
-def under(x,y,z):return ((x-210)/1210,.5-y/330)
+def under(x,y,z):
+ # Rectify the oblique underside photograph in one island across the centreline.
+ # Coordinates in the 2320 x 660 original belly PNG, including the dark margins.
+ if x<550 or x>970:return ((x-210)/1210,.5-y/330)
+ px,mid,scale=interp([(550,652,330,1.9),(620,685,298,2.6),(674,744,264,3.19),
+   (710,833,256,3.45),(738,919,255,3.54),(770,1014,259,3.49),
+   (812,1138,268,3.35),(852,1206,316,1.0),(970,1457,330,1.0)],x)
+ return px/2320,1-max(69,min(520,mid+y*scale))/660
 # Body stations x, half beam, upper contour, waterline, lower contour
 fuse=spline([[213,35,350,386,426],[285,41,334,382,423],[342,46,326,380,421],[434,50,311,378,421],[536,54,298,376,418],[640,61,289,374,419],[720,66,297,373,439],[806,75,305,372,475],[936,82,310,372,498],[1035,83,309,372,491],[1158,83,310,375,475],[1222,81,311,376,466],[1331,76,312,379,454],[1412,65,319,381,444],[1434,62,323,382,441]],7)
+# The intake terminates at station 806. Carry its depth into the fuselage
+# instead of letting two nearly identical lower skins cross under the wings.
+for row in fuse:
+ if 720<row[0]<1035:row[4]=interp([[720,439],[806,503],[880,501],[936,498],[1035,491]],row[0])[0]
 nose=spline([[43,1.24,410,412,414],[81,9,397,410,421],[133,21.5,377,401,425],[184,31,360,392,427],[213,35,350,386,426]])
 def section(rows,x,s,a,bump=0):
  w,t,m,b=interp(rows,x);c=cos(a)
  return (x,s*(w+bump)*sin(a),m-c*((m-t if c>=0 else b-m)+bump))
 for s in [-1,1]:
  for name,rows,m,a1,a2,uv in [('Radom',nose,radome,0,pi,None),('Ana gövde',fuse,L if s<0 else R,0,pi*.65,prof),('Alt gövde',fuse,belly,pi*.65,pi,under)]:
+  if name=='Alt gövde':
+   rows=[r for r in rows if r[0]<=720 or r[0]>=806]
+   # The section ahead of 806 stays inside the intake. Drop its internal
+   # overlap after the join, and match the 48 segments of the lip there.
   grid(name,m,len(rows)-1,48,lambda u,v:section(rows,rows[round(u*(len(rows)-1))][0],s,lerp(a1,a2,v)),uv,s<0)
  for x in [213,218,284,377,469,557,632,687,761,828,917,1010,1087,1161,1220,1297,1359,1409]:
   curve('Gövde birleşimi',line,[section(fuse,x,s,t*pi/80,.055) for t in range(81)],.149 if x!=213 else .24)
@@ -154,14 +169,21 @@ def mouth(x,s,t,inset=0):
  a=t*pi;w,top1,m,b=interp(stations,x);c=cos(a)
  return (x+max(0,1-(x-457)/80)*9*max(0,-c),s*(w-inset)*sin(a),m-((m-top1-inset)*c**.57 if c>0 else (b-m-inset)*c))
 for s in [-1,1]:
- grid('Hava alığı',duct,len(stations)-1,42,lambda u,v:mouth(stations[round(u*(len(stations)-1))][0],s,v),lambda x,y,z:((x-450)/700,.5-y/166),s<0)
+ def inlet(x,v):
+  if x<=678:return mouth(x,s,v)
+  t=min(1,(x-678)/128)
+  return mix(mouth(x,s,v),section(fuse,x,s,pi*(.65+.35*v)),t*t*(3-2*t))
+ # Shared rows for both sides. Preserve original side-wall UVs forward
+ # of the underbody island. The final ring is identical to the fuselage.
+ grid('Hava alığı',duct,32,48,lambda u,v:inlet(457+103*u,v),lambda x,y,z:((x-450)/700,.5-y/166),s<0)
+ grid('Yıldız ve alık birleşimi',belly,64,48,lambda u,v:inlet(560+246*u,v),under,s<0)
  for n1,m,r1,r2,d1,d2 in [('Dudak',lac,0,2,0,-1),('Kenar',alloy,2,4,-1,0),('Kanal',dark,4,8,0,32),('Kompresör yolu',black,8,14,32,185)]:
   def tube(u,v):
    x,y,z=mouth(457,s,v,lerp(r1,r2,u))
    return (x+lerp(d1,d2,u),y,z)
   grid(n1,m,6,36,tube,reverse=s>0)
- for x in [484,531,613,712,782,895]:
-  curve('Alık ek yeri',line,[mouth(x,s,j/52,-.08) for j in range(53)],.143)
+ for x in [484,531,613,712,782]:
+  curve('Alık ek yeri',line,[inlet(x,j/48) for j in range(49)],.143)
 ell(black,(642,0,447),(11,62,40))
 rod(inox,(483,0,427),(477,0,472),1.2,1.4,12,'Ayırıcı')
 ell(lac,(515,0,418),(74,57,4))
