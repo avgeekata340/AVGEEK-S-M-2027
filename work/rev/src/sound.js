@@ -1,7 +1,7 @@
 import {clamp} from './geo.js'
 // All sound is synthesised. Jet broadband roar, two spool harmonics and
 // airflow have independent envelopes. No external recording or autoplay.
-export function engineSound(){
+export function engineSound(prefs={motor:1,wind:1}){
  let ctx,master,noise,hit,rumble,low,air,flame,bearing,turbine,whine,tyres,hiss,lastTouch=0,muted=false
  function start(){
   if(ctx){ctx.resume().catch(()=>{});return}
@@ -24,7 +24,7 @@ export function engineSound(){
    osc.start(0,Math.random()*2.65)
    return (v,p)=>{
     const at=ctx.currentTime
-    gain.gain.setTargetAtTime(v,at,.065)
+    gain.gain.setTargetAtTime(v*(f===1900||f===3600?prefs.wind:f===80?1:prefs.motor),at,.065)
     ;(kind==='noise'?filter:osc).frequency.setTargetAtTime(Math.max(8,p),at,.072)
    }
   }

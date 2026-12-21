@@ -6,7 +6,7 @@ const specs=[
  ['idle','Rölanti','KeyX'],['gear','İniş takımı','KeyG'],['speed','Hava freni','KeyB'],
  ['chute','Fren paraşütü','KeyP'],['brake','Tekerlek freni','Space'],['target','Hedef pist','KeyN'],
  ['view0','Takip','Digit1'],['view1','Kokpit','Digit2'],['view2','Spotter','Digit3'],['view3','Sinematik','Digit4'],
- ['hide','Arayüz','KeyH'],['audio','Ses','KeyM'],['restart','Yeniden başlat','KeyR'],['pause','Duraklat','Escape']
+ ['map','Harita','KeyV'],['hide','Arayüz','KeyH'],['audio','Ses','KeyM'],['restart','Yeniden başlat','KeyR'],['pause','Duraklat','Escape']
 ]
 const defaults=()=>Object.fromEntries(specs.map(([id,,key])=>[id,key]))
 const label=c=>({ArrowDown:'↓',ArrowUp:'↑',ArrowLeft:'←',ArrowRight:'→',Space:'Boşluk',ShiftLeft:'Sol Shift',ShiftRight:'Sağ Shift',
@@ -18,6 +18,7 @@ export function controls(el,clear){
  try{
   const saved=JSON.parse(localStorage.getItem(storage))
   const candidate=Object.fromEntries(specs.map(([id])=>[id,saved?.[id]]))
+  if(!candidate.map)candidate.map=['KeyV','KeyJ','KeyU','KeyY',...specs.map(v=>v[2])].find(k=>!Object.values(candidate).includes(k))
   if(candidate.pause==='Escape'&&specs.every(([id])=>id==='pause'||supported(candidate[id]))&&new Set(Object.values(candidate)).size===specs.length)mapping=candidate
  }catch{}
  const dialog=el('keyDialog'),list=el('bindings'),status=el('keyStatus'),buttons=new Map()
