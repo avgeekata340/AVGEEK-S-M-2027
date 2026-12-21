@@ -1,16 +1,23 @@
 import {strict as assert} from 'node:assert'
 import {Flight,kts} from './src/flight.js'
-import {routes,nearestStrip,stripAt} from './src/airports.js'
+import {routes,airports,worldPoint,nearestStrip,stripAt,direction,byKey,localPoint} from './src/airports.js'
 import {elevations} from './src/land.js'
 const ground=elevations(),dt=1/120
+assert.equal(new Set(routes.map(r=>r.key)).size,12)
+for(const [i,j,expected] of [[0,1,13.1],[0,2,33.8],[1,2,21.2]]){
+ const a=airports[i].arp,b=airports[j].arp
+ assert(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)/1000-expected)<.15)
+}
 for(const r of routes){
  const f=new Flight(ground)
  f.reset('runway',r.key)
  assert.equal(stripAt(f.pos)?.id,r.id)
- assert.equal(Math.round(f.heading)||360,r.heading)
+ assert(Math.abs(f.heading-r.heading)<.001)
  assert.equal(f.pos.y,r.h)
- for(let x of [-22,0,22])for(let d=-700;d<r.length+700;d+=5)
-   assert.equal(ground(r.x+x,r.threshold-r.sign*d),r.h)
+ for(let x of [-r.width/2,0,r.width/2])for(let d=-720;d<r.length+720;d+=20){
+  const p=worldPoint(r,x,d-r.length/2)
+  assert.equal(ground(p.x,p.z),r.h)
+ }
  f.power=1
  for(let i=0;i<2000&&f.onGround&&!f.crash;i++)f.step(dt,{pitch:f.ias*kts>=140?.83:0})
  assert(!f.crash&&!f.onGround)
@@ -20,25 +27,34 @@ for(const r of routes){
  assert.equal(f.gear,0)
  assert(!f.crash&&f.agl>3)
  f.reset('landing',r.key)
+ assert(Math.abs(direction(f).delta)<.0001)
  for(let i=0;i<3600&&!f.contactId&&!f.crash;i++)f.step(dt)
  assert.equal(f.touchdown?.key,r.key)
- assert(!f.crash)
- f.power=0;f.toggleChute()
+ assert(direction(f).remaining>1500&&!f.crash)
+ f.power=0;f.toggleChute();f.speedbrake=true
  assert(f.deployed)
  for(let i=0;i<3500&&f.speed>.55;i++)f.step(dt,{brake:true})
  assert(!f.crash&&f.speed<.56&&f.runout<1000)
+ assert.equal(f.speedBrakeAngle,60)
  console.log(r.label,Math.round(rotate),'kt kalkış',Math.round(f.touchSpeed),'kt temas',Math.round(f.runout),'m fren')
  f.reset('air',r.key)
  for(let i=0;i<600;i++)f.step(dt)
  assert(f.agl>200&&!f.crash)
+ assert(!f.toggleChute().includes('açılıyor'))
+ f.reset('landing',r.key);f.speedbrake=true
+ for(let i=0;i<210;i++)f.step(dt)
+ assert.equal(f.speedBrakeAngle,43)
 }
-const trip=new Flight(ground)
-trip.power=1
-while(trip.time<60&&!trip.crash){
- if(!trip.onGround&&trip.gearDown)trip.toggleGear()
- trip.step(dt,{pitch:trip.onGround&&trip.ias*kts>140?.83:0})
- if(trip.pos.z < -11200)break
+const f=new Flight(ground)
+f.reset('runway','LTAG-23L','LTDB-21R');f.power=1
+let best=1e10
+while(f.time<240&&!f.crash){
+ if(!f.onGround&&f.gearDown)f.toggleGear()
+ const d=direction(f)
+ best=Math.min(best,d.distance)
+ if(d.distance<1200)break
+ const bank=Math.max(-.86,Math.min(.86,d.delta*3))
+ f.step(dt,{roll:f.onGround||f.agl<40?0:Math.max(-.47,Math.min(.47,(bank-f.roll)*1.6)),pitch:f.onGround?(f.ias*kts>140?.83:0):f.agl<180?.045:.014})
 }
-assert(!trip.crash&&trip.pos.z<-11200)
-assert.equal(nearestStrip(trip.pos).id,'E')
-console.log('Bozkır 36 → Gölova 36R kesintisiz geçiş',trip.time.toFixed(1),'s')
+console.log('İncirlik → Çukurova',Math.round(best),'m kaldı',Math.round(f.time),'sn',f.crash)
+assert(!f.crash&&best<1200&&nearestStrip(f.pos).code==='LTDB')

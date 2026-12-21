@@ -16,25 +16,25 @@ with sync_playwright() as pw:
    const draw=api[fn]
    api[fn]=function(...args){if(!window.skip)return draw.apply(this,args)}
  }""")
- p.goto('http://127.0.0.1:3000/ucus.html?pist=W0&mod=landing')
+ p.goto('http://127.0.0.1:3000/ucus.html?pist=LTDB-03L&mod=landing')
  p.wait_for_function('window.ready||!document.querySelector("#home").hidden',polling=100)
  assert p.evaluate('!!window.ready'),errors
  def shot(key):
   p.screenshot(path='demo-'+key+'.jpg',quality=95,timeout=130000)
   print(key,flush=True)
- assert p.input_value('#field')=='W0'
+ assert p.input_value('#field')=='LTDB-03L'
  p.eval_on_selector('#start','e=>e.click()')
  p.evaluate('step(2)')
- assert '36L' in p.inner_text('#targetName')
- p.keyboard.press('2');p.evaluate('step(40)');shot('golova-hud')
- p.keyboard.press('3');p.evaluate('step(50)');shot('golova-spotter')
+ assert '03L' in p.inner_text('#targetName')
+ p.keyboard.press('2');p.evaluate('step(40)');shot('ova-hud')
+ p.keyboard.press('3');p.evaluate('step(50)');shot('ova-spotter')
  p.keyboard.press('1');p.evaluate('step(9)')
  assert p.inner_text('#alt')=='0'
  p.keyboard.press('x');p.keyboard.press('p');p.keyboard.down('Space')
  p.evaluate('step(10)');assert p.get_attribute('#chute','aria-pressed')=='true'
- shot('golova-parasut')
+ shot('ova-parasut')
  p.evaluate('step(86)');p.keyboard.up('Space')
  print(p.inner_text('#title'),p.inner_text('#data'),errors,flush=True)
- assert p.inner_text('#title')=='İniş tamamlandı' and '36L' in p.inner_text('#data')
+ assert p.inner_text('#title')=='İniş tamamlandı' and '03L' in p.inner_text('#data')
  assert not errors,errors
  b.close()

@@ -16,10 +16,10 @@ export class Flight {
   this.impact=0;this.touchSpeed=0;this.travel=0;this.peak=1;this.runout=0;this.travelAtTouch=0;this.minG=1;this.peakSpeed=0;this.maxAgl=0
   this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
   const start=worldPoint(r,0,-r.length/2+(final?-1290:120))
-  Object.assign(this,{pos:V(start.x,r.h+(final?82:0),start.z),vel:final?V(79*r.dx,-4.05,79*r.dz):V(),
+  Object.assign(this,{pos:V(start.x,r.h+(final?82:0),start.z),vel:final?V(77*r.dx,-4.05,77*r.dz):V(),
    frame:facing,att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
-   gear:1,gearDown:true,power:final?.194:0,spool:final?.194:0,burner:0,speedbrake:false,brake:0,
-   heading:0,speed:final?79.1:0,ias:final?79:0,thrust:0,time:0,onGround:!final,
+   gear:1,gearDown:true,power:final?.169:0,spool:final?.169:0,burner:0,speedbrake:false,brake:0,
+   heading:0,speed:final?77.1:0,ias:final?77:0,thrust:0,time:0,onGround:!final,
    hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,
    crash:'',vertical:final?-4.05:0,pitch:0,roll:0,mach:0,agl:final?82:0,contactId:0})
   if(modeAir){
@@ -27,7 +27,7 @@ export class Flight {
    Object.assign(this,{pos:V(x,y,z),vel:V(186*r.dx,0,186*r.dz),ias:174,speed:186,agl:y-this.surface(x,z),
      onGround:false,hasFlown:true,power:.388,spool:.388,gear:0,gearDown:false,aoa:.032})
   }
-  if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,79)));this.aoa=.184}
+  if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.184}
   this.orient()
  }
  toggleChute(){
@@ -86,7 +86,8 @@ export class Flight {
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
   const slope=4.3/(1+.35*clamp((m-.85)*3)), zero=.082+.0085*this.flap
   const trim=clamp(lift.y,-1,1)
-  const cmd=clamp(trim+this.stick*(this.stick>0?(this.gear>.5?3:8):4),-3,9)
+  const gLimit=this.gear>.5?3.9:9-.94*clamp((m-1)*2)
+  const cmd=clamp(trim+this.stick*(this.stick>0?gLimit-1:4),-3,gLimit)
   let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),-.18,.422)
   if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
   this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):4.8,dt)
@@ -101,13 +102,14 @@ export class Flight {
   if(ground){
    const field=!stripAt(this.pos,5)
    let roll=field?.14:.018
-   force-=Math.min(mass*g*(roll+this.brake*.44),Math.max(0,mass*v/dt+force))
+   force-=Math.min(mass*g*(roll+this.brake*.44*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
    this.vel.addScaledVector(fwd,force*dt/mass)
    if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24}
    if(field && v>62)this.crash='Pist dışına çıktın'
   }else{
    this.vel.addScaledVector(fwd,force*dt/mass).addScaledVector(lift,normal*dt/mass).addScaledVector(right,this.yaw*clamp(this.ias/100)*4.5*dt)
    this.vel.y-=g*dt
+   this.shake=Math.max(this.shake,.14*clamp((this.aoa-.279)/.13)+.045*this.speedBrakeAngle/60)
    let dir=this.vel.clone().normalize()
    if(this.vel.lengthSq()>1)this.frame.premultiply(new Quaternion().setFromUnitVectors(fwd,dir)).normalize()
   }
