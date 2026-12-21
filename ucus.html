@@ -100,9 +100,6 @@ body.min #unhide{display:block}
 #fps{font-size:10px;color:#c3c5c4;font-variant-numeric:tabular-nums}
 @media(max-height:490px){#qualityRow{padding:6px 0 8px}#qualityRow select{padding:4px 7px}}
 #location{font:inherit;font-size:10px;color:#b6bdc1;letter-spacing:.04em}
-#fieldRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0}
-#fieldRow select{background:#151619;color:#fff;font:inherit;padding:10px 8px;border:1px solid #454547;border-radius:2px;min-width:0;flex:1}
-#fieldRow label{color:#ddd}
 #settings{min-height:32px;border-color:#47494c;padding:0 10px;font-size:11px}
 #keyNote{font-size:10px;color:#ffcf76}
 #keyDialog{background:#101113;color:#eee;border:1px solid #45474c;width:min(600px,94vw);padding:20px 24px;max-height:94dvh}
@@ -115,9 +112,6 @@ body.min #unhide{display:block}
 #bindings button{padding:0 10px;min-width:79px;min-height:30px;touch-action:pan-y}
 #keyDialog .group{justify-content:space-between;margin-top:14px}
 #keySave{flex:1}
-#navTarget{position:fixed;top:72px;left:var(--offset);font-size:11px;padding:0 10px;min-height:31px;background:#101518b8}
-#navTarget span{font-size:14px;display:inline-block}
-#navTarget[hidden]{display:none}
 #scroll .options{margin-top:9px}
 #intro{margin-bottom:5px}
 @media(max-height:570px){#fieldRow select{padding:6px}#fieldRow{margin-top:6px}#qualityRow{padding:5px 0 7px}#navTarget{top:48px;font-size:10px;min-height:26px}#bindings{max-height:43dvh}#keyDialog{padding:10px 15px}#keyDialog h2{font-size:18px}#keyDialog .group{margin-top:6px}}
@@ -126,45 +120,77 @@ body.min #unhide{display:block}
 #scroll{max-height:96dvh;padding:clamp(14px,2vw,26px)}
 #scroll h1{font-size:clamp(23px,2.24vw,33px);margin:4px 0}
 #scroll .row{margin-bottom:9px}
-#fieldRow{margin-top:9px;gap:6px;align-items:end}
-#fieldRow label{display:grid;flex:1;min-width:0;letter-spacing:.12em;font-size:10px;color:#abb0b3;gap:3px}
-#fieldRow select,#end{width:100%;font:12px Mono;background:#1a1c1f;letter-spacing:0;border-color:#37393c;color:#fff;padding:10px 4px}
-#swap{min-height:37px;font-size:17px;padding:0 7px}
-#preferences,#showMap{font-size:11px;min-height:30px;padding:0 11px;gap:8px}
-#modeInfo{min-height:32px;font-size:11px;margin:7px 0}
-.routeHead,.mapBar,.mapFoot,.pickPort{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.routeHead{border-top:1px solid #303135;padding-top:10px;margin-top:12px}
-#routeText{color:#d6c39e;font-size:11px}
-#guide{margin:9px 0;padding:6px 0}#guide>div{line-height:1.85}
-#mapDialog,#prefDialog{border:1px solid #404449;color:#fcfcfc;background:#101113;width:min(1040px,96vw);padding:18px;max-height:96dvh;touch-action:pan-y}
-#mapDialog::backdrop,#prefDialog::backdrop{background:#040606c4}
-#mapDialog h2,#prefDialog h2{font:800 23px Head;margin:0 auto 0 0;letter-spacing:-.03em}
-#chart{margin:14px 0;background-color:#192320;background-image:linear-gradient(#7f99941c 1px,transparent 1px),linear-gradient(90deg,#7f99941c 1px,transparent 1px);background-size:41px 41px;position:relative;overflow:hidden;height:clamp(225px,57dvh,570px);border:1px solid #344641}
-#cartography{position:absolute;inset:0;width:100%;height:100%}
-#plane{position:absolute;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}
-#chart .pin{position:absolute;min-height:32px;gap:8px;padding:0 10px;background:#0a100fde;border-color:#778986;font-size:12px}
-#chart .pin[aria-pressed=true]{border-color:#f6d59b;background:#f6d59b;color:#16181a}
-#chart .pin strong{font:800 12px Head}
-#chart .north,.region{position:absolute;color:#a1b4af;left:13px;top:12px;pointer-events:none}
-.region{top:auto;bottom:12px;font-size:10px}
-#mapNote,#eta{display:block;color:#a4aaaa;margin-top:6px;font-size:11px}
-#routeSummary{font:700 14px Head}
-#end{width:auto;flex:1;padding:10px 4px;border:1px solid #595c5e}
+#prefDialog{border:1px solid #404449;color:#fcfcfc;background:#101113;padding:18px;max-height:96dvh;touch-action:pan-y;overflow:auto}
+#prefDialog::backdrop{background:#040606c4}#prefDialog h2{font:800 23px Head;margin:0 auto 12px 0}
 #prefDialog{width:min(490px,94vw)}
 #prefRows label,.check{display:grid;grid-template-columns:1fr minmax(75px,35%) 44px;gap:10px;align-items:center;border-bottom:1px solid #303337;padding:13px 0;touch-action:pan-y}
 #prefDialog input{accent-color:#f5da9d;width:100%;margin:0}#prefDialog output{text-align:right}
 #prefDialog .group{margin-top:14px;justify-content:space-between;flex-wrap:wrap}
 #prefDialog button{padding:0 9px}#prefSave{flex:1}
-@media(max-width:920px){.mapFoot{display:block}.pickPort{justify-content:start;flex-wrap:wrap;margin-top:9px}#end{flex:0 1 auto}#eta{margin:3px 0}}
-@media(max-height:540px){#mapDialog{padding:9px 13px}#chart{margin:6px 0;height:max(170px,calc(96dvh - 146px))}.mapBar button,.mapFoot button{min-height:29px}
-#mapDialog h2,#prefDialog h2{font-size:18px}.mapFoot>div:first-child{display:flex;align-items:center;gap:15px}#routeSummary{font-size:12px}.pickPort{margin:4px 0}#end{padding:6px 4px}#mapNote{margin-top:3px}#prefRows label,.check{padding:6px 0;font-size:11px}#prefDialog{padding:10px 14px}#prefDialog button{min-height:30px}
-#scroll{padding:10px 16px}#scroll h1{font-size:20px}#scroll .row{margin:0}#scroll #intro{display:none}
-.routeHead{margin:5px 0;padding-top:4px}#fieldRow{margin:4px 0}#fieldRow select{padding:6px 2px;font-size:11px}#swap{min-height:30px}#select button{min-height:31px}#modeInfo{font-size:10px;margin:4px 0}#start,#reset{min-height:36px}}
-@media(max-width:620px){#mapDialog{padding:12px}#mapDialog h2{font-size:16px}#chart{height:44dvh}#chart .pin{font-size:10px;padding:0 5px;gap:3px}#chart .pin strong{font-size:10px}.pickPort button{flex:1;padding:0 5px}#end{flex:1 0 57%}#portName{min-width:28%}#mapZoom{font-size:10px;padding:0 5px}#mapClose{padding:0 10px}#fieldRow select{font-size:11px}#prefDialog button{font-size:10px}}
-#scaleBar{position:absolute;right:16px;bottom:14px;font:10px Mono;color:#c8d4d0;border-bottom:2px solid #c8d4d0;white-space:nowrap;padding-bottom:2px}
-#mapDialog .pin{box-shadow:0 2px 8px #0003}
-@media(max-width:700px){#chart .pin strong{display:none}#chart .pin{min-height:30px;font-size:11px}#mapDialog .mapFoot{touch-action:pan-y}}
+@media(max-height:540px){#prefRows label,.check{padding:6px 0;font-size:11px}#prefDialog{padding:10px 14px}#prefDialog button{min-height:30px}}
 @media(min-width:960px){body.interior #aux{max-width:16vw;display:grid;grid-template-columns:1fr 1fr}body.interior #aux button{padding:0 5px;min-height:31px}}
+
+#mapDialog{position:fixed;max-width:none;max-height:none;inset:0;width:100%;height:100dvh;margin:0;border:0;background:#0b0c0d;color:#f7f7f7;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right),3vw) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left),3vw);overflow:hidden}
+#mapDialog[open]{display:grid;grid-template-rows:auto 1fr auto;gap:14px}
+#mapDialog::backdrop{background:#0b0c0d}
+.mapBar,.mapFoot,#routeSummary,#fromInfo,#toInfo,.portHead,.portMeta,.routeHead{display:flex;align-items:center;gap:12px}
+.mapBar{height:clamp(56px,8dvh,85px)}
+#mapTitle{font:800 clamp(22px,2.7vw,42px)/1 Head;letter-spacing:-.04em;margin:0 auto 0 0}
+.mapBar a,.mapBar button{min-height:36px;font-size:11px}
+#mapHome{border:0;padding-left:0;background:none}
+.mapBar .nameplate{font-size:11px;letter-spacing:.12em;color:#a2aaa9;margin-right:15px}
+#chart{position:relative;isolation:isolate;overflow:hidden;min-height:0;border:1px solid #39413f;background-color:#202c29;background-image:linear-gradient(100deg,#121a1c33,transparent),linear-gradient(#8ca7a316 1px,transparent 1px),linear-gradient(90deg,#8ca7a316 1px,transparent 1px);background-size:auto,54px 54px,54px 54px}
+#cartography{position:absolute;inset:0;width:100%;height:100%}
+#plane{position:absolute;pointer-events:none;filter:drop-shadow(0 1px 3px #000)}
+#chart .pin{position:absolute;min-height:46px;gap:11px;padding:0 15px;border-color:#78958e;background:#0b1517f2;font-size:13px;box-shadow:0 4px 14px #06090966}
+#chart .pin strong{font:800 14px Head;letter-spacing:.01em}
+#chart .pin[aria-pressed=true],#chart .pin:hover,#chart .pin.planned{background:#f1d5a0;border-color:#fff3d9;color:#211b16}
+#chart .north,.region,#scaleBar,#mapZoom{position:absolute}
+#chart .north{top:18px;left:20px;text-align:center;color:#eff4f2}
+#chart .north svg{display:block;width:20px;margin:4px auto}
+.region{bottom:14px;left:17px;letter-spacing:.14em;font-size:10px;color:#a4bcb4}
+#scaleBar{right:16px;bottom:14px;font:10px Mono;color:#c8d4d0;border-bottom:2px solid #c8d4d0;white-space:nowrap;padding-bottom:2px}
+#mapZoom{right:14px;top:14px;font-size:11px}
+#pick{position:absolute;z-index:4;left:18px;top:50%;transform:translateY(-50%);width:min(312px,calc(100% - 36px));padding:19px;background:#101315fa;border:1px solid #56605f;box-shadow:0 14px 58px #0009}
+.portHead{font:800 18px Head;letter-spacing:-.03em}
+#portCode{font:12px Mono;color:#edcc96}
+#dismiss{margin-left:auto;width:31px;min-height:31px;font-size:16px}
+.portMeta{font-size:11px;color:#c2ccc9;justify-content:space-between;margin:14px 0 7px}
+#ends{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#ends button{padding:0;min-height:36px}
+#mapNote{display:block;font-size:10px;color:#adb7b4;margin:10px 0 18px}
+#pick .group button{flex:1;background:#f1d5a0;color:#161513;border-color:#f1d5a0}
+#pick .group #arr{background:#222628;color:#fff;border-color:#6e7576}
+#pick .group button:hover{background:#fff;color:#101010}
+.mapFoot{min-height:58px;margin-bottom:5px}
+#planStart{margin-left:auto;padding:0 26px;min-height:49px;font:800 14px Head;letter-spacing:-.01em}
+#fromInfo,#toInfo{color:#f5d49f;gap:8px;white-space:nowrap}
+#routeSummary button{padding:0;min-height:31px;width:31px}
+#eta{white-space:nowrap;color:#d5dada}
+#fleet{display:flex;align-items:center;gap:13px;margin-right:auto;font-size:11px}
+#fleet img{width:124px;height:54px;object-fit:cover}
+#fleet b{display:block;font:800 14px Head}
+#fleet small{color:#a0aba9;font-size:11px}
+.routeHead{justify-content:space-between;margin:14px 0}
+#routeText{color:#e1c99f}
+#scroll .group>*{min-width:0}
+@media(max-width:1050px){.mapBar .nameplate,#fleet img{display:none}#chart .pin{font-size:11px;min-height:39px;gap:7px;padding:0 10px}#chart .pin strong{font-size:12px}}
+@media(max-width:870px){#fleet:has(+ #routeSummary:not([hidden])){display:none}#routeSummary{gap:8px;font-size:11px}#fleet b{font-size:12px}}
+@media(max-width:640px){#mapDialog[open]{gap:9px}.mapBar{gap:7px;height:45px}#mapTitle{font-size:20px}.mapBar a,.mapBar button{font-size:10px;padding:0 6px;min-height:32px}
+ #chart .pin{flex-direction:column;align-items:flex-start;gap:1px;min-height:48px;font-size:11px}
+ #chart .north{top:10px;left:10px}#mapZoom{top:9px;right:9px;padding:0 7px;min-height:32px}
+ .mapFoot{flex-wrap:wrap;justify-content:center;gap:9px;margin-bottom:2px}#routeSummary{width:100%;justify-content:space-between;gap:3px}
+ #planStart{width:100%;min-height:43px}#fleet{height:32px}#fleet small{margin-left:10px}#fleet b{display:inline}
+ #pick{left:50%;transform:translate(-50%,-50%)}#fromInfo,#toInfo{gap:2px}.region{font-size:8px;left:9px}
+}
+@media(max-height:540px){#mapDialog[open]{gap:6px;padding-top:6px;padding-bottom:6px}
+ .mapBar{height:34px;gap:7px}#mapTitle{font-size:20px}.mapBar a,.mapBar button,#mapZoom{min-height:30px;font-size:10px}
+ #mapZoom{top:6px;right:6px;padding:0 7px}#chart .north{top:6px;left:9px}#chart .north svg{width:14px}#scaleBar{bottom:6px;right:10px}.region{bottom:6px;left:9px;font-size:9px}
+ #chart .pin{min-height:35px;font-size:10px;padding:0 7px}#chart .pin strong{font-size:11px}
+ .mapFoot{min-height:35px;margin:0}#planStart{min-height:35px;font-size:12px;padding:0 16px;width:auto}#fleet img{display:none}
+ #pick{padding:10px 13px;width:257px;left:9px;transform:translateY(-50%)}.portHead{font-size:15px}.portMeta{margin:5px 0}#ends button,#pick .group button{min-height:33px}
+ #mapNote{margin:6px 0 8px;font-size:9px}#routeSummary{width:auto}.mapFoot{flex-wrap:nowrap}#routeSummary button{width:25px;min-height:29px}
+}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -174,7 +200,6 @@ body.min #unhide{display:block}
 <nav id="cams"><button>Takip</button><button>Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
 <div class="group"><button id="audio" title="Sesi aç veya kapat · M">Ses açık</button><button id="hide" title="Arayüzü gizle · H">Gizle</button>
 <button id="full" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></svg></button></div></header>
-<button id="navTarget" title="Hedef pisti değiştir" hidden><span id="arrow">↑</span><b id="targetName"></b></button>
 <div id="story" role="status" hidden></div>
 <footer>
 <div id="readings">
@@ -194,41 +219,39 @@ body.min #unhide{display:block}
 </div>
 <button id="unhide" aria-label="Arayüzü göster">◉</button>
 <section id="tray" hidden><div id="scroll">
-<div class="row"><a id="exit" href="./">← HANGAR</a><small id="location">ÇUKUROVA</small><button id="settings">Tuşlar</button></div>
+<div class="row"><a id="exit" href="hangar.html">← HANGAR</a><small id="location">ÇUKUROVA</small><button id="settings">Tuşlar</button></div>
 <h1 id="title">F-16C SOLOTÜRK</h1>
 <p id="intro">Çukurova · 3 meydan · 6 pist · 88-0021</p>
 <div id="data" hidden></div>
 <p id="keyNote" hidden>Tuşlar yalnızca bu sekmede saklanıyor.</p>
 <div class="routeHead"><button id="showMap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg> Harita</button><output id="routeText"></output></div>
-<div id="fieldRow"><label>KALKIŞ<select id="field" aria-label="Kalkış pisti"></select></label><button id="swap" aria-label="Kalkış ve varışı değiştir">⇄</button><label>VARIŞ<select id="destination" aria-label="Varış pisti"></select></label></div>
 <p id="prefNote" hidden>Ayarlar yalnızca bu oturum için saklandı.</p>
-<div class="options" id="select"><button data-mode="runway">Pistten kalkış</button><button data-mode="air">Havada</button><button data-mode="landing">Yaklaşma</button></div>
-<p id="modeInfo"></p>
-<div id="qualityRow"><button id="preferences">Ayarlar</button><output id="fps"></output>
-<select id="quality" aria-label="Görüntü kalitesi">
-<option value="fast">Akıcı</option><option value="balanced" selected>Dengeli</option><option value="sharp">Net</option>
-</select></div>
-<section id="guide">
-<div>Gaz artır / azalt <kbd>W / S</kbd></div><div>Tam gaz / rölanti <kbd>Shift / X</kbd></div>
-<div>Burun yukarı / aşağı <kbd>↓ / ↑</kbd></div>
-<div>Yatış / yön dümeni <kbd>← → / Q E</kbd></div>
-<div>İniş takımı / hava freni <kbd>G / B</kbd></div>
-<div>Paraşüt / tekerlek freni <kbd>P / Boşluk</kbd></div>
-<div>Kamera / duraklat <kbd>1–4 / Esc</kbd></div>
-</section>
-<div class="group"><button id="start" class="white">Uçuşa başla →</button><button id="reset" hidden>Yeniden başlat</button></div>
+<div class="group"><button id="preferences">Ayarlar</button><button id="start" class="white">Devam et</button><button id="reset" hidden>Yeniden başlat</button></div>
 </div></section>
 <dialog id="mapDialog" aria-labelledby="mapTitle">
-<div class="mapBar"><h2 id="mapTitle">Uçuş haritası</h2><button id="mapZoom">Tüm bölge −</button><button id="mapClose" class="white">Bitti</button></div>
+<div class="mapBar"><a id="mapHome" href="hangar.html">← HANGAR</a><h2 id="mapTitle">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
+<button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
+<input type="hidden" id="field"><input type="hidden" id="destination">
 <div id="chart">
 <svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none"/></svg>
 <div id="plane" hidden><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z" fill="#faf5de" stroke="#182328"/></svg></div>
-<div id="scaleBar"></div><div class="north">↑ K</div><div class="region">Ç U K U R O V A</div></div>
-<div class="mapFoot"><div><b id="routeSummary"></b><small id="eta"></small></div>
-<div class="pickPort"><strong id="portName"></strong><select id="end" aria-label="Pist"></select><button id="dep">Kalkış olarak seç</button><button id="arr">Varış olarak seç</button></div></div>
+<div id="scaleBar"></div><div class="north">K<svg viewBox="0 0 24 30"><path d="M12 0L23 30 12 22 1 30Z" fill="#ceddd9"/><path d="M12 0L12 22 1 30Z" fill="#839e96"/></svg></div>
+<div class="region">ADANA　/　TÜRKİYE</div><button id="mapZoom">Tüm bölge −</button>
+<section id="pick" hidden aria-label="Meydan">
+<div class="portHead"><span id="portCode"></span><strong id="portName"></strong><button id="dismiss" aria-label="Kapat">×</button></div>
+<div class="portMeta"><span id="portSize"></span><span id="heading"></span></div><div id="ends" role="group" aria-label="Pist yönleri"></div>
 <small id="mapNote"></small>
-</dialog>
+<div class="group"><button id="dep">↗ Kalkış</button><button id="arr">↘ Varış</button></div></section></div>
+<div class="mapFoot"><div id="fleet"><img src="inceleme/hangar.jpg" alt=""><div><b>F-16C SOLOTÜRK</b><small>88-0021</small></div></div>
+<div id="routeSummary" aria-live="polite" hidden>
+<div id="fromInfo"><span id="fromName"></span><button id="unsetFrom" aria-label="Kalkışı kaldır">×</button></div>
+<div id="toInfo"><span id="toName"></span><button id="unsetTo" aria-label="Varışı kaldır">×</button></div>
+<span id="eta"></span></div><button id="planStart" disabled class="white">Yükleniyor…</button></div></dialog>
 <dialog id="prefDialog" aria-labelledby="prefTitle"><h2 id="prefTitle">Ayarlar</h2>
+<div id="qualityRow">Grafik kalitesi<output id="fps"></output>
+<select id="quality" aria-label="Görüntü kalitesi">
+<option value="fast">Akıcı</option><option value="balanced" selected>Dengeli</option><option value="sharp">Net</option>
+</select></div>
 <div id="prefRows"></div><label class="check">Dinamik gölge <input id="set-shadow" type="checkbox"></label>
 <div class="group"><button id="prefKeys">Tuş düzeni</button><button id="prefDefault">Sıfırla</button><button id="prefCancel">Vazgeç</button><button class="white" id="prefSave">Kaydet</button></div></dialog>
 <dialog id="keyDialog" aria-labelledby="keyTitle">
@@ -238,5 +261,5 @@ body.min #unhide{display:block}
 <div id="bindings"></div>
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
-<div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="./">Hangara dön</a></div>
-<script defer src="fly.js?v=b3b95ea2fe81"></script></body></html>
+<div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
+<script defer src="fly.js?v=325f9e2c6cc1"></script></body></html>
