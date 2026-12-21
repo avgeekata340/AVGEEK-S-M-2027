@@ -1,3 +1,6 @@
+import {cockpit} from './cockpit.js'
+import {preferences} from './preferences.js'
+import {chart} from './chart.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {textures,world,asset} from './world.js'
@@ -21,29 +24,49 @@ const modes={
 async function init(){
  const canvas=el('sim'),hud=el('hud')
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
- r.shadowMap.enabled=!touch;r.shadowMap.type=T.PCFSoftShadowMap
+ const prefs=preferences(el,touch)
+ r.shadowMap.enabled=prefs.shadow;r.shadowMap.type=T.PCFSoftShadowMap
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.02
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,70000)
- const [t,{scene:jet}]=await Promise.all([textures(r),new GLTFLoader().loadAsync(asset('jet.glb'),e=>{
+ const [t,{scene:jet}]=await Promise.all([textures(r),new GLTFLoader().loadAsync(asset('jet.glb')+(globalThis.packedFlight?'':'?v=pbr2'),e=>{
   if(e.total)el('bar').value=e.loaded/e.total*85
  })])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
- const env=world(scene,r,t),ac=airframe(scene,jet),f=new Flight(t.ground),cams=cameras(cam,t.ground)
- const audio=engineSound(),draw=instruments(hud),keys=new Set()
+ scene.add(cam)
+ const panel3D=cockpit(cam)
+ const env=world(scene,r,t,prefs),ac=airframe(scene,jet),f=new Flight(t.ground),cams=cameras(cam,t.ground,prefs)
+ const audio=engineSound(prefs),draw=instruments(hud),keys=new Set()
  let mode=touch?'air':'runway',running=false,paused=false,hidden=false
  let last=0,acc=0,pan=null,hold=false,x=0,y=0,notice='',until=0,dirty=true
  const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
  const {key:binding,action}=controls(el,clear)
- const field=el('field')
- for(const r of routes)field.add(new Option(r.label+' · '+r.length.toLocaleString('tr-TR')+' m',r.key))
+ const field=el('field'),dest=el('destination')
+ for(const r of routes)for(const list of [field,dest]){
+  const opt=new Option(r.label,r.key)
+  opt.title=r.length+' m'+(r.fictional?' · Ek pist':'')
+  list.add(opt)
+ }
  const requested=new URLSearchParams(location.search)
  field.value=byKey(requested.get('pist')).key
  if(['runway','air','landing'].includes(requested.get('mod')))mode=requested.get('mod')
- field.onchange=()=>{
-  if(!paused){f.reset('runway',field.value);view(3)}
+ dest.value=requested.has('varis')?byKey(requested.get('varis')).key:
+  mode==='landing'||mode==='air'&&requested.has('pist')?field.value:field.value.startsWith('LTDB')?'LTAG-05R':'LTDB-21R'
+ const navigation=chart(el,f,()=>mode,(departure,live)=>{
+  if(!live)routeChanged(departure)
+ },clear)
+ const origin=()=>mode==='landing'?dest.value:field.value
+ function routeChanged(departure){
+  if(!paused){f.reset('runway',origin());view(3)}
+  if(paused&&field.value===f.departure&&mode!=='landing')f.target=byKey(dest.value)
   select(mode)
  }
+ field.onchange=()=>routeChanged(true)
+ dest.onchange=()=>routeChanged(false)
+ el('swap').onclick=()=>{const p=field.value;field.value=dest.value;dest.value=p;routeChanged(true)}
+ el('showMap').onclick=()=>navigation.open(false)
+ el('mapLive').onclick=()=>navigation.open(true)
+ el('prefKeys').onclick=()=>{el('prefDialog').close();el('settings').click()}
  el('keyDialog').addEventListener('close',()=>select(mode))
  const notify=s=>{notice=s;until=f.time+2.25}
  // Fixed sample grid during flight. Changing speed or orbit must never drop resolution.
@@ -63,7 +86,9 @@ async function init(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
   const [limit,budget]=profiles[quality.value]
   const target=quality.value==='sharp'?Math.max(1.35,devicePixelRatio*1.22):devicePixelRatio
-  const ratio=Math.min(target,limit,Math.sqrt(budget/(innerWidth*innerHeight)))
+  const ratio=Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
+  if(r.shadowMap.enabled!==prefs.shadow){r.shadowMap.enabled=prefs.shadow;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
+  ac.reflections(prefs.reflection)
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio)
   set('fps',canvas.width+' × '+canvas.height)
   const d=Math.min(devicePixelRatio,2)
@@ -77,8 +102,9 @@ async function init(){
  function ui(v){hidden=v;document.body.classList.toggle('min',v);el('fade').hidden=v}
  function select(m){
   mode=m
-  const resume=paused&&m===f.mode&&field.value===f.origin.key
-  const r=byKey(field.value)
+  const resume=paused&&m===f.mode&&origin()===f.origin.key
+  navigation.sync()
+  const r=byKey(origin())
   set('location',r.name.toLocaleUpperCase('tr-TR')+' / '+r.number)
   const tip=touch?modes[m]:m==='runway'?binding('full')+' ile tam gaz ver. 140 kt hızda '+binding('up')+' tuşuna bas. Kalkınca bırak ve '+binding('gear')+' ile takımı topla.':m==='landing'?'Pist hizasındasın. Temasta '+binding('idle')+' ile gazı kes, '+binding('chute')+' ile paraşütü aç, '+binding('brake')+' ile frenle.':'Kamerayı fareyle döndür. '+binding('target')+' ile hedef pisti değiştir, '+binding('hide')+' ile arayüzü gizle.'
   set('modeInfo',tip)
@@ -91,8 +117,8 @@ async function init(){
  function release(){x=y=0;el('nub').style.transform=''}
  function clear(){release();pan=null;hold=false;keys.clear()}
  function start(fresh){
-  if(fresh||!paused||mode!==f.mode||field.value!==f.origin.key){
-   f.reset(mode,field.value);view(0);until=0;acc=0
+  if(fresh||!paused||mode!==f.mode||origin()!==f.origin.key){
+   f.reset(mode,origin(),dest.value);f.departure=field.value;view(0);until=0;acc=0
   }
   clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
@@ -100,6 +126,7 @@ async function init(){
  }
  function stop(end=false){
   if(!running)return
+  if(el('mapDialog').open)el('mapDialog').close()
   running=false;paused=!end;clear();audio.quiet();ui(false)
   panel.hidden=false;el('flightui').hidden=true
   set('title',end?f.crash||'İniş tamamlandı':'Uçuş duraklatıldı')
@@ -117,7 +144,7 @@ async function init(){
   gear:()=>notify(f.toggleGear()),speed:()=>{f.speedbrake=!f.speedbrake},
   chute:()=>notify(f.toggleChute()),idle:()=>f.power=0,full:()=>f.power=1,
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
-  target:()=>notify('Hedef · '+nextTarget(f).label),restart:()=>start(true),pause:()=>stop()
+  map:()=>navigation.open(true),target:()=>{dest.value=nextTarget(f).key;notify('Hedef · '+f.target.label)},restart:()=>start(true),pause:()=>stop()
  }
  buttons.forEach((b,i)=>{b.onclick=actions['view'+i]=()=>view(i)})
  for(const id of ['gear','speed','chute','pause','hide','audio'])el(id).onclick=actions[id]
@@ -127,8 +154,9 @@ async function init(){
  el('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>notify('Tam ekran kullanılamıyor'))}
  el('throttle').oninput=e=>f.power=Number(e.target.value)/100
  addEventListener('keydown',e=>{
-  if(el('keyDialog').open)return
-  if(!running){if(e.code==='Escape'&&paused&&!e.repeat){field.value=f.origin.key;select(f.mode);start(false)}return}
+  if(el('keyDialog').open||el('prefDialog').open)return
+  if(el('mapDialog').open){if(action(e.code)==='map'&&!e.repeat)el('mapDialog').close();return}
+  if(!running){if(e.code==='Escape'&&paused&&!e.repeat){field.value=f.departure;dest.value=f.target.key;select(f.mode);start(false)}return}
   if(e.metaKey||e.altKey||e.ctrlKey)return
   const id=action(e.code)
   if(!id)return
@@ -190,11 +218,11 @@ async function init(){
   if(running){
    const p=clamp(y+key('up')-key('down'),-1,1)
    const u={gas:key('more')-key('less'),brake:hold||key('brake'),
-    roll:clamp(x+key('right')-key('left'),-1,1)*.48,
-    pitch:p*(f.onGround?.83:f.gearDown?.53:.44),yaw:key('rudderR')-key('rudderL')}
+    roll:clamp(x+key('right')-key('left'),-1,1)*.48*prefs.sensitivity,
+    pitch:p*(f.onGround?.83:(f.gearDown?.53:.44)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL')}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
-   readings()
+   readings();navigation.tick()
   }
   if(running||dirty){
    const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height)
@@ -203,7 +231,7 @@ async function init(){
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(245,innerWidth*.19),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   env(f,f.time,cam);r.render(scene,cam);draw(f,cams.mode===1,hidden||!running)
+   panel3D(f,cams.mode===1);env(f,f.time,cam);r.render(scene,cam);draw(f,cams.mode===1,hidden||!running)
    dirty=false
    if(running)audio.update(f,cams.mode,range,rate)
    if(running&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
@@ -222,7 +250,7 @@ async function init(){
    e.preventDefault()
   }
  }
- f.reset('runway',field.value);size();addEventListener('resize',size);select(mode);view(3);tick(0)
+ f.reset('runway',origin());size();addEventListener('resize',size);select(mode);view(3);tick(0)
  el('load').hidden=true;panel.hidden=false;window.ready=true
 }
 init().catch(e=>{
