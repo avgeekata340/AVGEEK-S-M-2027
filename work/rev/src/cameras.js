@@ -7,12 +7,17 @@ export function cameras(cam,ground,settings={shake:1}){
  function change(i=0){
   mode=i;last=-1;az=tilt=0;zoom=1
  }
+ // Frame the actual silhouette in camera space rather than driving zoom by airspeed.
+ const outline=[V(0,1.55,-7.98),V(0,5.24,6.65),V(0,5.19,5.45),V(0,1.12,6.75),V(0,2.54,6.7),V(0,3.4,-3.76)]
+ for(const s of [-1,1])outline.push(V(5.08*s,2,.72),V(5.08*s,2,3.46),V(2.95*s,1.74,6.56),V(1.32*s,0,1.23))
+ const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,-2.73)
+ let aperture=0
  const vibrationScale=matchMedia('(pointer:coarse)').matches?.32:.72
  const orbit=(dx,dy)=>{if(mode===0||mode===3){az-=dx*.006;tilt=clamp(tilt+dy*.004,-.85,1.06)}}
  const closer=dy=>zoom=clamp(zoom*Math.exp(.001*dy),.55,2.3)
  function update(f,dt,snap=false){
   snap=snap||last<0||last>f.time
-  const portrait=cam.aspect<1, fit=Math.max(1,1.2/cam.aspect)
+  const portrait=cam.aspect<1, fit=Math.max(1,1.16/cam.aspect)
   let fov=35,rate=0,range=0,roll=0
   const center=V(0,2,0).applyQuaternion(f.att).add(f.pos)
   const vib=f.shake*.085+vibrationScale*((f.onGround?.0048*clamp(f.speed/60):.0014)+f.burner*.0028)
@@ -54,25 +59,33 @@ export function cameras(cam,ground,settings={shake:1}){
    const theta=az+(rear?0:-.73+.22*Math.sin(.27*f.time))-.52*f.cord
    const phi=clamp((rear?.203:.31)+tilt+.057*Math.sin(f.time*.19)*(rear?0:1),-.97,1.31)
    // Maintain clearance for the tail, plume and wing tips during high-rate rolls.
-   const dist=(rear?22.6:23.2)*(1+f.cord*.62)*zoom*fit
+   const dist=(rear?19.65:21.3)*(1+f.cord*.62)*fit
    cam.near=clamp((dist-10)*.28,.48,2.4)
    rel.set(Math.sin(theta)*Math.cos(phi),Math.sin(phi),Math.cos(theta)*Math.cos(phi)).multiplyScalar(dist).applyQuaternion(lag)
-   target.copy(center).addScaledVector(axis,-.74+f.cord*6.1+f.burner*(rear?1.12:2.2))
-   target.y+=rear?.71:.32
+   target.copy(center).addScaledVector(axis,-.46+f.cord*6.1+f.burner*(rear?.55:1.1))
+   target.y+=rear?.41:.26
    cam.position.copy(target).add(rel).add(shake)
    cam.position.y=Math.max(cam.position.y,ground(cam.position.x,cam.position.z)+1.12)
    if(rear)cam.up.lerp(follow,.16)
    cam.lookAt(target)
-   fov=(rear?37:30)+3*clamp((f.ias-70)/260)+1.5*f.burner
-   // The horizontal stabiliser, tail and flame must fit in the usable viewport.
-   // Preserve deliberate manual zoom.
-   if(zoom>=1){
-    const back=axis.applyQuaternion(cam.quaternion.clone().invert())
-    const projected=Math.max(Math.abs(back.y)/.74,Math.abs(back.x)/(.81*cam.aspect))
-    const aft=11.95-1.2*f.burner
-    const margin=(aft*projected+1.05)/Math.max(5,dist-back.z*aft)
-    fov=Math.max(fov,Math.min(58,2*Math.atan(margin)/rad))
+   dir.copy(cam.quaternion).invert()
+   let minSlope=Math.tan((rear?30.8:29)*rad/2)
+   const frameY=cam.aspect>2?.665:.765,frameX=cam.aspect<1?.87:.82
+   function fitPoint(v){
+    eye.copy(v).applyQuaternion(f.att).add(f.pos).sub(cam.position).applyQuaternion(dir)
+    const projected=Math.max(Math.abs(eye.y)/frameY,Math.abs(eye.x)/(frameX*cam.aspect))
+    minSlope=Math.max(minSlope,projected/Math.max(4,-eye.z))
    }
+   for(const v of outline)fitPoint(v)
+   gearTip.y=1-f.gear
+   fitPoint(gearTip)
+   if(f.cord>.01){
+    for(const side of [-1,1])fitPoint(V(side*f.chute*2.8,2.3,6.6+f.cord*15.2))
+   }
+   // Widen immediately before a tip crosses the safe area. Ease back in
+   // after a roll. Zoom changes the lens only so it cannot clip the nozzle.
+   aperture=snap?minSlope:Math.max(minSlope,approach(aperture,minSlope,3.8,dt))
+   fov=clamp(2*Math.atan(aperture*zoom)/rad,14,88)
   }
   if(cam.fov!==fov||cam.projectionMatrix.elements[14]!==-2*cam.near){cam.fov=fov;cam.updateProjectionMatrix()}
   last=f.time

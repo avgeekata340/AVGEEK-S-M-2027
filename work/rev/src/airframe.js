@@ -8,6 +8,7 @@ const point=(x,y,z)=>V((x-830)/104.5,(578-z)/104.5,-y/104.5)
 // Flight GLB is in the Blender export frame: X aft, Y up, Z port.
 function finishHull(jet,opening){
  const fittings=group(jet)
+ const intakePhoto=jet.children.find(p=>p.isMesh&&p.material.name.endsWith('alici')).material.map
  const joint=mat(0x242529,.20,.65),seal=mat(0x101216,.08,.81)
  for(const part of jet.children){
   if(!part.isMesh||!part.name.startsWith('01'))continue
@@ -46,10 +47,18 @@ function finishHull(jet,opening){
   }
   m.onBeforeCompile=shader=>{
    shader.uniforms.bayOpen=opening
+   shader.uniforms.intakePhoto={value:intakePhoto}
    // The photographed upper point is occluded by a pylon. Reproject the
    // opposite tip of this same PNG island. Match the surrounding carbon
    // paint from the unlit area of the sheet instead of baking in the glare.
    const photo=m.name.endsWith('karin')?`
+    // Continue the original intake UVs over the gear bay. The unrelated
+    // wing pylon on the belly photograph used to look like a white sticker.
+    if(hullPoint.x< -1.53 && hullPoint.y<1.66){
+     vec2 intakeUV=vec2((380.+104.5*hullPoint.x)/700.,clamp(.5-.62952*hullPoint.z,.164,.836));
+     float blend=(1.-smoothstep(-1.94,-1.53,hullPoint.x))*(1.-smoothstep(1.47,1.66,hullPoint.y));
+     diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(intakePhoto,intakeUV).rgb,blend);
+    }
     if(hullPoint.x> -2.20 && hullPoint.x<1.27){
      vec2 film=vec2(2320.,660.);
      vec2 p=vMapUv*film-vec2(710.,20.);
@@ -71,7 +80,7 @@ function finishHull(jet,opening){
     }`:''
 
    shader.vertexShader='varying vec3 hullPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hullPoint=position;')
-   shader.fragmentShader='varying vec3 hullPoint; uniform float bayOpen;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.fragmentShader='varying vec3 hullPoint; uniform float bayOpen; uniform sampler2D intakePhoto;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     ${photo}
     if(bayOpen>.001 && hullPoint.y<1.18){
@@ -222,6 +231,13 @@ export function airframe(scene,jet,studio=null){
    const surface=m.onBeforeCompile
    m.onBeforeCompile=function(shader,renderer){
     surface.call(this,shader,renderer)
+    // Preserve directional filtering at shallow wing angles. Bias only
+    // minified paint, leaving metallic highlights and the HUD untouched.
+    if(m.map)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+     vec2 dxUV=dFdx(vMapUv),dyUV=dFdy(vMapUv);
+     vec2 texels=vec2(textureSize(map,0));
+     float scaleUV=mix(1.,.79,smoothstep(.92,3.,max(length(dxUV*texels),length(dyUV*texels))));
+     diffuseColor*=textureGrad(map,vMapUv,dxUV*scaleUV,dyUV*scaleUV);`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
      #ifdef TONE_MAPPING
        gl_FragColor.rgb=AgXToneMapping(gl_FragColor.rgb);
@@ -265,10 +281,10 @@ export function airframe(scene,jet,studio=null){
   for(const skin of painted)skin.receiveShadow=f.agl<40
   if(cam&&!inside){
    const px=pixelHeight/(2*Math.tan(cam.fov*rad*.5)*Math.max(1,cam.position.distanceTo(f.pos)))
-   const coverage=smooth(px,12,78)
+   const coverage=smooth(px,23,102)
    for(const part of hairlines){
     part.visible=coverage>.01
-    part.material.opacity=coverage*.91
+    part.material.opacity=coverage*.81
    }
   }
   const g=smooth(f.gear,.22,.985),door=smooth(f.gear,.01,.24)

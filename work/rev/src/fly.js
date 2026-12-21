@@ -24,7 +24,8 @@ async function init(){
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.02
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,70000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
- let mode='runway',running=false,paused=false,hidden=false,pan=null,hold=false,x=0,y=0
+ let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
+ const fingers=new Map()
  const {action}=controls(el,clear)
  const navigation=chart(el,f,clear)
  el('mapPrefs').onclick=()=>el('preferences').click();el('mapPrefs').disabled=true
@@ -32,7 +33,7 @@ async function init(){
  navigation.open()
  const [t,studio,{scene:jet}]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
-  new GLTFLoader().loadAsync(asset('jet.glb')+(globalThis.packedFlight?'':'?v=blender-9247ce9'),e=>{
+  new GLTFLoader().loadAsync(asset('jet.glb')+(globalThis.packedFlight?'':'?v=blender-e147039a'),e=>{
   if(e.total)el('bar').value=e.loaded/e.total*85
  })])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
@@ -55,8 +56,8 @@ async function init(){
  const notify=s=>{notice=s;until=f.time+2.25}
  // Fixed sample grid during flight. Changing speed or orbit must never drop resolution.
  const quality=el('quality')
- const profiles=touch?{fast:[1.36,620000],balanced:[2,1320000],sharp:[2.65,2200000]}:
-  {fast:[1,1450000],balanced:[1.6,2620000],sharp:[2.25,5200000]}
+ const profiles=touch?{fast:[1.36,620000],balanced:[2.28,1580000],sharp:[3.25,2960000]}:
+  {fast:[1,1450000],balanced:[1.8,3140000],sharp:[2.6,5800000]}
  try{
   const cached=localStorage.getItem('bozkir-display')
   if(Object.hasOwn(profiles,cached))quality.value=cached
@@ -69,7 +70,9 @@ async function init(){
  function size(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
   const [limit,budget]=profiles[quality.value]
-  const target=quality.value==='sharp'?Math.max(1.35,devicePixelRatio*1.22):devicePixelRatio
+  // Downsample once at presentation. No temporal accumulation or speed-based scaling.
+  const density=quality.value==='fast'?1:quality.value==='sharp'?(touch?1.85:1.75):(touch?1.34:1.26)
+  const target=devicePixelRatio*density
   const ratio=Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
   if(r.shadowMap.enabled!==prefs.shadow){r.shadowMap.enabled=prefs.shadow;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
   ac.reflections(prefs.reflection)
@@ -85,7 +88,7 @@ async function init(){
  }
  function ui(v){hidden=v;document.body.classList.toggle('min',v);el('fade').hidden=v}
  function release(){x=y=0;el('nub').style.transform=''}
- function clear(){release();pan=null;hold=false;keys.clear()}
+ function clear(){release();fingers.clear();hold=false;keys.clear()}
  function start(fresh){
   if(fresh){
    if(!field.value&&!dest.value)return
@@ -161,8 +164,25 @@ async function init(){
  }
  pointer(stick,move,move,release)
  pointer(el('brake'),()=>hold=true,()=>{},()=>hold=false)
- pointer(canvas,e=>pan=e,e=>{if(pan)cams.orbit(e.clientX-pan.clientX,e.clientY-pan.clientY);pan=e},()=>pan=null)
- canvas.onwheel=e=>cams.closer(e.deltaY)
+ // Track only touches that began on the view. Stick/throttle touches
+ // never participate in a pinch, even when dragged over the image.
+ const distance=(a,b)=>Math.max(12,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
+ canvas.onpointerdown=e=>{
+  if(!running||fingers.size>=2)return
+  canvas.setPointerCapture(e.pointerId)
+  fingers.set(e.pointerId,e)
+ }
+ canvas.onpointermove=e=>{
+  const prev=fingers.get(e.pointerId)
+  if(!prev)return
+  if(fingers.size===2){
+   const other=[...fingers.values()].find(p=>p.pointerId!==e.pointerId)
+   cams.closer(1000*Math.log(distance(prev,other)/distance(e,other)))
+  }else cams.orbit(e.clientX-prev.clientX,e.clientY-prev.clientY)
+  fingers.set(e.pointerId,e)
+ }
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>fingers.delete(e.pointerId)
+ canvas.onwheel=e=>{if(running)cams.closer(e.deltaY)}
  function readings(){
   set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
   set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')

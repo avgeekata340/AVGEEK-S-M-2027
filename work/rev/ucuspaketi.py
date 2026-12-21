@@ -10,6 +10,7 @@ modules = here.parent/'node_modules'
 def as64(file):
     return b64encode(file.read_bytes()).decode('ascii')
 html = (out/'ucus.html').read_text(encoding='utf-8')
+html = re.sub(r'<a id="photos" [^>]*>Fotoğraflar</a>', '', html)
 js = (out/'fly.js').read_text(encoding='utf-8')
 assert 'packedFlight' in js and '</script' not in js.lower()
 names = ['jet.glb','sky.hdr','sky.webp','aerial_asphalt_01.webp','asphalt_02.webp','cracked_concrete_02.webp','grass_ground.webp']
@@ -64,7 +65,7 @@ Varsayılan tuşlar
 Yön tuşlarıyla uç. Aşağı ok burnu kaldırır, yukarı ok indirir.
 W ve S gazı ayarlar. Shift tam gaz, X rölanti. Q ve E yön dümenidir.
 1 takip, 2 kokpit, 3 pist kenarı, 4 sinematik. H arayüzü, M sesi değiştirir.
-Esc ile duraklat. R geçerli başlangıca döner.
+Dış kamerada tekerlekle veya iki parmakla yakınlaştır. Sürükleyerek uçağın çevresine bak.\nEsc ile duraklat. R geçerli başlangıca döner.
 
 Pistten kalkışta Shift ile tam gaz ver. 140 kt'de aşağı oka bas.
 Havalanınca oku bırak ve G ile iniş takımını topla.
