@@ -22,7 +22,7 @@ export class Flight {
    frame:facing,att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
    gear:1,gearDown:true,power:final?.179:0,spool:final?.179:0,burner:0,speedbrake:false,brake:0,
    heading:0,speed:final?77.1:0,ias:final?77:0,thrust:0,time:0,onGround:!final,
-   hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,
+   hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,noseSpin:0,
    crash:'',vertical:final?-4.05:0,pitch:0,roll:0,mach:0,agl:final?y0-this.surface(start.x,start.z):0,contactId:0})
   if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.193;this.flap=20}
   this.orient()
@@ -135,7 +135,10 @@ export class Flight {
   }
   this.vertical=approach(this.vertical,this.vel.y,6,dt)
   this.wheelOmega=approach(this.wheelOmega,ground?v/.338:0,ground?25:(this.gearDown?.5:4),dt)
+  // Integrate front phase before wrapping. Multiplying the wrapped main
+  // phase by the radius ratio produced a half-turn jump each revolution.
   this.spin=(this.spin+this.wheelOmega*dt)%(2*Math.PI)
+  this.noseSpin=(this.noseSpin+this.wheelOmega*dt*(35.35/23.64))%(2*Math.PI)
   this.orient()
  }
 }

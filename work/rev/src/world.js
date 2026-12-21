@@ -35,7 +35,10 @@ function atmosphere(scene,r,tex,prefs){
    vec2 uv=vec2(.6118+a/6.283185,.055+e*.594);
    float sh=min(1.,max(.0,p*4.));
    uv+=sh*vec2(tm*.00008+.002*sin(tm*.065+13.*e),.0025*sin(5.*a+tm*.052));
-   vec3 c=pow(texture2D(dome,uv).rgb,vec3(2.0833))*5.35;
+   // Unwrap the longitude gradient before mip selection at the seam.
+   vec2 gx=dFdx(uv),gy=dFdy(uv);
+   gx.x-=floor(gx.x+.5);gy.x-=floor(gy.x+.5);
+   vec3 c=pow(textureGrad(dome,uv,gx,gy).rgb,vec3(2.0833))*5.35;
    float l=dot(d,sun);float g=max(0.,l);
    float low=exp(-abs(p)*4.);
    c*=vec3(.78,.92,1.1)+vec3(.22,.084,-.094)*low;

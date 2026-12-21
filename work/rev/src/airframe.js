@@ -88,13 +88,14 @@ function finishHull(jet,opening){
  const liner=mat(0x393e3e,.17,.75),rib=mat(0x858681,.21,.65)
  liner.side=T.DoubleSide
  for(const k of [-1,0,1]){
-  const x=k?.316:-2.082,z=.399*k,w=k?.3:.22,l=k?.697:.748
+  const x=k?.316:-2.082,z=.399*k,w=k?.3:.216,l=k?.697:.742
   const at=(u,v)=>{
    const lateral=z+w*(1-2*v)
-   const base=k?.71+.062*u+1.03*lateral*lateral:.73+.086*(1-u)+.74*lateral*lateral
-   return [x+l*(2*u-1),base+(1.38-base)*Math.sin(Math.PI*v),lateral]
+   const base=k?.73+.069*u+1.04*lateral*lateral:.734+.096*(1-u)**1.46+.78*lateral*lateral
+   const rise=k?Math.sin(Math.PI*v):Math.min(1,Math.sin(Math.PI*v)*1.5)**.49
+   return [x+l*(2*u-1),base+(1.38-base)*rise,lateral]
   }
-  mesh(wells,grid(1,20,at),liner)
+  mesh(wells,grid(8,20,at),liner)
   for(const end of [0,1])mesh(wells,grid(1,20,(u,v)=>{
    const p=at(end,v)
    p[1]=mix(mix(at(end,0)[1],at(end,1)[1],v),p[1],u)
@@ -102,9 +103,46 @@ function finishHull(jet,opening){
   }),liner)
   for(const u of [.08,.31,.65,.92])pipe(wells,rib,Array.from({length:13},(_,i)=>at(u,i/12)),.012,12,5)
  }
+ // The hinge pin runs down the sloped intake. Attach each fixed bearing
+ // to the side wall, with a gap for the rotating knuckle.
+ for(const u of [.11,.45,.84]){
+  const p=(t,h=0)=>point(535+t*157,22,488+t*10-h).toArray()
+  for(const d of [-1,1]){
+   rod(wells,rib,p(u+d*.044),p(u+d*.073),.018,.018,14)
+   rod(wells,liner,p(u+d*.06),p(u+d*.06,7),.016,.028)
+  }
+ }
+ for(const z of [.163,-.158]){
+  pipe(wells,rib,[[-2.78,1.23,z],[-2.47,1.29,z],[-2.04,1.29,z],[-1.43,1.24,z]],.016,18,7)
+  pipe(wells,seal,[[-2.78,1.18,z],[-2.47,1.22,z],[-2.04,1.22,z],[-1.43,1.19,z]],.009,14,6)
+ }
  batch(wells,false)
  batch(fittings,false)
  return wells
+}
+// A pair of sliding drag braces in the Blender frame. A single rigid
+// parent would rotate the rearmost anchor into the air during retraction.
+function noseLinks(jet,leg){
+ const base=group(jet),primer=mat(0xaaaead,.26,.52),polished=mat(0x969d9c,.82,.28)
+ const local=point(559,-12,506).sub(leg.hinge)
+ const anchor=point(637,-12,454)
+ rod(base,primer,point(637,-19,454).toArray(),point(637,-5,454).toArray(),.04,.04,20)
+ const sleeve=group(base,...anchor.toArray())
+ rod(sleeve,primer,[0,0,0],[0,.53,0],.034,.029,18)
+ rod(sleeve,polished,[0,.50,0],[0,.54,0],.035,.035,18)
+ const ram=rod(base,polished,[0,0,0],[0,1,0],.018,.018,16)
+ const delta=V()
+ return ()=>{
+  base.visible=leg.strut.visible
+  if(!base.visible)return
+  delta.copy(local).applyQuaternion(leg.strut.quaternion).add(leg.strut.position).sub(anchor)
+  const length=delta.length()
+  ram.position.copy(anchor).addScaledVector(delta,.5)
+  ram.scale.y=length
+  sleeve.scale.y=Math.min(1,length/.54)
+  sleeve.quaternion.setFromUnitVectors(up,delta.normalize())
+  ram.quaternion.copy(sleeve.quaternion)
+ }
 }
 export function airframe(scene,jet,studio=null){
  const root=group(scene),mount=group(root),lights=group(root),joints=[]
@@ -128,10 +166,12 @@ export function airframe(scene,jet,studio=null){
   const hinge=nose?point(571,-12,460):point(981,64*k,430)
   const wheel=pivot('05_WHEEL_'+side,axle)
   const strut=pivot('05_STRUT_'+side,hinge)
-  const door=pivot('05_DOOR_'+side,nose?point(534,22,485):point(769,k*24,488))
+  const door=pivot('05_DOOR_'+side,nose?point(535,22,488):point(769,k*24,488))
   strut.add(wheel);wheel.position.sub(hinge)
   gear.push({strut,wheel,door,k,nose,hinge})
  }
+ const driveNose=noseLinks(jet,gear.find(l=>l.nose))
+ const noseAxis=point(692,22,498).sub(point(535,22,488)).normalize()
  const opening={value:0}
  const wells=finishHull(jet,opening)
  const mats=new Set(),hairlines=[],painted=[]
@@ -153,7 +193,8 @@ export function airframe(scene,jet,studio=null){
   }
   for(const map of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(map)map.anisotropy=8
   if(m.name.startsWith('Titanyum')){m.roughness=.49;m.metalness=.79}
-  if(m.name==='Astar'){m.color.multiplyScalar(.69);m.roughness=.66}
+  if(m.name==='Astar'){m.color.multiplyScalar(.59);m.roughness=.53}
+  if(m.name==='Kapak astarı'){m.color.multiplyScalar(.74);m.roughness=.64}
   // A transmissive HUD lens triggered a second full scene pass in the external cameras.
   if(m.name==='Optik'){
    m.transmission=0;m.depthWrite=false;m.opacity=.36;m.side=T.FrontSide
@@ -212,7 +253,10 @@ export function airframe(scene,jet,studio=null){
  })
  const nav=[-1,1].map(k=>glow(lights,k*.828,2.06,-1.73,k<0?0xff2e1a:0x00ffa3,.35,glowMat,.9))
  const strobe=glow(lights,0,5.18,7.04,0xff2710,.37,glowMat)
- const spots=[-1,1].map(k=>glow(lights,k*.91,1,1,0xffe4b7,.55,glowMat))
+ const spots=gear.filter(leg=>!leg.nose).map(({strut,k,hinge})=>{
+  const lens=point(937.5,k*95,473).sub(hinge)
+  return glow(strut,...lens.toArray(),0xffe4b7,.26,glowMat,.46)
+ })
  let previous=-10
  function update(f,dt,inside=false,cam=null,pixelHeight=0){
   const snap=f.time<previous||f.time===0||previous<0
@@ -228,7 +272,7 @@ export function airframe(scene,jet,studio=null){
    }
   }
   const g=smooth(f.gear,.22,.985),door=smooth(f.gear,.01,.24)
-  opening.value=door;wells.visible=door>.001
+  opening.value=smooth(door,.01,.42);wells.visible=opening.value>.001
   // Pitch around the main tyres while rotating and set the oleos on impact.
   root.position.copy(f.pos)
   root.position.y+=1.215*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3)-f.touch*.068
@@ -236,7 +280,7 @@ export function airframe(scene,jet,studio=null){
   for(const leg of gear){
    const {strut,wheel,nose,hinge,k}=leg
    const retract=1-g
-   strut.visible=g>.004
+   strut.visible=g>.001
    strut.position.copy(hinge)
    strut.position.y+=f.touch*.07
    strut.rotation.order='ZXY'
@@ -249,12 +293,14 @@ export function airframe(scene,jet,studio=null){
     strut.position.y-=.10*retract
    }
    strut.rotation.y=nose?clamp(f.yaw+.68*f.bank,-1,1)*.44*(1-smooth(f.ias,5,37))*g:0
-   wheel.rotation.z=f.spin*(nose?35.35/23.64:1)
+   wheel.rotation.z=nose?f.noseSpin:f.spin
    wheel.rotation.order='XZY'
    wheel.rotation.x=k*retract*.71
    leg.door.visible=door>.002
-   leg.door.rotation.x=(nose?-1.74:k*1.22)*(1-door)
+   if(nose)leg.door.quaternion.setFromAxisAngle(noseAxis,-1.687*(1-door))
+   else leg.door.rotation.x=k*1.22*(1-door)
   }
+  driveNose()
   const desired=targets([f.speedBrakeAngle,f.flap,clamp(f.aoa/rad*1.36+1.5,-2,25),f.stick*18+f.aoa*16,f.bank*19,-f.yaw*23])
   for(let j of joints){
    let rate=(j.control.startsWith('BRAKE')?50:j.control.startsWith('LEF')?28:88)*dt
