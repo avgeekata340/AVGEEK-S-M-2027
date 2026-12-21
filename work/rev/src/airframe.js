@@ -1,10 +1,75 @@
 import * as T from 'three'
-import {V,up,rad,clamp,mix,approach,blob,glow,group,rod,mat} from './geo.js'
+import {V,up,rad,clamp,mix,approach,blob,glow,group,rod,mat,grid,mesh,pipe,batch} from './geo.js'
 import {nozzle} from './nozzle.js'
 import {makePlume} from './plume.js'
 import {targets} from './surfaces.js'
 const smooth=T.MathUtils.smoothstep
 const point=(x,y,z)=>V((x-830)/104.5,(578-z)/104.5,-y/104.5)
+// Flight GLB is in the Blender export frame: X aft, Y up, Z port.
+function finishHull(jet,opening){
+ const fittings=group(jet)
+ const joint=mat(0x242529,.20,.65),seal=mat(0x101216,.08,.81)
+ for(const part of jet.children){
+  if(!part.isMesh||!part.name.startsWith('01'))continue
+  const m=part.material,geo=part.geometry,{position:p,normal:n,uv}=geo.attributes
+  if(m.name.endsWith('omurga')){
+   // Seat the two ventral fins in the aft shoulder. The printed faces
+   // and the nose door use three separate regions of one photograph atlas.
+   for(let i=0;i<p.count;i++){
+    let x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=Math.sign(z)
+    const span=clamp((Math.abs(z)*104.5-82)/26)
+    const chord=clamp((x*104.5+830-1081-43*span)/(157-29*span))
+    const edge=Math.min(chord,1-chord)
+    const relief=.016*Math.sin(Math.PI*chord)*(1-span*.72)
+    x+=-.24*(1-chord)*(1-span)+.074*span*span*(1-chord)
+    y+=.32*(1-span)**3+.10*span**3*clamp(1-edge*13)
+    z+=k*(-.105*(1-span)**2+relief*Math.sign(k*n.getZ(i)))
+    p.setXYZ(i,x,y,z)
+    if(n.getZ(i)*k<-.6)uv.setXY(i,.13+chord*.08,.08+span*.10)
+    else uv.setXY(i,.102+.796*chord,((k>0?0:1)+.106+.78*span)/3)
+   }
+   geo.computeVertexNormals();geo.computeBoundingSphere()
+   for(const k of [-1,1]){
+    // Tapered fairing follows the root and covers the exposed joint.
+    const at=(u,v)=>[2.14+1.96*u,1.53-.26*Math.sin(Math.PI*v)*Math.sin(Math.PI*u)**.38,k*(.59+.31*v)]
+    mesh(fittings,grid(24,10,at,k<0),joint)
+    pipe(fittings,seal,Array.from({length:19},(_,i)=>at(i/18,.67)),.009,20,5)
+   }
+  }
+  if(!/(karin|alici)$/.test(m.name))continue
+  if(m.name.endsWith('karin')){
+   // Keep the photo's bright sky and adjacent pylons outside the belly UV island.
+   for(let i=0;i<p.count;i++){
+    const u=uv.getX(i),v=uv.getY(i),mask=smooth(u,.44,.56)*(1-smooth(u,.765,.84))
+    uv.setY(i,mix(v,.52+.41*(v-.5),mask))
+   }
+  }
+  m.onBeforeCompile=shader=>{
+   shader.uniforms.bayOpen=opening
+   shader.vertexShader='varying vec3 hullPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hullPoint=position;')
+   shader.fragmentShader='varying vec3 hullPoint; uniform float bayOpen;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    if(bayOpen>.001 && hullPoint.y<1.18){
+     float nose= max(abs(hullPoint.x+1.985)-.835,abs(hullPoint.z)-.214*bayOpen);
+     float main= max(abs(hullPoint.x-.21)-.79,abs(abs(hullPoint.z)-.399)-.295*bayOpen);
+     float edge=min(nose,main);
+     if(edge<0.)discard;
+     diffuseColor.rgb*=1.-.4*bayOpen*(1.-smoothstep(.0,.046,edge));
+    }`)
+  }
+ }
+ // Recessed wheel wells with curved liners, frame ribs and a narrow sill.
+ const liner=mat(0x393e3e,.17,.75),rib=mat(0x858681,.21,.65)
+ liner.side=T.DoubleSide
+ for(const k of [-1,0,1]){
+  const x=k?.21:-1.985,z=.399*k,w=k?.3:.22,l=k?.803:.845
+  const at=(u,v)=>[x+l*(2*u-1),.706+.64*Math.sin(Math.PI*v),z+w*(1-2*v)]
+  mesh(fittings,grid(1,20,at),liner)
+  for(const end of [0,1])mesh(fittings,grid(1,20,(u,v)=>{const p=at(end,v);p[1]=mix(.706,p[1],u);return p}),liner)
+  for(const u of [.08,.31,.65,.92])pipe(fittings,rib,Array.from({length:13},(_,i)=>at(u,i/12)),.014,12,5)
+ }
+ batch(fittings,false)
+}
 export function airframe(scene,jet){
  const root=group(scene),mount=group(root),lights=group(root),joints=[]
  mount.add(jet);jet.rotation.y=-Math.PI/2
@@ -31,6 +96,8 @@ export function airframe(scene,jet){
   strut.add(wheel);wheel.position.sub(hinge)
   gear.push({strut,wheel,door,k,nose,hinge})
  }
+ const opening={value:0}
+ finishHull(jet,opening)
  const mats=new Set(),hairlines=[],painted=[]
  jet.traverse(o=>{
   const {control,axis}=o.userData
@@ -44,7 +111,9 @@ export function airframe(scene,jet){
   if(m.name.includes('88-0021'))painted.push(o)
   if(mats.has(m))return
   mats.add(m)
-  if(m.map)m.map.anisotropy=8
+  for(const map of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(map)map.anisotropy=8
+  if(m.name.startsWith('Titanyum')){m.roughness=.49;m.metalness=.79}
+  if(m.name==='Astar'){m.color.multiplyScalar(.69);m.roughness=.66}
   // A transmissive HUD lens triggered a second full scene pass in the external cameras.
   if(m.name==='Optik'){
    m.transmission=0;m.depthWrite=false;m.opacity=.36;m.side=T.FrontSide
@@ -66,7 +135,11 @@ export function airframe(scene,jet){
   }
   // Keep the baked Blender material values and photo UVs, limit harsh coat glints.
   if(m.name.includes('88-0021')||m.name.includes('Gece siyahı')){
-   m.envMapIntensity=.81
+   m.roughness=m.roughnessMap?1:.655
+   m.metalness=m.metalnessMap?1:.105
+   if(m.normalMap)m.normalScale.multiplyScalar(1.32)
+   if('clearcoat' in m)m.clearcoat=.023
+   m.envMapIntensity=.92
    if('clearcoat' in m)m.clearcoatRoughness=Math.max(.6,m.clearcoatRoughness)
   }
  })
@@ -95,13 +168,14 @@ export function airframe(scene,jet){
   for(const skin of painted)skin.receiveShadow=f.agl<40
   if(cam&&!inside){
    const px=pixelHeight/(2*Math.tan(cam.fov*rad*.5)*Math.max(1,cam.position.distanceTo(f.pos)))
-   const coverage=smooth(px,21,112)
+   const coverage=smooth(px,12,78)
    for(const part of hairlines){
     part.visible=coverage>.01
     part.material.opacity=coverage*.91
    }
   }
-  const g=smooth(f.gear,.13,.98),door=smooth(f.gear,0,.28)
+  const g=smooth(f.gear,.22,.985),door=smooth(f.gear,.01,.24)
+  opening.value=door
   // Pitch around the main tyres while rotating and set the oleos on impact.
   root.position.copy(f.pos)
   root.position.y+=1.215*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3)-f.touch*.068
@@ -113,13 +187,20 @@ export function airframe(scene,jet){
    strut.position.copy(hinge)
    strut.position.y+=f.touch*.07
    strut.rotation.order='ZXY'
-   strut.rotation.x=-k*retract*.52
-   strut.rotation.z=(nose?1:-1)*retract*(nose?1.96:1.74)
+   strut.rotation.x=-k*retract*.71
+   strut.rotation.z=(nose?1.78:-1.36)*retract
+   // Draw the bogie inboard before folding it forward, keeping the tyre
+   // centre inside the well and the upper folding links under the wing.
+   if(!nose){
+    strut.position.z+=k*.08*retract
+    strut.position.y-=.10*retract
+   }
    strut.rotation.y=nose?clamp(f.yaw+.68*f.bank,-1,1)*.44*(1-smooth(f.ias,5,37))*g:0
    wheel.rotation.z=f.spin*(nose?35.35/23.64:1)
-   wheel.rotation.x=k*retract*1.08
+   wheel.rotation.order='XZY'
+   wheel.rotation.x=k*retract*.71
    leg.door.visible=door>.002
-   leg.door.rotation.x=-(nose?1:k)*(1-door)*1.66
+   leg.door.rotation.x=(nose?-1.74:k*1.22)*(1-door)
   }
   const desired=targets([f.speedBrakeAngle,f.flap,clamp(f.aoa/rad*1.36+1.5,-2,25),f.stick*18+f.aoa*16,f.bank*19,-f.yaw*23])
   for(let j of joints){
@@ -134,7 +215,7 @@ export function airframe(scene,jet){
    chute.scale.set(Math.max(.001,f.cord),inflate,inflate)
    chute.rotation.set(.029*Math.sin(f.time*2.9),.018*Math.sin(f.time*2.21)+f.yaw*.095,clamp(f.pitch,-.14,.22)+.009*Math.sin(f.time*4.2))
   }
-  for(const lamp of spots)lamp.visible=g>.98
+  for(const lamp of spots)lamp.visible=g>.985&&f.gearDown
   strobe.material.opacity=f.time%1.56<.124?.76:.065
   open(clamp(f.burner+.31*(1-smooth(f.spool,.02,.47))));flame.update(f.time,f.burner,f.ias,f.pos.y)
  }
