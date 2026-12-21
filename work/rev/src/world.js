@@ -92,16 +92,27 @@ function terrain(scene,t){
   float mottle=texture2D(rock,xy*.0067).r;
   vec3 hay=vec3(.266,.197,.091)*(.18+3.1*grass.g+3.15*broad.r+2.2*mottle);
   hay=mix(hay,hay*vec3(.29,.64,.27),smoothstep(.1,.29,grass.g*.3+broad.g*.6+mottle*.38));
+  // Canal-aligned parcels of different widths. Large texture only modulates the crop colour.
   vec2 farm=mat2(.943,.332,-.332,.943)*xy;
-  farm.x+=184.*hashPad(vec2(4.,floor(farm.y/270.)))+24.*sin(x*.0006);
-  vec2 parcel=floor(farm/vec2(393.,270.));
-  vec2 ditch=abs(fract(farm/vec2(393.,270.))-.5)*vec2(393.,270.);
-  float seed=hashPad(parcel),detail=texture2D(grit,xy*.009).r;
-  float canopy=smoothstep(.06,.96,seed);
+  farm+=vec2(180.*sin(.00063*y+.00018*x)+51.*sin(x*.0013),212.*sin(x*.00046)+128.*cos(y*.00052));
+  float row=floor(farm.y/388.);
+  float width=146.+518.*hashPad(vec2(29.,row));
+  float portion=hashPad(vec2(row,114.));
+  float laneY=mod(farm.y,388.);
+  float border=portion>.48?min(abs(laneY-(120.+130.*portion)),min(388.-laneY,laneY)):min(388.-laneY,laneY);
+  float subrow=portion>.48&&laneY>120.+130.*portion?row+.57:row;
+  farm.x+=853.*hashPad(vec2(subrow,38.));
+  float fieldX=floor(farm.x/width);
+  float seed=hashPad(vec2(fieldX,subrow*37.9)),detail=texture2D(grit,xy*.009).r;
+  float broadCrop=texture2D(map,xy*.000135).r;
+  float canopy=smoothstep(.035,.94,.65*seed+.49*broadCrop+.1*mottle);
   float furrow=sin(mix(farm.x,farm.y,step(.37,seed))*.835)*(1.-smoothstep(2.,11.,max(df.x,df.y)));
-  vec3 crop=mix(vec3(.375,.76,.4),vec3(1.15,1.04,.842),canopy);
-  float hedgerow=smoothstep(0.,4.,min(196.5-ditch.x,135.-ditch.y));
-  vec3 ground=hay*crop*(.63+.055*furrow+.17*hedgerow+detail*.78);
+  vec3 crop=mix(vec3(.44,.78,.54),vec3(1.08,1.01,.775),canopy);
+  float berm=min(border,min(mod(farm.x,width),width-mod(farm.x,width)));
+  float hedgerow=smoothstep(0.,6.+6.*seed,berm);
+  vec3 ground=hay*crop*(.55+.049*furrow+.165*hedgerow+detail*.86+.5*broadCrop);
+  float wild=smoothstep(.06,.23,broadCrop*.7+detail*.27+grass.r*.31);
+  ground=mix(ground,hay*vec3(.68,.82,.59),wild*.61);
   float relief=smoothstep(85.,350.,heightM);
   vec3 rocky=mix(vec3(.048,.079,.038),vec3(.208,.179,.139),smoothstep(.06,.28,mottle+flake*.56));
   ground=mix(ground,rocky*(.55+2.36*detail+1.75*broad.r),relief);
@@ -118,8 +129,12 @@ function terrain(scene,t){
   ground=mix(ground,vec3(.066,.061,.057)+.38*vec3(dash(hwy-4.86,.15,df.y)),dash(hwy,6.,df.y));
   vec2 town=xy-vec2(2700.,1800.);
   float civic=max(1.-smoothstep(.7,1.,length(town/vec2(5100.,4060.))),1.-smoothstep(.75,1.,length((xy-vec2(-21700.,-4600.))/vec2(2020.,1840.))));
+  town=xy.x>5700.?xy-vec2(7700.,2660.):xy.x< -15000.?xy-vec2(-21700.,-4600.):town;
   vec2 avenues=abs(mod(town,vec2(165.,155.))-vec2(82.5,77.5));
-  ground=mix(ground,mix(vec3(.093,.088,.081),vec3(.224,.192,.159)*(.59+2.7*detail),smoothstep(3.6,5.,min(avenues.x,avenues.y))),.8*civic*(1.-wet));
+  float vergeTown=smoothstep(18.,44.,min(avenues.x,avenues.y))*smoothstep(.088,.207,broad.r+detail*.53);
+  float green=1.-smoothstep(140.,420.,seyhan);
+  civic*=1.-.91*green;
+  ground=mix(ground,mix(vec3(.093,.088,.081),mix(vec3(.159,.135,.108)*(.51+3.28*detail),hay*vec3(.56,.78,.46),vergeTown),smoothstep(3.6,5.,min(avenues.x,avenues.y))),.8*civic*(1.-wet));
   // The same centres and true axes as the contact and steering code.
   int fieldId=-1;
   vec2 airport=vec2(99999.);
@@ -141,7 +156,13 @@ function terrain(scene,t){
   float main=max(X-halfWidth,-Y);
   float taxi,off,ext,apron,sub,road;
   ${taxiNetwork}
-  if(fieldId==0)apron=min(apron,max(abs(airport.x)-355.,abs(northing)-1400.));
+  if(fieldId==0){
+   apron=max(abs(airport.x-231.)-128.,abs(northing+598.)-882.);
+   sub=max(abs(airport.x-250.)-99.,abs(northing-862.)-497.);
+   road=min(road,max(abs(airport.x-57.)-8.,abs(northing)-1412.));
+   road=min(road,max(abs(northing+371.)-66.,abs(airport.x-31.)-69.));
+   road=min(road,max(abs(northing+85.)-76.,abs(airport.x+43.)-65.));
+  }
   float asphalt=min(rwy,min(min(apron,sub),min(taxi,ext)));
   asphalt=min(asphalt,road);
   blend=1.-smoothstep(-.13,.37+.62*seed,asphalt);

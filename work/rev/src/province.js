@@ -32,10 +32,11 @@ function estate(scene,t){
    const radius=Math.hypot((x-cx)/rx,(z-cz)/rz)
    if(rand()*.29+radius>1.08||rand()<.115||!open(x,z))continue
    if(Math.hypot(x-3760,z+1050)<255)continue
-   for(let k=-1;k<=1;k+=2){
-    const X=x+k*36,Z=z+rand()*52-26
+   const density=rand(),tower=density>.79
+   for(let k=0;k<(density<.13?2:4);k++){
+    const X=x+(k%2===0?-36:36)+rand()*22-11,Z=z+(k<2?-36:36)+rand()*16-8
     if(!open(X,Z))continue
-    layout.push([X,t.meshHeight(X,Z),Z,18+rand()*24,6+Math.floor(12*rand()*(1.23-radius))*3.12,23+rand()*26,glaze[Math.floor(rand()*6)]])
+    layout.push([X,t.meshHeight(X,Z),Z,25+rand()*29,(tower?17:6)+Math.floor((tower?18:8)*rand()*(1.23-radius))*3.12,30+rand()*26,glaze[Math.floor(rand()*6)]])
    }
   }
  }
@@ -45,6 +46,7 @@ function estate(scene,t){
   for(const [i,[x,y,z,w,h,b,tint]] of layout.entries()){
    place(x,y,z,w,h,b);d.updateMatrix();m.setMatrixAt(i,d.matrix)
    if(material===walls)m.setColorAt(i,new T.Color(tint))
+   if(material===flatRoof)m.setColorAt(i,new T.Color([0xeee4d6,0xb16f57,0xafafa5,0xbbac97,0xc9c9c9][i%5]))
   }
   scene.add(m);styles.push(m)
  }
@@ -88,8 +90,8 @@ function estate(scene,t){
  }
  const links=group(scene)
  for(const a of airports){
-  const start=worldPoint(a,0,-a.length/2-500)
-  const endX=start.x-4100
+  const start=worldPoint(a,0,-a.length/2-945)
+  const endX=start.x-3900
   const list=[[start.x,start.z],[endX,start.z+500],[endX,highway(endX)]]
   for(let l=1;l<list.length;l++){
    const [x,z]=list[l-1],[u,v]=list[l],len=Math.hypot(u-x,v-z)
@@ -117,9 +119,13 @@ function plant(scene,t){
   let x=rand()*54300-31500,z=rand()*36300-16200
   for(let j=0;j<8;j++)tree(x+rand()*165,z+rand()*94,6+rand()*9)
  }
- for(let i=0;i<900;i++){
+ for(let i=0;i<2200;i++){
   const z=rand()*16600-7600
-  tree(river(z)+(i%2?1:-1)*(112+rand()*68),z,6+rand()*12)
+  tree(river(z)+(i%2?1:-1)*(108+rand()*143),z,6+rand()*12)
+ }
+ for(let i=0;i<2100;i++){
+  const x=(Math.floor(rand()*51)-24)*165+2700+rand()*14-7
+  tree(x,-5800+rand()*7730,7+rand()*10)
  }
  for(const a of airports)for(let i=0;i<490;i++){
   const p=worldPoint(a,(i%2?1:-1)*(823+rand()*414),(rand()-.5)*4700)
