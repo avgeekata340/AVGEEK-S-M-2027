@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {V,up,rad,clamp,mix,approach,blob,glow,group} from './geo.js'
+import {V,up,rad,clamp,mix,approach,blob,glow,group,rod,mat} from './geo.js'
 import {nozzle} from './nozzle.js'
 import {makePlume} from './plume.js'
 import {targets} from './surfaces.js'
@@ -37,7 +37,7 @@ export function airframe(scene,jet){
   if(control)joints.push({o,axis:V(...axis).normalize(),control,ang:0})
   if(!o.isMesh)return
   const m=o.material
-  o.castShadow=true;o.receiveShadow=false
+  o.castShadow=true;o.receiveShadow=!m.transparent
   if(m.name.startsWith('Panel ')){
    hairlines.push(o);o.castShadow=false
   }
@@ -53,26 +53,38 @@ export function airframe(scene,jet){
    m.roughness=.72;m.metalness=.12
   }
   if(m.name.includes('polikarbonat')){
-   m.transparent=true;m.opacity=.55;m.transmission=0;m.depthWrite=false;m.side=T.FrontSide;m.envMapIntensity=1.64
+   m.transparent=true;m.opacity=.414;m.transmission=0;m.depthWrite=false;m.side=T.FrontSide;m.envMapIntensity=1.08
    // Fresnel falloff keeps the pilot visible but separates the bubble from bright terrain.
    m.onBeforeCompile=s=>{
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
      float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.8);
-     diffuseColor.a=min(.93,diffuseColor.a+.38*grazing);
-     outgoingLight+=vec3(.25,.285,.32)*grazing;
+     diffuseColor.a=min(.93,diffuseColor.a+.23*grazing);
+     outgoingLight+=vec3(.105,.118,.132)*grazing;
      #include <opaque_fragment>`)
    }
   }
   // Keep the baked Blender material values and photo UVs, limit harsh coat glints.
   if(m.name.includes('88-0021')||m.name.includes('Gece siyahı')){
-   m.envMapIntensity=.90
-   if('clearcoat' in m)m.clearcoatRoughness=Math.max(.38,m.clearcoatRoughness)
+   m.envMapIntensity=.81
+   if('clearcoat' in m)m.clearcoatRoughness=Math.max(.6,m.clearcoatRoughness)
   }
  })
  if(joints.length!==11||!chute)throw Error('Uçak parçaları eksik')
  const flame=makePlume(jet,point(1512,0,382))
+ const rods=joints.filter(j=>j.control.startsWith('BRAKE')).map(({o,control})=>{
+  const side=control.endsWith('L')?-1:1,upper=control.includes('_U_')?1:-1
+  const base=point(1396,side*88,370-upper*2.1),tip=point(1430,side*88,370-upper*3.2).sub(o.position)
+  const set=group(jet),bearing=rod(set,mat(0x65655b,.47,.48),[0,0,0],[0,.2,0],.018,.014)
+  rod(set,mat(0xb4b9b4,.8,.22),[0,.19,0],[0,.34,0],.008)
+  set.position.copy(base)
+  return ()=>{const d=tip.clone().applyQuaternion(o.quaternion).add(o.position).sub(base)
+   set.visible=Math.abs(o.quaternion.z)>.046
+   set.quaternion.setFromUnitVectors(up,d.clone().normalize())
+   set.scale.y=d.length()/.34
+  }
+ })
  const nav=[-1,1].map(k=>glow(lights,k*.828,2.06,-1.73,k<0?0xff2e1a:0x00ffa3,.35,glowMat,.9))
- const strobe=glow(lights,0,5.18,7.04,0xff2710,.63,glowMat)
+ const strobe=glow(lights,0,5.18,7.04,0xff2710,.37,glowMat)
  const spots=[-1,1].map(k=>glow(lights,k*.91,1,1,0xffe4b7,.55,glowMat))
  let previous=-10
  function update(f,dt,inside=false,cam=null,pixelHeight=0){
@@ -81,10 +93,10 @@ export function airframe(scene,jet){
   root.visible=!inside
   if(cam&&!inside){
    const px=pixelHeight/(2*Math.tan(cam.fov*rad*.5)*Math.max(1,cam.position.distanceTo(f.pos)))
-   const coverage=smooth(px,32,149)
+   const coverage=smooth(px,21,112)
    for(const part of hairlines){
     part.visible=coverage>.01
-    part.material.opacity=coverage*.85
+    part.material.opacity=coverage*.91
    }
   }
   const g=smooth(f.gear,.13,.98),door=smooth(f.gear,0,.28)
@@ -113,6 +125,7 @@ export function airframe(scene,jet){
    j.ang=snap?desired[j.control]:j.ang+clamp(desired[j.control]-j.ang,-rate,rate)
    j.o.quaternion.setFromAxisAngle(j.axis,j.ang*rad)
   }
+  for(const drive of rods)drive()
   chute.visible=f.cord>.001
   if(chute.visible){
    const inflate=Math.max(.018,f.chute)*(1+.012*Math.sin(f.time*8))
@@ -120,8 +133,11 @@ export function airframe(scene,jet){
    chute.rotation.set(.029*Math.sin(f.time*2.9),.018*Math.sin(f.time*2.21)+f.yaw*.095,clamp(f.pitch,-.14,.22)+.009*Math.sin(f.time*4.2))
   }
   for(const lamp of spots)lamp.visible=g>.98
-  strobe.material.opacity=f.time%1.56<.124?.99:.14
-  open(f.burner);flame.update(f.time,f.burner)
+  strobe.material.opacity=f.time%1.56<.124?.76:.065
+  open(clamp(f.burner+.31*(1-smooth(f.spool,.02,.47))));flame.update(f.time,f.burner,f.ias,f.pos.y)
  }
- return {root,update,joints,gear}
+ return {root,update,joints,gear,reflections(amount){for(const m of mats)if(m.envMapIntensity!==undefined){
+   m.userData.sky??=m.envMapIntensity
+   m.envMapIntensity=m.userData.sky*amount
+  }}}
 }
