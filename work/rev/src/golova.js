@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {V,pi,group,mesh,mat,flat,box,rod,bulb,grid,paint,blob,glow,rng,batch,ring} from './geo.js'
-import {strips,plateau,routes} from './airports.js'
+import {strips,routes,localPoint,worldPoint} from './airports.js'
 const steel=mat(0x525c66,.53,.4),silver=mat(0xbec3be,.43,.46),roof=mat(0xdddcd2,.37,.55)
 const stone=mat(0xb9afa2,.03,.83),charcoal=mat(0x2b3035,.15,.67),glass=mat(0x214054,.56,.16)
 const stripe=mat(0xbd4329,.11,.53),amber=mat(0xeaa632),tyre=mat(0x1c1b1a,.04,.98)
@@ -133,21 +133,21 @@ function service(g){
   box(bay,stone,0,.14,0,4.5,.28,148)
  }
 }
-function airLights(root){
+function airLights(root,airport){
  const points=[],colors=[]
  const push=(x,y,z,c)=>{points.push(x,y,z);colors.push(...new T.Color(c).multiplyScalar(1.7).toArray())}
- for(let r of strips.slice(1)){
-  let x=r.x+520
+ for(let r of strips.filter(v=>v.code===airport.code)){
+  let x=r.side*520
   for(let z=-r.length/2;z<=r.length/2;z+=30){
    for(let k of [-1,1]){
-    push(x+k*23.2,.29,z,Math.abs(z)>r.length/2-450?0xffbd68:0xfff2db)
+    push(x+k*(r.width/2+.5),.29,z,Math.abs(z)>r.length/2-450?0xffbd68:0xfff2db)
     if((z+r.length/2)%60===0)push(x-Math.sign(x)*170+k*13,.22,z,0x2f70ff)
    }
    push(x,.09,z,0xfff5d5)
   }
   for(let sign of [-1,1]){
    const threshold=sign*r.length*.5
-   for(let i=-11;i<=11;i++)push(x+2*i,.25,threshold,0x30ff85)
+   for(let i=-11;i<=11;i++)push(x+r.width*i/22,.25,threshold,0x30ff85)
    for(let i=1;i<=24;i++){
     for(let k=-2;k<=2;k++)push(x+k*1.37,.37,threshold+sign*i*30,0xffe7b6)
     if(i===10||i===5)for(let k of [-1,1])for(let l=4;l<=11;l++)push(x+1.44*l*k,.37,threshold+sign*i*30,0xfff4e4)
@@ -164,20 +164,22 @@ function airLights(root){
  }))
  root.add(lights)
 }
-function indicators(scene){
+export function indicators(scene){
  const map=blob('#ffffff',42),systems=[]
  for(const r of routes){
-  const g=group(scene,r.x-34*r.sign,r.h+.78,r.threshold-309*r.sign)
+  const anchor=worldPoint(r,-r.width/2-12,-r.length/2+309)
+  const g=group(scene,anchor.x,r.h+.78,anchor.z)
+  g.rotation.y=-r.heading*pi/180
   const markers=[]
   for(let j=0;j<4;j++){
-   const lamp=glow(g,-j*r.sign*7.4,0,0,0xfff4e3,2.46,map)
+   const lamp=glow(g,-j*7.4,0,0,0xfff4e3,2.46,map)
    lamp.material.blending=T.NormalBlending;markers.push(lamp)
   }
   systems.push({r,g,markers})
  }
  return cam=>{
   for(const {r,g,markers} of systems){
-   const dx=cam.position.x-r.x,dz=r.sign*(cam.position.z-g.position.z)
+   const p=localPoint(r,cam.position),dx=p.cross,dz=-p.along-r.length/2+309
    g.visible=dz>12&&dz<6400&&Math.abs(dx)<90+dz*.23
    if(!g.visible)continue
    const angle=Math.atan2(cam.position.y-g.position.y,dz)*180/pi
@@ -190,22 +192,38 @@ function indicators(scene){
   }
  }
 }
-export function golova(scene,t){
- const root=group(scene,-520,plateau,-12500),buildings=group(root)
- terminal(buildings);control(buildings);service(buildings)
- batch(buildings,false)
- t.northBuilt=buildings
- airLights(root)
+export function facilities(root,a,buildings){
+ if(a.code==='LTDB'){
+  terminal(buildings);control(buildings);service(buildings)
+ }else if(a.code==='LTAF'){
+  // The older city field has a low, linear terminal, a shorter apron and its own tower.
+  const town=group(buildings)
+  for(let i=-2;i<=2;i++){
+   const h=i===0?13:9
+   box(town,stone,0,h/2,i*58,68,h,57.8)
+   box(town,roof,0,h+.6,i*58,82,1.2,58)
+   for(let s of [-1,1]){
+    box(town,glass,34.1*s,h*.64,i*58,.5,h*.43,55.6)
+    for(let j=-4;j<=4;j++)box(town,silver,s*35,h*.5,i*58+j*6.13,.83,h,1.1)
+    box(town,steel,s*39,4,i*58,11,.5,57.8)
+    for(let j=-2;j<=2;j++)rod(town,roof,[s*43,0,i*58+12*j],[s*43,4,i*58+12*j],.25)
+   }
+  }
+  const tower=group(town);tower.scale.setScalar(.77);control(tower)
+  const depot=group(town);service(depot)
+ }
+ if(a.code!=='LTAG')batch(buildings,false)
+ airLights(root,a)
  const sock=group(root,439,8.1,1130)
  rod(root,silver,[439,0,1130],[439,8.1,1130],.122,.054)
  for(let i=0;i<5;i++)rod(sock,i%2?roof:stripe,[.76*i,-.1*i,0],[.76*(i+1),-.1*(i+1),0],.59-i*.079,.51-i*.079)
- const beacon=glow(root,0,56,-359,0xff3623,6,blob('#ffffff'))
- const papi=indicators(scene)
+ const beacon=glow(root,0,a.code==="LTAF"?43:56,a.code==="LTAF"?-276:-359,0xff3623,6,blob('#ffffff'))
+
  return (time,cam)=>{
   const dist=cam.position.distanceTo(root.position)
   root.visible=dist<13700
   sock.rotation.y=.38+.21*Math.sin(1.7*time);sock.rotation.z=.083*Math.sin(3.5*time)
-  beacon.material.opacity=time%1.5<.125?.99:.09
-  papi(cam)
+  beacon.visible=a.code!=="LTAG";beacon.material.opacity=time%1.5<.125?.99:.09
+  buildings.visible=dist<10800
  }
 }

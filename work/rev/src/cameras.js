@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {nearestStrip} from './airports.js'
+import {nearestStrip,localPoint,worldPoint} from './airports.js'
 import {V,rad,up,approach,clamp} from './geo.js'
 export const names=['Takip','Kokpit','Spotter','Sinematik']
-export function cameras(cam,ground){
+export function cameras(cam,ground,settings={shake:1}){
  let mode=0,track=0,az=0,tilt=0,zoom=1,last=-1,spot=V(),target=V(),rel=V(0,4,22),lag=new T.Quaternion()
  function change(i=0){
   mode=i;last=-1;az=tilt=0;zoom=1
@@ -16,7 +16,7 @@ export function cameras(cam,ground){
   let fov=35,rate=0,range=0,roll=0
   const center=V(0,2,0).applyQuaternion(f.att).add(f.pos)
   const vib=f.shake*.085+vibrationScale*((f.onGround?.0048*clamp(f.speed/60):.0014)+f.burner*.0028)
-  const shake=V(Math.sin(f.time*31),Math.sin(f.time*43),Math.sin(f.time*37)).multiplyScalar(vib)
+  const shake=V(Math.sin(f.time*31),Math.sin(f.time*43),Math.sin(f.time*37)).multiplyScalar(vib*settings.shake)
   cam.near=.36;cam.up.copy(up)
   if(mode===1){
    cam.position.copy(V(0,2.81,-3.63).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16)
@@ -26,9 +26,10 @@ export function cameras(cam,ground){
    const strip=nearestStrip(f.pos)
    if(snap||track!==strip.id){
     track=strip.id
-    const direction=f.vel.z===0?-f.origin.sign:Math.sign(f.vel.z)
+    const dir=f.vel.x*strip.dx+f.vel.z*strip.dz<0?-1:1
     const dz=strip.length*.5-120
-    spot.set(strip.x+(strip.id==='W'?-57:57),strip.h+2.45,clamp(f.pos.z+direction*388,strip.z-dz,strip.z+dz))
+    const at=worldPoint(strip,-strip.side*62,clamp(localPoint(strip,f.pos).along+dir*388,-dz,dz))
+    spot.set(at.x,strip.h+2.45,at.z)
    }
    cam.position.copy(spot)
    target.copy(center)

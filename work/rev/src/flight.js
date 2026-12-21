@@ -1,29 +1,30 @@
 import {Quaternion} from 'three'
-import {byKey,stripAt,arrival} from './airports.js'
+import {byKey,stripAt,arrival,worldPoint,region} from './airports.js'
 import {V,clamp,mix,rad,approach,up} from './geo.js'
 const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
-export const kts=1.943844,feet=3.28084, runway=3200
+export const kts=1.943844,feet=3.28084
 export class Flight {
  constructor(surface=()=>0){ this.surface=surface;this.reset() }
- reset(mode='runway',key='B0'){
+ reset(mode='runway',key='LTAG-23L',destination=null){
   const r=this.origin=byKey(key)
-  const facing=new Quaternion().setFromAxisAngle(up,r.sign===1?0:Math.PI)
+  const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
   this.touchdown=null
   const final=mode==='landing'||mode===true
   const modeAir=mode==='air'
-  this.mode=mode;this.target=arrival(this)
+  this.mode=mode;this.target=destination?byKey(destination):arrival(this)
   this.fieldAlt=this.surface.msl||0
   this.impact=0;this.touchSpeed=0;this.travel=0;this.peak=1;this.runout=0;this.travelAtTouch=0;this.minG=1;this.peakSpeed=0;this.maxAgl=0
   this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
-  Object.assign(this,{pos:V(r.x,r.h+(final?82:0),r.threshold+r.sign*(final?1290:-120)),vel:final?V(0,-4.05,-79*r.sign):V(),
+  const start=worldPoint(r,0,-r.length/2+(final?-1290:120))
+  Object.assign(this,{pos:V(start.x,r.h+(final?82:0),start.z),vel:final?V(79*r.dx,-4.05,79*r.dz):V(),
    frame:facing,att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
    gear:1,gearDown:true,power:final?.194:0,spool:final?.194:0,burner:0,speedbrake:false,brake:0,
    heading:0,speed:final?79.1:0,ias:final?79:0,thrust:0,time:0,onGround:!final,
    hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,
    crash:'',vertical:final?-4.05:0,pitch:0,roll:0,mach:0,agl:final?82:0,contactId:0})
   if(modeAir){
-   const x=r.x-220*r.sign,z=r.threshold+2850*r.sign,y=r.h+565
-   Object.assign(this,{pos:V(x,y,z),vel:V(0,0,-186*r.sign),ias:174,speed:186,agl:y-this.surface(x,z),
+   const {x,z}=worldPoint(r,-220,-r.length/2-2850),y=r.h+565
+   Object.assign(this,{pos:V(x,y,z),vel:V(186*r.dx,0,186*r.dz),ias:174,speed:186,agl:y-this.surface(x,z),
      onGround:false,hasFlown:true,power:.388,spool:.388,gear:0,gearDown:false,aoa:.032})
   }
   if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,79)));this.aoa=.184}
@@ -66,11 +67,14 @@ export class Flight {
   this.brake=approach(this.brake,u.brake?1:0,9,dt)
   this.gear=clamp(this.gear+dt*(this.gearDown?.31:-.31))
   this.flap=approach(this.flap,this.gearDown?20*clamp((270-this.ias*kts)/50):0,1.95,dt)
-  this.speedBrakeAngle=approach(this.speedBrakeAngle,this.speedbrake?(this.gearDown?43:60):0,3,dt)
+  // Gear extension limits the boards until the nose has settled on rollout.
+  const limit=this.gearDown&&!(ground&&this.power<.1&&Math.abs(this.pitch)<.045)?43:60
+  const command=this.speedbrake?limit:0
+  this.speedBrakeAngle+=clamp(command-this.speedBrakeAngle,-54*dt,42*dt)
   this.cord=clamp(this.cord+dt*(this.deployed?1.5:-4))
   this.chute=approach(this.chute,this.deployed?clamp((this.cord-.68)*3.125)*clamp((v-2)/16):0,4.2,dt)
-  this.touch=Math.max(0,this.touch-dt*1.6)
-  this.shake*=Math.exp(-dt*5)
+  this.touch*=Math.exp(-dt*4.1)
+  this.shake*=Math.exp(-dt*5.4)
   let rotation=(this.yaw+.68*this.bank)*clamp(v/5)*(.43/(1+v*.064))
   if(ground){
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
@@ -85,11 +89,11 @@ export class Flight {
   const cmd=clamp(trim+this.stick*(this.stick>0?(this.gear>.5?3:8):4),-3,9)
   let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),-.18,.422)
   if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
-  this.aoa=approach(this.aoa,target,ground?2.3:4.8,dt)
+  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):4.8,dt)
   let cl=zero+slope*this.aoa
   if(this.aoa>.32)cl-=(this.aoa-.32)*3.6
   const normal=qS*cl+this.thrust*Math.sin(this.aoa)
-  const cd=.019+.047*this.gear+.082*cl*cl+.033*clamp((m-.82)*4)+.01*clamp(m-1)+(this.speedBrakeAngle*.00175)
+  const cd=.019+.047*this.gear+.082*cl*cl+.033*clamp((m-.82)*4)+.01*clamp(m-1)+(.132*Math.sin(rad*this.speedBrakeAngle)**1.6)
   this.peak=Math.max(this.peak,this.nz);this.minG=Math.min(this.minG,this.nz);this.peakSpeed=Math.max(this.peakSpeed,this.ias*kts);this.maxAgl=Math.max(this.maxAgl,this.agl)
   let drag=qS*(cd+this.chute*this.chute*18/area)
   let force=this.thrust*Math.cos(this.aoa)-drag
@@ -110,7 +114,7 @@ export class Flight {
   this.pos.addScaledVector(this.vel,dt)
   this.travel+=v*dt
   if(this.contactId)this.runout=this.travel-this.travelAtTouch
-  if(Math.max(Math.abs(this.pos.x),Math.abs(this.pos.z+1600))>29700)this.crash='Harita sınırına ulaştın'
+  if(this.pos.x<region.west||this.pos.x>region.east||this.pos.z<region.north||this.pos.z>region.south)this.crash='Harita sınırına ulaştın'
   if(this.pos.y>17800)this.crash='İrtifa sınırına ulaştın' 
   this.speed=this.vel.length()
   const terrain=this.surface(this.pos.x,this.pos.z)
@@ -120,13 +124,13 @@ export class Flight {
    let rate=-this.vel.y
    this.impact=rate;this.contactTime=this.time;this.touchSpeed=this.ias*kts;this.travelAtTouch=this.travel;this.touchPoint=this.pos.clone()
    const hit=stripAt(this.pos)
-   this.touchdown=hit?byKey(hit.id+(this.vel.z>0?'1':'0')):null
+   this.touchdown=hit?byKey(hit.code+'-'+hit.ends[this.vel.x*hit.dx+this.vel.z*hit.dz<0?1:0]):null
    if(this.gear<.97)this.crash='İniş takımı kapalı'
    else if(!hit)this.crash='Pist dışına iniş'
    else if(rate>7.4||Math.abs(this.roll)>.24||this.pitch<-.09||this.pitch>.32)this.crash='Sert iniş'
-   else if(Math.abs(this.vel.x)>10)this.crash='Pist eksenine hizalanamadın'
+   else if(Math.abs(-hit.dz*this.vel.x+hit.dx*this.vel.z)>10)this.crash='Pist eksenine hizalanamadın'
    this.pos.y=terrain;this.agl=0;this.vel.y=0
-   this.onGround=true;this.contactId++;this.touch=1;this.shake=clamp(rate/5,.26,1)
+   this.onGround=true;this.contactId++;this.touch=clamp(rate/4,.23,1.3);this.shake=clamp(rate/5,.19,1)
    this.aoa=clamp(this.pitch,0,.21)
    this.frame.setFromAxisAngle(up,-this.heading*rad);this.rollRate=0
   }
