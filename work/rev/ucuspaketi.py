@@ -36,31 +36,35 @@ html = html.replace('href="./"','href=""').replace('← HANGAR','↻ BAŞA DÖN'
 html,n = re.subn(r'<script defer src="fly\.js[^"]*"></script>',lambda m:loader+'<script>'+js+'\n</script>',html)
 assert n==1 and 'src="fly.js' not in html and 'href="./"' not in html
 guide = """AVGEEK • F-16C SOLOTÜRK 88-0021
-Bozkır ve Gölova uçuş denemesi
+Çukurova • 3 meydan, 6 pist, 12 yön
 
 ZIP dosyasını bir klasöre çıkar. AVGEEK-Ucus.html dosyasını güncel Chrome
 veya Edge ile aç. WebGL 2 ve donanım hızlandırması gerekir. Sunucu, hesap,
 kurulum veya internet gerekmez. Uçuşun tüm varlıkları HTML dosyasının içinde.
 
 İlk deneme için Havada seçeneğini seçip Uçuşa başla düğmesine bas.
-Bozkır 36/18 pisti 3.200 m, Gölova 36L/18R 3.400 m, 36R/18L 3.000 m.
-Bozkır 36'dan kalkıp kuzeye uçarak Gölova 36R'ye ulaşabilirsin.
-Pist başı seçimi kalkış, havada başlangıç ve yaklaşma için geçerlidir.
+İncirlik 05/23 (3.048 m), Şakirpaşa 05/23 (2.750 m), Çukurova 03/21 (3.500 m).
+İncirlik ve Şakirpaşa için eklenen 05L/23R pistleri kurgusaldır.
+Harita üzerinde meydana dokun, pist yönünü ve Kalkış veya Varış seçeneğini belirle.
+İncirlik 23L → Çukurova 21R önerilen ilk rotadır. Yaklaşma modu varış
+pistinin önünde başlar. V ile hareketli haritayı aç. Mesafe ve süre düz
+hattı esas alır. Uçarken haritada varış seçimi konumunu sıfırlamaz.
 Uçuş sırasında N veya soldaki hedef düğmesi yön gösterilen pisti değiştirir.
 Yaklaşmada soldaki dört ışıktan ikisi beyaz ve ikisi kırmızıysa yaklaşık
 üç derecelik süzülüş hattındasın. Daha çok kırmızı hattın altında,
 daha çok beyaz hattın üstünde olduğunu gösterir.
 
-Başlangıçta veya Esc ile duraklatınca Ayarlar düğmesinden PC tuşlarını
+Başlangıçta veya Esc ile duraklatınca Tuşlar düğmesinden PC tuşlarını
 değiştirebilirsin. Bir işlev seçip yeni tuşa bas, ardından Kaydet'i seç.
 Çakışan tuşlar yer değiştirir. Varsayılanlar ve Kaydet ile geri alabilirsin.
 Depolama izni olmayan tarayıcılarda değişiklikler yalnızca o sekmede kalır.
+Ayarlar menüsünde çözünürlük, gölge, yansıma, görüş mesafesi, ses, titreşim ve kumanda hassasiyeti bulunur.
 Görüntü ayarları Akıcı, Dengeli ve Net. Takılma olursa Akıcı'yı seç.
 
 Varsayılan tuşlar
 Yön tuşlarıyla uç. Aşağı ok burnu kaldırır, yukarı ok indirir.
 W ve S gazı ayarlar. Shift tam gaz, X rölanti. Q ve E yön dümenidir.
-1 takip, 2 HUD, 3 pist kenarı, 4 sinematik. H arayüzü, M sesi değiştirir.
+1 takip, 2 kokpit, 3 pist kenarı, 4 sinematik. H arayüzü, M sesi değiştirir.
 Esc ile duraklat. R geçerli başlangıca döner.
 
 Pistten kalkışta Shift ile tam gaz ver. 140 kt'de aşağı oka bas.

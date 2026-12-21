@@ -89,3 +89,13 @@ https://polyhaven.com/a/cracked_concrete_02
 https://polyhaven.com/a/grass_ground
 https://polyhaven.com/a/kloppenheim_06_puresky
 Three.js ve GLTFLoader, MIT lisansı. https://threejs.org/
+
+Çukurova uçuş sahnesi
+OurAirports kamu malı havaalanı ve pist veri tabloları
+https://ourairports.com/data/
+LTAG ve LTAF 05/23 doğrultuları, üç meydanın referans konumları, pist
+boyutları ve meydan rakımları tablolardan alınmıştır. LTDB piste ait uç
+koordinatları eksik olduğundan yaklaşık 35 derece gerçek baş kullanılmıştır.
+LTAG ve LTAF 05L/23R pistleri kurgusaldır. Apron, şehir, terminal, akarsu,
+kıyı, topografya, trafik ve bina geometrileri sanatsal yorumdur. Uydu
+görüntüsü kullanılmamıştır. Uçuş veya gerçek seyrüsefer amacıyla kullanılamaz.

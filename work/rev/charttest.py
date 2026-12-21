@@ -24,15 +24,18 @@ with sync_playwright() as p:
     def capture(name):
         page.screenshot(path='demo-'+tag+'-'+name+'.jpg',quality=95)
         print(name,flush=True)
+    def pins():
+        assert page.evaluate("""()=>{const rects=[...document.querySelectorAll('.pin')].map(b=>b.getBoundingClientRect())
+            return rects.every((a,i)=>rects.every((b,j)=>i===j||a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top))}""")
     def openmap():
         assert page.evaluate('document.querySelector("#mapDialog").open')
     capture('menu')
-    press('#showMap');openmap();capture('rota')
+    press('#showMap');openmap();pins();capture('rota')
     press('[data-port="LTAF"]');press('#dep')
     assert page.input_value('#field').startswith('LTAF-')
     press('[data-port="LTDB"]')
     page.eval_on_selector('#end','e=>e.value="LTDB-03R"')
-    press('#arr');press('#mapZoom');capture('bolge');press('#mapClose')
+    press('#arr');press('#mapZoom');pins();capture('bolge');press('#mapClose')
     assert page.input_value('#destination')=='LTDB-03R'
     press('#preferences');capture('ayar')
     page.eval_on_selector('#set-wind','e=>e.value=36');press('#prefSave')
