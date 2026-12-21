@@ -59,16 +59,27 @@ function finishHull(jet,opening){
   }
  }
  // Recessed wheel wells with curved liners, frame ribs and a narrow sill.
+ const wells=group(jet)
  const liner=mat(0x393e3e,.17,.75),rib=mat(0x858681,.21,.65)
  liner.side=T.DoubleSide
  for(const k of [-1,0,1]){
   const x=k?.21:-1.985,z=.399*k,w=k?.3:.22,l=k?.803:.845
-  const at=(u,v)=>[x+l*(2*u-1),.706+.64*Math.sin(Math.PI*v),z+w*(1-2*v)]
-  mesh(fittings,grid(1,20,at),liner)
-  for(const end of [0,1])mesh(fittings,grid(1,20,(u,v)=>{const p=at(end,v);p[1]=mix(.706,p[1],u);return p}),liner)
-  for(const u of [.08,.31,.65,.92])pipe(fittings,rib,Array.from({length:13},(_,i)=>at(u,i/12)),.014,12,5)
+  const at=(u,v)=>{
+   const lateral=z+w*(1-2*v)
+   const base=k?.71+.062*u+1.03*lateral*lateral:.73+.086*(1-u)+.74*lateral*lateral
+   return [x+l*(2*u-1),base+(1.38-base)*Math.sin(Math.PI*v),lateral]
+  }
+  mesh(wells,grid(1,20,at),liner)
+  for(const end of [0,1])mesh(wells,grid(1,20,(u,v)=>{
+   const p=at(end,v)
+   p[1]=mix(mix(at(end,0)[1],at(end,1)[1],v),p[1],u)
+   return p
+  }),liner)
+  for(const u of [.08,.31,.65,.92])pipe(wells,rib,Array.from({length:13},(_,i)=>at(u,i/12)),.012,12,5)
  }
+ batch(wells,false)
  batch(fittings,false)
+ return wells
 }
 export function airframe(scene,jet){
  const root=group(scene),mount=group(root),lights=group(root),joints=[]
@@ -97,7 +108,7 @@ export function airframe(scene,jet){
   gear.push({strut,wheel,door,k,nose,hinge})
  }
  const opening={value:0}
- finishHull(jet,opening)
+ const wells=finishHull(jet,opening)
  const mats=new Set(),hairlines=[],painted=[]
  jet.traverse(o=>{
   const {control,axis}=o.userData
@@ -140,6 +151,18 @@ export function airframe(scene,jet){
    if(m.normalMap)m.normalScale.multiplyScalar(1.32)
    if('clearcoat' in m)m.clearcoat=.023
    m.envMapIntensity=.92
+   // Soft reflected skylight for dark paint, independent of the terrain pass.
+   const surface=m.onBeforeCompile
+   m.onBeforeCompile=function(shader,renderer){
+    surface.call(this,shader,renderer)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+     vec3 nw=inverseTransformDirection(normal,viewMatrix);
+     float sky=.5+.5*nw.y;
+     float rim=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.098,.088,.079),vec3(.125,.162,.193),sky);
+     reflectedLight.indirectSpecular+=vec3(.021,.026,.032)*rim*(.34+.66*sky);`)
+   }
+   m.customProgramCacheKey=()=>/(karin|alici)$/.test(m.name)?'well':'enamel'
    if('clearcoat' in m)m.clearcoatRoughness=Math.max(.6,m.clearcoatRoughness)
   }
  })
@@ -175,7 +198,7 @@ export function airframe(scene,jet){
    }
   }
   const g=smooth(f.gear,.22,.985),door=smooth(f.gear,.01,.24)
-  opening.value=door
+  opening.value=door;wells.visible=door>.001
   // Pitch around the main tyres while rotating and set the oleos on impact.
   root.position.copy(f.pos)
   root.position.y+=1.215*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3)-f.touch*.068
@@ -189,7 +212,7 @@ export function airframe(scene,jet){
    strut.rotation.order='ZXY'
    strut.rotation.x=-k*retract*.71
    strut.rotation.z=(nose?1.78:-1.36)*retract
-   // Draw the bogie inboard before folding it forward, keeping the tyre
+   // Draw the wheel inboard before folding it forward, keeping the tyre
    // centre inside the well and the upper folding links under the wing.
    if(!nose){
     strut.position.z+=k*.08*retract
