@@ -221,7 +221,7 @@ body.min #unhide{display:block}
 <dialog id="mapDialog" aria-labelledby="mapTitle">
 <div class="mapBar"><h2 id="mapTitle">Uçuş haritası</h2><button id="mapZoom">Tüm bölge −</button><button id="mapClose" class="white">Bitti</button></div>
 <div id="chart">
-<svg id="cartography" preserveAspectRatio="none"><g id="drawing"></g><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none"/></svg>
+<svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none"/></svg>
 <div id="plane" hidden><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z" fill="#faf5de" stroke="#182328"/></svg></div>
 <div id="scaleBar"></div><div class="north">↑ K</div><div class="region">Ç U K U R O V A</div></div>
 <div class="mapFoot"><div><b id="routeSummary"></b><small id="eta"></small></div>
@@ -239,4 +239,4 @@ body.min #unhide{display:block}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="./">Hangara dön</a></div>
-<script defer src="fly.js?v=3938b162642b"></script></body></html>
+<script defer src="fly.js?v=b3b95ea2fe81"></script></body></html>
