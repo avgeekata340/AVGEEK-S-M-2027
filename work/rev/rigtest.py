@@ -11,9 +11,9 @@ with sync_playwright() as pw:
  p.route('**/saha-test.js',lambda route:route.fulfill(body=js,content_type='application/javascript'))
  p.goto('http://127.0.0.1:3000/saha-test.html')
  p.wait_for_function('window.ready',polling=100)
- for name,args in {'golova':(-2140,1690,-9210,-520,54,-12480,36),'terminal':(-201,172,-12178,-520,63,-12467,39),'esikler':(-530,824,-9840,-520,44,-11240,38),'kule':(-270,107,-12714,-520,83,-12840,27),'air':(-42,188,-615,-29.7,181,-630,25,'air'),'apron':(-940,214,-42,-225,0,-1067,36),'jet':(-10,6.54,-104,0,2.2,-120,27),'chase':(0,6,-98,0,2.49,-121,34),'tower':(-343,32,-1146,-472,20,-1224,28)}.items():
+ for name,args in {'incirlik':('LTAG-05R',3590,1340,1150,38,'field'),'sahajet':('LTAG-05R',16,4,-11,28,'jet'),'frenler':('LTAG-05R',4,.65,-2,32,'brake'),'cukurova':('LTDB-03L',3560,1540,-1670,38,'field'),'adana':('LTAF-05R',2960,1200,1060,41,'field'),'seyhan':('LTAF-05R',2550,820,1600,39,'city')}.items():
   if len(sys.argv)>1 and name not in sys.argv[1:]:continue
-  p.evaluate('a=>photo(...a)',args)
+  p.evaluate('a=>regional(...a)',args)
   p.screenshot(path='demo-'+name+'.jpg',quality=96)
   print(name,flush=True)
  b.close()
