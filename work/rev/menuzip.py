@@ -2,16 +2,17 @@
 from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
 import re
-out=Path('../../output')
+out=Path('../..') if Path('../../hangar.html').exists() else Path('../../output')
 model=(out/'model.html').read_text()
 offline=(out/'AVGEEK-88-0021.html').read_text()
-nav=model.split('<header>',1)[1].split('<div class="row">',1)[0].replace('href="./"','href="index.html"')
+nav=model.split('<header>',1)[1].split('<div class="row">',1)[0].replace('href="hangar.html"','href="index.html"')
 hook=model.split('<script defer src="model.js"></script>',1)[-1].split('</body>')[0]
 offline=offline[:offline.index('<header>')+8]+nav+offline[offline.index('<div class="row">'):]
 offline=offline.replace('</body></html>',hook+'</body></html>')
-index=(out/'index.html').read_text()
+index=(out/'hangar.html').read_text()
+index=re.sub(r'<a [^>]*href="(?:ucus.html|AVGEEK-Ucus.zip)".*?</a>','',index)
 index=re.sub('<a href="AVGEEK-88-0021.html".*?</a>','',index)
-compare=(out/'karsilastirma.html').read_text().replace('href="./"','href="index.html"')
+compare=(out/'karsilastirma.html').read_text().replace('href="hangar.html"','href="index.html"')
 with ZipFile(out/'Hangar.zip','w',ZIP_DEFLATED,compresslevel=3) as z:
  z.writestr('index.html',index)
  z.writestr('model.html',offline)

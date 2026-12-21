@@ -4,7 +4,7 @@ const specs=[
  ['rudderL','Sol yön dümeni','KeyQ'],['rudderR','Sağ yön dümeni','KeyE'],
  ['more','Gaz artır','KeyW'],['less','Gaz azalt','KeyS'],['full','Tam gaz','ShiftLeft','ShiftRight'],
  ['idle','Rölanti','KeyX'],['gear','İniş takımı','KeyG'],['speed','Hava freni','KeyB'],
- ['chute','Fren paraşütü','KeyP'],['brake','Tekerlek freni','Space'],['target','Hedef pist','KeyN'],
+ ['chute','Fren paraşütü','KeyP'],['brake','Tekerlek freni','Space'],['target','Varış haritası','KeyN'],
  ['view0','Takip','Digit1'],['view1','Kokpit','Digit2'],['view2','Spotter','Digit3'],['view3','Sinematik','Digit4'],
  ['map','Harita','KeyV'],['hide','Arayüz','KeyH'],['audio','Ses','KeyM'],['restart','Yeniden başlat','KeyR'],['pause','Duraklat','Escape']
 ]
@@ -29,8 +29,6 @@ export function controls(el,clear){
  }
  const key=id=>label(mapping[id])
  function sync(){
-  const layout=[['more','less'],['full','idle'],['up','down'],['left','right','rudderL','rudderR'],['gear','speed'],['chute','brake'],['view0','view1','view2','view3','pause']]
-  el('guide').querySelectorAll('kbd').forEach((kbd,i)=>kbd.textContent=layout[i].map(key).join(' / '))
   for(const [id,title] of specs)if(['gear','speed','chute','brake','pause','audio','hide'].includes(id))el(id).title=title+' · '+key(id)
  }
  function paint(){

@@ -6,5 +6,6 @@ const source=fs.readFileSync('src/fly.html','utf8').replace(/FONT\(([\w-]+)\/(.*
 const {outputFiles:[js]}=await build({entryPoints:['src/fly.js'],bundle:true,minify:true,target:'es2021',write:false})
 const id=createHash('sha256').update(js.contents).update(source).digest('hex').slice(0,12)
 fs.writeFileSync(out+'fly.js',js.contents)
-fs.writeFileSync(out+'ucus.html',source.replace('src="fly.js"','src="fly.js?v='+id+'"'))
+const page=source.replace('src="fly.js"','src="fly.js?v='+id+'"')
+for(const name of ['ucus.html','index.html'])fs.writeFileSync(out+name,page)
 console.log('Uçuş sürümü',id)

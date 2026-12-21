@@ -32,9 +32,9 @@ globalThis.packedFlight = {};
 document.currentScript.remove()
 </script>"""
 html = html.replace('inceleme/hangar.jpg','data:image/jpeg;base64,'+as64(out/'inceleme/hangar.jpg'))
-html = html.replace('href="./"','href=""').replace('← HANGAR','↻ BAŞA DÖN').replace('Hangara dön','Yeniden dene')
+html = html.replace('href="hangar.html"','href=""').replace('← HANGAR','↻ BAŞA DÖN').replace('Hangara dön','Yeniden dene')
 html,n = re.subn(r'<script defer src="fly\.js[^"]*"></script>',lambda m:loader+'<script>'+js+'\n</script>',html)
-assert n==1 and 'src="fly.js' not in html and 'href="./"' not in html
+assert n==1 and 'src="fly.js' not in html and 'href="hangar.html"' not in html
 guide = """AVGEEK • F-16C SOLOTÜRK 88-0021
 Çukurova • 3 meydan, 6 pist, 12 yön
 
@@ -42,19 +42,17 @@ ZIP dosyasını bir klasöre çıkar. AVGEEK-Ucus.html dosyasını güncel Chrom
 veya Edge ile aç. WebGL 2 ve donanım hızlandırması gerekir. Sunucu, hesap,
 kurulum veya internet gerekmez. Uçuşun tüm varlıkları HTML dosyasının içinde.
 
-İlk deneme için Havada seçeneğini seçip Uçuşa başla düğmesine bas.
 İncirlik 05/23 (3.048 m), Şakirpaşa 05/23 (2.750 m), Çukurova 03/21 (3.500 m).
 İncirlik ve Şakirpaşa için eklenen 05L/23R pistleri kurgusaldır.
-Harita üzerinde meydana dokun, pist yönünü ve Kalkış veya Varış seçeneğini belirle.
-İncirlik 23L → Çukurova 21R önerilen ilk rotadır. Yaklaşma modu varış
-pistinin önünde başlar. V ile hareketli haritayı aç. Mesafe ve süre düz
-hattı esas alır. Uçarken haritada varış seçimi konumunu sıfırlamaz.
-Uçuş sırasında N veya soldaki hedef düğmesi yön gösterilen pisti değiştirir.
+Haritada meydan koduna dokun. Pist yönünü belirleyip Kalkış veya Varış'a dokun.
+Sadece varış belirtirsen pistten 4,5 km önce son yaklaşmada başlarsın.
+Kalkış varsa uçak her zaman pist başında başlar. V veya N ile haritayı aç.
+Harita açıkken uçuş bekler. Varışı değiştirmek uçağı yerinden oynatmaz.
 Yaklaşmada soldaki dört ışıktan ikisi beyaz ve ikisi kırmızıysa yaklaşık
 üç derecelik süzülüş hattındasın. Daha çok kırmızı hattın altında,
 daha çok beyaz hattın üstünde olduğunu gösterir.
 
-Başlangıçta veya Esc ile duraklatınca Tuşlar düğmesinden PC tuşlarını
+Başlangıçta Ayarlar → Tuş düzeni veya duraklatınca Tuşlar ile PC tuşlarını
 değiştirebilirsin. Bir işlev seçip yeni tuşa bas, ardından Kaydet'i seç.
 Çakışan tuşlar yer değiştirir. Varsayılanlar ve Kaydet ile geri alabilirsin.
 Depolama izni olmayan tarayıcılarda değişiklikler yalnızca o sekmede kalır.
