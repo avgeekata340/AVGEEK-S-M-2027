@@ -198,6 +198,9 @@ body.min #unhide{display:block}
 @media(min-width:641px){#pick.east{left:auto;right:18px}}
 @media(max-width:700px){.region{font-size:8px}}
 #tracePath,#plane{pointer-events:none}
+#mapHome[hidden]~#photos,.mapBar:has(#mapClose:not([hidden])) #photos{display:none}
+@media(max-width:395px){.mapBar{gap:4px}#mapTitle{font-size:16px}.mapBar a,.mapBar button{font-size:10px;letter-spacing:0;padding:0 5px}}
+@media(max-width:349px){#mapTitle{font-size:14px}.mapBar a,.mapBar button{font-size:9px;padding:0 3px}}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -237,7 +240,7 @@ body.min #unhide{display:block}
 </div></section>
 <dialog id="mapDialog" aria-labelledby="mapTitle">
 <div class="mapBar"><a id="mapHome" href="hangar.html">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
-<button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
+<a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
 <input type="hidden" id="field"><input type="hidden" id="destination">
 <div id="chart">
 <svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none" pointer-events="none"/><g fill="#ffd286" stroke="#252120" stroke-width="1.5" pointer-events="none"><circle id="depPoint" vector-effect="non-scaling-stroke"/><circle id="arrPoint" vector-effect="non-scaling-stroke"/></g></svg>
@@ -269,4 +272,4 @@ body.min #unhide{display:block}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
-<script defer src="fly.js?v=55a5afcdfa57"></script></body></html>
+<script defer src="fly.js?v=54d340caad51"></script></body></html>
