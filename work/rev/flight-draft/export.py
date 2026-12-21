@@ -26,7 +26,62 @@ for (key,mat,parent),objs in ids.items():
  objs[0].select_set(False)
 print('MESHES',len(ids),sum(len(o.data.polygons) for o in sc.objects if o.type=='MESH'))
 assert len(hinges)==11 and all(len(o.children) for o in hinges.values())
-bpy.ops.export_scene.gltf(filepath=str(here/'plane.glb'),export_format='GLB',export_yup=True,export_animations=True,export_animation_mode='SCENE',export_frame_step=3,export_extras=True,export_cameras=False,export_lights=False,export_image_format='AUTO',export_texcoords=True,export_normals=True)
+# Bake short-range contact occlusion into the flight mesh. Use two sets of
+# occluders, so the deployed wheels cannot leave a permanent stain on the skin.
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+from math import sin,cos,sqrt
+def bake_contacts():
+ parts=[o for o in sc.objects if o.type=='MESH' and not o.name.startswith('DRAG_CHUTE')
+        and not any(token in o.name for token in ('Panel ','polikarbonat','Optik','Kırmızı','Yeşil'))]
+ def build(parts):
+  verts=[];faces=[]
+  for o in parts:
+   start=len(verts)
+   verts.extend(v.co.copy() for v in o.data.vertices)
+   faces.extend(tuple(i+start for i in p.vertices) for p in o.data.polygons)
+  return BVHTree.FromPolygons(verts,faces)
+ hull=build([o for o in parts if not o.name.startswith('05_')])
+ assembly=build(parts)
+ # A low-discrepancy sphere shared by adjacent vertices keeps large smooth
+ # panels stable. Ignore grazing directions and attenuate distant occluders.
+ rays=[]
+ for i in range(36):
+  z=(i+.5)/18-1;r=sqrt(1-z*z)
+  rays.append(Vector((r*cos(i*2.39996323),r*sin(i*2.39996323),z)))
+ for o in parts:
+  gear=o.name.startswith('05_')
+  tree=assembly if gear else hull
+  reach=.34 if gear else .51
+  if not gear and not any(k in o.name for k in ('88-0021','Gece siyahı','Radom','Titanyum','Isı kalkanı','Grafit')):continue
+  me=o.data
+  ac=me.color_attributes.new(name='Contact',type='BYTE_COLOR',domain='POINT')
+  shades=[]
+  for v in me.vertices:
+   n=v.normal
+   origin=v.co+n*(.0024 if gear else .005)
+   base=total=0.
+   for d in rays:
+    w=n.dot(d)
+    if w<=.09:continue
+    base+=w
+    dist=tree.ray_cast(origin,d,reach)[3]
+    if dist is not None:total+=w*(1-dist/reach)**2
+   val=1-(.78 if gear else .54)*total/max(.01,base)
+   shades.append(val)
+  # Smooth over the mesh graph without bleeding through separate skins.
+  sums=shades.copy();amount=[1]*len(shades)
+  for edge in me.edges:
+   a,b=edge.vertices
+   sums[a]+=shades[b];sums[b]+=shades[a];amount[a]+=1;amount[b]+=1
+  cols=[]
+  for i,s in enumerate(shades):
+   c=s*.52+.48*sums[i]/amount[i]
+   cols.extend((c,c,c,1.))
+  ac.data.foreach_set('color',cols)
+  me.color_attributes.active_color=ac
+bake_contacts()
+bpy.ops.export_scene.gltf(export_vertex_color='ACTIVE',filepath=str(here/'plane.glb'),export_format='GLB',export_yup=True,export_animations=True,export_animation_mode='SCENE',export_frame_step=3,export_extras=True,export_cameras=False,export_lights=False,export_image_format='AUTO',export_texcoords=True,export_normals=True)
 # A single synchronized demonstration clip for generic GLB players, including
 # those that play only their first take.
 import struct,json

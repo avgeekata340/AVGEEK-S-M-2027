@@ -180,11 +180,13 @@ for s in [-1,1]:
  for n1,m,r1,r2,d1,d2 in [('Dudak',lac,0,2,0,-1),('Kenar',alloy,2,4,-1,0),('Kanal',dark,4,8,0,32),('Kompresör yolu',black,8,14,32,185)]:
   def tube(u,v):
    x,y,z=mouth(457,s,v,lerp(r1,r2,u))
-   return (x+lerp(d1,d2,u),y,z)
+   # Lift the lower internal ramp over the nose-gear bay.
+   x+=lerp(d1,d2,u)
+   return (x,y,z-max(0,z-431)*min(1,max(0,(x-492)/56))*.93)
   grid(n1,m,6,36,tube,reverse=s>0)
  for x in [484,531,613,712,782]:
-  curve('Alık ek yeri',line,[inlet(x,j/48) for j in range(49)],.143)
-ell(black,(642,0,447),(11,62,40))
+  curve('Alık ek yeri',line,[inlet(x,j/48) for j in range(43 if x==613 else 49)],.143)
+ell(black,(642,0,422),(11,52,16))
 rod(inox,(483,0,427),(477,0,472),1.2,1.4,12,'Ayırıcı')
 ell(lac,(515,0,418),(74,57,4))
 # Blended leading edge extensions and aft flanks
@@ -491,37 +493,72 @@ for s in (-1,1):
   curve('Kapak kaburga',alloy,[(x,(30+i*9)*s,496+i*23) for x in [783,799,877,910]],.75)
 collection('05_WHEEL_N')
 wheel(545,0,554.6,23.64,8.34,1,False)
-rod(white,(545,-6.79,554.6),(545,-7.69,554.6),14,N=48,n="Burun jantı")
+# Recessed alloy rim, annular dish, axle cap and lock bolts on the fork side.
+turn('Burun jantı',white,(545,0,554.6),(545,-1,554.6),
+ [(6.32,2.4),(7.86,4.8),(7.87,6.05),(7.08,7.1),(7.17,12.32),(8.13,13.31),(8.14,14.48),(7.64,14.88),(6.42,13.19)],64)
+rod(alloy,(545,-6.5,554.6),(545,-8.13,554.6),5.63,N=28,n="Aks flanşı")
 for i in range(12):
  a=i*T/12
- rod(dark,(545+10*cos(a),-7.68,554.6+10*sin(a)),(545+10*cos(a),-7.96,554.6+10*sin(a)),1.66,N=12,n="Jant açıklığı")
+ rod(alloy,(545+10*cos(a),-7.05,554.6+10*sin(a)),(545+10*cos(a),-7.51,554.6+10*sin(a)),1.84,1.56,16,'Jant havşa')
+ rod(rim,(545+10*cos(a),-7.47,554.6+10*sin(a)),(545+10*cos(a),-7.62,554.6+10*sin(a)),1.37,N=16,n="Jant açıklığı")
+ rod(inox,(545+6*cos(a),-7.32,554.6+6*sin(a)),(545+6*cos(a),-8.31,554.6+6*sin(a)),.56,N=6,n='Bijon')
 collection('05_STRUT_N')
 oleo((571,-12,460),(546,-12,553),5.2)
 joint(546,-12,554,5.66,5.6)
 rod(white,(546,-13,554),(546,2,554),4)
-rod(white,(554,-12,510),(625,-12,483),3.53)
-rod(chrome,(579,-12,523),(653,-12,473),1.84)
+# Runtime drag link has a fixed airframe end. Only the clevis moves with the fork.
+joint(559,-12,506,6.4,3.44)
+joint(571,-12,460,8,6.15)
+for z in (478,488,497,502):
+ x=571-(z-460)*25/93
+ rod(alloy,(x+.16,-12,z-.63),(x-.16,-12,z+.63),5.41,N=24,n="Kelepçe")
+for y in (-16,-9):
+ rod(inox,(545,y,547),(549,y,535),1.15,1.43,12,'Alt çatal')
+hose([(560,-17,479),(558,-18,488),(556,-18,501),(553,-18,509),(555,-18,514),(562,-18,518),(567,-18,521),(574,-18,524)],.53)
 for y in [-16,-9]:
  rod(white,(559,y,509),(577,y,524),1.74)
  rod(white,(577,y,524),(552,y,538),1.73)
 joint(577,-12,524,6,3.61)
 hose([(553,-18,491),(549,-18,505),(543,-17,517),(542,-16,529),(547,-16,538),(547,-16,553)],.65)
 collection('05_DOOR_N')
-noseDoor=[(534,22,485),(714,22,486),(707,27,522),(695,29,535),(553,29,533),(534,27,524)]
-nosepanel=plate('Burun kapağı',white,noseDoor,(0,1.3,0),.37)
-nm=nosepanel.data;nm.materials.append(blade)
-layer=nm.uv_layers.new(name='Foto UV')
-for face in nm.polygons:
- if face.normal.y>.8:
-  face.material_index=1
-  for k in face.loop_indices:
-   c=nm.vertices[nm.loops[k].vertex_index].co
-   a=(c.x*D+830-534)/180;b=(578-c.z*D-485)/50
-   layer.data[k].uv=((a+.08)/1.16,1-(2+(.08+b)/1.16)/3)
-
-for z in [499,503,516]:
- curve('Burun kaburga',alloy,[(559,21,z),(606,21,z),(658,21,z),(680,21,z+9),(692,21,z+7)],.88)
-for x in [580,618,685]:rod(white,(x,20,489),(x,25,528),1.41)
+# Door skin follows the sloped starboard intake lip. x=535..692, hinge line at y=22.
+# Build the rounded corners and rolled return as continuous ruled surfaces.
+def leaf(u,v,d=0):
+ x=535+157*u+(1-u)*8*max(0,(v-.71)/.29)**2-u*12*max(0,(v-.62)/.38)**2
+ z=488+(x-535)*10/157+45.4*v
+ return (x,22+5.2*v+2.65*sin(pi*v)+d,z)
+def skinUV(x,y,z):
+ u=(x-535)/157;v=(z-488-u*10)/45.4
+ return (.105+.765*u,1-(2.123+.737*v)/3)
+grid('Dış yüzey',blade,12,24,lambda u,v:leaf(u,v,1.38),skinUV)
+primer=mat('Kapak astarı','abb0ab',.25,.59)
+grid('İç yüzey',primer,12,24,leaf,reverse=True)
+for edge in [0,1]:
+ grid('Kıvrım',white,24,2,lambda u,v:leaf(edge,u,1.38*v),reverse=not edge)
+ grid('Kıvrım',white,20,2,lambda u,v:leaf(u,edge,1.38*v),reverse=bool(edge))
+rimpath=[(.04,.15),(.072,.101),(.87,.101),(.93,.171),(.96,.30),(.96,.72),(.936,.838),(.89,.90),(.14,.90),(.07,.81),(.04,.71)]
+def rib(path,r=.89,cyclic=False):
+ pts=[]
+ for a,b in zip(path,path[1:]+(path[:1] if cyclic else [])):
+  for j in range(6):pts.append(leaf(*mix(a,b,j/6),-.48))
+ if not cyclic:pts.append(leaf(*path[-1],-.48))
+ curve('Pres omurga',white,pts,r,2,cyclic)
+rib(rimpath,1.34,True)
+rib([(.06,.32),(.22,.32),(.26,.36),(.74,.36),(.79,.43),(.85,.72),(.888,.76),(.94,.72)],1.12)
+rib([(.1,.65),(.24,.65),(.31,.54),(.704,.54),(.751,.61),(.81,.864)],1.06)
+for u in (.11,.45,.84):
+ a=leaf(u-.043,0);b=leaf(u+.043,0)
+ rod(alloy,a,b,1.91,N=18,n='Menteşe gövdesi')
+ rod(inox,leaf(u-.059,0),leaf(u+.059,0),.84,N=14,n='Mil')
+ for delta in (-.03,.03):
+  rod(white,leaf(u+delta,0),leaf(u+delta,.22,-.32),1.48,.84,12,'Kulak')
+for u in (.18,.39,.56,.74,.91):
+ for v in (.105,.886):
+  rod(alloy,leaf(u,v,-.52),leaf(u,v,-1.48),.61,N=8,n='Kapak perçini')
+for u,v in [(.324,.774),(.897,.268)]:
+ pt=leaf(u,v,-.64)
+ pad(dark,pt,(5.2,1.14,3.25),.36,'Kilit yuvası')
+ pad(alloy,(pt[0],pt[1]-.74,pt[2]),(3.5,.58,1),.21,'Kilit dili')
 
 collection('06   F110 • değişken geometrili egzoz')
 cer=mat('Isı kalkanı','62594d',.55,.62)
