@@ -161,6 +161,10 @@ body.min #unhide{display:block}
 #scroll{padding:10px 16px}#scroll h1{font-size:20px}#scroll .row{margin:0}#scroll #intro{display:none}
 .routeHead{margin:5px 0;padding-top:4px}#fieldRow{margin:4px 0}#fieldRow select{padding:6px 2px;font-size:11px}#swap{min-height:30px}#select button{min-height:31px}#modeInfo{font-size:10px;margin:4px 0}#start,#reset{min-height:36px}}
 @media(max-width:620px){#mapDialog{padding:12px}#mapDialog h2{font-size:16px}#chart{height:44dvh}#chart .pin{font-size:10px;padding:0 5px;gap:3px}#chart .pin strong{font-size:10px}.pickPort button{flex:1;padding:0 5px}#end{flex:1 0 57%}#portName{min-width:28%}#mapZoom{font-size:10px;padding:0 5px}#mapClose{padding:0 10px}#fieldRow select{font-size:11px}#prefDialog button{font-size:10px}}
+#scaleBar{position:absolute;right:16px;bottom:14px;font:10px Mono;color:#c8d4d0;border-bottom:2px solid #c8d4d0;white-space:nowrap;padding-bottom:2px}
+#mapDialog .pin{box-shadow:0 2px 8px #0003}
+@media(max-width:700px){#chart .pin strong{display:none}#chart .pin{min-height:30px;font-size:11px}#mapDialog .mapFoot{touch-action:pan-y}}
+@media(min-width:960px){body.interior #aux{max-width:16vw;display:grid;grid-template-columns:1fr 1fr}body.interior #aux button{padding:0 5px;min-height:31px}}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -219,7 +223,7 @@ body.min #unhide{display:block}
 <div id="chart">
 <svg id="cartography" preserveAspectRatio="none"><g id="drawing"></g><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none"/></svg>
 <div id="plane" hidden><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z" fill="#faf5de" stroke="#182328"/></svg></div>
-<div class="north">↑ K</div><div class="region">Ç U K U R O V A</div></div>
+<div id="scaleBar"></div><div class="north">↑ K</div><div class="region">Ç U K U R O V A</div></div>
 <div class="mapFoot"><div><b id="routeSummary"></b><small id="eta"></small></div>
 <div class="pickPort"><strong id="portName"></strong><select id="end" aria-label="Pist"></select><button id="dep">Kalkış olarak seç</button><button id="arr">Varış olarak seç</button></div></div>
 <small id="mapNote"></small>

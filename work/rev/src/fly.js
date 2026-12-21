@@ -52,7 +52,7 @@ async function init(){
  if(['runway','air','landing'].includes(requested.get('mod')))mode=requested.get('mod')
  dest.value=requested.has('varis')?byKey(requested.get('varis')).key:
   mode==='landing'||mode==='air'&&requested.has('pist')?field.value:field.value.startsWith('LTDB')?'LTAG-05R':'LTDB-21R'
- const navigation=chart(el,f,()=>mode,(departure,live)=>{
+ const navigation=chart(el,f,(departure,live)=>{
   if(!live)routeChanged(departure)
  },clear)
  const origin=()=>mode==='landing'?dest.value:field.value
@@ -113,7 +113,7 @@ async function init(){
   set('start',resume?'Devam et →':paused?'Yeni uçuş →':'Uçuşa başla →')
   el('reset').hidden=!resume
  }
- for(const b of el('select').children)b.onclick=()=>select(b.dataset.mode)
+ for(const b of el('select').children)b.onclick=()=>{mode=b.dataset.mode;routeChanged(false)}
  function release(){x=y=0;el('nub').style.transform=''}
  function clear(){release();pan=null;hold=false;keys.clear()}
  function start(fresh){
@@ -227,8 +227,8 @@ async function init(){
   if(running||dirty){
    const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
-    cam.fov=touch?35:32
-    cam.setViewOffset(innerWidth,innerHeight,-Math.min(245,innerWidth*.19),0,innerWidth,innerHeight)
+    cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
+    cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
    panel3D(f,cams.mode===1);env(f,f.time,cam);r.render(scene,cam);draw(f,cams.mode===1,hidden||!running)

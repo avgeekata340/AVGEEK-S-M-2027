@@ -1,15 +1,15 @@
 import {airports,byKey,worldPoint,routes} from './airports.js'
-import {coast,highway,river} from './land.js'
+import {coast,highway,river,noise} from './land.js'
 const path=(f,swapped=false)=>Array.from({length:321},(_,i)=>{
  const n=i*400-64000
  return (i?'L':'M')+(swapped?f(n)+' '+n:n+' '+f(n))
 }).join('')
 const airportOf=r=>airports.find(a=>a.code===r.code)
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export function chart(el,f,getMode,change,clear){
+export function chart(el,f,change,clear){
  const dialog=el('mapDialog'),from=el('field'),to=el('destination'),view=el('chart'),layer=el('drawing')
  const names=[],plane=el('plane'),trace=el('tracePath')
- let choice,live=false,zoom=1,points=[],time=-10,last=-1
+ let choice,live=false,zoom=1,points=[],time=-10,last=-1,lastSync=-1
  layer.innerHTML='<path d="'+path(coast)+' V56000 H-64000 Z" fill="#153847"/>'+
   '<path d="'+path(river,true)+'" fill="none" stroke="#42829a" stroke-width="235"/>'+
   '<path d="M3800 -7300 Q790 -9600 -900 -10300 L1610 -11120 200 -15100 3650 -16600 3310 -13600 5720 -13450 3820 -11300 5040 -10200Z" fill="#296079"/>'+
@@ -23,7 +23,17 @@ export function chart(el,f,getMode,change,clear){
   b.type='button';b.innerHTML='<strong>'+a.code+'</strong> '+a.name;b.dataset.port=a.code
   b.onclick=()=>choose(a)
   b.className='pin'
-  view.append(b);names.push({a,b})
+  const leader=document.createElementNS('http://www.w3.org/2000/svg','path')
+  leader.setAttribute('fill','none');leader.setAttribute('stroke','#b8cdc5');leader.setAttribute('opacity','.6')
+  leader.setAttribute('vector-effect','non-scaling-stroke')
+  layer.append(leader);view.append(b);names.push({a,b,leader})
+ }
+ // Vector ridge contours and regional labels remain legible at both chart scales.
+ for(let i=0;i<19;i++){
+  const contour=document.createElementNS('http://www.w3.org/2000/svg','path')
+  contour.setAttribute('d',path(x=>-8600-i*1970+3080*Math.sin(x*.00018)+3600*noise(x*.00018,i*.18)+860*noise(x*.0013,i*.142)))
+  contour.setAttribute('fill','none');contour.setAttribute('stroke','#739886');contour.setAttribute('stroke-width','73')
+  contour.setAttribute('opacity','.29');layer.prepend(contour)
  }
  function choose(a){
   choice=a
@@ -79,12 +89,20 @@ export function chart(el,f,getMode,change,clear){
   el('cartography').setAttribute('viewBox',[cx-.5*w/scale,cz-.5*h/scale,w/scale,h/scale].join(' '))
   el('course').setAttribute('d','M'+a.x+' '+a.z+' L'+b.x+' '+b.z)
   el('mapZoom').textContent=wide?'Meydanlar +':'Tüm bölge −'
-  for(const {a,b} of names){
-   const x=px(a.x),y=py(a.z)
-   const dir=a.code==='LTAF'?1:-1
-   b.style.left=Math.max(4,Math.min(w-b.offsetWidth-4,x-b.offsetWidth*.5))+'px'
-   b.style.top=Math.max(4,Math.min(h-36,y+(dir>0?17:-54)+(wide&&a.code==='LTDB'?34:0)))+'px'
+  for(const {a,b,leader} of names){
+   const x=px(a.x),y=py(a.z),bw=b.offsetWidth
+   let left=x-bw*.5,top=y-59
+   if(a.code==='LTAF'){top=y+Math.min(38,h*.12);left=x+7}
+   if(a.code==='LTDB'){left=x-bw-22;top=y-28}
+   if(a.code==='LTAG')left=x-9
+   left=Math.max(4,Math.min(w-bw-4,left))
+   top=Math.max(4,Math.min(h-36,top))
+   b.style.left=left+'px';b.style.top=top+'px'
+   const edgeX=Math.min(left+bw-6,Math.max(left+6,x)),edgeY=Math.min(top+29,Math.max(top+2,y))
+   leader.setAttribute('d','M'+a.x+' '+a.z+' l'+(edgeX-x)/scale+' '+(edgeY-y)/scale)
   }
+  el('scaleBar').style.width=(wide?10000:5000)*scale+'px'
+  el('scaleBar').textContent=wide?'10 km':'5 km'
   plane.hidden=!live
   if(live){plane.style.left=px(f.pos.x)+'px';plane.style.top=py(f.pos.z)+'px';plane.style.transform='translate(-50%,-50%) rotate('+f.heading+'deg)'}
  }
@@ -92,7 +110,7 @@ export function chart(el,f,getMode,change,clear){
   if(f.time<last){time=-10;points=[]}
   last=f.time
   if(f.time-time>.88){time=f.time;points.push(Math.round(f.pos.x)+' '+Math.round(f.pos.z));if(points.length>360)points.shift()}
-  if(live&&dialog.open){trace.setAttribute('d',points.length?'M'+points.join(' L'):'');sync()}
+  if(live&&dialog.open&&(f.time-lastSync>.18||lastSync>f.time)){lastSync=f.time;trace.setAttribute('d',points.length?'M'+points.join(' L'):'');sync()}
  }
  dialog.onclose=()=>{live=false;trace.setAttribute('d','');clear();sync()}
  addEventListener('resize',sync)

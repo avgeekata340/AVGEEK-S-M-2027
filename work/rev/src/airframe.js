@@ -31,16 +31,17 @@ export function airframe(scene,jet){
   strut.add(wheel);wheel.position.sub(hinge)
   gear.push({strut,wheel,door,k,nose,hinge})
  }
- const mats=new Set(),hairlines=[]
+ const mats=new Set(),hairlines=[],painted=[]
  jet.traverse(o=>{
   const {control,axis}=o.userData
   if(control)joints.push({o,axis:V(...axis).normalize(),control,ang:0})
   if(!o.isMesh)return
   const m=o.material
-  o.castShadow=true;o.receiveShadow=!m.transparent
+  o.castShadow=true;o.receiveShadow=false
   if(m.name.startsWith('Panel ')){
    hairlines.push(o);o.castShadow=false
   }
+  if(m.name.includes('88-0021'))painted.push(o)
   if(mats.has(m))return
   mats.add(m)
   if(m.map)m.map.anisotropy=8
@@ -91,6 +92,7 @@ export function airframe(scene,jet){
   const snap=f.time<previous||f.time===0||previous<0
   previous=f.time
   root.visible=!inside
+  for(const skin of painted)skin.receiveShadow=f.agl<40
   if(cam&&!inside){
    const px=pixelHeight/(2*Math.tan(cam.fov*rad*.5)*Math.max(1,cam.position.distanceTo(f.pos)))
    const coverage=smooth(px,21,112)

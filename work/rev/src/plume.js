@@ -12,7 +12,10 @@ export function makePlume(parent,anchor,angle=0){
  const volume=new T.Data3DTexture(values,32,32,32)
  volume.format=T.RedFormat;volume.minFilter=volume.magFilter=T.LinearFilter
  volume.wrapS=volume.wrapT=volume.wrapR=T.RepeatWrapping;volume.needsUpdate=true
- const uniforms={uFlow:{value:1},uTime:{value:0},uStage:{value:0},uNoise:{value:volume}}
+ const backing=new T.FramebufferTexture(384,224)
+ backing.magFilter=backing.minFilter=T.LinearFilter
+ const corner=new T.Vector2(-2000,-2000)
+ const uniforms={uBackground:{value:backing},uOrigin:{value:corner},uFlow:{value:1},uTime:{value:0},uStage:{value:0},uNoise:{value:volume}}
  const material=new T.ShaderMaterial({
   defines:{RAY_STEPS:mobile?16:32},
   depthTest:true,depthWrite:false,side:T.FrontSide,transparent:true,
@@ -27,6 +30,7 @@ export function makePlume(parent,anchor,angle=0){
   fragmentShader:`
   varying vec3 point;
   varying vec3 eye;
+  uniform sampler2D uBackground;uniform vec2 uOrigin;
   uniform float uTime,uStage,uFlow;
   uniform highp sampler3D uNoise;
   float hash(vec3 p){
@@ -42,17 +46,21 @@ export function makePlume(parent,anchor,angle=0){
     float ds=min(ends.x,min(ends.y,ends.z))/float(RAY_STEPS);
     float t=uTime;
     float stroke=(.52+4.87*pow(uStage,.89))*uFlow+.019*sin(t*23.);
-    vec3 sum=vec3(0.);
+    vec3 sum=vec3(0.);float optical=0.;vec2 shift=vec2(0.);
     float off=.34+.32*hash(gl_FragCoord.xyz);
     for(int i=0;i<RAY_STEPS;i++){
       vec3 p=point+((float(i)+off)*ds)*ray;
       float x=max(0.,p.x);
       float d=x/stroke;
-      if(d>=1.05||length(p.yz)>.79)continue;
+      if(length(p.yz)>.79)continue;
       // The centreline is almost stationary at the lip, then mixes
       // progressively with the surrounding air.
       vec2 yz=p.yz-.034*d*d*vec2(sin(x*4.1-t*13.6),sin(x*4.6-t*11.5));
       float eddy=noise(vec3(x*1.93-t*6.8,yz*8.7));
+      float q=exp(-5.7*dot(yz,yz))*ds*(1.-smoothstep(.38,1.62,d));
+      optical+=q;
+      shift+=q*(vec2(eddy,noise(vec3(x*3.-t*9.7,yz*6.3)))-.5);
+      if(d>=1.05)continue;
       float n=noise(vec3(x*3.6-t*14.7,yz*24.));
       float turb=(eddy-.5)*.94+(n-.5)*.52;
       float phase=x*(6.04+1.6*(1.-uStage))+1.13*d+.7+.14*turb;
@@ -74,9 +82,30 @@ export function makePlume(parent,anchor,angle=0){
     vec3 radiance=1.-exp(-sum*vec3(1.,.98,1.13)*(.94+.56*uStage));
     float alpha=max(.00001,radiance.b);
     gl_FragColor=vec4((radiance/alpha)*vec3(.79,.788,.925),alpha*.66*smoothstep(.0,.112,uStage));
+    vec2 uv=(gl_FragCoord.xy-uOrigin)/vec2(384.,224.);
+    vec2 trim=min(uv,1.-uv);
+    float coverage=smoothstep(.008,.11,min(trim.x,trim.y))*min(.75,optical*1.9)*uStage;
+    if(coverage>.002){
+      vec3 scene=texture2D(uBackground,uv+clamp(shift*14.,vec2(-3.2),vec2(3.2))/vec2(384.,224.)).rgb;
+      float a=gl_FragColor.a;
+      float b=(1.-a)*coverage;
+      gl_FragColor=vec4((gl_FragColor.rgb*a+scene*b)/(a+b),a+b);
+    }
   }`})
  const proxy=new T.Mesh(new T.BoxGeometry(6.82,1.82,1.82).translate(3.34,0,0),material)
  joint.add(proxy)
+ const p=new T.Vector3()
+ proxy.onBeforeRender=(renderer,scene,camera)=>{
+  corner.set(-2000,-2000)
+  const w=renderer.domElement.width,h=renderer.domElement.height
+  if(mobile||w<384||h<224||renderer.getRenderTarget())return
+  p.set(2.45,0,0).applyMatrix4(proxy.matrixWorld)
+  if(p.distanceTo(camera.position)*camera.fov>6100)return
+  p.project(camera)
+  if(p.z>1||Math.abs(p.x)>1.3||Math.abs(p.y)>1.4)return
+  corner.set(Math.floor(T.MathUtils.clamp((p.x+1)*w/2-192,0,w-384)),Math.floor(T.MathUtils.clamp((p.y+1)*h/2-112,0,h-224)))
+  renderer.copyFramebufferToTexture(backing,corner)
+ }
  const lamp=new T.PointLight(0xb59af6,0,1.84,1.62)
  // Avoid recompiling all scene materials when the flame ignites.
  if(!mobile)parent.add(lamp)
