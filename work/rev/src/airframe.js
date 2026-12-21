@@ -53,15 +53,19 @@ function finishHull(jet,opening){
     if(hullPoint.x> -2.20 && hullPoint.x<1.27){
      vec2 film=vec2(2320.,660.);
      vec2 p=vMapUv*film-vec2(710.,20.);
-     float region=smoothstep(-2.20,-1.59,hullPoint.x)*(1.-smoothstep(.14,1.27,hullPoint.x));
+     float region=smoothstep(-2.20,-1.59,hullPoint.x)*(1.-smoothstep(.58,1.27,hullPoint.x));
      vec3 clean=texture2D(map,vec2(.535+vMapUv.x*.12,.68+vMapUv.y*.055)).rgb;
      vec3 art=diffuseColor.rgb;
-     float top=smoothstep(174.,201.,p.x)*(1.-smoothstep(278.,305.,p.x))*(1.-smoothstep(137.,182.,p.y));
-     vec2 alt=(vec2(477.,487.)-p+vec2(710.,20.))/film;
+     float top=smoothstep(175.,196.,p.x)*(1.-smoothstep(270.,289.,p.x))*(1.-smoothstep(116.,158.,p.y));
+     vec2 alt=(vec2(478.,496.)-p+vec2(710.,20.))/film;
      vec3 recovered=texture2D(map,alt).rgb;
-     art=mix(art,recovered,top);
+     // Keep the lit part of the original at the edge of the occlusion.
+     float missing=1.-smoothstep(.12,.33,(art.r-art.b)/max(.01,art.r))*smoothstep(.11,.4,art.r);
+     art=mix(art,recovered,top*missing);
      float pigment=(art.r-art.b)/max(.012,art.r);
-     float gold=smoothstep(.08,.31,pigment)*smoothstep(.023,.113,art.r);
+     float gold=smoothstep(.064,.26,pigment)*smoothstep(.025,.112,art.r);
+     // Reject the isolated reflected highlight beyond the photo landmark.
+     gold*=1.-smoothstep(405.,415.,p.x);
      vec3 neutral=mix(clean,art,.16*(1.-smoothstep(.028,.105,art.r)));
      diffuseColor.rgb=mix(diffuseColor.rgb,mix(neutral,art,gold),region);
     }`:''
