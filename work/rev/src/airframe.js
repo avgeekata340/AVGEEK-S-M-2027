@@ -40,7 +40,7 @@ function finishHull(jet,opening){
   if(m.name.endsWith('karin')){
    // Keep the photo's bright sky and adjacent pylons outside the belly UV island.
    for(let i=0;i<p.count;i++){
-    const u=uv.getX(i),v=uv.getY(i),mask=smooth(u,.44,.56)*(1-smooth(u,.765,.84))
+    const u=uv.getX(i),v=uv.getY(i),mask=smooth(u,.515,.57)*(1-smooth(u,.765,.84))
     uv.setY(i,mix(v,.52+.41*(v-.5),mask))
    }
   }
@@ -50,8 +50,8 @@ function finishHull(jet,opening){
    shader.fragmentShader='varying vec3 hullPoint; uniform float bayOpen;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     if(bayOpen>.001 && hullPoint.y<1.18){
-     float nose= max(abs(hullPoint.x+1.985)-.835,abs(hullPoint.z)-.214*bayOpen);
-     float main= max(abs(hullPoint.x-.21)-.79,abs(abs(hullPoint.z)-.399)-.295*bayOpen);
+     float nose= max(abs(hullPoint.x+2.082)-.738,abs(hullPoint.z)-.214*bayOpen);
+     float main= max(abs(hullPoint.x-.316)-.684,abs(abs(hullPoint.z)-.399)-.295*bayOpen);
      float edge=min(nose,main);
      if(edge<0.)discard;
      diffuseColor.rgb*=1.-.4*bayOpen*(1.-smoothstep(.0,.046,edge));
@@ -63,7 +63,7 @@ function finishHull(jet,opening){
  const liner=mat(0x393e3e,.17,.75),rib=mat(0x858681,.21,.65)
  liner.side=T.DoubleSide
  for(const k of [-1,0,1]){
-  const x=k?.21:-1.985,z=.399*k,w=k?.3:.22,l=k?.803:.845
+  const x=k?.316:-2.082,z=.399*k,w=k?.3:.22,l=k?.697:.748
   const at=(u,v)=>{
    const lateral=z+w*(1-2*v)
    const base=k?.71+.062*u+1.03*lateral*lateral:.73+.086*(1-u)+.74*lateral*lateral
@@ -81,7 +81,7 @@ function finishHull(jet,opening){
  batch(fittings,false)
  return wells
 }
-export function airframe(scene,jet){
+export function airframe(scene,jet,studio=null){
  const root=group(scene),mount=group(root),lights=group(root),joints=[]
  mount.add(jet);jet.rotation.y=-Math.PI/2
  const chute=jet.getObjectByName('DRAG_CHUTE')
@@ -122,6 +122,10 @@ export function airframe(scene,jet){
   if(m.name.includes('88-0021'))painted.push(o)
   if(mats.has(m))return
   mats.add(m)
+  if(studio&&m.isMeshStandardMaterial){
+   m.envMap=studio
+   m.envMapIntensity=.55
+  }
   for(const map of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(map)map.anisotropy=8
   if(m.name.startsWith('Titanyum')){m.roughness=.49;m.metalness=.79}
   if(m.name==='Astar'){m.color.multiplyScalar(.69);m.roughness=.66}
@@ -146,24 +150,25 @@ export function airframe(scene,jet){
   }
   // Keep the baked Blender material values and photo UVs, limit harsh coat glints.
   if(m.name.includes('88-0021')||m.name.includes('Gece siyahı')){
-   m.roughness=m.roughnessMap?1:.655
-   m.metalness=m.metalnessMap?1:.105
-   if(m.normalMap)m.normalScale.multiplyScalar(1.32)
-   if('clearcoat' in m)m.clearcoat=.023
-   m.envMapIntensity=.92
+   // Retain the exported Principled BSDF factors and original PNG albedo.
+   m.envMapIntensity=studio?.58:.92
    // Soft reflected skylight for dark paint, independent of the terrain pass.
    const surface=m.onBeforeCompile
    m.onBeforeCompile=function(shader,renderer){
     surface.call(this,shader,renderer)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+     #ifdef TONE_MAPPING
+       gl_FragColor.rgb=AgXToneMapping(gl_FragColor.rgb);
+     #endif`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
      vec3 nw=inverseTransformDirection(normal,viewMatrix);
      float sky=.5+.5*nw.y;
      float rim=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);
-     reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.098,.088,.079),vec3(.125,.162,.193),sky);
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.285,.263,.245),vec3(.201,.241,.286),sky);
      reflectedLight.indirectSpecular+=vec3(.021,.026,.032)*rim*(.34+.66*sky);`)
    }
    m.customProgramCacheKey=()=>/(karin|alici)$/.test(m.name)?'well':'enamel'
-   if('clearcoat' in m)m.clearcoatRoughness=Math.max(.6,m.clearcoatRoughness)
+
   }
  })
  if(joints.length!==11||!chute)throw Error('Uçak parçaları eksik')

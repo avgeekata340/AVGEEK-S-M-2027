@@ -1,3 +1,4 @@
+import {EXRLoader} from 'three/addons/loaders/EXRLoader.js'
 import {cockpit} from './cockpit.js'
 import {preferences} from './preferences.js'
 import {chart} from './chart.js'
@@ -29,15 +30,18 @@ async function init(){
  el('mapPrefs').onclick=()=>el('preferences').click();el('mapPrefs').disabled=true
  el('prefKeys').onclick=()=>{el('prefDialog').close();el('settings').click()}
  navigation.open()
- const [t,{scene:jet}]=await Promise.all([textures(r),new GLTFLoader().loadAsync(asset('jet.glb')+(globalThis.packedFlight?'':'?v=pbr2'),e=>{
+ const [t,studio,{scene:jet}]=await Promise.all([textures(r),
+  new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
+  new GLTFLoader().loadAsync(asset('jet.glb')+(globalThis.packedFlight?'':'?v=blender-9247ce9'),e=>{
   if(e.total)el('bar').value=e.loaded/e.total*85
  })])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)
  f.surface=t.ground;f.reset()
+ studio.mapping=T.EquirectangularReflectionMapping
  const panel3D=cockpit(cam)
- const env=world(scene,r,t,prefs),ac=airframe(scene,jet),cams=cameras(cam,t.ground,prefs)
+ const env=world(scene,r,t,prefs),ac=airframe(scene,jet,studio),cams=cameras(cam,t.ground,prefs)
  const audio=engineSound(prefs),draw=instruments(hud)
  let last=0,acc=0,notice='',until=0,dirty=true
  const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
@@ -194,7 +198,7 @@ async function init(){
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   panel3D(f,cams.mode===1);env(f,f.time,cam);r.render(scene,cam);draw(f,cams.mode===1,hidden||!running)
+   panel3D(f,cams.mode===1);env(f,f.time,cam);r.render(scene,cam);draw(f,cams.mode===1,hidden||!running,cam.fov)
    dirty=false
    if(flying)audio.update(f,cams.mode,range,rate)
    if(running&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)

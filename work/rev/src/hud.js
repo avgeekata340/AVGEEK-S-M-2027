@@ -10,10 +10,10 @@ export function instruments(canvas){
  function bezel(x,y,w,h){
   g.fillStyle='#09121382';g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h);g.fillStyle='#8aff88'
  }
- function draw(f,inside,hide=false){
+ function draw(f,inside,hide=false,fov=74){
   const w=canvas.width,h=canvas.height
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h)
-  const focal=h*.5/Math.tan(32*rad),u=Math.min(h/820,w/500)
+  const focal=h*.5/Math.tan(fov*.5*rad),u=Math.min(focal/656,w/500)
   g.translate(w/2,h/2);g.scale(u,u)
   g.textAlign='center';g.textBaseline='middle'
   const head=String(Math.round(f.heading)%360||360).padStart(3,'0')

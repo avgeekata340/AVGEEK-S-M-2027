@@ -21,7 +21,7 @@ export function cameras(cam,ground,settings={shake:1}){
   if(mode===1){
    cam.position.copy(V(0,2.81,-3.63).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16)
    cam.quaternion.copy(f.att);cam.rotateX(-.107);cam.rotateZ(shake.x*.05)
-   fov=64;cam.near=.22
+   fov=portrait?84:74;cam.near=.22
   }else if(mode===2){
    const strip=nearestStrip(f.pos)
    if(snap||track!==strip.id){
@@ -53,14 +53,26 @@ export function cameras(cam,ground,settings={shake:1}){
    if(snap)lag.copy(pos);else lag.slerp(pos,1-Math.exp(-dt*(rear?6.4:3.8)))
    const theta=az+(rear?0:-.73+.22*Math.sin(.27*f.time))-.52*f.cord
    const phi=clamp((rear?.203:.31)+tilt+.057*Math.sin(f.time*.19)*(rear?0:1),-.97,1.31)
-   const dist=(rear?22.6:22.35)*(1+f.cord*.62)*zoom*fit
+   // Maintain clearance for the tail, plume and wing tips during high-rate rolls.
+   const dist=(rear?22.6:23.2)*(1+f.cord*.62)*zoom*fit
+   cam.near=clamp((dist-10)*.28,.48,2.4)
    rel.set(Math.sin(theta)*Math.cos(phi),Math.sin(phi),Math.cos(theta)*Math.cos(phi)).multiplyScalar(dist).applyQuaternion(lag)
-   target.copy(center).addScaledVector(axis,-.74+f.cord*6.1+f.burner*(rear?.36:2.2))
+   target.copy(center).addScaledVector(axis,-.74+f.cord*6.1+f.burner*(rear?1.12:2.2))
    target.y+=rear?.71:.32
    cam.position.copy(target).add(rel).add(shake)
    cam.position.y=Math.max(cam.position.y,ground(cam.position.x,cam.position.z)+1.12)
    if(rear)cam.up.lerp(follow,.16)
-   cam.lookAt(target);fov=rear?34+f.burner*2:26.5
+   cam.lookAt(target)
+   fov=(rear?37:30)+3*clamp((f.ias-70)/260)+1.5*f.burner
+   // The horizontal stabiliser, tail and flame must fit in the usable viewport.
+   // Preserve deliberate manual zoom.
+   if(zoom>=1){
+    const back=axis.applyQuaternion(cam.quaternion.clone().invert())
+    const projected=Math.max(Math.abs(back.y)/.74,Math.abs(back.x)/(.81*cam.aspect))
+    const aft=11.95-1.2*f.burner
+    const margin=(aft*projected+1.05)/Math.max(5,dist-back.z*aft)
+    fov=Math.max(fov,Math.min(58,2*Math.atan(margin)/rad))
+   }
   }
   if(cam.fov!==fov||cam.projectionMatrix.elements[14]!==-2*cam.near){cam.fov=fov;cam.updateProjectionMatrix()}
   last=f.time

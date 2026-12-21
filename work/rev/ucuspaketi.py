@@ -14,6 +14,7 @@ js = (out/'fly.js').read_text(encoding='utf-8')
 assert 'packedFlight' in js and '</script' not in js.lower()
 names = ['jet.glb','sky.hdr','sky.webp','aerial_asphalt_01.webp','asphalt_02.webp','cracked_concrete_02.webp','grass_ground.webp']
 data = {name:as64(out/'konya'/name) for name in names}
+data['studio.exr']=as64(out/'studio.exr')
 loader = """<script>
 globalThis.packedFlight = {};
 (function (files) {

@@ -14,7 +14,7 @@ export function cockpit(camera){
   rod(shell,metal,[x,y,z-.004],[x,y,z],.0057,.0054,8)
   box(shell,rubber,x,y,z+.0001,.008,.0017,.001).rotation.z=Math.sin(x*416+y*725)
  }
- // Combiner, support arms, bolts, sill, moulded windscreen seal and instrument coaming.
+ // Combiner, support arms, bolts, sill, instrument coaming.
  const outline=[[-.312,-.174],[-.312,.353],[-.263,.423],[.263,.423],[.312,.353],[.312,-.174]]
  const lens=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y)))
  mesh(cabin,new T.ShapeGeometry(lens),glass,0,0,-1.005)
@@ -28,8 +28,6 @@ export function cockpit(camera){
   rod(shell,graphite,[s*.317,-.166,-1],[s*.317,.19,-1],.017,.009)
   rod(shell,rubber,[s*.28,-.198,-.986],[s*.417,-.207,-1],.027)
   for(let i=0;i<3;i++)screw(s*.318,-.114+i*.14,-.986)
-  pipe(shell,graphite,[[s*.65,-.495,-.92],[s*.85,-.24,-1],[s*1.05,.15,-1.05],[s*1.18,.76,-1.16]],.045)
-  pipe(shell,edge,[[s*.68,-.495,-.92],[s*.88,-.24,-1],[s*1.08,.15,-1.05],[s*1.21,.76,-1.16]],.012)
   for(let i=0;i<10;i++)box(shell,rubber,s*(.389+i*.013),-.197-i*.0023,-.97,.007,.021,.014)
  }
  const ink=paint(1024,512,(c,w,h)=>{
