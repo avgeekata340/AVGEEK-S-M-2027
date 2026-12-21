@@ -19,7 +19,34 @@ export function cockpit(camera){
  const lens=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y)))
  mesh(cabin,new T.ShapeGeometry(lens),glass,0,0,-1.005)
  for(let i=1;i<outline.length;i++)rod(shell,edge,[...outline[i-1],-1],[...outline[i],-1],.0036,.0036,8)
- box(shell,graphite,0,-.536,-1.099,2.09,.51,.21)
+ // Recess the instrument tub behind the coaming, without a vertical
+ // canopy bow across the pilot's forward view.
+ box(shell,graphite,0,-.626,-1.099,1.53,.716,.21)
+ for(const side of [-1,1]){
+  const sill=box(shell,rubber,side*.94,-.664,-1.067,.65,.55,.18)
+  sill.rotation.z=-side*.60
+  const rail=box(shell,graphite,side*1.115,-.584,-.937,.85,.07,.16)
+  rail.rotation.z=-side*.55
+  const pad=box(shell,edge,side*.415,-.747,-.961,.37,.247,.085)
+  pad.rotation.x=-.17
+  for(let j=0;j<5;j++){
+   const x=side*(.279+.066*j)
+   rod(shell,rubber,[x,-.678,-.92],[x,-.678,-.895],.021,.019,10)
+   rod(shell,metal,[x,-.678,-.89],[x,-.658,-.865],.004,.005,8)
+   for(let row=0;row<2;row++)box(shell,key,x,-.74-.049*row,-.90,.048,.034,.022)
+  }
+ }
+ box(shell,rubber,0,-.642,-.944,.421,.222,.073)
+ for(const side of [-1,1]){
+  const x=.105*side
+  rod(shell,graphite,[x,-.632,-.902],[x,-.632,-.873],.088,.085,36)
+  ring(shell,edge,x,-.632,-.869,.081,.004)
+  for(let i=0;i<24;i++){
+   const q=i*pi/12
+   box(shell,metal,x+.069*Math.sin(q),-.632+.069*Math.cos(q),-.866,.002,i%3?.007:.014,.002).rotation.z=-q
+  }
+  box(shell,metal,x+side*.017,-.609,-.86,.004,.069,.002).rotation.z=-side*.68
+ }
  box(shell,rubber,0,-.22,-1.016,.59,.102,.09)
  for(const s of [-1,1]){
   pipe(shell,graphite,[[s*.225,-.199,-1.04],[s*.406,-.213,-1.05],[s*.62,-.254,-1.021],[s*.75,-.34,-1],[s*1.07,-.53,-.94]],.056)

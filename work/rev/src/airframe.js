@@ -46,9 +46,30 @@ function finishHull(jet,opening){
   }
   m.onBeforeCompile=shader=>{
    shader.uniforms.bayOpen=opening
+   // The photographed upper point is occluded by a pylon. Reproject the
+   // opposite tip of this same PNG island. Match the surrounding carbon
+   // paint from the unlit area of the sheet instead of baking in the glare.
+   const photo=m.name.endsWith('karin')?`
+    if(hullPoint.x> -2.20 && hullPoint.x<1.27){
+     vec2 film=vec2(2320.,660.);
+     vec2 p=vMapUv*film-vec2(710.,20.);
+     float region=smoothstep(-2.20,-1.59,hullPoint.x)*(1.-smoothstep(.14,1.27,hullPoint.x));
+     vec3 clean=texture2D(map,vec2(.535+vMapUv.x*.12,.68+vMapUv.y*.055)).rgb;
+     vec3 art=diffuseColor.rgb;
+     float top=smoothstep(174.,201.,p.x)*(1.-smoothstep(278.,305.,p.x))*(1.-smoothstep(137.,182.,p.y));
+     vec2 alt=(vec2(477.,487.)-p+vec2(710.,20.))/film;
+     vec3 recovered=texture2D(map,alt).rgb;
+     art=mix(art,recovered,top);
+     float pigment=(art.r-art.b)/max(.012,art.r);
+     float gold=smoothstep(.08,.31,pigment)*smoothstep(.023,.113,art.r);
+     vec3 neutral=mix(clean,art,.16*(1.-smoothstep(.028,.105,art.r)));
+     diffuseColor.rgb=mix(diffuseColor.rgb,mix(neutral,art,gold),region);
+    }`:''
+
    shader.vertexShader='varying vec3 hullPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hullPoint=position;')
    shader.fragmentShader='varying vec3 hullPoint; uniform float bayOpen;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
+    ${photo}
     if(bayOpen>.001 && hullPoint.y<1.18){
      float nose= max(abs(hullPoint.x+2.082)-.738,abs(hullPoint.z)-.214*bayOpen);
      float main= max(abs(hullPoint.x-.316)-.684,abs(abs(hullPoint.z)-.399)-.295*bayOpen);
@@ -167,7 +188,7 @@ export function airframe(scene,jet,studio=null){
      reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.285,.263,.245),vec3(.201,.241,.286),sky);
      reflectedLight.indirectSpecular+=vec3(.021,.026,.032)*rim*(.34+.66*sky);`)
    }
-   m.customProgramCacheKey=()=>/(karin|alici)$/.test(m.name)?'well':'enamel'
+   m.customProgramCacheKey=()=>/(karin|alici)$/.test(m.name)?m.name:'enamel'
 
   }
  })
