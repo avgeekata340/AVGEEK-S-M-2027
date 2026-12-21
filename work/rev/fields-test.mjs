@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert'
 import {Flight,kts} from './src/flight.js'
-import {routes,airports,worldPoint,nearestStrip,stripAt,direction,byKey,localPoint} from './src/airports.js'
+import {routes,airports,worldPoint,nearestStrip,stripAt,direction,localPoint,finalDistance} from './src/airports.js'
 import {elevations} from './src/land.js'
 const ground=elevations(),dt=1/120
 assert.equal(new Set(routes.map(r=>r.key)).size,12)
@@ -28,20 +28,22 @@ for(const r of routes){
  assert(!f.crash&&f.agl>3)
  f.reset('landing',r.key)
  assert(Math.abs(direction(f).delta)<.0001)
- for(let i=0;i<3600&&!f.contactId&&!f.crash;i++)f.step(dt)
+ assert(Math.abs(direction(f).distance-finalDistance)<.01)
+ for(let i=0;i<11000&&!f.contactId&&!f.crash;i++)f.step(dt)
  assert.equal(f.touchdown?.key,r.key)
  assert(direction(f).remaining>1500&&!f.crash)
+ assert(f.time>55&&f.time<70)
+ const offset=localPoint(r,f.pos).along+r.length/2
+ assert(offset>150&&offset<390,r.key+' touchdown '+offset)
  f.power=0;f.toggleChute();f.speedbrake=true
  assert(f.deployed)
  for(let i=0;i<3500&&f.speed>.55;i++)f.step(dt,{brake:true})
  assert(!f.crash&&f.speed<.56&&f.runout<1000)
  assert.equal(f.speedBrakeAngle,60)
  console.log(r.label,Math.round(rotate),'kt kalkış',Math.round(f.touchSpeed),'kt temas',Math.round(f.runout),'m fren')
- f.reset('air',r.key)
- for(let i=0;i<600;i++)f.step(dt)
- assert(f.agl>200&&!f.crash)
+ f.reset('landing',r.key)
  assert(!f.toggleChute().includes('açılıyor'))
- f.reset('landing',r.key);f.speedbrake=true
+ f.speedbrake=true
  for(let i=0;i<210;i++)f.step(dt)
  assert.equal(f.speedBrakeAngle,43)
 }

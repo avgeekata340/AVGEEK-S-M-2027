@@ -116,8 +116,8 @@ export function cockpit(camera){
     text('HSD     NORM     HDG',33,33)
     for(let j=1;j<4;j++){c.beginPath();c.arc(191,202,j*46,0,2*pi);c.stroke()}
     line(191,186,191,224);line(172,204,210,204)
-    c.save();c.translate(191,202);c.rotate(d.delta);line(0,-22,0,-118,-10,-106,0,-118,10,-106);c.restore()
-    text(f.target.code+'    '+(d.distance/1852).toFixed(1)+' NM',42,368)
+    if(f.hasRoute){c.save();c.translate(191,202);c.rotate(d.delta);line(0,-22,0,-118,-10,-106,0,-118,10,-106);c.restore()}
+    if(f.hasRoute)text(f.target.code+'    '+(d.distance/1852).toFixed(1)+' NM',42,368)
    }else if(i===1){
     text('FLT     G '+f.nz.toFixed(1)+'   '+Math.round(f.heading)+'°',25,36)
     c.save();c.beginPath();c.arc(192,190,128,0,2*pi);c.clip();c.translate(192,190);c.rotate(f.roll);c.translate(0,f.pitch*180)
@@ -127,8 +127,8 @@ export function cockpit(camera){
     text(Math.round(f.ias*kts)+' KT   '+Math.round(f.agl*feet)+' FT',43,366)
    }else{
     c.font='30px monospace'
-    text('UHF  305.00    NAV  '+f.target.number,8,41)
-    text('STPT  '+f.target.code+'      '+Math.round(d.bearing)+'°',8,89)
+    text('HDG  '+Math.round(f.heading)+'°    NAV  '+(f.hasRoute?f.target.number:'--'),8,41)
+    text(f.hasRoute?'STPT  '+f.target.code+'      '+Math.round(d.bearing)+'°':'STPT   ----       ---°',8,89)
     text('RPM   '+Math.round(61+f.spool*47)+'%     M '+f.mach.toFixed(2),8,139)
     text('SPD BRK  '+Math.round(f.speedBrakeAngle)+'°   '+(f.gearDown?'LDG':'UP'),8,187)
    }

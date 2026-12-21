@@ -28,8 +28,10 @@ export const routes=strips.flatMap(s=>s.ends.map((number,i)=>{
  const sign=i?-1:1,heading=s.heading+i*180,threshold=worldPoint(s,0,-sign*s.length/2)
  return {...s,sign,heading,dx:s.dx*sign,dz:s.dz*sign,threshold,key:s.code+'-'+number,number,label:s.name+' '+number}
 }))
-const legacy={B0:1,B1:0,W0:8,W1:9,E0:10,E1:11}
-export const byKey=key=>routes.find(r=>r.key===key)||routes[legacy[key]]||routes[3]
+export const byKey=key=>routes.find(r=>r.key===key)||routes[3]
+export const finalDistance=4500
+export const finalHeight=(finalDistance+310)*Math.tan(3*rad)
+export const onFinal=r=>worldPoint(r,0,-r.length/2-finalDistance)
 export function stripAt(pos,margin=0){
  return strips.find(s=>{const {along,cross}=localPoint(s,pos)
   return Math.abs(cross)<=s.width/2&&Math.abs(along)<=s.length/2+margin})
@@ -51,12 +53,4 @@ export function direction(f){
  const delta=bearing-f.heading*rad
  return {remaining:onAxis?Math.max(0,r.length+along):null,distance:Math.hypot(along,p.cross),bearing:(Math.round(bearing/rad)+360)%360||360,
   delta:Math.atan2(Math.sin(delta),Math.cos(delta)),along,cross:p.cross}
-}
-export function nextTarget(f){
- f.target=routes[(routes.findIndex(r=>r.key===f.target.key)+1)%routes.length]
- return f.target
-}
-export function arrival(f){
- if(f.mode!=='runway')return f.origin
- return f.origin.code==='LTDB'?byKey('LTAG-05R'):byKey('LTDB-21R')
 }

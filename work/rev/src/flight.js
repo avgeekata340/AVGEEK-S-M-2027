@@ -1,5 +1,5 @@
 import {Quaternion} from 'three'
-import {byKey,stripAt,arrival,worldPoint,region} from './airports.js'
+import {byKey,stripAt,worldPoint,region,onFinal,finalHeight} from './airports.js'
 import {V,clamp,mix,rad,approach,up} from './geo.js'
 const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
 export const kts=1.943844,feet=3.28084
@@ -9,36 +9,33 @@ export class Flight {
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
   this.touchdown=null
-  const final=mode==='landing'||mode===true
-  const modeAir=mode==='air'
-  this.mode=mode;this.target=destination?byKey(destination):arrival(this)
+  const final=mode==='landing'
+  this.mode=final?'landing':'runway'
+  this.target=destination?byKey(destination):r
+  this.hasRoute=!!destination||final
   this.fieldAlt=this.surface.msl||0
   this.impact=0;this.touchSpeed=0;this.travel=0;this.peak=1;this.runout=0;this.travelAtTouch=0;this.minG=1;this.peakSpeed=0;this.maxAgl=0
   this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
-  const start=worldPoint(r,0,-r.length/2+(final?-1290:120))
-  Object.assign(this,{pos:V(start.x,r.h+(final?82:0),start.z),vel:final?V(77*r.dx,-4.05,77*r.dz):V(),
+  const start=final?onFinal(r):worldPoint(r,0,-r.length/2+65)
+  const y0=r.h+(final?finalHeight:0)
+  Object.assign(this,{pos:V(start.x,y0,start.z),vel:final?V(77*r.dx,-4.05,77*r.dz):V(),
    frame:facing,att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
-   gear:1,gearDown:true,power:final?.169:0,spool:final?.169:0,burner:0,speedbrake:false,brake:0,
+   gear:1,gearDown:true,power:final?.179:0,spool:final?.179:0,burner:0,speedbrake:false,brake:0,
    heading:0,speed:final?77.1:0,ias:final?77:0,thrust:0,time:0,onGround:!final,
    hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,
-   crash:'',vertical:final?-4.05:0,pitch:0,roll:0,mach:0,agl:final?82:0,contactId:0})
-  if(modeAir){
-   const {x,z}=worldPoint(r,-220,-r.length/2-2850),y=r.h+565
-   Object.assign(this,{pos:V(x,y,z),vel:V(186*r.dx,0,186*r.dz),ias:174,speed:186,agl:y-this.surface(x,z),
-     onGround:false,hasFlown:true,power:.388,spool:.388,gear:0,gearDown:false,aoa:.032})
-  }
-  if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.184}
+   crash:'',vertical:final?-4.05:0,pitch:0,roll:0,mach:0,agl:final?y0-this.surface(start.x,start.z):0,contactId:0})
+  if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.193;this.flap=20}
   this.orient()
  }
  toggleChute(){
   if(this.deployed){this.deployed=false;this.released=true;this.detachAt=this.time;return 'Paraşüt ayrıldı'}
-  if(this.power>.79)return 'Paraşüt için önce gazı kes'
-  if(!this.onGround || this.speed<9 || this.released)return this.released?'Paraşüt kullanıldı':'Paraşüt için pistte en az 18 kt gerekli'
+  if(this.power>.79)return 'Paraşüt kilitli · Yüksek gaz'
+  if(!this.onGround || this.speed<9 || this.released)return this.released?'Paraşüt kullanıldı':'Paraşüt kilitli'
   this.deployed=true;return 'Fren paraşütü açılıyor'
  }
  toggleGear(){
   if(this.onGround)return 'İniş takımı yerde kilitli'
-  if(!this.gearDown && this.ias*kts>300)return 'İniş takımı için 300 kt altına in'
+  if(!this.gearDown && this.ias*kts>300)return 'İniş takımı kilitli · 300 kt'
   this.gearDown=!this.gearDown;return this.gearDown?'İniş takımı açılıyor':'İniş takımı toplanıyor'
  }
  orient(){
