@@ -1,5 +1,6 @@
 import {airports,byKey,worldPoint,routes,onFinal} from './airports.js'
-import {coast,highway,river,noise} from './land.js'
+import {noise} from './land.js'
+import vectors from './cukurova.json'
 const path=(f,swapped=false)=>Array.from({length:321},(_,i)=>{
  const n=i*400-64000
  return (i?'L':'M')+(swapped?f(n)+' '+n:n+' '+f(n))
@@ -9,19 +10,28 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function chart(el,f,clear){
  const dialog=el('mapDialog'),from=el('field'),to=el('destination'),view=el('chart'),layer=el('drawing')
  const names=[],plane=el('plane'),trace=el('tracePath')
- let choice,selected,live=false,back=false,zoom=1,points=[],time=-10,last=-1,lastSync=-1
- layer.innerHTML='<path d="'+path(coast)+' V56000 H-64000 Z" fill="#153847"/>'+
-  '<path d="'+path(river,true)+'" fill="none" stroke="#42829a" stroke-width="235"/>'+
-  '<path d="M3800 -7300 Q790 -9600 -900 -10300 L1610 -11120 200 -15100 3650 -16600 3310 -13600 5720 -13450 3820 -11300 5040 -10200Z" fill="#296079"/>'+
-  '<path d="'+path(highway)+'" fill="none" stroke="#988365" stroke-width="136"/>'+
-  '<g fill="#81928c" opacity=".22"><path d="M-2000 -3300 L2500 -6400 7440 -4550 9000 -500 3200 2300 -960 1700Z"/><ellipse cx="-21800" cy="4500" rx="2200" ry="1780"/></g>'+
+ let choice,selected,live=false,back=false,zoom=1,points=[],time=-10,last=-1
+ // Local metres, north up. Road, settlement and water outlines © OpenStreetMap contributors.
+ const fill=(id,color)=>'<path d="'+vectors[id]+'" fill-rule="evenodd" fill="'+color+'"/>'
+ const line=(id,color,w)=>'<path d="'+vectors[id]+'" fill="none" stroke="'+color+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-linecap="round"/>'
+ layer.innerHTML=fill('woods','#304238')+fill('urban','#405050')+fill('water','#295872')+
+  line('river','#376c82',103)+line('streets','#677773',40)+line('main','#928e76',75)+line('motor','#323836',192)+line('motor','#cba76c',89)+
   airports.map(a=>[-520,520].map(k=>{const p=worldPoint(a,k,-a.length/2),q=worldPoint(a,k,a.length/2)
-    return '<path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="#e2e7e4" stroke-width="235" />'
+    return '<g data-strip="'+a.code+'" data-side="'+Math.sign(k)+'"><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="#11191b" stroke-width="520"/><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="#f2f6f4" stroke-width="240"/><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="transparent" stroke-width="10" vector-effect="non-scaling-stroke"/></g>'
   }).join('')).join('')
  for(const a of airports){
   const b=document.createElement('button')
   b.type='button';b.innerHTML='<strong>'+a.code+'</strong> '+a.name;b.dataset.port=a.code
   b.onclick=()=>choose(a)
+  for(const strip of layer.querySelectorAll('[data-strip="'+a.code+'"]')){
+   strip.style.cursor='pointer'
+   strip.onclick=event=>{
+    const local=new DOMPoint(event.clientX,event.clientY).matrixTransform(layer.getScreenCTM().inverse())
+    const p={x:local.x,z:local.y}
+    const r=routes.filter(r=>r.code===a.code&&r.side===Number(strip.dataset.side)).sort((r,s)=>dist(p,r.threshold)-dist(p,s.threshold))[0]
+    choose(a,r)
+   }
+  }
   b.className='pin'
   const leader=document.createElementNS('http://www.w3.org/2000/svg','path')
   leader.setAttribute('fill','none');leader.setAttribute('stroke','#b8cdc5');leader.setAttribute('opacity','.6')
@@ -35,14 +45,15 @@ export function chart(el,f,clear){
   contour.setAttribute('fill','none');contour.setAttribute('stroke','#739886');contour.setAttribute('stroke-width','73')
   contour.setAttribute('opacity','.29');layer.prepend(contour)
  }
- function choose(a){
+ function choose(a,preferred){
   choice=a
   el('pick').hidden=false
   el('portName').textContent=a.name
   el('portCode').textContent=a.code
   el('portSize').textContent=a.length.toLocaleString('tr-TR')+' × '+a.width+' m'
   const ends=routes.filter(r=>r.code===a.code)
-  selected=ends.find(r=>r.key===to.value||r.key===from.value)||ends[2]
+  el('pick').classList.toggle('east',a.code==='LTDB')
+  selected=preferred||ends.find(r=>r.key===to.value||r.key===from.value)||ends[2]
   const picker=el('ends')
   picker.replaceChildren()
   for(const r of ends){
@@ -91,12 +102,13 @@ export function chart(el,f,clear){
   el('mapPrefs').hidden=live
   el('mapHome').hidden=live
   el('mapTitle').textContent=live?'Uçuş haritası':'Çukurova'
-  dialog.showModal();sync()
+  trace.setAttribute('d',live&&points.length?'M'+points.join(' L'):'')
+  dialog.showModal();el('mapTitle').focus({preventScroll:true});sync()
  }
  function sync(){
   const start=from.value?byKey(from.value):null,end=to.value?byKey(to.value):null
   const at=start?airportOf(start).arp:end?onFinal(end):{x:0,z:0}
-  const a=live?f.pos:at,b=end?live||!start?end.threshold:airportOf(end).arp:null
+  const a=live?f.pos:at,b=end?(live||!start?end.threshold:airportOf(end).arp):null
   const route=b?dist(a,b):0
   const km=(route/1000).toFixed(1).replace('.',',')+' km'
   const name=r=>r.code+' '+r.number
@@ -123,14 +135,20 @@ export function chart(el,f,clear){
   }else el('boundary').setAttribute('opacity','0')
   const px=x=>(x-cx)*scale+w*.5,py=z=>(z-cz)*scale+h*.5
   el('cartography').setAttribute('viewBox',[cx-.5*w/scale,cz-.5*h/scale,w/scale,h/scale].join(' '))
-  el('course').setAttribute('d',b?'M'+a.x+' '+a.z+' L'+b.x+' '+b.z:'')
+  const lineA=live||!start?a:start.threshold,lineB=end?end.threshold:null
+  el('course').setAttribute('d',lineB?'M'+lineA.x+' '+lineA.z+' L'+lineB.x+' '+lineB.z:'')
+  for(const [id,point] of [['depPoint',start&&!live?start.threshold:null],['arrPoint',lineB]]){
+   const marker=el(id)
+   marker.setAttribute('r',point?4.5/scale:0)
+   if(point){marker.setAttribute('cx',point.x);marker.setAttribute('cy',point.z)}
+  }
   el('mapZoom').textContent=wide?'Meydanlar +':'Tüm bölge −'
   for(const {a,b,leader} of names){
    const x=px(a.x),y=py(a.z),bw=b.offsetWidth
    let left=x-bw*.5,top=y-59
    if(a.code==='LTAF'){top=y+Math.min(38,h*.12);left=x-bw*.28}
-   if(a.code==='LTDB'){left=x-bw-16;top=y-45}
-   if(a.code==='LTAG'){left=x-9;top=y-68}
+   if(a.code==='LTDB'){left=x-bw-16;top=y-49}
+   if(a.code==='LTAG'){left=x-9;top=y-78}
    left=Math.max(4,Math.min(w-bw-4,left))
    top=Math.max(4,Math.min(h-b.offsetHeight-5,top))
    b.style.left=left+'px';b.style.top=top+'px'
@@ -146,7 +164,6 @@ export function chart(el,f,clear){
   if(f.time<last){time=-10;points=[]}
   last=f.time
   if(f.time-time>.88){time=f.time;points.push(Math.round(f.pos.x)+' '+Math.round(f.pos.z));if(points.length>360)points.shift()}
-  if(live&&dialog.open&&(f.time-lastSync>.18||lastSync>f.time)){lastSync=f.time;trace.setAttribute('d',points.length?'M'+points.join(' L'):'');sync()}
  }
  dialog.onclose=()=>{live=false;unpick();trace.setAttribute('d','');clear();sync()}
  addEventListener('resize',sync)
