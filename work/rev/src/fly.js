@@ -207,9 +207,10 @@ async function init(){
  // Track only touches that began on the view. Stick/throttle touches
  // never participate in a pinch, even when dragged over the image.
  const distance=(a,b)=>Math.max(12,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
- let tap=null
+ let tap=null,pinching=false
  canvas.onpointerdown=e=>{
   if(!running||fingers.size>=2)return
+  pinching=stores.ir&&fingers.size>0
   tap=stores.ir&&!fingers.size?e:null
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,e)
@@ -217,7 +218,9 @@ async function init(){
  canvas.onpointermove=e=>{
   const prev=fingers.get(e.pointerId)
   if(!prev)return
-  if(tap&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)>5)tap=null
+  if(tap&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)<=5)return
+  tap=null
+  if(pinching&&fingers.size===1)return
   if(fingers.size===2){
    const other=[...fingers.values()].find(p=>p.pointerId!==e.pointerId)
    ;(stores.ir?stores:cams).closer(1000*Math.log(distance(prev,other)/distance(e,other)))
