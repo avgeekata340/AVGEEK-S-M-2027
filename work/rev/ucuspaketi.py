@@ -95,7 +95,7 @@ Pistten kalkışta Shift ile tam gaz ver. 140 kt'de aşağı oka bas.
 Havalanınca oku bırak ve G ile iniş takımını topla.
 Yaklaşmada ilk denemede kumandayı ortada tut. Tekerlekler piste değince
 X ile gazı kes, P ile paraşütü aç ve durana kadar boşluk tuşuna bas.
-Haritada Yük menüsünü açıp Örnek yük ve Eğitim uçuşu seç. Bırakma yalnızca eğitim sahasında çalışır. IR için kamera yükle. Normal uçuşta ikmal için apronda dur.
+Haritada Yük menüsünü açıp Örnek yük ve Eğitim uçuşu seç. Bomba düğmesi yüklü bombayı normal uçuşta da bırakır. Hasar kalmaz. IR için kamera yükle. Normal uçuşta ikmal için apronda dur.
 T veya Duman düğmesi iki kanat ucundaki gösteri dumanını açar ve kapatır.
 Telsiz mesajları uçuşa göre otomatik oynar. Ayarlarda Telsiz sesi seviyesini değiştir.
 M tüm sesi kapatır. Telsiz ve izinler tek uçaklı oyun için temsili konuşmalardır.

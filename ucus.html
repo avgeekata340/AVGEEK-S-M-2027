@@ -306,6 +306,10 @@ body.min #unhide{display:block}
  #mapTitle{display:none}
  #gearBar:has(#refill:not([hidden])){bottom:105px}
 }
+#bomb{position:fixed;top:calc(73px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#243638ed;border:1px solid #a4d4c4;color:#e9fff9;border-radius:5px;font-size:12px;min-height:34px}
+#bomb:not([hidden])+#comms{top:calc(114px + env(safe-area-inset-top))}
+@media(max-height:570px){#bomb{top:49px;min-height:31px}#bomb:not([hidden])+#comms{top:84px;max-width:45vw}}
+@media(max-width:620px){#bomb{top:100px}#bomb:not([hidden])+#comms{top:auto;bottom:129px;max-width:90vw}}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -315,6 +319,7 @@ body.min #unhide{display:block}
 <nav id="cams"><button>Takip</button><button title="Bakmak için sürükle, tekerlek veya iki parmakla yakınlaştır. Ortalamak için tekrar dokun.">Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
 <div class="group"><button id="audio" title="Sesi aç veya kapat · M">Ses açık</button><button id="hide" title="Arayüzü gizle · H">Gizle</button>
 <button id="full" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></svg></button></div></header>
+<button id="bomb" hidden title="Seçili veya sıradaki bombayı bırak">Bomba</button>
 <div id="comms" role="status" hidden><b id="speaker"></b><span id="words"></span></div>
 <section id="taxiPanel" hidden>
 <div class="rampRow"><b id="rampCode"></b><span id="rampStep"></span></div>
@@ -380,7 +385,7 @@ body.min #unhide{display:block}
  <div class="loadTop"><b id="balance"></b><span id="limit"></span><button id="unload">Yuvayı boşalt</button></div>
  <div class="loadTop"><input id="filterLoad" type="search" placeholder="Ad veya model ara" aria-label="Yük ara"><select id="categoryLoad" aria-label="Kategori"><option value="">Tüm kategoriler</option></select></div>
  <div id="catalog"></div>
- <div class="loadTop"><span>Sadece eğitimde kullanım · Oyun puanları<br>Merkez 0 · Dış yuvalar ±3 · Tank görseldir.</span><button id="practice">Eğitim uçuşu ↗</button><button id="equip">Yükü kaydet</button></div>
+ <div class="loadTop"><span>Kalıcı hasar yok · Oyun puanları<br>Merkez 0 · Dış yuvalar ±3 · Tank görseldir.</span><button id="practice">Eğitim uçuşu ↗</button><button id="equip">Yükü kaydet</button></div>
  </dialog>
  <dialog id="prefDialog" aria-labelledby="prefTitle"><h2 id="prefTitle">Ayarlar</h2>
 <div id="qualityRow">Grafik kalitesi<output id="fps"></output>
@@ -397,4 +402,4 @@ body.min #unhide{display:block}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
-<script defer src="fly.js?v=ab7cd962d309"></script></body></html>
+<script defer src="fly.js?v=903bc8f651ad"></script></body></html>

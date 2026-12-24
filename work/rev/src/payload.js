@@ -64,8 +64,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   }
   f.loadBalance=inspect(f.load.map(id=>id===0||id===1?-1:id)).balance||0
   el('eye').hidden=!f.load.includes(1)
-  el('ordnance').hidden=!f.training
-  el('arm').hidden=!f.training
+  el('ordnance').hidden=f.onGround
+  el('arm').hidden=f.onGround
   armList()
  }
  function reset(restore=false){
@@ -123,7 +123,18 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  el('practice').onclick=()=>{apply();startRange()}
  el('chooseLoad').onclick=()=>open(false)
  el('refill').onclick=()=>open(true)
+ const bomb=el('bomb')
+ const isBomb=id=>['drop','glide'].includes(items[id]?.type)
+ bomb.onclick=()=>{
+  const choices=f.load.filter(isBomb)
+  if(!choices.length)return
+  if(!choices.includes(sel))sel=choices[0]
+  armList();fire()
+ }
  function armList(){
+  const n=f.load.filter(isBomb).length
+  bomb.textContent='Bomba · '+n
+  bomb.disabled=!!active||!n
   const ids=[...new Set(f.load.filter(i=>items[i]?.usable)),gun]
   if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids[0]
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length
@@ -134,7 +145,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  el('ammoList').onclick=e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.id;armList();panel.hidden=true}}
  el('ordnance').onclick=()=>panel.hidden=!panel.hidden
  function fire(){
-  if(!f.training||f.onGround||active||dialog.open)return
+  if(f.onGround||active||dialog.open)return
   if(f.agl<90||f.agl>2600||Math.abs(f.roll)>1.2){notify('Oyun sınırı · 90–2600 m · Kanatları düzleştir');return}
   const id=sel,i=f.load.indexOf(id)
   const start=V(0,1.8,-4).applyQuaternion(f.att).add(f.pos)
@@ -147,7 +158,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
    start.copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
   }
-  const end=start.clone().addScaledVector(f.vel,1.1);end.y=.6
+  const end=start.clone().addScaledVector(f.vel,1.1);end.y=f.surface(end.x,end.z)+.6
   active={start,end,time:f.time,id,duration:id===gun?.54:items[id].type==='dart'?1.56:2.15,att:f.att.clone()}
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)
  }
@@ -155,6 +166,10 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  function camera(on){ir=on&&f.load?.includes(1);el('eye').setAttribute('aria-pressed',String(!!ir))}
  el('eye').onclick=()=>camera(!ir)
  function update(cam){
+  const ground=!!f.onGround
+  el('ordnance').hidden=arm.hidden=ground
+  bomb.hidden=ground||!f.plan?.some(isBomb)
+  if(ground)panel.hidden=true
   el('refill').hidden=!atApron()||f.training
   const shot=active
   if(shot){
