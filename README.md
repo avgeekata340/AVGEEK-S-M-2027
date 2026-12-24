@@ -1,6 +1,14 @@
-# AvGeek Sim 2027 · Çukurova V3
+# AvGeek Sim 2027 · Çukurova V4
 
 Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLOTÜRK 88-0021, dört kamera, kokpit, fren paraşütü, ayarlar, hangar ve inceleme sayfaları korunur. Oyun gerçek uçuş eğitimi veya seyrüsefer için kullanılamaz.
+
+## V4 yük menüsü
+
+Haritadan Yük menüsünü aç. Yuva seçip katalogdan ekle veya Örnek yük düğmesini kullan. Yedi yuvada toplam 14 puan ve ±5 denge sınırı var. Yükü kaydet normal haritaya döner. Eğitim uçuşu ise ayrı bir sahada havada başlar.
+
+- Eğitimde mühimmat menüsünden türü seç. Kullan veya Bırak düğmesi bir adet tüketir. Sabit top altı seriyle sınırlı. İki saniyelik efekt kalıcı hasar bırakmaz. Eğitimde tekrar başlatmak stoğu yeniler.
+- Normal uçuşta yükler görseldir. Apronda durunca ikmal açılır. Kamera seçtiysen IR düğmesiyle filtreli görüntüye geç. Sürükleyerek bak, tekerlek veya iki parmakla 80× seviyesine kadar yakınlaştır.
+- Hava-hava seçenekleri pasif. Tank yakıtı değiştirmez. Modeller temsili, puanlar ve efektler oyuna özeldir. Katalog gerçek envanter veya teknik uyumluluk kaynağı değildir.
 
 ## V3 güncellemesi
 

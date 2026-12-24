@@ -13,7 +13,7 @@ export function checkpoint(f){
    if(['number','boolean'].includes(typeof v))state[name]=v
   }
   localStorage.setItem(key,JSON.stringify({
-   state,mode:f.mode,origin:f.origin.key,departure:f.departure,target:f.hasRoute?f.target.key:null,
+   state,load:f.load,plan:f.plan,mode:f.mode,origin:f.origin.key,departure:f.departure,target:f.hasRoute?f.target.key:null,
    pos:f.pos.toArray(),vel:f.vel.toArray(),frame:f.frame.toArray(),taxi:!!f.taxi,
    touchdown:f.touchdown?.key,point:f.touchPoint?.toArray()
   }))
@@ -27,7 +27,7 @@ export function lastFlight(){
  }catch{}
 }
 export function restore(f,v){
- f.reset(v.mode,v.origin,v.target);f.departure=v.departure
+ f.reset(v.mode,v.origin,v.target);f.departure=v.departure;f.plan=v.plan;f.load=v.load
  for(const [name,value] of Object.entries(v.state)){
   if((typeof value==='boolean'||Number.isFinite(value))&&(typeof value===typeof f[name]||f[name]===null))f[name]=value
  }

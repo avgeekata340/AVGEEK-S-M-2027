@@ -9,7 +9,7 @@ export class Flight {
  reset(mode='runway',key='LTAG-23',destination=null){
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
-  this.touchdown=null;this.smoke=false
+  this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=6
   const final=mode==='landing'
   this.mode=mode
   this.taxi=mode==='apron'?taxiRoute(r):null
@@ -69,7 +69,7 @@ export class Flight {
   this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
   if(this.phase<5)this.thrust=0
   this.stick=approach(this.stick,u.pitch||0,6,dt)
-  this.bank=approach(this.bank,u.roll||0,ground||this.gear>.45?6:8.2,dt)
+  this.bank=approach(this.bank,clamp((u.roll||0)+(ground?0:this.loadBalance*.003),-1,1),ground||this.gear>.45?6:8.2,dt)
   this.yaw=approach(this.yaw,u.yaw||0,5,dt)
   this.brake=approach(this.brake,u.brake?1:0,9,dt)
   this.gear=clamp(this.gear+dt*(this.gearDown?.31:-.31))

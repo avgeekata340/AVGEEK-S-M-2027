@@ -232,7 +232,11 @@ function terrain(scene,t){
  }
 }
 export function world(scene,r,t,prefs={range:1}){
- const sky=atmosphere(scene,r,t,prefs),papi=indicators(scene)
+ const sky=atmosphere(scene,r,t,prefs)
+ const outdoor=new T.Group()
+ scene.add(outdoor)
+ const before=new Set(scene.children)
+ const papi=indicators(scene)
  t.atlas=[]
  const sites=airports.map((a,i)=>{
   const root=group(scene,a.x,a.h,a.z)
@@ -257,8 +261,11 @@ export function world(scene,r,t,prefs={range:1}){
  }
  shade(0,0,8,18,.6)
  const wheels=[[-1.26,1.215],[1.26,1.215],[0,-2.727]].map(([x,z])=>shade(x,z,1.33,1.44,.9))
+ for(const o of [...scene.children])if(!before.has(o))outdoor.add(o)
  return (f,t,cam)=>{
-  sky(f,t,cam);papi(cam);for(const animate of sites)animate(t,cam)
+  sky(f,t,cam);outdoor.visible=!f.training
+  if(f.training)return
+  papi(cam);for(const animate of sites)animate(t,cam)
   outside(t,f,cam);turf(cam,prefs)
   root.visible=f.agl<4
   root.position.copy(f.pos);root.position.y-=f.agl;root.rotation.y=-f.heading*rad

@@ -259,6 +259,53 @@ body.min #unhide{display:block}
  #comms:has(+ #taxiPanel:not([hidden])){top:auto;bottom:118px;left:50%;transform:translateX(-50%);max-width:95vw;width:95vw}
  #aux button{padding:0 4px}
 }
+#chooseLoad,#practice,#arm{color:#98f4da;border-color:#539985;background:#102d2a}
+#loadout{background:#10191f;color:#eef5f6;border:1px solid #4b6069;padding:20px;width:min(930px,96vw);height:min(740px,95dvh);margin:auto;border-radius:12px;font-size:12px}
+#loadout[open]{display:grid;grid-template-rows:auto auto auto auto minmax(80px,1fr) auto;gap:12px}
+#loadout::backdrop{background:#05090dd9}
+#loadout button,#loadout select,#loadout input{font:inherit;border-radius:5px}
+#loadout small{font:10px Mono;color:#9bacb4;letter-spacing:.04em;display:block}
+#loadout h2{font:700 23px Head;margin:4px 0}
+.loadTop{display:flex;align-items:center;gap:8px}
+.loadTop>:first-child{margin-right:auto}
+#stations,#catalog{display:grid;gap:6px;grid-template-columns:repeat(7,minmax(0,1fr))}
+#stations button,#catalog button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:center;gap:5px;background:#1c2b33;padding:10px;overflow-wrap:anywhere;min-height:65px}
+#stations button[aria-pressed=true],#catalog button:hover{background:#163d38;border-color:#74dec0;color:#beffec}
+#loadout input,#loadout select{background:#071115;color:white;border:1px solid #35474e;padding:10px;min-width:0;flex:1}
+#catalog{overflow:auto;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;touch-action:pan-y}
+#catalog button{min-height:83px;font-weight:bold}
+#catalog em{font:10px Mono;color:#edcb8b}
+#equip{background:#f3d49c;color:#171815}
+#loadout button:disabled{opacity:.55}
+#gearBar,#weapons,#fieldTag,#irView{position:fixed;left:var(--offset);top:78px;display:flex;gap:4px}
+#gearBar button{min-height:33px;font-size:11px;padding:0 10px}
+#weapons{top:117px;flex-direction:column;background:#0b151deb;padding:12px;max-height:42vh;overflow:auto;touch-action:pan-y}
+#ammoList{display:grid;gap:3px}
+#ammoList button[aria-pressed=true],#eye[aria-pressed=true]{color:#9effd7;border-color:currentColor}
+#fieldTag,#irView{left:auto;right:var(--offset);color:#ffe2a9;background:#0c171ed9;padding:6px;pointer-events:none;font:10px Mono}
+#irView{top:112px;color:white}
+#taxiPanel:has(~#gearBar #refill:not([hidden])){top:120px}
+@media(max-height:550px),(max-width:780px){
+ #loadout{padding:8px;font-size:10px}#loadout[open]{gap:5px}
+ #loadout button{min-height:27px;padding:4px 7px}
+ #loadout #catalog button{min-height:58px;height:auto;gap:3px;touch-action:pan-y}
+ #loadout h2{font-size:15px;margin:0}
+ #stations button{padding:4px;min-height:48px;font-size:9px}
+ #loadout small{font-size:8px}
+ #loadout input,#loadout select{padding:6px}
+ #gearBar{top:94px}#weapons{top:130px;max-height:38vh}
+ #fieldTag{top:92px}#irView{top:118px}
+ #taxiPanel:has(~#gearBar #refill:not([hidden])){top:47px}
+ #gearBar:has(#refill:not([hidden])){top:auto;bottom:52px;left:38%}
+}
+@media(max-width:620px){
+ #catalog{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #stations{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #loadout .loadTop{flex-wrap:wrap}
+ #gearBar,#fieldTag{top:156px}#weapons,#irView{top:197px}
+ #mapTitle{display:none}
+ #gearBar:has(#refill:not([hidden])){bottom:105px}
+}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -276,6 +323,9 @@ body.min #unhide{display:block}
 <div id="rampNote"></div>
 <button id="sequence"></button><button id="assist" hidden></button>
 </section>
+<div id="gearBar"><button id="refill" hidden>İkmal</button><button hidden id="eye">IR</button><button id="ordnance" hidden>Yükler</button><button id="arm" hidden></button></div>
+<div id="fieldTag" hidden>EĞİTİM SAHASI</div><div id="irView" hidden></div>
+<div id="weapons" hidden><b>YÜK SEÇİMİ</b><div id="ammoList"></div></div>
 <div id="story"  role="status" hidden></div>
 <footer>
 <div id="readings">
@@ -307,7 +357,7 @@ body.min #unhide{display:block}
 </div></section>
 <dialog id="mapDialog" aria-labelledby="mapTitle">
 <div class="mapBar"><a id="mapHome" href="hangar.html">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
-<a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button hidden id="resumeLast">Kayda dön</button><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
+<a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button hidden id="resumeLast">Kayda dön</button><button id="chooseLoad" disabled>Yük seç</button><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
 <input type="hidden" id="field"><input type="hidden" id="destination">
 <div id="chart">
 <svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none" pointer-events="none"/><g fill="#ffd286" stroke="#252120" stroke-width="1.5" pointer-events="none"><circle id="depPoint" vector-effect="non-scaling-stroke"/><circle id="arrPoint" vector-effect="non-scaling-stroke"/></g></svg>
@@ -324,7 +374,15 @@ body.min #unhide{display:block}
 <div id="fromInfo"><span id="fromName"></span><button id="unsetFrom" aria-label="Kalkışı kaldır">×</button></div>
 <div id="toInfo"><span id="toName"></span><button id="unsetTo" aria-label="Varışı kaldır">×</button></div>
 <span id="eta"></span></div><div id="launchMode" hidden role="group" aria-label="Başlangıç"><button data-start="apron" aria-pressed="false">Apron + taksi</button><button data-start="runway" aria-pressed="true">Direkt kalkış</button></div><button id="planStart"  disabled class="white">Yükleniyor…</button></div></dialog>
-<dialog id="prefDialog" aria-labelledby="prefTitle"><h2 id="prefTitle">Ayarlar</h2>
+<dialog id="loadout">
+ <div class="loadTop"><div><small>88-0021　 /　 SOLOTÜRK</small><h2>Yük düzeni</h2></div><button id="preset">Örnek yük</button><button id="clearLoad">Temizle</button><button id="cancelLoad" aria-label="Kapat">✕</button></div>
+ <div id="stations"></div>
+ <div class="loadTop"><b id="balance"></b><span id="limit"></span><button id="unload">Yuvayı boşalt</button></div>
+ <div class="loadTop"><input id="filterLoad" type="search" placeholder="Ad veya model ara" aria-label="Yük ara"><select id="categoryLoad" aria-label="Kategori"><option value="">Tüm kategoriler</option></select></div>
+ <div id="catalog"></div>
+ <div class="loadTop"><span>Sadece eğitimde kullanım · Oyun puanları<br>Merkez 0 · Dış yuvalar ±3 · Tank görseldir.</span><button id="practice">Eğitim uçuşu ↗</button><button id="equip">Yükü kaydet</button></div>
+ </dialog>
+ <dialog id="prefDialog" aria-labelledby="prefTitle"><h2 id="prefTitle">Ayarlar</h2>
 <div id="qualityRow">Grafik kalitesi<output id="fps"></output>
 <select id="quality" aria-label="Görüntü kalitesi">
 <option value="fast">Akıcı</option><option value="balanced" selected>Dengeli</option><option value="sharp">Net</option>
