@@ -1,3 +1,4 @@
+import {gimbal} from './gimbal.js'
 import * as T from 'three'
 import {V,group,rod,box,mesh,mat,flat,paint,batch,blob,clamp,rng} from './geo.js'
 import {items,gun,slots,inspect,valid} from './stores.js'
@@ -23,6 +24,7 @@ function model(type){
 }
 
 export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
+ const sensor=gimbal(root,f,el)
  const templates={},rack=group(root),mounts=slots.map(n=>{
   const a=Math.abs(n),y=a?1.43+a*.041:.39
   const m=group(rack,n*1.29,y,a?.32+a*.39:.38)
@@ -32,7 +34,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  const apron=routes.map(r=>taxiRoute(r).path[0])
  const dialog=el('loadout'),arm=el('arm'),panel=el('weapons')
  const empty=()=>Array(7).fill(-1)
- let plan=empty(),draft=[],slot=0,sel=0,locked=false,ir=false,zoom=1,look=0,tilt=0,active=null
+ let plan=empty(),draft=[],slot=0,sel=0,locked=false,active=null
  const training=group(scene),fall=group(scene)
  const grid=paint(1024,1024,c=>{
   c.fillStyle='#655c46';c.fillRect(0,0,1024,1024)
@@ -56,14 +58,14 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  ripple.rotation.x=-Math.PI/2;explosion.visible=false
  function setRack(){
   for(const [i,m] of mounts.entries()){
-   m.visible=f.load[i]>=0
+   m.visible=f.load[i]>-1&&f.load[i]!==1
    if(m.children.length>1)m.remove(m.children[1])
    if(!m.visible)continue
    const type=items[f.load[i]].type
    templates[type]??=model(type);m.add(templates[type].clone())
   }
   f.loadBalance=inspect(f.load.map(id=>id===0||id===1?-1:id)).balance||0
-  el('eye').hidden=!f.load.includes(1)
+  sensor.equip(f.load.includes(1))
   el('ordnance').hidden=f.onGround
   el('arm').hidden=f.onGround
   armList()
@@ -73,9 +75,9 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   if(restore&&valid(f.plan))plan=f.plan.slice()
   f.plan=plan.slice()
   if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===plan[i])||f.load.length!==7){f.load=plan.slice();f.rounds=6}
-  ir=false;zoom=1;look=tilt=0;active=null;fall.clear();explosion.visible=false
+  sensor.reset();active=null;fall.clear();explosion.visible=false
   panel.hidden=true;training.visible=!!f.training
-  el('eye').setAttribute('aria-pressed','false')
+
   el('mapLive').hidden=!!f.training
   el('fieldTag').hidden=!f.training
   setRack()
@@ -126,20 +128,16 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  const bomb=el('bomb')
  const isBomb=id=>['drop','glide'].includes(items[id]?.type)
  bomb.onclick=()=>{
-  const choices=f.load.filter(isBomb)
-  if(!choices.length)return
-  if(!choices.includes(sel))sel=choices[0]
-  armList();fire()
+  sensor.toggle(!sensor.enabled)
+  if(sensor.enabled&& !isBomb(sel))sel=f.load.find(isBomb)??sel
+  armList()
  }
  function armList(){
-  const n=f.load.filter(isBomb).length
-  bomb.textContent='Bomba · '+n
-  bomb.disabled=!!active||!n
   const ids=[...new Set(f.load.filter(i=>items[i]?.usable)),gun]
   if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids[0]
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length
   el('ammoList').innerHTML=ids.map(i=>'<button data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+items[i].name+' × '+count(i)+'</button>').join('')
-  arm.textContent=(sel===gun?'Top':items[sel].type==='drop'?'Bırak':'Kullan')+' · '+count(sel)
+  arm.textContent=(sel===gun?'Top':isBomb(sel)?'Bırak':'Kullan')+' · '+count(sel)
   arm.disabled=!!active||!count(sel)
  }
  el('ammoList').onclick=e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.id;armList();panel.hidden=true}}
@@ -159,22 +157,23 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
   }
   const end=start.clone().addScaledVector(f.vel,1.1);end.y=f.surface(end.x,end.z)+.6
+  if(sensor.enabled&&isBomb(id)){
+   end.copy(sensor.anchor);end.y+=.6
+  }
   active={start,end,time:f.time,id,duration:id===gun?.54:items[id].type==='dart'?1.56:2.15,att:f.att.clone()}
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)
  }
  arm.onclick=fire
- function camera(on){ir=on&&f.load?.includes(1);el('eye').setAttribute('aria-pressed',String(!!ir))}
- el('eye').onclick=()=>camera(!ir)
  function update(cam){
   const ground=!!f.onGround
   el('ordnance').hidden=arm.hidden=ground
-  bomb.hidden=ground||!f.plan?.some(isBomb)
+
   if(ground)panel.hidden=true
   el('refill').hidden=!atApron()||f.training
   const shot=active
   if(shot){
    const {start,end,time,id,duration,att}=shot
-   const t=f.time-time,u=clamp(t/duration),s=items[id].scale
+   const t=f.time-time,u=clamp(t/duration),s=items[id].scale*(isBomb(id)?3.6:1.65)
    fall.position.lerpVectors(start,end,u);fall.position.y=start.y+(end.y-start.y)*u*u
    fall.quaternion.copy(att);fall.rotateX(-u*1.23)
    if(t>=duration){
@@ -182,33 +181,18 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
     const a=(t-duration)/2
     for(const [i,{obj,v,size}] of clouds.entries()){
      const flame=i<26
-     obj.position.copy(v).multiplyScalar(s*41*Math.sqrt(a))
-     obj.position.y+=a*(flame?5:19)
+     obj.position.copy(v).multiplyScalar(s*52*Math.sqrt(a))
+     obj.position.y+=a*(flame?9:38)*s
      obj.material.color.set(flame?(i%3?0xff7026:0xffe08b):0x524a47)
      obj.material.opacity=flame?clamp(1.35-a*2.8):.77*Math.sin(Math.PI*clamp(a))**.7
-     obj.scale.setScalar(s*size*(flame?17:29)*(.65+a))
+     obj.scale.setScalar(s*size*(flame?22:36)*(.65+a))
     }
-    ripple.scale.setScalar(55*s*Math.sqrt(a));ripple.material.opacity=clamp(1-2*a)
+    ripple.scale.setScalar(63*s*Math.sqrt(a));ripple.material.opacity=clamp(1-2*a)
     if(a>=1){active=null;fall.clear();explosion.visible=false;armList()}
    }
-   if(!ir){
-    const d=fall.position.clone()
-    cam.position.copy(d).add(V(8+u*49,5+u*27,12+u*57))
-    cam.up.set(0,1,0);cam.lookAt(d);cam.fov=44;cam.near=.3;cam.updateProjectionMatrix()
-   }
   }
-  if(ir){
-   root.visible=false
-   cam.position.copy(f.pos);cam.position.y+=.8
-   cam.quaternion.copy(f.att);cam.rotateY(look);cam.rotateX(-1.25+tilt)
-   cam.fov=48/zoom;cam.near=.25;cam.updateProjectionMatrix()
-  }
-  el('sim').style.filter=ir?'grayscale(1) invert(1) contrast(1.35)':''
-  el('irView').hidden=!ir
-  if(ir)el('irView').textContent='IR  /  '+zoom.toFixed(1)+'×'
-  return ir||!!shot
+  return sensor.update(cam)
  }
- return {reset,update,training,fire,camera,atApron,get ir(){return ir},
- orbit(dx,dy){look-=dx*.006/zoom;tilt=clamp(tilt-dy*.004/zoom,-.29,1.37)},
- closer(d){zoom=clamp(zoom*Math.exp(-d*.001),1,80)}}
+ return {reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
+  orbit:sensor.orbit,closer:sensor.closer,tap:sensor.tap}
 }

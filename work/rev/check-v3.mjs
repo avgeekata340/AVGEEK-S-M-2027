@@ -86,3 +86,23 @@ assert.ok(!valid([-1,-1,1,-1,1,-1,-1]))
 assert.ok(!valid([-1,-1,-1,gun,-1,-1,-1]))
 assert.equal(items.filter(x=>x.type==='air'&&!x.usable).length,8)
 console.log('V4 yük, denge, donanım ve çevrimdışı kontrolü geçti',items.length)
+
+import {PerspectiveCamera,Quaternion} from 'three'
+import {gimbal} from './src/gimbal.js'
+{
+ const ui={},node=id=>ui[id]??={setAttribute(){},style:{}}
+ const aircraft={pos:new Vector3(0,500,0),att:new Quaternion(),surface:()=>0,agl:500}
+ const sensor=gimbal(new Scene(),aircraft,node),camera=new PerspectiveCamera()
+ sensor.toggle(true)
+ assert.equal(sensor.enabled,false)
+ sensor.equip(true);sensor.toggle(true);sensor.update(camera)
+ const point=sensor.anchor.clone()
+ aircraft.pos.set(40,530,-220)
+ aircraft.att.setFromAxisAngle(new Vector3(0,0,1),.8)
+ sensor.closer(-12000);sensor.update(camera)
+ assert.ok(camera.fov>=.3)
+ assert.ok(camera.getWorldDirection(new Vector3()).distanceTo(point.clone().sub(camera.position).normalize())<1e-6)
+ assert.ok(sensor.anchor.equals(point))
+ sensor.equip(false);assert.ok(!sensor.enabled&&ui.sensorTools.hidden)
+ console.log('V5 gimbal, sabit bakış, yakınlaştırma ve sensör sökme kontrolü geçti.')
+}

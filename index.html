@@ -310,6 +310,14 @@ body.min #unhide{display:block}
 #bomb:not([hidden])+#comms{top:calc(114px + env(safe-area-inset-top))}
 @media(max-height:570px){#bomb{top:49px;min-height:31px}#bomb:not([hidden])+#comms{top:84px;max-width:45vw}}
 @media(max-width:620px){#bomb{top:100px}#bomb:not([hidden])+#comms{top:auto;bottom:129px;max-width:90vw}}
+#bomb[aria-pressed=true]{background:#d3fdef;color:#152c25}
+#sensorTools{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);display:flex;gap:3px}
+#sensorTools button{min-width:38px;min-height:35px;padding:0 9px;font-size:13px}
+#sensorTools #eye[aria-pressed=true]{background:#d3fdef;color:#152c25}
+#reticle{position:fixed;pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;border:2px solid white;clip-path:polygon(0 0,32% 0,32% 32%,68% 32%,68% 0,100% 0,100% 32%,68% 32%,68% 68%,100% 68%,100% 100%,68% 100%,68% 68%,32% 68%,32% 100%,0 100%,0 68%,32% 68%,32% 32%,0 32%);mix-blend-mode:difference}
+#reticle:after{content:"";position:absolute;inset:46%;background:white}
+@media(max-height:570px){#sensorTools{bottom:60px}}
+@media(max-width:620px){#sensorTools{bottom:175px}}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -319,7 +327,7 @@ body.min #unhide{display:block}
 <nav id="cams"><button>Takip</button><button title="Bakmak için sürükle, tekerlek veya iki parmakla yakınlaştır. Ortalamak için tekrar dokun.">Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
 <div class="group"><button id="audio" title="Sesi aç veya kapat · M">Ses açık</button><button id="hide" title="Arayüzü gizle · H">Gizle</button>
 <button id="full" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></svg></button></div></header>
-<button id="bomb" hidden title="Seçili veya sıradaki bombayı bırak">Bomba</button>
+<button id="bomb" hidden aria-pressed="false">Bomba kamerası</button>
 <div id="comms" role="status" hidden><b id="speaker"></b><span id="words"></span></div>
 <section id="taxiPanel" hidden>
 <div class="rampRow"><b id="rampCode"></b><span id="rampStep"></span></div>
@@ -328,7 +336,9 @@ body.min #unhide{display:block}
 <div id="rampNote"></div>
 <button id="sequence"></button><button id="assist" hidden></button>
 </section>
-<div id="gearBar"><button id="refill" hidden>İkmal</button><button hidden id="eye">IR</button><button id="ordnance" hidden>Yükler</button><button id="arm" hidden></button></div>
+<div id="gearBar"><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button id="arm" hidden></button></div>
+<div id="sensorTools" hidden><button id="eye">IR</button><button id="minusZoom" aria-label="Uzaklaştır">−</button><button id="plusZoom" aria-label="Yakınlaştır">+</button><button id="recenter">Ortala</button></div>
+<div id="reticle" hidden></div>
 <div id="fieldTag" hidden>EĞİTİM SAHASI</div><div id="irView" hidden></div>
 <div id="weapons" hidden><b>YÜK SEÇİMİ</b><div id="ammoList"></div></div>
 <div id="story"  role="status" hidden></div>
@@ -402,4 +412,4 @@ body.min #unhide{display:block}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
-<script defer src="fly.js?v=903bc8f651ad"></script></body></html>
+<script defer src="fly.js?v=88ede5818b6e"></script></body></html>

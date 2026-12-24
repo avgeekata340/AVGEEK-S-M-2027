@@ -207,21 +207,27 @@ async function init(){
  // Track only touches that began on the view. Stick/throttle touches
  // never participate in a pinch, even when dragged over the image.
  const distance=(a,b)=>Math.max(12,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
+ let tap=null
  canvas.onpointerdown=e=>{
   if(!running||fingers.size>=2)return
+  tap=stores.ir&&!fingers.size?e:null
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,e)
  }
  canvas.onpointermove=e=>{
   const prev=fingers.get(e.pointerId)
   if(!prev)return
+  if(tap&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)>5)tap=null
   if(fingers.size===2){
    const other=[...fingers.values()].find(p=>p.pointerId!==e.pointerId)
    ;(stores.ir?stores:cams).closer(1000*Math.log(distance(prev,other)/distance(e,other)))
   }else (stores.ir?stores:cams).orbit(e.clientX-prev.clientX,e.clientY-prev.clientY)
   fingers.set(e.pointerId,e)
  }
- canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>fingers.delete(e.pointerId)
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(e.type==='pointerup'&&tap?.pointerId===e.pointerId&&fingers.has(e.pointerId))stores.tap(e.clientX,e.clientY)
+  tap=null;fingers.delete(e.pointerId)
+ }
  canvas.onwheel=e=>{if(running)(stores.ir?stores:cams).closer(e.deltaY)}
  function readings(){
   set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
