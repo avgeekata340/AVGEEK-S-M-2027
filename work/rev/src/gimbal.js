@@ -22,6 +22,24 @@ export function gimbal(root,f,el){
  // Only the viewpoint rides the aircraft. Transport the image orientation
  // between successive sight lines to avoid a roll flip passing overhead.
  const attitude=new T.Quaternion(),turn=new T.Quaternion(),lastRay=V(),ray=V()
+ const screenUp=V(),screenRight=V(),localZ=V(0,0,1)
+ let lastTime=0,side=1
+ function level(){
+  const now=f.time??0,dt=clamp(now-lastTime,0,.1)
+  lastTime=now
+  // At nadir there is no unique horizon. Keep the transported orientation
+  // until the ground point moves clear, then roll around the optical axis.
+  const weight=clamp((Math.hypot(ray.x,ray.z)-.045)/.14)
+  if(!weight||!dt)return
+  screenUp.set(0,1,0).applyQuaternion(attitude)
+  screenRight.set(1,0,0).applyQuaternion(attitude)
+  let error=Math.atan2(-screenRight.y,screenUp.y)
+  if(Math.abs(error)>Math.PI-.04)error=side*Math.abs(error)
+  else if(Math.abs(error)>.01)side=Math.sign(error)
+  const limit=3.8*dt*weight
+  const angle=clamp(error*(1-Math.exp(-9*dt*weight)),-limit,limit)
+  attitude.multiply(turn.setFromAxisAngle(localZ,angle)).normalize()
+ }
  let enabled=false,thermal=true,zoom=1,hasFocus=false,previous
  function home(){
   up.set(0,0,-1).applyQuaternion(f.att);up.y=0
@@ -29,7 +47,7 @@ export function gimbal(root,f,el){
   up.normalize()
   anchor.copy(f.pos).addScaledVector(up,Math.max(120,f.agl*.76))
   anchor.y=f.surface(anchor.x,anchor.z)
-  lastRay.set(0,0,0)
+  lastRay.set(0,0,0);lastTime=f.time??0;side=1
   zoom=1;hasFocus=true;previous=null
  }
  function paint(){
@@ -71,6 +89,7 @@ export function gimbal(root,f,el){
    if(ray.lengthSq()){
     if(lastRay.lengthSq())attitude.premultiply(turn.setFromUnitVectors(lastRay,ray)).normalize()
     else attitude.setFromRotationMatrix(basis.lookAt(origin,anchor,up))
+    level()
     lastRay.copy(ray)
    }
    ball.quaternion.copy(attitude).premultiply(inverse.copy(f.att).invert())

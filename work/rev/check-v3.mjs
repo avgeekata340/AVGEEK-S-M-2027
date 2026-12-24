@@ -121,6 +121,24 @@ import {gimbal} from './src/gimbal.js'
  node('recenter').onclick();sensor.update(camera)
  assert.ok(!sensor.anchor.equals(point))
  console.log('V7 hareketli sensör ve sabit odak 160× yakınlaştırmada 721 kare boyunca doğrulandı.')
+ for(const fps of [30,60,120]){
+  aircraft.pos.copy(initial);aircraft.att.identity();aircraft.time=0
+  node('recenter').onclick();sensor.closer(-12000);sensor.update(camera)
+  const focus=sensor.anchor.clone(),before=camera.quaternion.clone()
+  for(let frame=1;frame<=fps*6;frame++){
+   aircraft.time=frame/fps
+   aircraft.pos.z=-150*aircraft.time
+   sensor.update(camera)
+   const projected=focus.clone().project(camera)
+   assert.ok(Math.hypot(projected.x,projected.y)<1e-7)
+   assert.ok(camera.quaternion.angleTo(before)<4.2/fps)
+   before.copy(camera.quaternion)
+  }
+  assert.ok(camera.getWorldDirection(new Vector3()).z>.6)
+  assert.ok(new Vector3(0,1,0).applyQuaternion(camera.quaternion).y>.6)
+  assert.equal(camera.fov,.3)
+ }
+ console.log('V9 otomatik arka görüş, ufuk düzeltme ve merkez kontrolü 30/60/120 FPS testlerinde geçti.')
  sensor.equip(false);assert.ok(!sensor.enabled&&ui.sensorTools.hidden)
  console.log('V5 gimbal, sabit bakış, yakınlaştırma ve sensör sökme kontrolü geçti.')
 }

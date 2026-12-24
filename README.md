@@ -1,11 +1,11 @@
-# AvGeek Sim 2027 · Çukurova V8
+# AvGeek Sim 2027 · Çukurova V9
 
 Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLOTÜRK 88-0021, dört kamera, kokpit, fren paraşütü, ayarlar, hangar ve inceleme sayfaları korunur. Oyun gerçek uçuş eğitimi veya seyrüsefer için kullanılamaz.
 
-## V7 kamera ve yük menüsü
+## V9 kamera ve yük menüsü
 
 - Ortala yanındaki nokta seçili bomba bırakılabiliyorsa yeşil, diğer durumlarda kırmızıdır.
-- Kamera gövde altındaki sensörle hareket eder. Seçilen nokta uçak dönerken, yükselirken veya noktanın üzerinden geçerken ortada kalır. İki parmakla yakınlaştırma odağı değiştirmez. Dokunarak ya da sürükleyerek odağı değiştir. Ortala, uçağın güncel konumuna göre yeni bir nokta seçer.
+- Kamera gövde altındaki sensörle hareket eder. Seçilen nokta uçak dönerken, yükselirken veya noktanın üzerinden geçerken ortada kalır. Nokta arkada kaldığında kamera geriye bakar ve ufku yumuşakça düzeltir. İki parmakla yakınlaştırma odağı değiştirmez. Dokunarak ya da sürükleyerek odağı değiştir. Ortala, uçağın güncel konumuna göre yeni bir nokta seçer.
 - Kartlardaki kg değerleri oyuna özeldir. Seçili yuvaya takılacak yükün denge sonucu kart üzerinde önceden gösterilir. Her 150 kg, yuvanın merkezden uzaklığı kadar denge puanı getirir.
 
 Haritadan Yük menüsünü aç. Yuva seçip katalogdan ekle veya Örnek yük düğmesini kullan. Yedi yuvada toplam 14 puan ve ±5 denge sınırı var. Yükü kaydet normal haritaya döner. Eğitim uçuşu ise ayrı bir sahada havada başlar.
