@@ -2,8 +2,9 @@ import {strict as assert} from 'node:assert'
 import {Flight,kts} from './src/flight.js'
 import {routes,airports,worldPoint,nearestStrip,stripAt,direction,localPoint,finalDistance} from './src/airports.js'
 import {elevations} from './src/land.js'
-const ground=elevations(),dt=1/120
-assert.equal(new Set(routes.map(r=>r.key)).size,12)
+import {readFileSync} from 'node:fs'
+const ground=elevations(new Uint16Array(readFileSync(new URL('../../konya/ground.bin',import.meta.url)).buffer)),dt=1/120
+assert.equal(new Set(routes.map(r=>r.key)).size,8)
 for(const [i,j,expected] of [[0,1,13.1],[0,2,33.8],[1,2,21.2]]){
  const a=airports[i].arp,b=airports[j].arp
  assert(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)/1000-expected)<.15)
@@ -48,7 +49,7 @@ for(const r of routes){
  assert.equal(f.speedBrakeAngle,43)
 }
 const f=new Flight(ground)
-f.reset('runway','LTAG-23L','LTDB-21R');f.power=1
+f.reset('runway','LTAG-23','LTDB-21R');f.power=1
 let best=1e10
 while(f.time<240&&!f.crash){
  if(!f.onGround&&f.gearDown)f.toggleGear()
@@ -60,3 +61,25 @@ while(f.time<240&&!f.crash){
 }
 console.log('İncirlik → Çukurova',Math.round(best),'m kaldı',Math.round(f.time),'sn',f.crash)
 assert(!f.crash&&best<1200&&nearestStrip(f.pos).code==='LTDB')
+const {advance}=await import('./src/taxi.js')
+for(const r of routes){
+ const f=new Flight(ground)
+ f.reset('apron',r.key)
+ const p=f.pos.clone()
+ f.power=1
+ for(let i=0;i<200;i++)f.step(dt,{gas:1})
+ assert.equal(f.speed,0)
+ advance(f);advance(f);advance(f);advance(f);assert.equal(f.phase,3)
+ for(let i=0;i<300;i++)f.step(dt)
+ advance(f);advance(f);assert.equal(f.phase,4)
+ for(let i=0;i<450;i++)f.step(dt)
+ assert.equal(f.pos.distanceTo(p),0)
+ advance(f);f.autoTaxi=true
+ let worst=0
+ for(let i=0;i<68000&&f.autoTaxi&&!f.crash;i++){f.step(dt);worst=Math.max(worst,f.deviation)}
+ console.log('Taksi',r.key,Math.round(f.time),'sn',worst.toFixed(1),'m sapma',f.heading.toFixed(1),f.speed.toFixed(1),f.crash)
+ assert(f.linedUp&&stripAt(f.pos)?.id===r.id&&!f.crash&&f.speed<.5&&worst<5)
+ f.power=1
+ for(let i=0;i<2000&&f.onGround&&!f.crash;i++)f.step(dt,{pitch:f.ias*kts>140?.83:0})
+ assert(!f.onGround&&!f.crash)
+}

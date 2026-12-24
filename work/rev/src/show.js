@@ -1,7 +1,10 @@
+import {solo} from './aircraft.js'
+import {canisters} from './smoke.js'
 import {makeApron} from './apron.js'
 import {nozzle} from './nozzle.js'
 import {surfaces} from './surfaces.js'
-import {makePlume} from './plume.js'
+import {finishHull} from './airframe.js'
+import {exhausts} from './plume.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -184,7 +187,7 @@ async function init(){
   new GLTFLoader().loadAsync('88-0021.glb',e=>{if(e.total)load.textContent='Model yükleniyor  %'+Math.min(99,Math.floor(100*e.loaded/e.total))}),
   new EXRLoader().loadAsync('studio.exr')
  ])
- jet=model;openNozzle=nozzle(jet);controls.bind(jet)
+ jet=model;finishHull(jet,{value:1});canisters(jet,solo);openNozzle=nozzle(jet);controls.bind(jet)
  drag=jet.getObjectByName('DRAG_CHUTE')
  if(drag){drag.visible=false;id('chute').disabled=false}
  scene.add(jet);env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;scene.environmentIntensity=.61
@@ -213,7 +216,7 @@ async function init(){
  shadow=sh(20,0,8.4,6.5,.48);shadow.visible=false
  sh(.5,0,22,7,.74);sh(1.6,0,10.6,13.9,.41)
  for(let [x,z] of [[1.216,-1.263],[1.216,1.263],[-2.727,0]]){sh(x,z,1.91,1.14,.65);sh(x,z,.82,.49,.99)}
- fx=makePlume(scene,vec((1512-830)/104.5,196/104.5,0))
+ fx=exhausts(scene)
  try{
   field=await makeApron(r,scene,jet)
   id('field').disabled=false

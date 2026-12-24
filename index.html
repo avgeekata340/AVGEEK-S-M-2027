@@ -1,5 +1,5 @@
 <!doctype html><html lang="tr"><head>
-<meta charset="UTF-8"><title>SOLOTÜRK · Uçuş</title>
+<meta charset="UTF-8"><title>AvGeek Sim 2027 · Çukurova</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0c0e"><link rel="icon" href="data:,">
 <style>
@@ -201,16 +201,82 @@ body.min #unhide{display:block}
 #mapHome[hidden]~#photos,.mapBar:has(#mapClose:not([hidden])) #photos{display:none}
 @media(max-width:395px){.mapBar{gap:4px}#mapTitle{font-size:16px}.mapBar a,.mapBar button{font-size:10px;letter-spacing:0;padding:0 5px}}
 @media(max-width:349px){#mapTitle{font-size:14px}.mapBar a,.mapBar button{font-size:9px;padding:0 3px}}
+#places{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+#places span{position:absolute;transform:translate(-50%,-50%);font:11px Mono;color:#fcf8ecde;text-shadow:0 1px 4px #101818,0 1px 2px #121919;white-space:nowrap}
+#places .city{font:800 15px Head;letter-spacing:.14em;text-transform:uppercase;color:white}
+#places .town{font:800 12px Head}
+#chart{background:#182623}
+#chart:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#c7ebe512 1px,transparent 1px),linear-gradient(90deg,#c7ebe512 1px,transparent 1px),radial-gradient(ellipse,transparent 52%,#06131685);background-size:90px 90px,90px 90px,auto}
+#mapTip,#magnify,.pin,#plane,.north,.region,#scaleBar,#mapZoom{z-index:2}
+#mapTip{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);padding:11px 17px;background:#101819ed;border:1px solid #ffffff42;pointer-events:none;white-space:nowrap}
+#magnify{position:absolute;right:14px;top:60px;display:grid;gap:4px}
+#magnify button{width:38px;font-size:18px;background:#101819ed}
+#launchMode{display:flex;gap:2px}
+#launchMode button{font-size:11px;padding:0 10px;white-space:nowrap}
+#launchMode button[aria-pressed=true],#planStart:enabled{background:#f1d5a0;border-color:#f1d5a0;color:#171718}
+#planStart:enabled:hover{background:white}
+#chart .pin:before{content:"";width:8px;height:8px;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 0 3px #ffffff18}
+#chart .pin{border-radius:5px}
+#chart #pick{z-index:5;border-radius:6px}
+@media(max-width:1130px){.mapFoot:has(#launchMode:not([hidden])) #fleet{display:none}}
+@media(max-width:790px),(max-height:540px){#launchMode button{font-size:10px;padding:0 6px;min-height:31px}#magnify{top:41px;right:7px;gap:1px}#magnify button{min-height:29px;width:29px}#mapTip{bottom:7px;font-size:10px;padding:6px}.region{letter-spacing:0;font-size:8px}#places .city{font-size:11px}}
+@media(max-width:640px){#mapTip{bottom:42px}#chart .pin:before{display:none}.mapFoot{flex-wrap:wrap;gap:5px}#mapDialog[open]{grid-template-rows:auto minmax(0,1fr) auto}#routeSummary{width:100%}#planStart{font-size:11px;padding:0 8px}#places .city{font-size:10px}}
+@media(max-height:540px){#mapTip{bottom:5px}.mapFoot{gap:6px}#eta{display:none}#routeSummary{gap:5px}#pick{max-height:100%;overflow-y:auto}}
+#taxiPanel{position:fixed;top:88px;left:var(--offset);width:255px;padding:17px 18px;background:linear-gradient(145deg,#121b1ef5,#0e1417e3);border:1px solid #ffffff44;box-shadow:0 8px 24px #0002;border-radius:5px}
+.rampRow{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#c6cccb;font-size:11px}
+#rampCode{color:#f1d5a0}
+#rampTitle{display:block;margin:12px 0;font:800 18px Head;letter-spacing:-.04em}
+#taxiPanel button{width:100%;color:#181713;background:#f1d5a0;border-color:#ffeacf;min-height:37px}
+#taxiPanel button[aria-pressed=true]{background:#7af7db}
+#engineBar{flex:1;min-width:35px;height:6px;accent-color:#7af7db}
+#rampNote{font-size:10px;color:#e3e6e4;margin:10px 0}
+#resumeLast{border-color:#f1d5a0;color:#f1d5a0}
+.mapBar:has(#resumeLast:not([hidden])) #photos{display:none}
+@media(max-height:540px),(max-width:780px){#taxiPanel{width:198px;padding:8px 10px;top:48px}.rampRow,#rampNote{font-size:9px}#rampNote,#rampTitle{margin:5px 0}#rampTitle{font-size:13px}#taxiPanel button{min-height:29px;font-size:10px}}
+@media(max-width:620px){#taxiPanel{top:105px}.mapBar:has(#resumeLast:not([hidden])) #mapHome{display:none}}
+@media(max-height:340px){#taxiPanel{left:115px}#rampNote{display:none}}
+#taxiZoom{position:absolute;z-index:3;top:14px;left:50%;transform:translateX(-50%);color:#84ffe1;border-color:#84ffe1;background:#102325ed}
+@media(max-height:540px),(max-width:640px){#taxiZoom{top:6px;min-height:30px;font-size:10px;padding:0 7px}}
+#places .endLabel{background:#10191fdf;padding:3px 6px;color:white;border-radius:2px;font:11px Mono}
+#places .selectedEnd{background:#8cf6dd;color:#112623;text-shadow:none;font-weight:bold}
+@media(max-height:540px){#places .endLabel{font-size:9px;padding:1px 3px}}
+#comms{--voice:#89f0dc;position:fixed;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;color:#f8f9fa;border:1px solid #a1bbd34f;border-left:3px solid var(--voice);border-radius:4px;background:linear-gradient(105deg,#091722ef,#101a22db);width:max-content;max-width:min(54vw,630px);box-shadow:0 4px 16px #0002;padding:10px 15px;pointer-events:none;line-height:1.46;font-size:13px}
+#comms.pilot{--voice:#ffd38d}
+#speaker{font:600 11px Mono;letter-spacing:.06em;color:var(--voice);white-space:nowrap}
+#speaker:before{content:"";width:5px;height:5px;border-radius:100%;background:var(--voice);display:inline-block;margin:0 7px 2px 0}
+#comms[hidden]{display:none}
+#aux #smoke[aria-pressed=true]{background:#eaf3fc;color:#122031;border-color:white}
+#taxiPanel:not([hidden])~#story{max-width:46vw;white-space:normal}
+@media(min-width:960px){body.interior #aux #brake{grid-column:span 2}}
+@media(max-height:540px),(max-width:959px){
+ #comms{top:49px;max-width:60vw;padding:5px 9px;gap:7px;font-size:11px}
+ #speaker{font-size:9px;letter-spacing:0}
+ #taxiPanel:not([hidden])~#story{display:none}
+ #comms:has(+ #taxiPanel:not([hidden])){left:calc(var(--offset) + 213px);transform:none;max-width:calc(100vw - 290px)}
+}
+@media(max-width:620px){
+ #comms{top:104px;max-width:92vw}
+ #comms:has(+ #taxiPanel:not([hidden])){top:auto;bottom:118px;left:50%;transform:translateX(-50%);max-width:95vw;width:95vw}
+ #aux button{padding:0 4px}
+}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
 <div id="fade"></div><canvas id="hud"></canvas>
 <div id="flightui" hidden>
 <header><div class="row"><button id="pause" title="Duraklat · Esc"><svg viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></svg><span>Menü</span></button><button id="mapLive" title="Uçuş haritası" aria-label="Uçuş haritası">Harita</button></div>
-<nav id="cams"><button>Takip</button><button>Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
+<nav id="cams"><button>Takip</button><button title="Bakmak için sürükle, tekerlek veya iki parmakla yakınlaştır. Ortalamak için tekrar dokun.">Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
 <div class="group"><button id="audio" title="Sesi aç veya kapat · M">Ses açık</button><button id="hide" title="Arayüzü gizle · H">Gizle</button>
 <button id="full" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></svg></button></div></header>
-<div id="story" role="status" hidden></div>
+<div id="comms" role="status" hidden><b id="speaker"></b><span id="words"></span></div>
+<section id="taxiPanel" hidden>
+<div class="rampRow"><b id="rampCode"></b><span id="rampStep"></span></div>
+<strong id="rampTitle"></strong>
+<div class="rampRow"><span>RPM</span><progress id="engineBar" max="100" value="0"></progress><span id="engineN">0%</span></div>
+<div id="rampNote"></div>
+<button id="sequence"></button><button id="assist" hidden></button>
+</section>
+<div id="story"  role="status" hidden></div>
 <footer>
 <div id="readings">
 <div><label>HIZ</label><strong><span id="ias">0</span><b>KT</b></strong></div>
@@ -221,6 +287,7 @@ body.min #unhide{display:block}
 <div id="aux">
 <button id="gear" title="İniş takımı · G">Takım</button>
 <button id="speed" title="Hava freni · B">Hava freni</button>
+<button id="smoke" aria-pressed="false" title="Gösteri dumanı · T">Duman</button>
 <button id="chute" title="Fren paraşütü · P">Paraşüt</button>
 <button id="brake" title="Tekerlek freni · Boşluk">Fren</button>
 </div></footer>
@@ -231,7 +298,7 @@ body.min #unhide{display:block}
 <section id="tray" hidden><div id="scroll">
 <div class="row"><a id="exit" href="hangar.html">← HANGAR</a><small id="location">ÇUKUROVA</small><button id="settings">Tuşlar</button></div>
 <h1 id="title">F-16C SOLOTÜRK</h1>
-<p id="intro">Çukurova · 3 meydan · 6 pist · 88-0021</p>
+<p id="intro">Çukurova · 3 meydan · 4 pist · 88-0021</p>
 <div id="data" hidden></div>
 <p id="keyNote" hidden>Tuşlar yalnızca bu sekmede saklanıyor.</p>
 <div class="routeHead"><button id="showMap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg> Harita</button><output id="routeText"></output></div>
@@ -240,13 +307,13 @@ body.min #unhide{display:block}
 </div></section>
 <dialog id="mapDialog" aria-labelledby="mapTitle">
 <div class="mapBar"><a id="mapHome" href="hangar.html">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
-<a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
+<a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button hidden id="resumeLast">Kayda dön</button><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
 <input type="hidden" id="field"><input type="hidden" id="destination">
 <div id="chart">
 <svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none" pointer-events="none"/><g fill="#ffd286" stroke="#252120" stroke-width="1.5" pointer-events="none"><circle id="depPoint" vector-effect="non-scaling-stroke"/><circle id="arrPoint" vector-effect="non-scaling-stroke"/></g></svg>
 <div id="plane" hidden><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z" fill="#faf5de" stroke="#182328"/></svg></div>
 <div id="scaleBar"></div><div class="north">K<svg viewBox="0 0 24 30"><path d="M12 0L23 30 12 22 1 30Z" fill="#ceddd9"/><path d="M12 0L12 22 1 30Z" fill="#839e96"/></svg></div>
-<div class="region"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a></div><button id="mapZoom">Tüm bölge −</button>
+<div class="region"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a></div><div id="mapTip">Kalkış veya varış için bir meydan seç</div><div id="magnify"><button id="closer" aria-label="Yakınlaştır">+</button><button id="farther" aria-label="Uzaklaştır">−</button></div><button hidden id="taxiZoom">Taksi rotası</button><button id="mapZoom">Tüm bölge −</button>
 <section id="pick" hidden aria-label="Meydan">
 <div class="portHead"><span id="portCode"></span><strong id="portName"></strong><button id="dismiss" aria-label="Kapat">×</button></div>
 <div class="portMeta"><span id="portSize"></span><span id="heading"></span></div><div id="ends" role="group" aria-label="Pist yönleri"></div>
@@ -256,7 +323,7 @@ body.min #unhide{display:block}
 <div id="routeSummary" aria-live="polite" hidden>
 <div id="fromInfo"><span id="fromName"></span><button id="unsetFrom" aria-label="Kalkışı kaldır">×</button></div>
 <div id="toInfo"><span id="toName"></span><button id="unsetTo" aria-label="Varışı kaldır">×</button></div>
-<span id="eta"></span></div><button id="planStart" disabled class="white">Yükleniyor…</button></div></dialog>
+<span id="eta"></span></div><div id="launchMode" hidden role="group" aria-label="Başlangıç"><button data-start="apron" aria-pressed="false">Apron + taksi</button><button data-start="runway" aria-pressed="true">Direkt kalkış</button></div><button id="planStart"  disabled class="white">Yükleniyor…</button></div></dialog>
 <dialog id="prefDialog" aria-labelledby="prefTitle"><h2 id="prefTitle">Ayarlar</h2>
 <div id="qualityRow">Grafik kalitesi<output id="fps"></output>
 <select id="quality" aria-label="Görüntü kalitesi">
@@ -272,4 +339,4 @@ body.min #unhide{display:block}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
-<script defer src="fly.js?v=54d340caad51"></script></body></html>
+<script defer src="fly.js?v=35f15437636c"></script></body></html>

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node rev/fields-test.mjs",
+    "test": "node rev/fields-test.mjs && node rev/check-v3.mjs",
     "build": "cd rev && node flightbuild.mjs && node menu.mjs",
     "offline": "cd rev && python3 ucuspaketi.py"
   },
@@ -19,5 +19,8 @@
     "@fontsource/montserrat": "5.2.6",
     "esbuild": "^0.28.2",
     "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "meshoptimizer": "^0.24.0"
   }
 }

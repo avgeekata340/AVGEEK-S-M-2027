@@ -1,54 +1,82 @@
-// Airport layout in the same metre coordinates as the terrain mesh.
-// Analytic paint remains coplanar with the asphalt through every camera zoom.
 import {paint} from './geo.js'
+import {airports,routes,localPoint} from './airports.js'
+import {taxiRoute} from './taxi.js'
+import shapes from './air.json'
 export function numbers(n){
+ const paired=n==='03'
  return paint(2048,1024,c=>{
   c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle'
   for(const [i,str] of [n+'L',n+'R',(+n+18)+'R',(+n+18)+'L'].entries()){
    c.save();c.translate(i*512+256,0);c.scale(1,1.82)
-   c.font='bold 318px sans-serif';c.fillText(str.slice(0,2),0,178,416)
-   c.font='bold 242px sans-serif';c.fillText(str.slice(-1),0,440,210);c.restore()
+   c.font='bold 318px sans-serif';c.fillText(str.slice(0,2),0,paired?178:275,416)
+   if(paired){c.font='bold 242px sans-serif';c.fillText(str.slice(-1),0,440,210)}
+   c.restore()
   }
  })
 }
-export const taxiNetwork=`
-  if(north){
-    float axis=abs(northing);
-    off=min(abs(axis-halfLength+55.),min(abs(axis-890.),abs(axis-425.)));
-    taxi=max(abs(x+170.)-13.5,axis-halfLength+43.);
-    ext=max(abs(x+96.)-74.,off-12.);
-    // Fillets at the taxiway intersections.
-    if(x< -128.&&x> -170.&&off<41.){
-     float fillet=length(max(vec2(0.),vec2(41.-abs(x+170.),41.-off)));
-     taxi=min(taxi,27.-fillet);
+// R pavement, G lead-in marking, B stand limit. This texture is sampled in
+// the surface shader, so no coplanar overlay can flicker at long range.
+export function pavement(t){
+ const maps=[]
+ const texture=paint(4095,4096,c=>{
+  c.fillStyle='black';c.fillRect(0,0,4095,4096)
+  const grey='#ff0000',yellow='#ffff00'
+  for(const [i,a] of airports.entries()){
+   c.save();c.translate((i+.5)*1365,2048);c.scale(1365/1536,-1)
+   c.beginPath();c.rect(-768,-2048,1536,4096);c.clip()
+   c.lineCap=c.lineJoin='round'
+   const asPair=p=>{const q=localPoint(a,p);return [q.cross,q.along]}
+   function stroke(seq,width,col,fill=false){
+    c.beginPath()
+    for(const p of seq)c.lineTo(...p)
+    c.lineWidth=width;c.strokeStyle=c.fillStyle=col
+    if(fill)c.fill();else c.stroke()
+   }
+   const lines=[],plans=routes.filter(r=>r.code===a.code).map(r=>taxiRoute(r))
+   for(const [type,pts] of shapes){
+    if(Math.hypot(pts[0][0]-a.x,pts[0][1]-a.z)>3300)continue
+    const path=pts.map(([x,z])=>asPair({x,z}))
+    if(type==='apron')stroke(path,1,grey,true)
+    else lines.push(path)
+   }
+   for(const p of plans)lines.push(p.path.map(asPair))
+   const [x,z]=plans[0].knots[0]
+   c.fillStyle=grey
+   if(i===0){c.fillRect(-417,-1500,168,2380);c.fillRect(231,-635,188,1550)}
+   if(i===1)c.fillRect(198,775,245,547)
+   if(i===2)c.fillRect(-621,-110,215,1290)
+   for(const path of lines)stroke(path,27,grey)
+   for(const path of lines)stroke(path,1.05,yellow)
+   const centers=i===2?[z,1097]:[z]
+   for(const y of centers)for(let j=-3;j<=3;j++){
+    const dir=i===2?1:-1,p=y+48*j
+    if(i===2&&p<0)continue
+    stroke([[x-dir*22,p],[x+dir*74,p]],.94,yellow)
+    stroke([[x-dir*12,p-5],[x-dir*12,p+5]],1.08,yellow)
+    stroke([[x-dir*24,p-23],[x+dir*51,p-23]],.9,'#ff00ff')
+   }
+   for(const route of plans){
+    const q=route.knots.at(-2),lane=route.knots.at(-3)
+    for(const k of [0,1.8,4,5.8]){
+     const v=q[0]+Math.sign(lane[0]-q[0])*(62+k)
+     stroke([[v,q[1]-12],[v,q[1]+12]],.9,yellow)
     }
-    apron=max(axis-480.,abs(x+320.)-160.);
-    sub=max(abs(northing-888.)-172.,abs(x+307.)-143.);
-    road=min(max(abs(x+471.)-6.,abs(northing-272.)-826.),max(abs(x+520.)-56.,abs(northing+347.)-207.));
-    road=min(road,max(abs(northing-880.)-7.,abs(x+461.)-59.));
-    road=min(road,max(abs(x+520.)-6.4,northing+409.));
-    road=min(road,max(abs(northing+696.)-114.,abs(x+449.)-67.));
-    if(axis<472.)road=min(road,max(abs(x+520.)-52.,axis-473.));
+   }
+   c.restore()
   }
-`
-export const gateLines=`
-    if(north&&road<0.&&northing< -458.){
-      white=dash(x+520.,.12,hx)*dash(mod(y,12.)-6.,3.2,hz);
-      white=max(white,dash(abs(x+520.)-5.7,.14,hx));
-      if(abs(northing+696.)<109.&&abs(x+449.)<63.){
-        asphaltCol*=.75;
-        white=max(white,dash(mod(northing+696.,2.7)-1.35,.086,hz)*step(4.,abs(mod(x+449.,15.)-7.5)));
-      }
-    }
-    if(north&&apron<0.&&x< -208.){
-      float lane=mod(northing+33.,66.)-33.;
-      yellow=dash(x+276.,.23,hx);
-      if(x< -275.&&x> -428.){
-       yellow=max(yellow,dash(lane,.17,hz));
-       yellow=max(yellow,dash(abs(x+423.)-3.2,.15,hx)*step(abs(lane),3.5));
-       white=max(white,dash(abs(lane)-26.8,.16,hz));
-      }
-      red=dash(x+439.,.36,hx);
-      if(x< -298.&&x> -436.)red=max(red,dash(abs(lane)-20.,.15,hz)*smoothstep(0.,1.,-x-350.));
-    }
-`
+  for(let i=0;i<3;i++){
+   const src=c.getImageData(i*1365,0,1365,4096).data
+   const pixels=new Uint8Array(src.length/4)
+   for(let j=0;j<pixels.length;j++)pixels[j]=src[4*j]
+   maps.push(pixels)
+  }
+ },false)
+ texture.anisotropy=4
+ t.paved=p=>airports.some((a,i)=>{
+  if(Math.abs(a.x-p.x)>2800||Math.abs(a.z-p.z)>2800)return false
+  const q=localPoint(a,p)
+  if(Math.abs(q.cross)>=768||Math.abs(q.along)>=2048)return false
+  return maps[i][Math.floor(2048-q.along)*1365+Math.floor(682.5+q.cross*1365/1536)]>100
+ })
+ return texture
+}

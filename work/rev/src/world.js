@@ -1,15 +1,18 @@
+import {fields} from './countryside.js'
+import {roads} from './roads.js'
 import * as T from 'three'
 import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,paint,blob,glow,rng,poly,batch} from './geo.js'
 import {landscape} from './province.js'
 import {base} from './base.js'
 import {facilities,indicators} from './golova.js'
 import {airports} from './airports.js'
-import {numbers,taxiNetwork,gateLines} from './fieldpaint.js'
+import {numbers,pavement} from './fieldpaint.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {elevations} from './land.js'
 const suns=-.91,sun=V(Math.sin(suns),.272,-Math.cos(suns)).normalize()
 const rand=rng(99554)
 export const asset=n=>globalThis.packedFlight?.[n]||'konya/'+n
+function lowDetailRequested(){try{return localStorage.getItem('bozkir-display')==='fast'}catch{return false}}
 export async function textures(r){
  const t={},loader=new T.TextureLoader()
  const tasks=['sky','aerial_asphalt_01','asphalt_02','grass_ground','cracked_concrete_02'].map(async k=>{
@@ -17,8 +20,18 @@ export async function textures(r){
   m.wrapS=T.RepeatWrapping
   if(k!=='sky'){m.wrapT=T.RepeatWrapping;m.colorSpace=T.SRGBColorSpace;m.anisotropy=(k==='aerial_asphalt_01'||k==='asphalt_02')?4:1}
  })
+ const small=lowDetailRequested()||matchMedia('(pointer:coarse)').matches||r.capabilities.maxTextureSize<8192
+ const data=async name=>{
+  const response=await fetch(asset(name))
+  if(!response.ok)throw Error(name)
+  return response.arrayBuffer()
+ }
+ tasks.push(loader.loadAsync(asset('land.png')).then(m=>{
+  m.anisotropy=small?1:2;t.biomes=m
+ }),data('ground.bin').then(buf=>t.ground=elevations(new Uint16Array(buf))),
+ data('town.bin').then(buf=>t.town=new Int32Array(buf)))
  const [hdr]=await Promise.all([new HDRLoader().loadAsync(asset('sky.hdr')),...tasks])
- t.env=hdr;t.ground=elevations()
+ t.env=hdr
  return t
 }
 function atmosphere(scene,r,tex,prefs){
@@ -73,13 +86,13 @@ function atmosphere(scene,r,tex,prefs){
 
 function terrain(scene,t){
  const mobile=matchMedia('(pointer:coarse)').matches
- const marks=numbers('05'),coastMarks=numbers('03')
+ const lanes=pavement(t),marks=numbers('05'),coastMarks=numbers('03')
  const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
  matl.onBeforeCompile=s=>{
-  for(const [k,v] of Object.entries({northSigns:marks,coastMarks,baseShadows:t.atlas[0],townShadows:t.atlas[1],terminalShadow:t.atlas[2],pave:t.aerial_asphalt_01,grit:t.asphalt_02,rock:t.cracked_concrete_02}))s.uniforms[k]={value:v}
+  for(const [k,v] of Object.entries({biomes:t.biomes,lanes,northSigns:marks,coastMarks,baseShadows:t.atlas[0],townShadows:t.atlas[1],terminalShadow:t.atlas[2],pave:t.aerial_asphalt_01,grit:t.asphalt_02,rock:t.cracked_concrete_02}))s.uniforms[k]={value:v}
   s.vertexShader='varying float heightM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;')
   s.fragmentShader=`varying float heightM;
-  uniform sampler2D northSigns,coastMarks,terminalShadow,baseShadows,townShadows,pave,grit,rock;
+  uniform sampler2D lanes,biomes,northSigns,coastMarks,terminalShadow,baseShadows,townShadows,pave,grit,rock;
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
   float hashPad(vec2 x){return fract(52.982*fract(dot(x,vec2(.06711056,.00583715))));}
   `+s.fragmentShader.replace('#include <map_fragment>',`
@@ -95,49 +108,7 @@ function terrain(scene,t){
   float mottle=texture2D(rock,xy*.0067).r;
   vec3 hay=vec3(.266,.197,.091)*(.18+3.1*grass.g+3.15*broad.r+2.2*mottle);
   hay=mix(hay,hay*vec3(.29,.64,.27),smoothstep(.1,.29,grass.g*.3+broad.g*.6+mottle*.38));
-  // Canal-aligned parcels of different widths. Large texture only modulates the crop colour.
-  vec2 farm=mat2(.943,.332,-.332,.943)*xy;
-  farm+=vec2(180.*sin(.00063*y+.00018*x)+51.*sin(x*.0013),212.*sin(x*.00046)+128.*cos(y*.00052));
-  float row=floor(farm.y/388.);
-  float width=146.+518.*hashPad(vec2(29.,row));
-  float portion=hashPad(vec2(row,114.));
-  float laneY=mod(farm.y,388.);
-  float border=portion>.48?min(abs(laneY-(120.+130.*portion)),min(388.-laneY,laneY)):min(388.-laneY,laneY);
-  float subrow=portion>.48&&laneY>120.+130.*portion?row+.57:row;
-  farm.x+=853.*hashPad(vec2(subrow,38.));
-  float fieldX=floor(farm.x/width);
-  float seed=hashPad(vec2(fieldX,subrow*37.9)),detail=texture2D(grit,xy*.009).r;
-  float broadCrop=texture2D(map,xy*.000135).r;
-  float canopy=smoothstep(.035,.94,.65*seed+.49*broadCrop+.1*mottle);
-  float furrow=sin(mix(farm.x,farm.y,step(.37,seed))*.835)*(1.-smoothstep(2.,11.,max(df.x,df.y)));
-  vec3 crop=mix(vec3(.44,.78,.54),vec3(1.08,1.01,.775),canopy);
-  float berm=min(border,min(mod(farm.x,width),width-mod(farm.x,width)));
-  float hedgerow=smoothstep(0.,6.+6.*seed,berm);
-  vec3 ground=hay*crop*(.55+.049*furrow+.165*hedgerow+detail*.86+.5*broadCrop);
-  float wild=smoothstep(.06,.23,broadCrop*.7+detail*.27+grass.r*.31);
-  ground=mix(ground,hay*vec3(.68,.82,.59),wild*.61);
-  float relief=smoothstep(85.,350.,heightM);
-  vec3 rocky=mix(vec3(.048,.079,.038),vec3(.208,.179,.139),smoothstep(.06,.28,mottle+flake*.56));
-  ground=mix(ground,rocky*(.55+2.36*detail+1.75*broad.r),relief);
-  float sea=36500.+5200.*sin(x*.000063)+2350.*sin(x*.000131)+1220.*sin(x*.000326)+y;
-  float seyhan=abs(x-(4350.-.19*y-870.*sin(.00063*y)-390.*sin(.00137*y)-.56*max(0.,-y-5600.)))-92.;
-  float lake=length((xy-vec2(2270.,12100.))/vec2(.81,1.24))-3370.-530.*sin(x*.0013-y*.001)-260.*cos(-y*.0022-x*.0017);
-  float shore=min(sea,min(lake,seyhan));
-  float wet=1.-smoothstep(-2.,1.7,shore);
-  vec3 deep=mix(vec3(.022,.102,.118),vec3(.016,.089,.161),smoothstep(0.,2080.,-sea));
-  vec3 water=mix(deep,vec3(.067,.197,.191),exp(-.009*abs(shore)));
-  ground=mix(ground,vec3(.46,.358,.199)*(.58+flake*2.),1.-smoothstep(5.,114.,abs(sea)));
-  ground=mix(ground,water*(.843+gritFine*.77+.078*sin(y*.34+detail*23.)),wet);
-  float hwy=abs(abs(y-(5340.+.109*x-1010.*sin(x*.00024)+800.*cos(x*.000089)))-8.2);
-  ground=mix(ground,vec3(.066,.061,.057)+.38*vec3(dash(hwy-4.86,.15,df.y)),dash(hwy,6.,df.y));
-  vec2 town=xy-vec2(2700.,1800.);
-  float civic=max(1.-smoothstep(.7,1.,length(town/vec2(5100.,4060.))),1.-smoothstep(.75,1.,length((xy-vec2(-21700.,-4600.))/vec2(2020.,1840.))));
-  town=xy.x>5700.?xy-vec2(7700.,2660.):xy.x< -15000.?xy-vec2(-21700.,-4600.):town;
-  vec2 avenues=abs(mod(town,vec2(165.,155.))-vec2(82.5,77.5));
-  float vergeTown=smoothstep(18.,44.,min(avenues.x,avenues.y))*smoothstep(.088,.207,broad.r+detail*.53);
-  float green=1.-smoothstep(140.,420.,seyhan);
-  civic*=1.-.91*green;
-  ground=mix(ground,mix(vec3(.093,.088,.081),mix(vec3(.159,.135,.108)*(.51+3.28*detail),hay*vec3(.56,.78,.46),vergeTown),smoothstep(3.6,5.,min(avenues.x,avenues.y))),.8*civic*(1.-wet));
+  ${fields}
   // The same centres and true axes as the contact and steering code.
   int fieldId=-1;
   vec2 airport=vec2(99999.);
@@ -150,24 +121,20 @@ function terrain(scene,t){
   float blend=0.,shadow=1.;
   if(fieldId>=0){
   float northing=airport.y;
-  bool north=true,west=airport.x<0.;
+  bool north=true,west=fieldId==2&&airport.x<0.;
   xy=airport;
-  x=abs(airport.x)-520.;X=abs(x);y=northing+halfLength;Y=halfLength-abs(northing);
+  x=airport.x;
+  if(fieldId==2){x+=west?105.:-105.;halfWidth=west?22.5:30.;}
+  X=abs(x);y=northing+halfLength;Y=halfLength-abs(northing);
   float verge=max(abs(airport.x)-690.,abs(northing)-halfLength-130.);
   ground=mix(ground,hay*vec3(.82,1.01,.83)*(.86+.044*sin(northing*.163)+.74*detail),1.-smoothstep(-30.,163.,verge));
   float rwy=max(X-halfWidth-5.2,-Y-58.);
   float main=max(X-halfWidth,-Y);
-  float taxi,off,ext,apron,sub,road;
-  ${taxiNetwork}
-  if(fieldId==0){
-   apron=max(abs(airport.x-231.)-128.,abs(northing+598.)-882.);
-   sub=max(abs(airport.x-250.)-99.,abs(northing-862.)-497.);
-   road=min(road,max(abs(airport.x-57.)-8.,abs(northing)-1412.));
-   road=min(road,max(abs(northing+371.)-66.,abs(airport.x-31.)-69.));
-   road=min(road,max(abs(northing+85.)-76.,abs(airport.x+43.)-65.));
-  }
-  float asphalt=min(rwy,min(min(apron,sub),min(taxi,ext)));
-  asphalt=min(asphalt,road);
+  vec2 localUV=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
+  vec3 markings=texture2D(lanes,vec2((localUV.x+float(fieldId))/3.,localUV.y)).rgb;
+  markings*=1.-step(.5,max(abs(localUV.x-.5),abs(localUV.y-.5)));
+  float apron=.5-markings.r;
+  float asphalt=min(rwy,apron*3.);
   blend=1.-smoothstep(-.13,.37+.62*seed,asphalt);
   ground*=1.-.36*exp(-max(0.,asphalt)*.61);
   if(blend>0.){
@@ -186,23 +153,18 @@ function terrain(scene,t){
     float joint=max(dash(gap.x,.012,df.x),dash(gap.y,.012,df.y));
     float variation=mix(hashPad(floor(cells)),.5,smoothstep(1.,5.,max(df.x,df.y)));
     asphaltCol*=.93+.14*variation;
-    if(apron<.1||sub<.1)asphaltCol=mix(asphaltCol,vec3(flake)*1.33,.61);
-    if(rwy<0.&&main>0.&&ext>0.)asphaltCol*=.56;
+    if(apron<.1&&main>0.)asphaltCol=mix(asphaltCol,vec3(flake)*1.33,.61);
+    if(rwy<0.&&main>0.&&apron>0.)asphaltCol*=.56;
     float hz=clamp(df.y,.0001,50.);
     float hx=clamp(df.x,.0001,12.);
     float white=0.,yellow=0.,red=0.;
-    if(road<0.&&!north){
-     asphaltCol*=.71;
-     white=dash(x+472.,.135,hx)*dash(mod(y,14.)-7.,3.5,hz);
-     if(abs(y-1225.)<30.&&x< -494.)white=dash(mod(y,3.2)-1.6,.074,hz);
-    }
     if(main<.1){
       white=dash(X-halfWidth+.32,.23,hx);
       if(Y>(north?117.:80.))white=max(white,dash(x,.45,hx)*dash(mod(y+10.,60.)-30.,15.,hz));
       if(Y<46.&&X<halfWidth-.6&&X>.57)white=max(white,dash(Y-22.,15.,hz)*dash(mod(X,3.52)-1.98,.935,hx));
       if(north&&Y>=48.&&Y<=110.&&X<12.){
         float slot=(west?0.:1.)+(northing>0.?2.:0.);
-        float u=(west?-x:x)*sign(-northing)/24.+.5;
+        float u=x*sign(-northing)/24.+.5;
         vec2 glyph=vec2((slot+u)*.25,(Y-48.)/62.);
         white=max(white,fieldId==2?texture2D(coastMarks,glyph).a:texture2D(northSigns,glyph).a);
       }
@@ -219,20 +181,10 @@ function terrain(scene,t){
       asphaltCol*=.92+.52*longrun;
       white*=1.-rubber*.73;
     }
-    if(taxi<1.||ext<1.||apron<1.||sub<1.){
-      float toEdge=abs(x+170.);
-      yellow=max(dash(x+170.,.14,hx),dash(off,.15,hz)*step(-170.,x));
-      yellow=max(yellow,dash(abs(toEdge-10.5)-.24,.08,hx)*step(11.,off));
-      if(x<-22.&&x>-161.&&off<10.9)yellow=max(yellow,dash(abs(abs(x+82.)-.96)-.32,.1,hx));
-      if(apron<0.||sub<0.){
-        float slot=mod(y+9.,66.)-33.;
-        yellow=max(yellow,dash(x+255.,.13,hx));
-        if(x<-255.&&x>-378.)yellow=max(yellow,max(dash(slot,.13,hz),dash(x+367.,.13,hx)*step(abs(slot),4.2)));
-        if(apron<0.)red=dash(x+398.,.19,hx);
-        if(x<-269.&&x>-395.)white=max(white,dash(abs(slot)-30.,.14,hz));
-      }
+    if(main>0.){
+      yellow=mix(smoothstep(.45,.80,markings.g),markings.g,smoothstep(30.,140.,range));
+      red=smoothstep(.29,.74,markings.b);
     }
-    ${gateLines}
     vec3 paint=vec3(.64,.626,.568)*(.63+.92*flake+gritFine*1.2+fine*.83);
     asphaltCol=mix(asphaltCol,paint,white*.93);
     asphaltCol=mix(asphaltCol,vec3(.92,.555,.065),yellow*.91);
@@ -256,7 +208,7 @@ function terrain(scene,t){
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(mix(.98,.74+gritFine*.57,blend),.36+.35*gritFine,wet);`)
  }
- const N=mobile?28:44,step=10000/N,tiles=[]
+ const N=mobile?34:76,step=10000/N,tiles=[]
  for(let i=0;i<12;i++)for(let j=0;j<10;j++){
   const X=(i-6)*10000,Z=(j-5)*10000
   const geo=grid(N,N,(u,v)=>{
@@ -272,7 +224,9 @@ function terrain(scene,t){
   return a+b<=1?h(X,Z)*(1-a-b)+h(X+step,Z)*a+h(X,Z+step)*b:
     h(X+step,Z+step)*(a+b-1)+h(X+step,Z)*(1-b)+h(X,Z+step)*(1-a)
  }
+ const updateRoads=roads(scene,t)
  return (cam,prefs)=>{
+  updateRoads(cam,prefs)
   const d=7450+Math.max(17500,24300*prefs.range+cam.position.y*4)
   for(const {X,Z,o} of tiles)o.visible=Math.hypot(cam.position.x-X,cam.position.z-Z)<d
  }
@@ -285,9 +239,9 @@ export function world(scene,r,t,prefs={range:1}){
   root.rotation.y=-a.heading*rad
   let buildings,spin=()=>{}
   if(!i){
-   const apron=group(root,520,0,1600)
+   const apron=group(root,0,0,1524)
    spin=base(apron,t);buildings=t.built
-  }else buildings=group(root)
+  }else buildings=i===2?group(root,-699,0,-635):group(root,515,0,-965)
   const animate=facilities(root,a,buildings)
   t.atlas.push(groundShadows(r,buildings,root,a))
   return (time,cam)=>{

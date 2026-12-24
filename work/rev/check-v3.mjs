@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {controller} from './src/traffic-control.js'
+import {Flight} from './src/flight.js'
+import {routes,worldPoint} from './src/airports.js'
+import {solo} from './src/aircraft.js'
+import {checkpoint,restore,lastFlight} from './src/departure.js'
+import {displaySmoke,canisters} from './src/smoke.js'
+import {Scene,Vector3} from 'three'
+
+const audio=readFileSync(new URL('../../konya/telsiz.wav',import.meta.url))
+const cues=JSON.parse(readFileSync(new URL('./src/telsiz.json',import.meta.url)))
+assert.equal(audio.toString('ascii',8,12),'WAVE')
+const seconds=audio.readUInt32LE(40)/audio.readUInt32LE(28)
+for(const [key,[start,length]] of Object.entries(cues)){
+ assert(start>=0&&length>0&&length+start<=seconds+.001,key)
+}
+for(const r of routes){
+ const events=[]
+ const atc=controller((stage,a,lines)=>{
+  events.push(stage)
+  for(const line of lines){
+   const [speaker,...tokens]=line.split(' ')
+   for(const word of tokens){
+    const k=(speaker==='p'?'pilot_':'kule_')+(word==='tower'?a.code.toLowerCase():word==='runway'?a.number:word)
+    assert(cues[k],k)
+   }
+  }
+ })
+ const f=new Flight()
+ const update=()=>{atc.update(f);atc.update(f)}
+ f.reset('apron',r.key);atc.reset(f);update()
+ f.phase=4;update()
+ f.phase=5;f.progress=f.taxi.length-85;update()
+ f.taxi=null;update()
+ f.onGround=false;f.agl=30;f.hasFlown=true;update()
+ assert.deepEqual(events,['start','taxi','line','takeoff','airborne'])
+ f.reset('landing',r.key);atc.reset(f)
+ const p=worldPoint(r,0,-r.length/2-8100)
+ const pos=f.pos.clone()
+ f.pos.set(p.x,r.h+445,p.z);f.agl=445;update()
+ f.pos.copy(pos);f.agl=260;update()
+ f.vel.y=10;f.agl=310;update()
+ f.vel.y=-3;update()
+ f.onGround=true;f.contactId=1;f.touchdown=r
+ f.pos.set(r.x,r.h,r.z);update()
+ f.pos.x+=r.dz*100;f.pos.z-=r.dx*100;update()
+ assert.deepEqual(events.slice(5),['inbound','final','around','final','landed','clear'])
+ console.log(r.key,events.join(' → '))
+}
+const mem=new Map()
+globalThis.localStorage={setItem:(k,v)=>mem.set(k,v),getItem:k=>mem.get(k)}
+const f=new Flight();f.reset('landing','LTAG-05');f.smoke=true;checkpoint(f)
+const other=new Flight();restore(other,lastFlight());assert(other.smoke)
+for(const small of [true,false]){
+ const scene=new Scene()
+ const ctx={createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}
+ globalThis.document={createElement:()=>({getContext:()=>ctx})}
+ const stream=displaySmoke(scene,solo,small)
+ assert.equal(scene.children.length,2)
+ stream.reset();stream.update(f)
+ for(const [k,o] of scene.children.entries()){
+  const port=new Vector3(...solo.smokePorts[k]).applyQuaternion(f.att).add(f.pos)
+  assert(o.visible&&o.geometry.instanceCount===1)
+  assert(port.distanceTo(new Vector3().fromBufferAttribute(o.geometry.attributes.puff,0))<.01)
+ }
+ f.smoke=false;f.time+=.25;stream.update(f)
+ assert(scene.children.every(o=>o.visible&&o.geometry.instanceCount===1))
+ f.time+=13;stream.update(f)
+ assert(scene.children.every(o=>!o.visible))
+ f.smoke=true;stream.update(f);stream.reset()
+ assert(scene.children.every(o=>!o.visible))
+}
+const jet=new Scene()
+canisters(jet,solo)
+assert(jet.children[0].children.length>=3)
+console.log('İki kanat ucu, dumanı açma, kesme, dağılma, sıfırlama ve kayıt doğrulandı.')

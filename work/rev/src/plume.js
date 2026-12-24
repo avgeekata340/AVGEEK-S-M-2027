@@ -1,4 +1,13 @@
 import * as T from 'three'
+import {solo} from './aircraft.js'
+export function exhausts(parent,profile=solo){
+ const units=profile.engines.map(({at,yaw,radius,length})=>{
+  const fx=makePlume(parent,new T.Vector3(...at),yaw)
+  fx.obj.scale.set(length/5.39,radius/.405,radius/.405)
+  return fx
+ })
+ return {update:(time,stage,speed,h)=>units.forEach((u,i)=>u.update(time,Array.isArray(stage)?stage[i]:stage,speed,h))}
+}
 // Merkez çizgisi +X. Püskürtme hacmi metre cinsinden, orijin egzoz ağzı.
 export function makePlume(parent,anchor,angle=0){
  const joint=new T.Group()
@@ -18,7 +27,7 @@ export function makePlume(parent,anchor,angle=0){
  const localEye=new T.Vector3()
  const uniforms={uEye:{value:localEye},uBackground:{value:backing},uOrigin:{value:corner},uFlow:{value:1},uTime:{value:0},uStage:{value:0},uNoise:{value:volume}}
  const material=new T.ShaderMaterial({
-  defines:{RAY_STEPS:mobile?16:32},
+  defines:{RAY_STEPS:mobile?12:28},
   depthTest:true,depthWrite:false,side:T.FrontSide,transparent:true,
   toneMapped:false,blending:T.NormalBlending,uniforms,
   vertexShader:`varying vec3 point;
@@ -86,16 +95,17 @@ export function makePlume(parent,anchor,angle=0){
       float shock=exp(-14.*pow(abs(r-.65*abs(sin(phase*.5))),2.))*exp(-1.93*d);
       float core=exp(-2.48*r*r)*(1.-smoothstep(.18,.88,d));
       float mist=exp(-1.49*r*r);
-      vec3 body=vec3(.29,.222,.439)*rim*(.93+.045*cells+.36*turb);
-      vec3 center=vec3(.81,.729,.966)*core*(.94+.21*cells+.23*turb);
-      vec3 band=vec3(.312,.257,.391)*shock;
-      vec3 haze=vec3(.094,.068,.152)*mist;
-      sum+=ds*(body+center+band+haze)*fade*(1.-.14*d);
+      float hot=exp(-4.75*d);
+      vec3 gas=mix(vec3(.37,.32,.46),vec3(.96,.43,.25),hot);
+      vec3 body=gas*rim*(.82+.09*cells+.4*turb);
+      vec3 center=mix(vec3(.84,.64,.78),vec3(1.72,1.02,.52),hot)*core*(.94+.23*cells+.25*turb);
+      vec3 band=vec3(.49,.36,.31)*shock;
+      vec3 haze=vec3(.105,.085,.14)*mist;
+      sum+=ds*(body+center+band+haze)*fade*(1.-.18*d);
     }
-    // Slightly desaturated lilac afterglow and filmic highlight compression.
-    vec3 radiance=1.-exp(-sum*vec3(1.,.98,1.13)*(.94+.56*uStage));
-    float alpha=max(.00001,radiance.b);
-    gl_FragColor=vec4((radiance/alpha)*vec3(.79,.788,.925),alpha*.59*smoothstep(.0,.112,uStage));
+    vec3 radiance=1.-exp(-sum*(1.05+.93*uStage));
+    float alpha=max(.00001,max(radiance.r,radiance.b));
+    gl_FragColor=vec4(radiance/alpha,alpha*.74*smoothstep(.0,.16,uStage));
     vec2 uv=(gl_FragCoord.xy-uOrigin)/vec2(384.,224.);
     vec2 trim=min(uv,1.-uv);
     float coverage=smoothstep(.008,.11,min(trim.x,trim.y))*min(.75,optical*1.9)*uStage;
@@ -107,7 +117,23 @@ export function makePlume(parent,anchor,angle=0){
     }
   }`})
  const proxy=new T.Mesh(new T.BoxGeometry(6.82,1.82,1.82).translate(3.34,0,0),material)
+ proxy.renderOrder=4
  joint.add(proxy)
+ const burner=new T.Mesh(new T.CircleGeometry(.435,64),new T.ShaderMaterial({
+  transparent:true,depthWrite:false,toneMapped:false,uniforms,
+  vertexShader:`varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 v;uniform float uTime,uStage;
+   void main(){
+    float r=length(v),a=atan(v.y,v.x);
+    float ribs=pow(abs(cos(11.*a)),8.);
+    float flick=.046*sin(uTime*46.+a*13.)+.03*cos(r*41.-uTime*32.);
+    float ring=.09*cos(r*44.)+.21*ribs+.69*(1.-r*r)+flick;
+    vec3 heat=mix(vec3(1.,.33,.075),vec3(1.,.93,.67),clamp(ring+.18*uStage,0.,1.));
+    gl_FragColor=vec4(heat,(1.-smoothstep(.88,1.,r))*smoothstep(0.,.37,uStage)*.98);
+   }`
+ }))
+ burner.position.x=-.134;burner.rotation.y=Math.PI/2;burner.renderOrder=3
+ joint.add(burner)
  const p=new T.Vector3()
  proxy.onBeforeRender=(renderer,scene,camera)=>{
   localEye.setFromMatrixPosition(camera.matrixWorld)
@@ -122,7 +148,7 @@ export function makePlume(parent,anchor,angle=0){
   corner.set(Math.floor(T.MathUtils.clamp((p.x+1)*w/2-192,0,w-384)),Math.floor(T.MathUtils.clamp((p.y+1)*h/2-112,0,h-224)))
   renderer.copyFramebufferToTexture(backing,corner)
  }
- const lamp=new T.PointLight(0xb59af6,0,1.84,1.62)
+ const lamp=new T.PointLight(0xffae70,0,1.84,1.62)
  // Avoid recompiling all scene materials when the flame ignites.
  if(!mobile)parent.add(lamp)
  lamp.position.copy(anchor);lamp.position.x-=.037
@@ -132,7 +158,7 @@ export function makePlume(parent,anchor,angle=0){
   let k=T.MathUtils.clamp(stage,0,1)
   uniforms.uTime.value=time%256
   uniforms.uStage.value=k
-  lamp.intensity=(.105+.015*Math.sin(time*47)+.25*k)*k
+  lamp.intensity=(.18+.025*Math.sin(time*47)+.46*k)*k
   joint.visible=k>.003
  }
  return {obj:joint,update}

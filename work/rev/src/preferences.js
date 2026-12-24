@@ -2,7 +2,7 @@ export function preferences(el,mobile){
  const spec=[
   ['sharpness','Çözünürlük',80,120,100],['range','Görüş mesafesi',65,145,100],
   ['reflection','Yansıma',0,125,85],['shake','Kamera titreşimi',0,150,75],
-  ['sensitivity','Kumanda hassasiyeti',55,150,100],['motor','Motor sesi',0,100,86],['wind','Rüzgâr sesi',0,100,88]
+  ['sensitivity','Kumanda hassasiyeti',55,150,100],['motor','Motor sesi',0,100,86],['wind','Rüzgâr sesi',0,100,88],['radio','Telsiz sesi',0,100,91]
  ]
  const key='avgeek.prefs.2',state={},dlg=el('prefDialog')
  let stored={}

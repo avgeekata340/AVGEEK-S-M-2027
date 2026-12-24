@@ -1,7 +1,11 @@
+import {plant} from './vegetation.js'
+import bridges from './bridges.json'
 import * as T from 'three'
 import {V,group,mesh,mat,flat,box,bulb,rod,grid,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
 import {airports,worldPoint} from './airports.js'
-import {highway,river,lakeDist,fieldMargin,water} from './land.js'
+import {fieldMargin} from './land.js'
+import schools from './schools.json'
+import routes from './traffic.json'
 const rand=rng(34819)
 function estate(scene,t,prefs){
  const facade=paint(384,256,(c,w,h)=>{
@@ -25,20 +29,28 @@ function estate(scene,t,prefs){
  const flatRoof=mat(0xb9b6ad,.04,.9)
  const d=new T.Object3D(),layout=[]
  const glaze=[0xeadac6,0xd3c9ab,0xf1e8d7,0xd1a581,0xbfc1bc,0xced4ce]
- const open=(x,z)=>!water(x,z)&&Math.abs(z-highway(x))>65&&Math.abs(x-river(z))>175&&airports.every(a=>fieldMargin(x,z,a)>50)
- for(const [cx,cz,rx,rz] of [[2700,-1800,5100,4060],[-21700,4600,2020,1840],[7700,-2660,2300,1600],[-7700,400,1450,840],[12900,380,1550,880]]){
-  for(let i=-Math.floor(rx/165);i<rx/165;i++)for(let j=-Math.floor(rz/155);j<rz/155;j++){
-   const x=cx+i*165,z=cz+j*155
-   const radius=Math.hypot((x-cx)/rx,(z-cz)/rz)
-   if(rand()*.29+radius>1.08||rand()<.115||!open(x,z))continue
-   if(Math.hypot(x-3760,z+1050)<255)continue
-   const density=rand(),tower=density>.79
-   for(let k=0;k<(density<.13?2:4);k++){
-    const X=x+(k%2===0?-36:36)+rand()*22-11,Z=z+(k<2?-36:36)+rand()*16-8
-    if(!open(X,Z))continue
-    layout.push([X,t.meshHeight(X,Z),Z,25+rand()*29,(tower?17:6)+Math.floor((tower?18:8)*rand()*(1.23-radius))*3.12,30+rand()*26,glaze[Math.floor(rand()*6)]])
-   }
-  }
+ const matWindow=mat(0x335365)
+ const open=(x,z)=>airports.every(a=>Math.abs(x-a.x)>3600||Math.abs(z-a.z)>3600||fieldMargin(x,z,a)>-125)
+ const campuses=schools.filter(([x,z],i)=>Math.abs(x)<60000&&Math.abs(z)<50000&&open(x,z)&&!schools.slice(0,i).some(([u,v])=>Math.hypot(x-u,z-v)<130))
+ for(let i=0;i<t.town.length;i+=3){
+  const x=t.town[i],z=t.town[i+1],factory=t.town[i+2]===2
+  if(!open(x,z)||Math.abs(x)>60000||Math.abs(z)>50000||campuses.some(([u,v])=>Math.abs(x-u)<62&&Math.abs(z-v)<60))continue
+  const metro=Math.min(Math.hypot(x-11156,z+1815),Math.hypot(x+50768,z-19104),Math.hypot(x+27144,z-5939)*2)
+  if(Math.hypot(x-11880,z+2250)<120)continue
+  const urban=metro<6900,w=(factory?26:urban?15:9)+rand()*9
+  const h=factory?9+rand()*6:urban?6+Math.floor(rand()**2*14)*3.15:4+rand()*5
+  layout.push([x,t.meshHeight(x,z),z,w,h,w*(.63+rand()*.41),glaze[Math.floor(rand()*6)]])
+ }
+ for(const [x,z] of campuses){
+  const g=group(scene,x,t.meshHeight(x,z),z)
+  const paint=mat(0xf3cc8e),roof=mat(0xa4513e),yard=mat(0xa6a495),court=mat(0x597966)
+  box(g,yard,0,-1,0,91,2.7,81)
+  box(g,paint,0,7,-21,68,14,17)
+  box(g,roof,0,14.5,-21,70,1.3,19)
+  box(g,court,-7,.85,15,41,.4,22)
+  for(let j=0;j<3;j++)box(g,flatRoof,j*20-27,1.12,15,.32,.12,21)
+  for(let j=0;j<3;j++)for(let k=-7;k<=7;k++)box(g,matWindow,k*4,3+j*4,-12.42,2.6,2.4,.2)
+  batch(g,false)
  }
  // District-sized instance buffers retain the skyline but skip hidden districts
  // and roof hardware once those pieces cover less than a few pixels.
@@ -56,7 +68,8 @@ function estate(scene,t,prefs){
     if(material===walls)m.setColorAt(i,new T.Color(tint))
     if(material===flatRoof)m.setColorAt(i,new T.Color([0xeee4d6,0xb16f57,0xafafa5,0xbbac97,0xc9c9c9][i%5]))
    }
-   scene.add(m);zone.meshes.push(m)
+   if(!zone.root)zone.root=group(scene)
+   zone.root.add(m);zone.meshes.push(m)
   }
  }
  const wall=new T.BoxGeometry(),uv=wall.attributes.uv
@@ -68,7 +81,34 @@ function estate(scene,t,prefs){
  layer(new T.PlaneGeometry(),flat(0x161410,{transparent:true,opacity:.36,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),(x,y,z,w,h,b)=>{
   d.position.set(x+h*.43,y+.17,z+h*.27);d.scale.set(w+1.16*h,b+h*.76,1)
  })
- const monument=group(scene,3760,t.meshHeight(3760,-1050),-1050)
+ // A short driveway and an irregular garden fit each rural home.
+ const earth=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+ const scatter=rng(335)
+ for(const zone of zones.values()){
+  const pts=[],colors=[],idx=[]
+  for(const [x,y,z,w,h,b] of zone.lots){
+   if(w>=18||h>=9)continue
+   const i=pts.length/3
+   const c=new T.Color([0x987950,0xb49f78,0x8f884d,0xada07b,0x7a8145][Math.floor(scatter()*5)])
+   const ext=4+scatter()*8
+   for(const [u,v] of [[-1,-.7],[-.69,-1],[1,-.83],[1.1,.82],[.43,1.3],[-.31,1.12],[-1,.8]]){
+    const a=x+u*(w*.53+ext*scatter()+1),k=z+v*(b*.62+ext*scatter()+2)
+    pts.push(a,t.meshHeight(a,k)+.095,k)
+    const bright=.8+.32*scatter()
+    colors.push(c.r*bright,c.g*bright,c.b*bright)
+   }
+   for(let j=1;j<6;j++)idx.push(i,i+j+1,i+j)
+  }
+  if(pts.length){
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+   g.setIndex(idx);g.computeVertexNormals()
+   zone.yards=new T.Mesh(g,earth);zone.root.add(zone.yards)
+  }
+  delete zone.lots
+ }
+ const monument=group(scene,11880,t.meshHeight(11880,-2250),-2250)
  const marble=mat(0xe5decd,.02,.8),lead=mat(0x546467,.37,.6),trim=mat(0xb3aa97)
  rod(monument,marble,[0,-2,0],[0,23,0],41,39,8)
  rod(monument,trim,[0,22,0],[0,30,0],26,22,16)
@@ -81,180 +121,35 @@ function estate(scene,t,prefs){
   rod(monument,lead,[x,75,z],[x,92,z],1.72,.04)
  }
  batch(monument,false)
- const overpasses=[]
- for(const z of [-2460,-890,1140,3650]){
-  const x=river(z),y=t.meshHeight(x,z),span=group(scene,x,y,z)
-  box(span,trim,0,4.75,0,394,1.5,21)
-  box(span,lead,0,5.6,0,394,.28,19)
-  for(let i=-5;i<=5;i++){
-   box(span,marble,i*32,1.4,0,2.4,8.5,16)
-   for(let s of [-1,1])rod(span,lead,[i*32,5,s*9],[i*32,12,s*9],.12)
-  }
-  for(let s of [-1,1])box(span,marble,0,6,s*10,394,1,1)
+ const crossings=[]
+ for(const [x,z,dx,dz,width] of bridges){
+  const len=Math.hypot(dx,dz),g=group(scene,x,t.meshHeight(x,z),z)
+  g.rotation.y=-Math.atan2(dz,dx)
+  box(g,trim,0,3.5,0,len+20,2,width)
+  box(g,lead,0,4.6,0,len+20,.32,width-1.4)
+  for(let a=-len/2+15;a<len/2;a+=31)box(g,marble,a,-.6,0,3,8,width-3)
   for(let side of [-1,1]){
-   const ramp=box(span,lead,side*244,2.69,0,98,.64,20)
-   ramp.rotation.z=-side*.061
+   const ramp=box(g,lead,side*(len/2+26),2.3,0,33,.9,width-1.4)
+   ramp.rotation.z=-side*.134
+   box(g,marble,0,5.2,side*(width/2-.5),len+20,1.1,.56)
   }
-  batch(span,false);overpasses.push(span)
+  batch(g,false);crossings.push(g)
  }
- const links=group(scene)
- for(const a of airports){
-  const start=worldPoint(a,0,-a.length/2-945)
-  const endX=start.x-3900
-  const list=[[start.x,start.z],[endX,start.z+500],[endX,highway(endX)]]
-  for(let l=1;l<list.length;l++){
-   const [x,z]=list[l-1],[u,v]=list[l],len=Math.hypot(u-x,v-z)
-   const ribbon=grid(Math.ceil(len/38),1,(f,b)=>{
-    const X=x+(u-x)*f-13*(v-z)*(b-.5)/len,Z=z+(v-z)*f+13*(u-x)*(b-.5)/len
-    return [X,t.meshHeight(X,Z)+.29,Z]
-   })
-   mesh(links,ribbon,lead)
-  }
- }
- lead.side=T.DoubleSide;batch(links,false)
  return cam=>{
-  const scale=prefs.range*Math.min(2.5,35/cam.fov)
+  const scale=(prefs.fast?.54:1)*prefs.range*Math.min(2.5,35/cam.fov)
   for(const zone of zones.values()){
-   const range=Math.hypot(cam.position.x-zone.x,cam.position.z-zone.z,cam.position.y)
+   const range=Math.sqrt((cam.position.x-zone.x)**2+(cam.position.z-zone.z)**2+cam.position.y**2)
    const [wall,roof,plant,shade]=zone.meshes
-   wall.visible=range<2000+17500*scale
+   zone.root.visible=range<2000+17500*scale
+   if(!zone.root.visible)continue
+   if(zone.yards)zone.yards.visible=range<2700+5800*scale
    roof.visible=range<2100+7300*scale
    plant.visible=range<2100+2850*scale
    shade.visible=range<2000+8900*scale
   }
+  for(const g of crossings)g.visible=cam.position.distanceTo(g.position)<8000
   monument.visible=cam.position.distanceTo(monument.position)<12300
-  for(const span of overpasses)span.visible=cam.position.distanceTo(span.position)<8200
- }
-}
-function plant(scene,t){
- const positions=[]
- function tree(x,z,size){
-  if(water(x,z)||Math.abs(z-highway(x))<20||airports.some(a=>fieldMargin(x,z,a)<-117))return
-  positions.push([x,t.meshHeight(x,z),z,size])
- }
- for(let i=0;i<560;i++){
-  let x=rand()*54300-31500,z=rand()*36300-16200
-  for(let j=0;j<8;j++)tree(x+rand()*165,z+rand()*94,6+rand()*9)
- }
- for(let i=0;i<2200;i++){
-  const z=rand()*16600-7600
-  tree(river(z)+(i%2?1:-1)*(108+rand()*143),z,6+rand()*12)
- }
- for(let i=0;i<2100;i++){
-  const x=(Math.floor(rand()*51)-24)*165+2700+rand()*14-7
-  tree(x,-5800+rand()*7730,7+rand()*10)
- }
- for(const a of airports)for(let i=0;i<490;i++){
-  const p=worldPoint(a,(i%2?1:-1)*(823+rand()*414),(rand()-.5)*4700)
-  tree(p.x,p.z,4+rand()*9)
- }
- const stem=new T.InstancedMesh(new T.CylinderGeometry(.012,.022,.67,5).translate(0,.32,0),mat(0x473829,.01,1),positions.length)
- const foliage=new T.IcosahedronGeometry(1,0)
- // Dappled and perforated canopies. The crown core occludes the far leaves.
- const leaves=paint(256,256,(c,w,h)=>{
-  c.clearRect(0,0,w,h)
-  for(let i=0;i<690;i++){
-   let a=rand()*tau,x=w*rand(),y=h*rand()
-   let tone=95+rand()*160
-   c.fillStyle='rgb('+tone+','+tone+','+(tone*.92)+')'
-   c.beginPath();c.ellipse(x,y,4+rand()*7,3+rand()*3,a,0,tau);c.fill()
-  }
- })
- leaves.wrapS=leaves.wrapT=T.RepeatWrapping;leaves.repeat.set(3,3)
- const canopyMat=mat(0xe7e2a4,.014,.93,{map:leaves,alphaTest:.46,alphaToCoverage:true,side:T.DoubleSide})
- canopyMat.onBeforeCompile=s=>{
-  s.vertexShader='varying float halfShade;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    halfShade=(position.y*.42+.76)*(1.+.24*sin(position.x*28.+position.z*44.));`)
-  s.fragmentShader='varying float halfShade;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=halfShade;')
- }
- const crowns=new T.InstancedMesh(foliage,canopyMat,positions.length*6)
- const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1),flat(0x100e0c,{map:blob('#ffffff',27),transparent:true,opacity:.53,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),positions.length)
- const d=new T.Object3D()
- let i=0,j=0
- for(let [x,y,z,size] of positions){
-  d.position.set(x,y-.65,z);d.rotation.set(0,0,0);d.scale.setScalar(size);d.updateMatrix();stem.setMatrixAt(i,d.matrix)
-  const sw=size*(rand()*.225+.12),clr=rand()
-  for(let k=0;k<6;k++){
-   let a=k*2.39,dist=(k===5?0:.59)*sw,high=k===5?.81:.54+rand()*.21
-   let scale=sw*(.51+rand()*.34)
-   d.position.set(x+dist*Math.cos(a),y+size*high-.51,z+dist*Math.sin(a))
-   d.scale.set(scale,size*(.151+rand()*.128),scale*.96)
-   d.rotation.set(.34*rand(),a,rand()*.35-.21);d.updateMatrix()
-   crowns.setMatrixAt(j,d.matrix)
-   const hue=new T.Color().setRGB(.089+clr*.154,.145+clr*.189,.107+clr*.099)
-   crowns.setColorAt(j++,hue.multiplyScalar(.5+high*.52+rand()*.41))
-  }
-  d.position.set(x+size*1.58,y+.164,z+size*1.18);d.scale.set(3.74*size,2.95*sw,1)
-  d.rotation.set(-pi/2,0,-.66);d.updateMatrix();shade.setMatrixAt(i++,d.matrix)
- }
- // Keep all branch clusters near the camera. Farther away a single softly
- // filtered crown replaces 136 tiny triangles and their high-frequency cutouts.
- const outline=paint(128,128,c=>{
-  const pick=rng(572)
-  c.fillStyle='#685f4c';c.fillRect(61,66,6,60)
-  for(let i=0;i<310;i++){
-   const a=i*2.4,sz=5+pick()*9,r=Math.sqrt(pick())*(1+.11*Math.sin(a*7))
-   const x=64+47*r*Math.sin(a),y=48+34*r*Math.cos(a)
-   const v=Math.floor(124+94*(1-y/92)+pick()*35)
-   c.fillStyle='rgb('+v+','+v+','+v+')'
-   c.beginPath();c.arc(x,y,sz,0,tau);c.fill()
-  }
- })
- outline.anisotropy=1
- const coarse=new T.MeshBasicMaterial({map:outline,transparent:true,depthWrite:false})
- coarse.onBeforeCompile=s=>{
-  s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
-   vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
-   mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
-   gl_Position=projectionMatrix*mvPosition;`)
- }
- const trees=new T.InstancedMesh(new T.PlaneGeometry(1,1),coarse,positions.length)
- const proxy=new Float32Array(positions.length*16),colors=new Float32Array(positions.length*3)
- const woody=stem.instanceMatrix.array.slice(),leafy=crowns.instanceMatrix.array.slice(),tones=crowns.instanceColor.array.slice()
- for(let k=0;k<positions.length;k++){
-  const [x,y,z,size]=positions[k]
-  d.position.set(x,y+size*.49,z);d.rotation.set(0,0,0)
-  d.scale.set(size*(.32+.84*leafy[k*96+5]/size),size,1);d.updateMatrix()
-  d.matrix.toArray(proxy,k*16)
-  const color=new T.Color().fromArray(tones,k*18)
-  color.setRGB(color.r*.48,color.g*.42,color.b*.28)
-  color.toArray(colors,k*3);trees.setColorAt(k,color)
- }
- for(const o of [trees,stem,crowns]){
-  o.frustumCulled=false
-  o.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  if(o.instanceColor)o.instanceColor.setUsage(T.DynamicDrawUsage)
- }
- scene.add(stem,crowns,trees,shade)
- const previous=V(1e8,0,0)
- let oldFov=-1
- const close=new Uint8Array(positions.length)
- return cam=>{
-  if(cam.position.distanceToSquared(previous)<24*24&&Math.abs(cam.fov-oldFov)<1)return
-  previous.copy(cam.position);oldFov=cam.fov
-  const limit=clamp(176/Math.tan(cam.fov*pi/360),240,1600)
-  let near=0,far=0
-  for(let k=0;k<positions.length;k++){
-   const [x,y,z,size]=positions[k]
-   const d2=(x-previous.x)**2+(z-previous.z)**2+(y-previous.y)**2
-   if(d2>9300*9300&&cam.fov>12)continue
-   const cutoff=limit*(.54+size*.052)*(close[k]?1.15:1)
-   if(d2<cutoff*cutoff){
-    close[k]=1
-    stem.instanceMatrix.array.set(woody.subarray(16*k,16*k+16),16*near)
-    crowns.instanceMatrix.array.set(leafy.subarray(96*k,96*k+96),96*near)
-    crowns.instanceColor.array.set(tones.subarray(18*k,18*k+18),18*near++)
-   }else{
-    close[k]=0
-    trees.instanceMatrix.array.set(proxy.subarray(16*k,16*k+16),16*far)
-    trees.instanceColor.array.set(colors.subarray(3*k,3*k+3),3*far++)
-   }
-  }
-  stem.count=near;crowns.count=near*6;trees.count=far
-  for(const o of [trees,stem,crowns])for(const buf of [o.instanceMatrix,o.instanceColor]){
-   if(!buf||o.count===0)continue
-   buf.clearUpdateRanges();buf.addUpdateRange(0,o.count*buf.itemSize);buf.needsUpdate=true
-  }
+
  }
 }
 function traffic(scene,t){
@@ -286,18 +181,27 @@ function traffic(scene,t){
    vehicles.push([v,rand()*17200,rand()>.5?1:-1,truck?20:29+rand()*8,rand()<.75?10.06:6.39])
   }
  }
+ const roads=routes.map(points=>{
+  let length=0
+  const pts=points.map(([x,z],i)=>{
+   if(i)length+=Math.hypot(x-points[i-1][0],z-points[i-1][1])
+   return {x,z,s:length}
+  })
+  return {pts,length}
+ })
  return (time,cam)=>{
-  for(let [v,start,s,spd,lane] of vehicles){
-   let x=(start+time*spd*s+1720000)%17200-9350,z=highway(x)+lane*s
-   const dist2=(cam.position.x-x)**2+(cam.position.z-z)**2+cam.position.y**2
-   v.visible=dist2<Math.min(7000,38000/cam.fov)**2
+  for(const [j,[v,start,s,spd,lane]] of vehicles.entries()){
+   const {pts,length}=roads[j%roads.length]
+   const d=((start+time*spd*s)%length+length)%length
+   const k=pts.findIndex(p=>p.s>d),a=pts[k-1],b=pts[k],u=(d-a.s)/(b.s-a.s)
+   const x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u
+   v.visible=Math.hypot(cam.position.x-x,cam.position.z-z,cam.position.y)<Math.min(7000,38000/cam.fov)
    if(!v.visible)continue
-   v.position.set(x,t.meshHeight(x,z)+.10,z);v.rotation.y=-s*pi/2-Math.atan((highway(x+2)-highway(x-2))*.25)
+   v.position.set(x,t.meshHeight(x,z)+.10,z);v.rotation.y=Math.atan2(-s*(b.x-a.x),s*(b.z-a.z))
   }
  }
 }
-
 export function landscape(scene,t,prefs){
- const blocks=estate(scene,t,prefs),trees=plant(scene,t),drive=traffic(scene,t)
+ const blocks=estate(scene,t,prefs),trees=plant(scene,t,prefs),drive=traffic(scene,t)
  return (time,f,cam)=>{blocks(cam);trees(cam);drive(time,cam)}
 }

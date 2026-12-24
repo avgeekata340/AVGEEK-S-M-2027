@@ -17,9 +17,9 @@ async function start(){
  f.reset(key,id)
  let r0=f.origin
  const world=(s,l,h)=>new T.Vector3(r0.x-r0.dz*s+r0.dx*l,r0.h+h,r0.z+r0.dx*s+r0.dz*l)
- const center=mode==='jet'||mode==='brake'?f.pos.clone().add(new T.Vector3(0,2,0)):world(-520*r0.side,0,10)
+ const center=mode==='jet'||mode==='brake'?f.pos.clone().add(new T.Vector3(0,2,0)):world(-r0.offset*r0.sign,0,10)
  if(mode==='brake'){f.speedBrakeAngle=43;center.addScaledVector(new T.Vector3(r0.dx,0,r0.dz),-6)}
- if(mode==='city')center.set(3320,15,-1680)
+ if(mode==='city')center.set(11200,15,-1800)
  const eye=center.clone().add(world(side,-distance,height).sub(world(0,0,0)))
  cam.position.copy(eye);cam.lookAt(center);cam.fov=angle;cam.updateProjectionMatrix()
  ac.update(f,.3,false,cam,innerHeight);env(f,0,cam);r.render(scene,cam)

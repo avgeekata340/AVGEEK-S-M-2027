@@ -1,10 +1,13 @@
+import {interior} from './interior.js'
+import {instruments as symbols} from './hud.js'
+import {solo} from './aircraft.js'
 import * as T from 'three'
 import {group,box,mat,flat,mesh,rod,pipe,batch,paint,ring,pi,rad} from './geo.js'
 import {direction} from './airports.js'
 import {kts,feet} from './flight.js'
 
 // Forward instrument stack in camera coordinates. HUD subtends the same angle as the 2D symbology.
-export function cockpit(camera){
+export function cockpit(camera,profile=solo){
  const cabin=group(camera),shell=group(cabin)
  const graphite=mat(0x15191d,.16,.77),rubber=mat(0x080b0d,.11,.8),edge=mat(0x343a40,.26,.57)
  const key=mat(0x292c2f,.22,.74),metal=mat(0x6a6e70,.58,.49),glass=mat(0xa0bfb9,.15,.44,{transparent:true,opacity:.069,depthWrite:false})
@@ -72,7 +75,38 @@ export function cockpit(camera){
   c.font='25px monospace';c.fillStyle='#c9ccc4';c.fillText('BRT       DEPR       DCS       SEQ       FLIR',512,485)
  })
  box(shell,graphite,0,-.278,-.971,.428,.213,.064)
- face(cabin,0,-.268,-.936,.356,.17,flat(0xffffff,{map:ink}))
+ const input=flat(0xffffff,{map:ink})
+ face(shell,0,-.268,-.936,.356,.17,input)
+ for(let j=0;j<3;j++)for(let i=0;i<6;i++){
+  const u=(94+167*i)/1024,v=1-(98+139*j)/512
+  const x=(u-.5)*.356,y=-.268+(v-.5)*.17
+  box(shell,key,x,y,-.930,.045,.033,.012)
+  const plane=face(shell,x,y,-.923,.044,.032,input)
+  const uv=plane.geometry.attributes.uv
+  for(let n=0;n<4;n++)uv.setXY(n,u+(uv.getX(n)-.5)*.122,v+(uv.getY(n)-.5)*.185)
+ }
+ const dials=flat(0xffffff,{map:paint(1024,512,c=>{
+  for(let i=0;i<2;i++){
+   c.save();c.translate(256+i*512,256);c.fillStyle='#0b1011';c.beginPath();c.arc(0,0,256,0,7);c.fill()
+   c.fillStyle='#e4e4d2';c.textAlign='center';c.textBaseline='middle'
+   c.font='bold 28px monospace';c.fillText(i?'ALT':'KNOTS',0,-70)
+   for(let k=0;k<50;k++){
+    const a=k*pi/25;c.save();c.rotate(a);c.fillRect(-2,-247,4,k%5?15:29);c.restore()
+    if(!(k%5))c.fillText((k/5)*(i?1:10),186*Math.sin(a),-186*Math.cos(a))
+   }
+   c.fillStyle='#4c544f';c.fillRect(-76,61,152,41)
+   c.fillStyle='#f6f6dd';c.fillText(i?'1013':'× 10',0,83);c.restore()
+  }
+ })})
+ const small=[]
+ for(const s of [-1,1]){
+  const g=face(shell,.105*s,-.632,-.862,.143,.143,dials).geometry,uv=g.attributes.uv
+  for(let i=0;i<4;i++)uv.setX(i,(uv.getX(i)+(s>0?1:0))*.5)
+  const hand=group(cabin,.105*s,-.632,-.857)
+  box(hand,flat(0xe7e9dd),0,.026,0,.003,.062,.003)
+  rod(shell,edge,[.105*s,-.632,-.857],[.105*s,-.632,-.852],.009)
+  small.push(hand)
+ }
  const instruments=[]
  for(const s of [-1,1]){
   for(let k=0;k<3;k++){
@@ -117,6 +151,15 @@ export function cockpit(camera){
  }
  const speed=box(cabin,amber,-.36,-.127,-.988,.034,.011,.009)
  const gear=box(cabin,green,.36,-.127,-.988,.034,.011,.009)
+ const controls=interior(cabin,shell,{graphite,rubber,edge,key,metal},profile)
+ // The HUD image occupies a fixed angular area on the glass, even at 3.4x.
+ const mobile=matchMedia('(pointer:coarse)').matches
+ const res=mobile?512:896,layer=paint(res,res,()=>{})
+ layer.minFilter=T.LinearFilter;layer.generateMipmaps=false
+ const draw=symbols(layer.image)
+ const lensHUD=face(cabin,0,0,-.994,.994,.994,flat(0xffffff,{map:layer,transparent:true,depthWrite:false,toneMapped:false}))
+ lensHUD.renderOrder=10
+ let painted=-1
  batch(shell,false)
  cabin.traverse(o=>{o.castShadow=o.receiveShadow=false})
  cabin.visible=false
@@ -125,7 +168,14 @@ export function cockpit(camera){
   const fresh=!cabin.visible
   cabin.visible=show
   if(!show)return
-  speed.visible=f.speedBrakeAngle>2;gear.visible=f.gear>.98
+  cabin.quaternion.copy(camera.userData.head).invert()
+  controls(f)
+  small[0].rotation.z=-f.ias*kts*.002*pi;small[1].rotation.z=-f.pos.y*feet*.002*pi
+  lensHUD.visible=Math.abs(cabin.quaternion.y)<.65
+  if(lensHUD.visible&&(fresh||f.time<painted||f.time-painted>=(mobile?.048:.024))){
+   painted=f.time;draw(f,true,false,2*Math.atan(.5)/rad);layer.needsUpdate=true
+  }
+  speed.visible=f.speedBrakeAngle>2;gear.visible=f.phase!==0&&f.gear>.98
   const vals=[f.ias/340,f.nz/9,f.agl/5000,f.spool/.8,f.mach/2,f.burner]
   needles.forEach((o,i)=>o.rotation.z=2.2-4.4*vals[i])
   if(!fresh&&f.time>=last&&f.time-last<.08)return
@@ -135,6 +185,7 @@ export function cockpit(camera){
    const tex=i===2?ded:instruments[i],c=tex.image.getContext('2d')
    c.fillStyle='#061310';c.fillRect(0,0,480,384);c.fillStyle=c.strokeStyle='#91e09d';c.font='bold 22px monospace'
    c.lineWidth=2.6
+   if(f.phase===0){tex.needsUpdate=true;continue}
    const text=(t,x,y)=>c.fillText(t,x,y)
    const line=(...a)=>{c.beginPath();for(let j=0;j<a.length;j+=2)c.lineTo(a[j],a[j+1]);c.stroke()}
    if(i===0){
@@ -154,7 +205,7 @@ export function cockpit(camera){
     c.font='30px monospace'
     text('HDG  '+Math.round(f.heading)+'°    NAV  '+(f.hasRoute?f.target.number:'--'),8,41)
     text(f.hasRoute?'STPT  '+f.target.code+'      '+Math.round(d.bearing)+'°':'STPT   ----       ---°',8,89)
-    text('RPM   '+Math.round(61+f.spool*47)+'%     M '+f.mach.toFixed(2),8,139)
+    text('RPM   '+Math.round(f.rpm+f.spool*48)+'%     M '+f.mach.toFixed(2),8,139)
     text('SPD BRK  '+Math.round(f.speedBrakeAngle)+'°   '+(f.gearDown?'LDG':'UP'),8,187)
    }
    tex.needsUpdate=true

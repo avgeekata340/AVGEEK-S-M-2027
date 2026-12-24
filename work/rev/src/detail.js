@@ -1,0 +1,22 @@
+import {BufferAttribute} from 'three'
+export function detailLevel(root,buf){
+ if(!buf)return ()=>{}
+ const n=new DataView(buf).getUint32(0,true)
+ const entries=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)))
+ const start=4+n+(n%2),sets=[]
+ root.traverse(o=>{
+  if(!o.isMesh)return
+  const item=entries[o.userData.name]
+  if(!item||o.geometry.index?.count!==item[2])return
+  const [offset,length]=item
+  const low=new BufferAttribute(new Uint16Array(buf,start+offset*2,length),1)
+  sets.push([o.geometry,o.geometry.index,low])
+ })
+ let reduced=false
+ return px=>{
+  const next=px<(reduced?72:60)
+  if(next===reduced)return
+  reduced=next
+  for(const [g,high,low] of sets)g.setIndex(reduced?low:high)
+ }
+}

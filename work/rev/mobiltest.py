@@ -29,7 +29,7 @@ with sync_playwright() as pw:
  p.wait_for_function('window.ready||!document.getElementById("home").hidden',polling=100)
  assert p.evaluate('!!window.ready'),errors
  print('ready',flush=True)
- p.evaluate("""()=>{for(const s of ['[data-port=LTAG]','[data-end=LTAG-23L]','#dep','#planStart'])document.querySelector(s).click();frame(true)}""")
+ p.evaluate("""()=>{for(const s of ['[data-port=LTAG]','[data-end=LTAG-23]','#dep','#planStart'])document.querySelector(s).click();frame(true)}""")
  p.keyboard.press('Shift')
  p.evaluate('for(let i=0;i<45;i++)frame(true);n=tri=0;frame(false)')
  print(p.evaluate("""()=>{const c=document.querySelector('#sim'),g=c.getContext('webgl2')

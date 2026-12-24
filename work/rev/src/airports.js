@@ -1,17 +1,16 @@
-// Local tangent plane. X east, -Z north, in metres. OurAirports ARPs, Dec 2026.
-// At LTAF/LTAG the additional left strip is fictional. LTDB alignment is approximate.
+// Tangent plane shared with the terrain export. +X east, -Z north, metres.
+// LTDB surveyed threshold midpoints (DHMİ ADC), LTAG/LTAF OurAirports.
 const rad=Math.PI/180
 export const region={west:-60000,east:60000,north:-50000,south:50000}
-function field(code,name,lat,lon,h,heading,n,length,width,role){
+function field(code,name,lat,lon,h,heading,n,length,role){
  const dx=Math.sin(heading*rad),dz=-Math.cos(heading*rad)
- const x=(lon-35.280399)*89025,z=(36.982201-lat)*110980
- const offset=code==='LTDB'?0:520
- return {code,name,h,heading,n,length,width,role,dx,dz,x:x+offset*dz,z:z-offset*dx,arp:{x,z}}
+ const x=(lon-35.2)*89040,z=(36.97-lat)*110970
+ return {code,name,h,heading,n,length,width:45,role,dx,dz,x,z,arp:{x,z}}
 }
 export const airports=[
- field('LTAG','İncirlik',37.002102,35.4259,72.54,52.9,'05',3048,45,'Üs'),
- field('LTAF','Şakirpaşa',36.982201,35.280399,19.81,54,'05',2750,45,'Şehir'),
- field('LTDB','Çukurova',36.891478,35.071235,10.67,35,'03',3500,60,'Uluslararası')
+ field('LTAG','İncirlik',37.002,35.42585,70.7,52.9,'05',3048,'Üs'),
+ field('LTAF','Şakirpaşa',36.98215,35.2804,19.81,54,'05',2750,'Şehir'),
+ field('LTDB','Çukurova',36.89229445,35.070382,7.62,31.41544,'03',3500,'Uluslararası')
 ]
 export function worldPoint(a,lateral,along){
  return {x:a.x-a.dz*lateral+a.dx*along,z:a.z+a.dx*lateral+a.dz*along}
@@ -20,15 +19,16 @@ export function localPoint(a,p){
  const x=p.x-a.x,z=p.z-a.z
  return {cross:-a.dz*x+a.dx*z,along:a.dx*x+a.dz*z}
 }
-export const strips=airports.flatMap(a=>[-1,1].map(side=>({
- ...a,...worldPoint(a,side*520,0),side,id:a.code+(side<0?'L':'R'),fictional:a.code!=='LTDB'&&side<0,
- ends:[a.n+(side<0?'L':'R'),String(Number(a.n)+18)+(side<0?'R':'L')]
-})))
+export const strips=airports.flatMap(a=>(a.code==='LTDB'?[-1,1]:[0]).map(side=>{
+ const offset=side*105, suffix=side<0?'L':side>0?'R':''
+ return {...a,...worldPoint(a,offset,0),width:side===1?60:45,offset,side,id:a.code+suffix,
+ ends:[a.n+suffix,String(Number(a.n)+18)+(side<0?'R':side>0?'L':'')]}
+}))
 export const routes=strips.flatMap(s=>s.ends.map((number,i)=>{
  const sign=i?-1:1,heading=s.heading+i*180,threshold=worldPoint(s,0,-sign*s.length/2)
  return {...s,sign,heading,dx:s.dx*sign,dz:s.dz*sign,threshold,key:s.code+'-'+number,number,label:s.name+' '+number}
 }))
-export const byKey=key=>routes.find(r=>r.key===key)||routes[3]
+export const byKey=key=>routes.find(r=>r.key===key)||routes[1]
 export const finalDistance=4500
 export const finalHeight=(finalDistance+310)*Math.tan(3*rad)
 export const onFinal=r=>worldPoint(r,0,-r.length/2-finalDistance)

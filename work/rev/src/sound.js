@@ -49,7 +49,7 @@ export function engineSound(prefs={motor:1,wind:1}){
   const dop=ext?clamp(341/(341-toward),.58,1.64):1
   const spool=f.spool/.8,burn=f.burner,wind=clamp(f.ias/290),flow=.032+spool*.33
   const trem=1+.046*Math.sin(f.time*15)+burn*.089*Math.cos(f.time*41)
-  master.gain.setTargetAtTime(muted?0:vol*.64,ctx.currentTime,.039)
+  master.gain.setTargetAtTime(muted?0:vol*(controls.talking?.27:.64),ctx.currentTime,.039)
   rumble((c?.48:1)*(.052+spool*.62+burn*.71)*trem,(101+spool*130)*dop)
   low((c?.6:1)*(.125+flow+burn*.96)*trem,(49+spool*34)*dop)
   air((c?.13:.19)*wind**1.5,(610+wind*1330)*dop)
@@ -61,5 +61,6 @@ export function engineSound(prefs={motor:1,wind:1}){
   if(f.contactId>lastTouch)hit()
   lastTouch=f.contactId
  }
- return {start,quiet,update,toggle(){muted=!muted;if(muted)quiet();else start();return muted}}
+ const controls={start,quiet,update,talking:false,get context(){return ctx},get muted(){return muted},toggle(){muted=!muted;if(muted)quiet();else start();return muted}}
+ return controls
 }

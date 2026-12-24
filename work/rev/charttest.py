@@ -36,13 +36,13 @@ with sync_playwright() as p:
     for a in ('LTAG','LTDB','LTAF'):
         press('[data-port="'+a+'"]')
         options=page.locator('#ends button')
-        assert options.count()==4
-        for i in range(4):
+        assert options.count()==(4 if a=='LTDB' else 2)
+        for i in range(options.count()):
             key=options.nth(i).get_attribute('data-end')
             press('[data-end="'+key+'"]')
             assert options.nth(i).get_attribute('aria-pressed')=='true'
         press('#dismiss')
-    press('[data-port="LTAG"]');press('[data-end="LTAG-23L"]');capture('pistler');press('#dep')
+    press('[data-port="LTAG"]');press('[data-end="LTAG-23"]');capture('pistler');press('#dep')
     press('#unsetFrom');assert page.locator('#planStart').is_disabled()
     press('[data-port="LTAF"]');press('#dep')
     assert page.input_value('#field').startswith('LTAF-')

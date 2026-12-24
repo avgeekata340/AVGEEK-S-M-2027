@@ -1,6 +1,6 @@
 import {build} from 'esbuild'
 import fs from 'fs'
-const base='../../output/'
+const base=fs.existsSync('../../88-0021.glb')?'../../':'../../output/'
 const single='AVGEEK-88-0021.html'
 const data=(p,mime)=>'data:'+mime+';base64,'+fs.readFileSync(base+p).toString('base64')
 let js=fs.readFileSync('src/show.js','utf8').replace("'88-0021.glb'",'packedAirframe').replace("'studio.exr'",'packedEnvironment')

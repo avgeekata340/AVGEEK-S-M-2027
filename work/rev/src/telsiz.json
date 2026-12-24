@@ -1,0 +1,332 @@
+{
+ "pilot_ltag": [
+  0.0,
+  1.198,
+  "İncirlik Kule."
+ ],
+ "pilot_ltaf": [
+  1.198,
+  1.448,
+  "Şakirpaşa Kule."
+ ],
+ "pilot_ltdb": [
+  2.646,
+  1.318,
+  "Çukurova Kule."
+ ],
+ "pilot_id": [
+  3.964,
+  2.508,
+  "Sekiz sekiz, sıfır sıfır iki bir."
+ ],
+ "pilot_05": [
+  6.472,
+  1.448063,
+  "Pist sıfır beş."
+ ],
+ "pilot_23": [
+  7.920063,
+  1.318,
+  "Pist iki üç."
+ ],
+ "pilot_03L": [
+  9.238062,
+  1.638,
+  "Pist sıfır üç sol."
+ ],
+ "pilot_03R": [
+  10.876062,
+  1.668,
+  "Pist sıfır üç sağ."
+ ],
+ "pilot_21L": [
+  12.544063,
+  1.588,
+  "Pist iki bir sol."
+ ],
+ "pilot_21R": [
+  14.132062,
+  1.658,
+  "Pist iki bir sağ."
+ ],
+ "pilot_start": [
+  15.790062,
+  2.768,
+  "Apronda, motor çalıştırma talep ediyoruz."
+ ],
+ "pilot_startok": [
+  18.558062,
+  1.818,
+  "Motor çalıştırma serbest."
+ ],
+ "pilot_taxi": [
+  20.376062,
+  1.618,
+  "Taksi için hazırız."
+ ],
+ "pilot_taxiok": [
+  21.994062,
+  2.418,
+  "Bekleme noktasına taksi yapıyoruz."
+ ],
+ "pilot_ready": [
+  24.412063,
+  1.328,
+  "Kalkışa hazırız."
+ ],
+ "pilot_go": [
+  25.740063,
+  1.228,
+  "Kalkış serbest."
+ ],
+ "pilot_air": [
+  26.968062,
+  1.998063,
+  "Havalandık, tırmanıştayız."
+ ],
+ "pilot_inbound": [
+  28.966125,
+  2.768,
+  "Meydana yaklaşıyoruz, iniş talep ediyoruz."
+ ],
+ "pilot_report": [
+  31.734125,
+  2.328,
+  "Son yaklaşmayı rapor edeceğiz."
+ ],
+ "pilot_final": [
+  34.062125,
+  2.488,
+  "Son yaklaşmadayız, inişe hazırız."
+ ],
+ "pilot_land": [
+  36.550125,
+  1.088,
+  "İniş serbest."
+ ],
+ "pilot_around": [
+  37.638125,
+  1.118062,
+  "Pas geçiyoruz."
+ ],
+ "pilot_touch": [
+  38.756188,
+  2.138,
+  "Teker koyduk, yavaşlıyoruz."
+ ],
+ "pilot_vacate": [
+  40.894188,
+  1.578062,
+  "Pisti boşaltacağız."
+ ],
+ "pilot_clear": [
+  42.47225,
+  1.208063,
+  "Pisti terk ettik."
+ ],
+ "pilot_ack": [
+  43.680312,
+  1.018063,
+  "Anlaşıldı."
+ ],
+ "pilot_d0": [
+  44.698375,
+  0.432,
+  "Sıfır."
+ ],
+ "pilot_d1": [
+  45.130375,
+  0.678,
+  "Bir."
+ ],
+ "pilot_d2": [
+  45.808375,
+  0.768,
+  "İki."
+ ],
+ "pilot_d3": [
+  46.576375,
+  0.828063,
+  "Üç."
+ ],
+ "pilot_d4": [
+  47.404438,
+  0.738,
+  "Dört."
+ ],
+ "pilot_d5": [
+  48.142437,
+  0.818063,
+  "Beş."
+ ],
+ "pilot_d6": [
+  48.9605,
+  0.818,
+  "Altı."
+ ],
+ "pilot_d7": [
+  49.7785,
+  0.758,
+  "Yedi."
+ ],
+ "pilot_d8": [
+  50.5365,
+  0.658,
+  "Sekiz."
+ ],
+ "pilot_d9": [
+  51.1945,
+  0.838,
+  "Dokuz."
+ ],
+ "kule_ltag": [
+  52.0325,
+  1.488,
+  "İncirlik Kule."
+ ],
+ "kule_ltaf": [
+  53.5205,
+  1.628,
+  "Şakirpaşa Kule."
+ ],
+ "kule_ltdb": [
+  55.1485,
+  1.508,
+  "Çukurova Kule."
+ ],
+ "kule_id": [
+  56.6565,
+  2.478,
+  "Sekiz sekiz, sıfır sıfır iki bir."
+ ],
+ "kule_05": [
+  59.1345,
+  1.458063,
+  "Pist sıfır beş."
+ ],
+ "kule_23": [
+  60.592562,
+  1.288063,
+  "Pist iki üç."
+ ],
+ "kule_03L": [
+  61.880625,
+  1.748,
+  "Pist sıfır üç sol."
+ ],
+ "kule_03R": [
+  63.628625,
+  1.738,
+  "Pist sıfır üç sağ."
+ ],
+ "kule_21L": [
+  65.366625,
+  1.638,
+  "Pist iki bir sol."
+ ],
+ "kule_21R": [
+  67.004625,
+  1.628,
+  "Pist iki bir sağ."
+ ],
+ "kule_start": [
+  68.632625,
+  4.018,
+  "Motor çalıştırma serbest. Taksi için hazır olunca bildirin."
+ ],
+ "kule_taxi": [
+  72.650625,
+  2.798,
+  "Bekleme noktasına kadar taksi serbest."
+ ],
+ "kule_line": [
+  75.448625,
+  2.068,
+  "Piste girin ve hizalanın."
+ ],
+ "kule_go": [
+  77.516625,
+  2.498,
+  "Rüzgâr sakin. Kalkış serbest."
+ ],
+ "kule_air": [
+  80.014625,
+  2.118,
+  "Anlaşıldı. İyi uçuşlar."
+ ],
+ "kule_inbound": [
+  82.132625,
+  2.208,
+  "Son yaklaşmayı rapor edin."
+ ],
+ "kule_land": [
+  84.340625,
+  2.288,
+  "Rüzgâr sakin. İniş serbest."
+ ],
+ "kule_around": [
+  86.628625,
+  3.358,
+  "Pas geçiş anlaşıldı. Meydan turuna devam edin."
+ ],
+ "kule_touch": [
+  89.986625,
+  2.658,
+  "Uygun taksi yolundan pisti terk edin."
+ ],
+ "kule_clear": [
+  92.644625,
+  1.858,
+  "Anlaşıldı, iyi günler."
+ ],
+ "kule_d0": [
+  94.502625,
+  0.497,
+  "Sıfır."
+ ],
+ "kule_d1": [
+  94.999625,
+  0.608,
+  "Bir."
+ ],
+ "kule_d2": [
+  95.607625,
+  0.658,
+  "İki."
+ ],
+ "kule_d3": [
+  96.265625,
+  0.618,
+  "Üç."
+ ],
+ "kule_d4": [
+  96.883625,
+  0.768,
+  "Dört."
+ ],
+ "kule_d5": [
+  97.651625,
+  0.728,
+  "Beş."
+ ],
+ "kule_d6": [
+  98.379625,
+  0.768062,
+  "Altı."
+ ],
+ "kule_d7": [
+  99.147688,
+  0.658,
+  "Yedi."
+ ],
+ "kule_d8": [
+  99.805688,
+  0.908,
+  "Sekiz."
+ ],
+ "kule_d9": [
+  100.713688,
+  0.778,
+  "Dokuz."
+ ]
+}

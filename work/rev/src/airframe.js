@@ -1,18 +1,25 @@
+import {canisters} from './smoke.js'
 import * as T from 'three'
 import {V,up,rad,clamp,mix,approach,blob,glow,group,rod,mat,grid,mesh,pipe,batch} from './geo.js'
 import {nozzle} from './nozzle.js'
-import {makePlume} from './plume.js'
+import {detailLevel} from './detail.js'
+import {solo} from './aircraft.js'
+import {exhausts} from './plume.js'
 import {targets} from './surfaces.js'
 const smooth=T.MathUtils.smoothstep
 const point=(x,y,z)=>V((x-830)/104.5,(578-z)/104.5,-y/104.5)
 // Flight GLB is in the Blender export frame: X aft, Y up, Z port.
-function finishHull(jet,opening){
+import {fair,enamel,intake} from "./belly.js"
+export function finishHull(jet,opening){
  const fittings=group(jet)
- const intakePhoto=jet.children.find(p=>p.isMesh&&p.material.name.endsWith('alici')).material.map
+ const bellyMap=enamel()
+ intake(fittings)
  const joint=mat(0x242529,.20,.65),seal=mat(0x101216,.08,.81)
  for(const part of jet.children){
   if(!part.isMesh||!part.name.startsWith('01'))continue
   const m=part.material,geo=part.geometry,{position:p,normal:n,uv}=geo.attributes
+  if(/^(Grafit|İç yüzey|Inox)$/.test(m.name)){part.visible=false;continue}
+  fair(geo,m.name.endsWith("karin"))
   if(m.name.endsWith('omurga')){
    // Seat the two ventral fins in the aft shoulder. The printed faces
    // and the nose door use three separate regions of one photograph atlas.
@@ -38,49 +45,16 @@ function finishHull(jet,opening){
    }
   }
   if(!/(karin|alici)$/.test(m.name))continue
-  if(m.name.endsWith('karin')){
-   // Keep the photo's bright sky and adjacent pylons outside the belly UV island.
-   for(let i=0;i<p.count;i++){
-    const u=uv.getX(i),v=uv.getY(i),mask=smooth(u,.515,.57)*(1-smooth(u,.765,.84))
-    uv.setY(i,mix(v,.52+.41*(v-.5),mask))
-   }
-  }
   m.onBeforeCompile=shader=>{
    shader.uniforms.bayOpen=opening
-   shader.uniforms.intakePhoto={value:intakePhoto}
-   // The photographed upper point is occluded by a pylon. Reproject the
-   // opposite tip of this same PNG island. Match the surrounding carbon
-   // paint from the unlit area of the sheet instead of baking in the glare.
-   const photo=m.name.endsWith('karin')?`
-    // Continue the original intake UVs over the gear bay. The unrelated
-    // wing pylon on the belly photograph used to look like a white sticker.
-    if(hullPoint.x< -1.53 && hullPoint.y<1.66){
-     vec2 intakeUV=vec2((380.+104.5*hullPoint.x)/700.,clamp(.5-.62952*hullPoint.z,.164,.836));
-     float blend=(1.-smoothstep(-1.94,-1.53,hullPoint.x))*(1.-smoothstep(1.47,1.66,hullPoint.y));
-     diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(intakePhoto,intakeUV).rgb,blend);
-    }
-    if(hullPoint.x> -2.20 && hullPoint.x<1.27){
-     vec2 film=vec2(2320.,660.);
-     vec2 p=vMapUv*film-vec2(710.,20.);
-     float region=smoothstep(-2.20,-1.59,hullPoint.x)*(1.-smoothstep(.58,1.27,hullPoint.x));
-     vec3 clean=texture2D(map,vec2(.535+vMapUv.x*.12,.68+vMapUv.y*.055)).rgb;
-     vec3 art=diffuseColor.rgb;
-     float top=smoothstep(175.,196.,p.x)*(1.-smoothstep(270.,289.,p.x))*(1.-smoothstep(116.,158.,p.y));
-     vec2 alt=(vec2(478.,496.)-p+vec2(710.,20.))/film;
-     vec3 recovered=texture2D(map,alt).rgb;
-     // Keep the lit part of the original at the edge of the occlusion.
-     float missing=1.-smoothstep(.12,.33,(art.r-art.b)/max(.01,art.r))*smoothstep(.11,.4,art.r);
-     art=mix(art,recovered,top*missing);
-     float pigment=(art.r-art.b)/max(.012,art.r);
-     float gold=smoothstep(.064,.26,pigment)*smoothstep(.025,.112,art.r);
-     // Reject the isolated reflected highlight beyond the photo landmark.
-     gold*=1.-smoothstep(405.,415.,p.x);
-     vec3 neutral=mix(clean,art,.16*(1.-smoothstep(.028,.105,art.r)));
-     diffuseColor.rgb=mix(diffuseColor.rgb,mix(neutral,art,gold),region);
-    }`:''
-
+   shader.uniforms.bellyMap={value:bellyMap}
+   const photo=`
+    vec3 skin=texture2D(bellyMap,vec2(.5+hullPoint.x*.125,.5-hullPoint.z*.25)).rgb;
+    float coat=smoothstep(-3.5,-2.94,hullPoint.x)*(1.-smoothstep(2.2,3.25,hullPoint.x));
+    coat*=(1.-smoothstep(1.17,1.49,hullPoint.y))*(1.-smoothstep(.69,1.11,abs(hullPoint.z)));
+    diffuseColor.rgb=mix(diffuseColor.rgb,skin,coat);`
    shader.vertexShader='varying vec3 hullPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hullPoint=position;')
-   shader.fragmentShader='varying vec3 hullPoint; uniform float bayOpen; uniform sampler2D intakePhoto;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.fragmentShader='varying vec3 hullPoint; uniform float bayOpen; uniform sampler2D bellyMap;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     ${photo}
     if(bayOpen>.001 && hullPoint.y<1.18){
@@ -153,7 +127,7 @@ function noseLinks(jet,leg){
   ram.quaternion.copy(sleeve.quaternion)
  }
 }
-export function airframe(scene,jet,studio=null){
+export function airframe(scene,jet,studio=null,profile=solo,mobileData=null){
  const root=group(scene),mount=group(root),lights=group(root),joints=[]
  mount.add(jet);jet.rotation.y=-Math.PI/2
  const chute=jet.getObjectByName('DRAG_CHUTE')
@@ -183,6 +157,9 @@ export function airframe(scene,jet,studio=null){
  const noseAxis=point(692,22,498).sub(point(535,22,488)).normalize()
  const opening={value:0}
  const wells=finishHull(jet,opening)
+ canisters(jet,profile)
+ const lod=detailLevel(jet,mobileData)
+ const economical=matchMedia('(pointer:coarse)').matches
  const mats=new Set(),hairlines=[],painted=[]
  jet.traverse(o=>{
   const {control,axis}=o.userData
@@ -254,7 +231,7 @@ export function airframe(scene,jet,studio=null){
   }
  })
  if(joints.length!==11||!chute)throw Error('Uçak parçaları eksik')
- const flame=makePlume(jet,point(1512,0,382))
+ const flame=exhausts(jet,profile)
  const rods=joints.filter(j=>j.control.startsWith('BRAKE')).map(({o,control})=>{
   const side=control.endsWith('L')?-1:1,upper=control.includes('_U_')?1:-1
   const base=point(1396,side*88,370-upper*2.1),tip=point(1430,side*88,370-upper*3.2).sub(o.position)
@@ -278,10 +255,13 @@ export function airframe(scene,jet,studio=null){
   const snap=f.time<previous||f.time===0||previous<0
   previous=f.time
   root.visible=!inside
+  if(inside){lights.visible=false;return}
+  lights.visible=f.phase!==0
   for(const skin of painted)skin.receiveShadow=f.agl<40
   if(cam&&!inside){
    const px=pixelHeight/(2*Math.tan(cam.fov*rad*.5)*Math.max(1,cam.position.distanceTo(f.pos)))
-   const coverage=smooth(px,23,102)
+   lod(px)
+   const coverage=economical?smooth(px,66,140):smooth(px,23,102)
    for(const part of hairlines){
     part.visible=coverage>.01
     part.material.opacity=coverage*.81
@@ -330,7 +310,7 @@ export function airframe(scene,jet,studio=null){
    chute.scale.set(Math.max(.001,f.cord),inflate,inflate)
    chute.rotation.set(.029*Math.sin(f.time*2.9),.018*Math.sin(f.time*2.21)+f.yaw*.095,clamp(f.pitch,-.14,.22)+.009*Math.sin(f.time*4.2))
   }
-  for(const lamp of spots)lamp.visible=g>.985&&f.gearDown
+  for(const lamp of spots)lamp.visible=f.phase!==0&&g>.985&&f.gearDown
   strobe.material.opacity=f.time%1.56<.124?.76:.065
   open(clamp(f.burner+.31*(1-smooth(f.spool,.02,.47))));flame.update(f.time,f.burner,f.ias,f.pos.y)
  }

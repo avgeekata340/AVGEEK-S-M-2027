@@ -80,8 +80,7 @@ Beton, normal, pürüzlülük ve asfalt doku kaynakları. Poly Haven varlıklar�
 https://creativecommons.org/publicdomain/zero/1.0/
 Menü başlıklarında Montserrat (OFL), küçük yazılarda IBM Plex Mono (OFL) kullanılmıştır.
 
-Bozkır uçuş denemesi
-Kurgusal arazi ve yol ağı matematiksel olarak üretilmiştir. Uydu görüntüsü kullanılmaz.
+Uçuş sahnesi
 Pist, beton, çim ve gökyüzü kaynakları Poly Haven, CC0
 https://polyhaven.com/a/aerial_asphalt_01
 https://polyhaven.com/a/asphalt_02
@@ -90,23 +89,51 @@ https://polyhaven.com/a/grass_ground
 https://polyhaven.com/a/kloppenheim_06_puresky
 Three.js ve GLTFLoader, MIT lisansı. https://threejs.org/
 
-Çukurova uçuş sahnesi
-OurAirports kamu malı havaalanı ve pist veri tabloları
+Çukurova • 120 × 100 km
+DHMİ, LTDB meydan kartı. Çukurova pist uçları ve ölçüleri.
+https://www.dhmi.gov.tr/AIPDocuments/LT_AD_2_LTDB_ADC_en.pdf
+OurAirports, kamu malı pist verisi. LTAG ve LTAF.
 https://ourairports.com/data/
-LTAG ve LTAF 05/23 doğrultuları, üç meydanın referans konumları, pist
-boyutları ve meydan rakımları tablolardan alınmıştır. LTDB piste ait uç
-koordinatları eksik olduğundan yaklaşık 35 derece gerçek baş kullanılmıştır.
-LTAG ve LTAF 05L/23R pistleri kurgusaldır. Apron, şehir, terminal, akarsu,
-kıyı, topografya, trafik ve bina geometrileri sanatsal yorumdur. Uydu
-görüntüsü kullanılmamıştır. Uçuş veya gerçek seyrüsefer amacıyla kullanılamaz.
+https://davidmegginson.github.io/ourairports-data/runways.csv
+Yükseklikler, Mapzen Terrain Tiles / AWS Open Data, Terrarium z10.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Uydu görüntüleri yalnızca görsel karşılaştırma amacıyla incelendi. Oyun yer
+dokusu çizilmiş tarla desenleri ve aşağıdaki açık coğrafi verilerle üretildi.
 
-Ana menü ve uçuş haritası
-© OpenStreetMap contributors, ODbL 1.0
+Harita ve sahne verileri
+© OpenStreetMap katkıcıları, ODbL 1.0
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 OpenFreeMap, https://openfreemap.org/ • © OpenMapTiles, https://openmaptiles.org/
-Yol, su, yerleşim ve ağaçlık alanlar vektör verisinden sadeleştirildi.
-Türetilen veritabanı ODbL 1.0 kapsamında, makine tarafından okunabilir SVG yol verisi
-(metre, doğu ve güneye artan, başlangıç LTAF) olarak edinilebilir.
-https://github.com/avgeekata340/AVGEEK-S-M-2027/blob/main/work/rev/src/cukurova.json
-Haritadaki coğrafya ile uçuş sahnesinin yaklaşık arazisi farklılık gösterebilir.
+Yol, yerleşim, su, ağaçlık, okul ve taksi yolları OpenFreeMap z12 verisinden
+sadeleştirildi. OpenStreetMap verisinden türetilen veritabanı ODbL 1.0 ile
+sunulur. Makine tarafından okunabilir veriler veri/ klasöründedir.
+Başlangıç noktası 36,97 K ve 35,20 D. Doğu +x, güney +z, birim metre.
+Binalar, tarla sınırları, köprüler, trafik, meydan yapıları ve oyun içi
+taksi rotaları temsilidir. Tüm yapılar tek tek modellenmemiştir.
+Simülasyon gerçek uçuş, eğitim veya seyrüsefer için kullanılamaz.
+
+İkinci sürüm
+Alt gövde boyası, alık iç yüzeyi, alev, kumandalar ve çevre ayrıntıları
+oyunda kodla çizilir. Uçak geometrisindeki düzeltmeler model yüklendiğinde
+uygulanır. Mobil üçgen dizileri meshoptimizer ile önceden hesaplandı.
+https://github.com/zeux/meshoptimizer
+Görsel karşılaştırmada kullanılan fotoğraflar
+https://www.europeanairshows.co.uk/performers/soloturk
+https://www.aerotime.aero/articles/poland-air-attack-alert-russian-jet-drone-border
+https://24rus.ru/images/F-16_cabin.jpg
+land.png açık haritadan gelen üç veri kanalını taşır. Kırmızı yerleşim,
+yeşil bitki örtüsü, mavi su bilgisidir. groves.json ağaç gruplarının
+temsili merkezlerini metre olarak içerir. Harita resmi atlas.jpg, yerel
+harita ekranı için çizilmiş bir plan olup uçuş sahnesine kaplanmaz.
+
+V3
+Kurgusal Türkçe pilot ve kule kayıtları Sound ile bu simülasyon için üretildi.
+Gerçek bir pilotun veya kontrolörün sesi kullanılmadı. Telsiz konuşmaları
+oyun için sadeleştirildi. İzinler gerçek hava trafiği bilgisi içermez.
+Köy ve şehir yolları için OpenFreeMap / OpenStreetMap türevi lanes.json
+kullanıldı. Yerleşim içi bahçe yerleşimi temsilidir.
+Kanat ucu duman çıkışları için görsel referanslar
+https://www.tgrthaber.com/aktuel/30-agustosta-ucus-gosterisi-yapacak-soloturk-tasariminin-oykusu-2969019
+https://www.ensonhaber.com/galeri/soloturk-gosteri-ekibi-son-olarak-erzurumda-gorev-aldi

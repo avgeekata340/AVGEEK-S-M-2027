@@ -56,7 +56,7 @@ function terminal(root){
  const sign=paint(1024,128,c=>{
   c.fillStyle='#12232b';c.fillRect(0,0,1024,128)
   c.fillStyle='#f5f4ed';c.textAlign='center';c.font='bold 79px sans-serif'
-  c.fillText('GÖLOVA   HAVALİMANI',512,93,965)
+  c.fillText('ÇUKUROVA HAVALİMANI',512,93,965)
  })
  for(const side of [-1,1]){
   let board=mesh(g,new T.PlaneGeometry(50,6.25),mat(0xffffff,.1,.52,{map:sign}),0,10.1,side*255.26)
@@ -137,11 +137,11 @@ function airLights(root,airport){
  const points=[],colors=[]
  const push=(x,y,z,c)=>{points.push(x,y,z);colors.push(...new T.Color(c).multiplyScalar(1.7).toArray())}
  for(let r of strips.filter(v=>v.code===airport.code)){
-  let x=r.side*520
+  let x=r.offset
   for(let z=-r.length/2;z<=r.length/2;z+=30){
    for(let k of [-1,1]){
     push(x+k*(r.width/2+.5),.29,z,Math.abs(z)>r.length/2-450?0xffbd68:0xfff2db)
-    if((z+r.length/2)%60===0)push(x-Math.sign(x)*170+k*13,.22,z,0x2f70ff)
+    if(!r.side&&(z+r.length/2)%60===0)push((r.code==="LTAG"?236:205)+k*13,.22,z,0x2f70ff)
    }
    push(x,.09,z,0xfff5d5)
   }
@@ -194,7 +194,7 @@ export function indicators(scene){
 }
 export function facilities(root,a,buildings){
  if(a.code==='LTDB'){
-  terminal(buildings);control(buildings);service(buildings)
+  terminal(buildings);control(buildings);service(group(buildings,-82,0,375))
  }else if(a.code==='LTAF'){
   // The older city field has a low, linear terminal, a shorter apron and its own tower.
   const town=group(buildings)
@@ -217,7 +217,7 @@ export function facilities(root,a,buildings){
  const sock=group(root,439,8.1,1130)
  rod(root,silver,[439,0,1130],[439,8.1,1130],.122,.054)
  for(let i=0;i<5;i++)rod(sock,i%2?roof:stripe,[.76*i,-.1*i,0],[.76*(i+1),-.1*(i+1),0],.59-i*.079,.51-i*.079)
- const beacon=glow(root,0,a.code==="LTAF"?43:56,a.code==="LTAF"?-276:-359,0xff3623,6,blob('#ffffff'))
+ const beacon=glow(root,buildings.position.x,a.code==="LTAF"?43:56,buildings.position.z+(a.code==="LTAF"?-276:-359),0xff3623,6,blob('#ffffff'))
 
  return (time,cam)=>{
   const dist=cam.position.distanceTo(root.position)

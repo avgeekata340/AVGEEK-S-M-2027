@@ -1,53 +1,62 @@
-# AVGEEK-S-M-2027
+# AvGeek Sim 2027 · Çukurova V3
 
-SOLOTÜRK 88-0021 ile Bozkır ve Gölova arasında tek haritada uçulabilen WebGL 2 denemesi.
+Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLOTÜRK 88-0021, dört kamera, kokpit, fren paraşütü, ayarlar, hangar ve inceleme sayfaları korunur. Oyun gerçek uçuş eğitimi veya seyrüsefer için kullanılamaz.
 
-![Gölova paralel pistleri](inceleme/golova.jpg)
+## V3 güncellemesi
 
-## Oyunu başlat
+- T tuşu veya Duman düğmesi iki kanat ucundaki gösteri dumanını açar ve kapatır. Motor çalışırken kullanılır. Kapatınca önceki iz rüzgârla dağılır.
+- Pilot ve kule konuşmaları uçuş aşamasına göre otomatik çalınır. Altyazılar seçilen meydanı, pist yönünü ve tescili gösterir. M tüm sesleri, Ayarlar menüsündeki Telsiz sesi yalnızca konuşmaları kontrol eder.
+- Motor izni, taksi, hizalanma, kalkış, yaklaşma, iniş, pas geçiş ve pistten çıkış konuşmaları tek uçaklı gösteri simülasyonu için sadeleştirilmiştir. Oyuncu kumandaları ve gazı yönetir. Oyun gerçek hava trafik kontrolü sağlamaz.
+- Köy ve şehir zeminlerindeki düzenli beton kareler kaldırıldı. Açık harita verisinden yeni yollar ve temsili bahçe alanları eklendi. Havadaki yatış tepkisi hızlandırıldı. Tekerlekler yerdeyken ve iniş takımı açıkken kontrol hassasiyeti korundu.
 
-**PC için** [AVGEEK-Ucus.zip](AVGEEK-Ucus.zip) dosyasını indir, klasöre çıkar ve `AVGEEK-Ucus.html` dosyasını güncel Chrome veya Edge ile aç. Uçuş için gereken model, ses kodu, yazı tipleri, gökyüzü ve zemin dokuları HTML içindedir. Donanım hızlandırması açık olmalı. `Hangar.zip` eski model inceleme paketidir.
+## Oyna
 
-**Telefon için** web sunucusundaki `ucus.html` sayfasını yatay tutarak aç. Sol kol uçağı kumanda eder, sağ sürgü gazı ayarlar. Akıcı seçeneği grafik yükünü azaltır. Dengeli varsayılandır. Net daha fazla piksel çizer.
+PC için AVGEEK-Ucus.zip içindeki AVGEEK-Ucus.html dosyasını çıkar ve WebGL 2 destekleyen, donanım hızlandırması açık Chrome veya Edge ile aç. Ayrıntılı kontroller BASLA.txt dosyasında. Bu bağımsız sürüm uçuşu içerir. Hangar ve galeri web sürümündedir.
 
-## Bir uçuş seç
+Web sürümünü çalıştırmak için proje kökünde `python3 -m http.server 3000 --bind 127.0.0.1` çalıştır ve http://127.0.0.1:3000/ adresini aç. Telefonda yatay kullan. İlk yüklemede model ve arazi indirilir. Düşük güçlü cihazlarda Ayarlar menüsünden Akıcı seç.
 
-| Meydan | Pist | Uzunluk |
+## Kokpit ve telefon
+
+2 tuşuna bas veya Kokpit düğmesine dokun. Görüntüyü sürükleyerek başını çevir, tekerlek veya iki parmakla yakınlaştır. Aynı kamerayı tekrar seçmek bakışı ortalar. Sağ konsoldaki lövye ve soldaki gaz kolu komutları izler. Paneldeki anahtarlar görsel amaçlıdır. Uçuş göstergeleri ve HUD uçuş verilerini izler.
+
+Dokunmatik cihazda ilk açılışta Akıcı seçilir. Kalite tercihin kaydedilir. Bu modda birkaç saniye süren yük artışında çizim çözünürlüğü en fazla yüzde 20 düşer. Yakınlaştırma ile uçak ayrıntısı yükselir. Dış görünümde uzak uçak için alternatif üçgen dizileri kullanılır. İndirilmiş kayıtlar ve tarayıcı depolaması cihazdan cihaza otomatik olarak aktarılmaz.
+
+## Uçuş planı
+
+Haritayı sürükle, tekerlek veya + ve − ile yakınlaştır. Bir meydan seç ve pist yönüne dokun. Kalkış ve istersen Varış seç. Direkt kalkış motor çalışır durumda pist başında başlatır. Apron + taksi seçersen akü, yakıt, marş, rölanti ve park freni adımlarını izle. Yalnızca varış seçilirse uçak 4,5 km son yaklaşmada başlar.
+
+| Meydan | Pist | Boyutlar |
 |---|---|---|
-| Bozkır | 36 / 18 | 3.200 m |
-| Gölova batı | 36L / 18R | 3.400 m |
-| Gölova doğu | 36R / 18L | 3.000 m |
+| LTAG İncirlik | 05/23 | 3048 × 45 m |
+| LTAF Şakirpaşa | 05/23 | 2750 × 45 m |
+| LTDB Çukurova | 03L/21R | 3500 × 45 m |
+| LTDB Çukurova | 03R/21L | 3500 × 60 m |
 
-Pist başını seçip Pistten kalkış, Havada veya Yaklaşma ile başla. Bozkır 36'dan kuzeye uçarsan Gölova'nın 36R pistine doğru ilerlersin. N tuşu veya ekrandaki hedef düğmesi diğer pist başlarını gösterir. Yön göstergesi otomatik pilot işlevi görmez.
+Taksi oklarını Q/E ve W/S ile takip et veya otomatik taksiyi seç. Fren ile devral. Pistte Shift ile tam gaz, 140 kt civarında aşağı ok, havalanınca G. İnişte X, P ve boşluk. V veya N haritayı açar. 1–4 kameralar, Esc duraklatma, R yeniden başlatma. Tuşlar Ayarlar menüsünde değiştirilebilir.
 
-1. Kalkışta Shift ile tam gaz ver. 140 kt'de aşağı okla burnu kaldır. Havalanınca kolu ortala ve G ile takımları topla.
-2. Yaklaşma başlangıcında kolu ortada tut. Soldaki dört PAPI ışığında iki beyaz ve iki kırmızı yaklaşık 3° süzülüşü gösterir. Fazla kırmızı alçakta, fazla beyaz yüksekte olduğunu gösterir.
-3. Tekerlekler değince X ile gazı kes, P ile paraşütü aç ve durana kadar Boşluk tuşuna bas. Menüde temas hızı, düşey hız ve fren mesafesi görünür.
+Son uçuş beş simülasyon saniyesinde bir ve duraklatırken tarayıcının yerel alanına kaydedilir. Aynı tarayıcıda aynı adresten açıp Kayda dön düğmesine bas. Aynı anda bir kayıt tutulur. Özel mod, depolama kısıtları ve adres değişiklikleri kaydı etkileyebilir.
 
-## PC ayarları
+## Coğrafya ve sınırlar
 
-**Menü → Ayarlar** bölümünde bir işlevin tuşuna tıkla, klavyede yeni tuşa bas ve **Kaydet** seç. Başka bir işleve atanmış tuşu seçersen iki tuş yer değiştirir. **Varsayılanlar → Kaydet** ilk düzene döner. Esc duraklatmaya ayrılmıştır. Tarayıcı yerel depolamaya izin verirse tuşlar aynı tarayıcıda korunur.
-
-| Varsayılan | İşlev |
-|---|---|
-| W / S, Shift / X | Gaz artır / azalt, tam gaz / rölanti |
-| ↓ / ↑, ← / →, Q / E | Burnu kaldır / indir, yatış, yön dümeni |
-| G, B, P, Boşluk | İniş takımı, hava freni, paraşüt, tekerlek freni |
-| 1 / 2 / 3 / 4 | Takip, HUD, Spotter, sinematik |
-| R, H, M, Esc | Yeniden başlat, arayüz, ses, duraklat |
+120 × 100 km alanda açık harita ve yükseklik verileri kullanılır. Yerleşim noktaları ve ana hatlar coğrafi veriye dayanır. Tarlalar, binalar, trafik ve meydan yapıları temsilidir. Pistler düzleştirildi. Taksi rotaları tek uçaklı oyun için sadeleştirildi. Çukurova'da karşı paralel pist taksi sırasında kullanılabilir. Görseller uydu fotoğrafı içermez. Kaynaklar ve lisanslar kaynaklar.txt dosyasında.
 
 ## Geliştirme
 
-Hazır sürümü sunmak için depo kökünde `python3 -m http.server 3000 --bind 127.0.0.1` çalıştırıp [hangarı](http://127.0.0.1:3000/) veya [Gölova yaklaşmasını](http://127.0.0.1:3000/ucus.html?pist=W0&mod=landing) aç. Uçuşun kaynakları `work/rev/src`, varlıkları `konya` klasöründe. Klasör adı eski projeden kalmıştır. İki meydan da kurgusaldır. Uydu görüntüsü kullanılmaz.
+Node 24 ve Python 3 ile work klasöründe sırasıyla `npm ci`, `npm test`, `npm run build`, `npm run offline` çalıştır. Hazır coğrafi veriler konya ve work/rev/src içindedir. Derleme sırasında harita servisi gerekmez. Testler sekiz yön için yaklaşma, iniş, taksi, kalkış ve frenlemenin yanı sıra iki meydan arasındaki uçuşu kapsar. Web sunucusu açıkken work/rev dizininde Playwright ve Chromium ile `python3 charttest.py phone` ve `python3 flightqa.py offline` çalıştırılabilir.
 
-```sh
-cd work
-npm ci
-npm test
-npm run build
-npm run offline
-```
+## Harita verisini yeniden üretme
 
-Tarayıcı kontrolleri için yerel sunucu açıkken `work/rev` klasöründe Playwright ve Chromium ile `python3 keytest.py`, `python3 flightqa.py phone`, `python3 arrivaltest.py` ve `python3 flightqa.py offline` çalıştırılabilir. Bu testler belirli anları inceler. Cihaz FPS ölçümü yapmaz.
+Oyun ve web derlemesi hazır yerel veriyi kullanır. Yalnızca coğrafi verileri yenilemek için Python 3 ortamında `python -m pip install numpy Pillow requests mapbox-vector-tile shapely` ile paketleri kur. Depo kökünde `python work/maps/get.py` ile OpenFreeMap ve AWS verilerini al. Ardından `python work/maps/bake.py`, `python work/maps/lines.py`, `python work/maps/urban.py` ile `python work/maps/biomes.py` ve `python work/maps/lanes.py` ile doku ve geometri verilerini üret. Derleme ve test adımlarını yeniden çalıştır. Veri sağlayıcıların yeni sürümleriyle harita ayrıntıları değişebilir.
 
-Uçuş modeli yaklaşık bir eğlence simülasyonudur. Gerçek uçuş eğitimi için kullanılamaz. [Fotoğraf ve doku lisansları](kaynaklar.txt).
+konya/ground.bin, 1201 × 1001 yükseklik örneğinden oluşur. Her örnek 100 m aralıklı, little-endian uint16 metredir. konya/town.bin her satırında x, z, yapı türü olacak şekilde little-endian int32 üçlülerinden oluşur. Tür 1 konut, tür 2 sanayi alanıdır. Standart uçuş paketindeki veri klasörü ODbL kapsamındaki türetilmiş verileri içerir. Model kaynakları adlı eski arşiv yalnızca uçak incelemesine aittir. Güncel uçuş kaynakları doğrudan work/rev/src klasöründedir.
+
+## Başka bir uçak için uyarlama
+
+work/rev/src/aircraft.js dosyasındaki solo örneğini çoğalt. fly.js dosyasındaki profile seçimini yeni tanıma bağla. Koltuk konumu uçuş eksenlerinde, motor koordinatları dış modelin yerel eksenlerinde ve metre cinsindedir. Motor listesinde her çıkışın merkezi, boyu, yarıçapı ve radyan cinsinden yatay açısı bulunur. Ortak alev modülü tek değer veya motor başına güç değerleri kabul eder. Bakış sınırları derece, görüş ekseni açısı radyandır. Lövye bağlantısı kabin uzayındadır.
+
+Bu sürüm bir F-16 içerir. Farklı modelde gövde, kokpit yerleşimi, hareketli yüzeyler, iniş takımı ve uçuş dinamikleri için modele uygun uyarlama gerekir. GLB ile Blender dosyaları özgün hâlinde saklandı. Alt gövde ve hava alığı düzeltmeleri belly.js ile airframe.js içinde yükleme sırasında uygulanır. Uçak değiştiğinde work klasöründe `node rev/mobile.mjs` komutuyla mobil dizileri yenile. Hangar incelemesi için `cd rev`, `node website.mjs`, `node offline.mjs` komutlarını kullan. Mobil sürümde sadeleştirme çevrimdışı hazırlanır.
+
+
+### Telsiz ve duman bağlantıları
+
+Profilin registration alanı tescil yazısını belirler. Mevcut kayıt 88-0021 için tek parça çağrı içerir. Diğer sayısal tesciller rakam rakam okunur. Harfli çağrı kodları için ek ses gerekir. İki smokePorts noktası uçuş eksenlerindedir. Bunlar duman parçalarının uçlarını ve izlerin başlangıcını aynı konumda tutar. Saha ve telsiz testleri için work klasöründe `npm test` çalıştır.

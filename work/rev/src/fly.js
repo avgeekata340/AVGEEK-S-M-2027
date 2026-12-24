@@ -1,4 +1,8 @@
+import {displaySmoke} from './smoke.js'
+import {radio} from './radio.js'
+import {checkpoint,lastFlight,restore,departure} from './departure.js'
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js'
+import {solo as profile} from './aircraft.js'
 import {cockpit} from './cockpit.js'
 import {preferences} from './preferences.js'
 import {chart} from './chart.js'
@@ -9,7 +13,6 @@ import {airframe} from './airframe.js'
 import {cameras} from './cameras.js'
 import {engineSound} from './sound.js'
 import {Flight,kts,feet} from './flight.js'
-import {instruments} from './hud.js'
 import {clamp} from './geo.js'
 import {controls} from './keys.js'
 const el=id=>document.getElementById(id)
@@ -31,41 +34,61 @@ async function init(){
  el('mapPrefs').onclick=()=>el('preferences').click();el('mapPrefs').disabled=true
  el('prefKeys').onclick=()=>{el('prefDialog').close();el('settings').click()}
  navigation.open()
- const [t,studio,{scene:jet}]=await Promise.all([textures(r),
+ const [t,studio,{scene:jet},mobileData]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
   new GLTFLoader().loadAsync(asset('jet.glb')+(globalThis.packedFlight?'':'?v=blender-e147039a'),e=>{
   if(e.total)el('bar').value=e.loaded/e.total*85
- })])
+ }),
+  touch?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)
  f.surface=t.ground;f.reset()
  studio.mapping=T.EquirectangularReflectionMapping
- const panel3D=cockpit(cam)
- const env=world(scene,r,t,prefs),ac=airframe(scene,jet,studio),cams=cameras(cam,t.ground,prefs)
- const audio=engineSound(prefs),draw=instruments(hud)
+ const panel3D=cockpit(cam,profile)
+ const env=world(scene,r,t,prefs),ac=airframe(scene,jet,studio,profile,mobileData),cams=cameras(cam,t.ground,prefs,profile)
+ const audio=engineSound(prefs)
+ const comms=radio(profile,audio,asset('telsiz.wav'),el,prefs),trail=displaySmoke(scene,profile,touch)
  let last=0,acc=0,notice='',until=0,dirty=true
+ const updateRamp=departure(scene,f,el,set,msg=>notify(msg))
+ f.paved=t.paved
+ let savedAt=-10
+ const resume=el('resumeLast')
+ resume.onclick=()=>{
+  const save=lastFlight()
+  if(!save)return
+  restore(f,save);mode=f.mode;trail.reset();comms.reset(f,true)
+  field.value=f.departure||'';dest.value=f.hasRoute?f.target.key:''
+  el('launchMode').querySelector('[data-start="'+(mode==='apron'?'apron':'runway')+'"]').click()
+  el('mapDialog').close();navigation.reset();view(0);acc=0;until=0;start(false)
+ }
+ addEventListener('pagehide',()=>{if(running)checkpoint(f)})
  const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
  el('showMap').onclick=()=>navigation.open(false,true)
- function liveMap(){audio.quiet();navigation.open(true)}
+ function liveMap(){comms.pause();audio.quiet();navigation.open(true)}
  el('mapLive').onclick=liveMap
  el('mapDialog').addEventListener('close',()=>{
-  if(!running&&!panel.hidden){field.value=f.departure;dest.value=f.hasRoute?f.target.key:'';navigation.sync()}
+  if(!running&&!panel.hidden){
+   el('launchMode').querySelector('[data-start="'+(f.mode==='apron'?'apron':'runway')+'"]').click()
+   field.value=f.departure;dest.value=f.hasRoute?f.target.key:'';navigation.sync()}
+  if(running)comms.resume()
   last=0
  })
  const notify=s=>{notice=s;until=f.time+2.25}
- // Fixed sample grid during flight. Changing speed or orbit must never drop resolution.
+ // Only the mobile fast preset adapts resolution after sustained frame pressure.
  const quality=el('quality')
- const profiles=touch?{fast:[1.36,620000],balanced:[2.28,1580000],sharp:[3.25,2960000]}:
+ if(touch)quality.value='fast'
+ const profiles=touch?{fast:[1.6,820000],balanced:[2.28,1580000],sharp:[3.25,2960000]}:
   {fast:[1,1450000],balanced:[1.8,3140000],sharp:[2.6,5800000]}
  try{
   const cached=localStorage.getItem('bozkir-display')
   if(Object.hasOwn(profiles,cached))quality.value=cached
  }catch{}
+ let scale=1,slow=0,quick=0
  let count=0,elapsed=0,average=0
  quality.onchange=()=>{
   try{localStorage.setItem('bozkir-display',quality.value)}catch{}
-  count=elapsed=average=0;size()
+  count=elapsed=average=slow=quick=0;scale=1;size()
  }
  function size(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
@@ -73,15 +96,16 @@ async function init(){
   // Downsample once at presentation. No temporal accumulation or speed-based scaling.
   const density=quality.value==='fast'?1:quality.value==='sharp'?(touch?1.85:1.75):(touch?1.34:1.26)
   const target=devicePixelRatio*density
-  const ratio=Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
+  prefs.fast=quality.value==='fast'
+  const ratio=scale*Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
   if(r.shadowMap.enabled!==prefs.shadow){r.shadowMap.enabled=prefs.shadow;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
   ac.reflections(prefs.reflection)
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio)
   set('fps',canvas.width+' × '+canvas.height)
-  const d=Math.min(devicePixelRatio,2)
-  hud.width=innerWidth*d;hud.height=innerHeight*d;dirty=true
+  hud.hidden=true;dirty=true
  }
  function view(i){
+  if(i===1&&running)notify("Sürükle · İki parmakla veya tekerlekle yakınlaştır")
   cams.change(i);buttons.forEach((b,n)=>press(b,n===i))
   document.body.classList.toggle('interior',i===1)
   dirty=true
@@ -92,19 +116,22 @@ async function init(){
  function start(fresh){
   if(fresh){
    if(!field.value&&!dest.value)return
-   mode=field.value?'runway':'landing'
+   mode=field.value?el('launchMode').value:'landing'
    f.reset(mode,field.value||dest.value,dest.value||null)
    f.departure=field.value
+   trail.reset();comms.reset(f)
    navigation.reset();view(0);until=0;acc=0
   }
-  clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
+  savedAt=f.time-5;updateRamp();clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
   try{audio.start()}catch{set('audio','Ses yok')}
+  comms.resume()
  }
  function stop(end=false){
   if(!running)return
   if(el('mapDialog').open)el('mapDialog').close()
-  running=false;paused=!end;clear();audio.quiet();ui(false)
+  if(!end)checkpoint(f)
+  running=false;paused=!end;clear();comms.pause();audio.quiet();ui(false)
   panel.hidden=false;el('flightui').hidden=true
   set('title',end?f.crash||'İniş tamamlandı':'Uçuş duraklatıldı')
   set('intro',Math.floor(f.time/60)+' dk '+Math.floor(f.time%60)+' sn   ·   '+(f.travel/1000).toFixed(2)+' km   ·   '+Math.round(f.peakSpeed)+' kt azami hız')
@@ -122,12 +149,13 @@ async function init(){
  }
  const actions={
   gear:()=>notify(f.toggleGear()),speed:()=>{f.speedbrake=!f.speedbrake},
-  chute:()=>notify(f.toggleChute()),idle:()=>f.power=0,full:()=>f.power=1,
+  smoke:()=>{f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
+  chute:()=>notify(f.toggleChute()),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
   map:liveMap,target:liveMap,restart:()=>start(true),pause:()=>stop()
  }
  buttons.forEach((b,i)=>{b.onclick=actions['view'+i]=()=>view(i)})
- for(const id of ['gear','speed','chute','pause','hide','audio'])el(id).onclick=actions[id]
+ for(const id of ['gear','speed','chute','smoke','pause','hide','audio'])el(id).onclick=actions[id]
  el('unhide').onclick=actions.hide
  el('planStart').onclick=()=>{
   if(!field.value&&!dest.value)return
@@ -137,7 +165,7 @@ async function init(){
  el('reset').onclick=()=>{field.value=f.departure;dest.value=f.hasRoute?f.target.key:'';start(true)}
  el('full').hidden=!document.fullscreenEnabled
  el('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>notify('Tam ekran kullanılamıyor'))}
- el('throttle').oninput=e=>f.power=Number(e.target.value)/100
+ el('throttle').oninput=e=>{f.autoTaxi=false;f.power=Number(e.target.value)/100}
  addEventListener('keydown',e=>{
   if(el('keyDialog').open||el('prefDialog').open)return
   if(el('mapDialog').open){if(running&&['map','target'].includes(action(e.code))&&!e.repeat)el('mapDialog').close();return}
@@ -188,7 +216,7 @@ async function init(){
   set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')
   const pct=Math.round(f.power*100);set('powerN',pct+'%');el('throttle').value=pct
   el('power').classList.toggle('hot',f.burner>.05);set('ab',f.burner>.05?'A/B':'GAZ')
-  press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.deployed);press(el('brake'),hold||key('brake'))
+  press(el('smoke'),f.smoke);press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.deployed);press(el('brake'),hold||key('brake'))
   set('gear',f.gear>.01&&f.gear<.99?'Takım…':'Takım')
   const story=f.time<until?notice:'';set('story',story);el('story').hidden=!story
  }
@@ -198,29 +226,38 @@ async function init(){
   const dt=last?Math.min(.20,Math.max(0,(now-last)/1000)):0
   if(running&&last&&now>last){
    elapsed+=now-last;count++
-   if(elapsed>=1000){average=count*1000/elapsed;elapsed=count=0}
+   if(elapsed>=1000){
+    average=count*1000/elapsed;elapsed=count=0
+    if(touch&&prefs.fast&&!document.hidden&&!el('mapDialog').open){
+     slow=average<25?slow+1:0;quick=average>45?quick+1:0
+     const next=clamp(scale+(slow>=2?-.1:quick>=5?.05:0),.8,1)
+     if(scale!==next){scale=next;slow=quick=0;size()}
+    }
+   }
   }
   last=now
   const flying=running&&!el('mapDialog').open
   if(flying){
    const p=clamp(y+key('up')-key('down'),-1,1)
    const u={gas:key('more')-key('less'),brake:hold||key('brake'),
-    roll:clamp(x+key('right')-key('left'),-1,1)*.48*prefs.sensitivity,
+    roll:clamp(x+key('right')-key('left'),-1,1)*(f.onGround||f.gear>.45?.48:.525)*prefs.sensitivity,
     pitch:p*(f.onGround?.83:(f.gearDown?.53:.44)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL')}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
-   readings();navigation.tick()
+   updateRamp();readings();navigation.tick();comms.tick(f);trail.update(f)
+   if(!f.crash&&f.time-savedAt>=5){checkpoint(f);savedAt=f.time}
   }
-  if(flying||dirty){
+  if(flying||(dirty&&!el('mapDialog').open)){
    const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   panel3D(f,cams.mode===1);env(f,f.time,cam);r.render(scene,cam);draw(f,cams.mode===1,hidden||!running,cam.fov)
+   panel3D(f,cams.mode===1);env(f,f.time,cam);r.render(scene,cam)
    dirty=false
-   if(flying)audio.update(f,cams.mode,range,rate)
+   if(flying&&f.phase<3)audio.quiet()
+   else if(flying)audio.update(f,cams.mode,range,rate)
    if(running&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
   }
   requestAnimationFrame(tick)
@@ -231,13 +268,14 @@ async function init(){
   el('throttle').onpointermove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))adjust(e)}
   function adjust(e){
    const box=e.currentTarget.getBoundingClientRect()
+   if(f.autoTaxi)f.autoTaxi=false
    f.power=clamp((box.bottom-e.clientY-7)/(box.height-14))
    e.currentTarget.value=Math.round(f.power*100)
    e.preventDefault()
   }
  }
  size();addEventListener('resize',size);view(3);tick(0)
- el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;set('planStart','Uçuşa başla  →');navigation.sync()
+ el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;resume.hidden=!lastFlight();set('planStart','Uçuşa başla  →');navigation.sync()
 }
 init().catch(e=>{
  el('mapDialog').close();console.error(e);set('msg','Sahne yüklenemedi. WebGL 2 destekli güncel bir tarayıcıda tekrar dene.')

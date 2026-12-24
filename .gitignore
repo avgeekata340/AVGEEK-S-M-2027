@@ -1,0 +1,4 @@
+work/node_modules/
+work/rev/demo-*.jpg
+scratch/
+__pycache__/

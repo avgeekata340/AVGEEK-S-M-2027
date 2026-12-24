@@ -17,7 +17,7 @@ export function instruments(canvas){
   g.translate(w/2,h/2);g.scale(u,u)
   g.textAlign='center';g.textBaseline='middle'
   const head=String(Math.round(f.heading)%360||360).padStart(3,'0')
-  if(!inside)return
+  if(!inside||f.phase===0)return
   const F=focal/u,cy=-F*Math.tan(.107),Y=F*Math.tan(f.aoa-.107)
   g.save()
   g.beginPath();g.roundRect(-207,-276,414,390,18);g.clip()

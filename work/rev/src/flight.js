@@ -1,3 +1,4 @@
+import {taxiRoute,groundControls} from './taxi.js'
 import {Quaternion} from 'three'
 import {byKey,stripAt,worldPoint,region,onFinal,finalHeight} from './airports.js'
 import {V,clamp,mix,rad,approach,up} from './geo.js'
@@ -5,18 +6,25 @@ const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
 export const kts=1.943844,feet=3.28084
 export class Flight {
  constructor(surface=()=>0){ this.surface=surface;this.reset() }
- reset(mode='runway',key='LTAG-23L',destination=null){
+ reset(mode='runway',key='LTAG-23',destination=null){
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
-  this.touchdown=null
+  this.touchdown=null;this.smoke=false
   const final=mode==='landing'
-  this.mode=final?'landing':'runway'
+  this.mode=mode
+  this.taxi=mode==='apron'?taxiRoute(r):null
+  this.autoTaxi=false;this.phase=this.taxi?0:5;this.rpm=this.taxi?0:60
+  this.linedUp=false;this.progress=0;this.deviation=0
+  if(this.taxi){
+   const [a,b]=this.taxi.path
+   facing.setFromAxisAngle(up,-Math.atan2(b.x-a.x,a.z-b.z))
+  }
   this.target=destination?byKey(destination):r
   this.hasRoute=!!destination||final
   this.fieldAlt=this.surface.msl||0
   this.impact=0;this.touchSpeed=0;this.travel=0;this.peak=1;this.runout=0;this.travelAtTouch=0;this.minG=1;this.peakSpeed=0;this.maxAgl=0
   this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
-  const start=final?onFinal(r):worldPoint(r,0,-r.length/2+65)
+  const start=this.taxi?this.taxi.path[0]:final?onFinal(r):worldPoint(r,0,-r.length/2+65)
   const y0=r.h+(final?finalHeight:0)
   Object.assign(this,{pos:V(start.x,y0,start.z),vel:final?V(77*r.dx,-4.05,77*r.dz):V(),
    frame:facing,att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
@@ -48,6 +56,7 @@ export class Flight {
  step(dt,u={}){
   if(this.crash)return
   this.time+=dt
+  u=groundControls(this,dt,u)
   let v=this.vel.length(),ground=this.onGround
   const density=Math.pow(Math.max(.12,1-Math.max(0,this.pos.y+this.fieldAlt)*.00002256),4.256)
   this.ias=v*Math.sqrt(density)
@@ -58,8 +67,9 @@ export class Flight {
   this.spool=approach(this.spool,Math.min(this.power,.8),this.power>this.spool?1.05:1.56,dt)
   this.burner=approach(this.burner,this.spool>.765?clamp((this.power-.8)*5):0,4.5,dt)
   this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
+  if(this.phase<5)this.thrust=0
   this.stick=approach(this.stick,u.pitch||0,6,dt)
-  this.bank=approach(this.bank,u.roll||0,6,dt)
+  this.bank=approach(this.bank,u.roll||0,ground||this.gear>.45?6:8.2,dt)
   this.yaw=approach(this.yaw,u.yaw||0,5,dt)
   this.brake=approach(this.brake,u.brake?1:0,9,dt)
   this.gear=clamp(this.gear+dt*(this.gearDown?.31:-.31))
@@ -77,7 +87,7 @@ export class Flight {
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
   }else{
-   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:196)*clamp(this.ias/120,.32,1),6.4,dt)
+   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:196)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:8,dt)
    this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
   }
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
@@ -98,10 +108,12 @@ export class Flight {
   this.nz=approach(this.nz,ground?1:normal/mass/g,9,dt)
   if(ground){
    const field=!stripAt(this.pos,5)
-   let roll=field?.14:.018
+   const soft=field&&!(this.taxi&&this.deviation<16)&&!this.paved?.(this.pos)
+   let roll=soft ? .14 : .018
    force-=Math.min(mass*g*(roll+this.brake*.44*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
    this.vel.addScaledVector(fwd,force*dt/mass)
    if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24}
+   if(this.taxi&&v>24)this.crash='Taksi hızı aşıldı'
    if(field && v>62)this.crash='Pist dışına çıktın'
   }else{
    this.vel.addScaledVector(fwd,force*dt/mass).addScaledVector(lift,normal*dt/mass).addScaledVector(right,this.yaw*clamp(this.ias/100)*4.5*dt)

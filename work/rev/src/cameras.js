@@ -2,7 +2,10 @@ import * as T from 'three'
 import {nearestStrip,localPoint,worldPoint} from './airports.js'
 import {V,rad,up,approach,clamp} from './geo.js'
 export const names=['Takip','Kokpit','Spotter','Sinematik']
-export function cameras(cam,ground,settings={shake:1}){
+import {solo} from './aircraft.js'
+export function cameras(cam,ground,settings={shake:1},profile=solo){
+ const head=cam.userData.head=new T.Quaternion(),angles=new T.Euler(0,0,0,'YXZ')
+ const [pan,down,upLimit]=profile.look.map(a=>a*rad)
  let mode=0,track=0,az=0,tilt=0,zoom=1,last=-1,spot=V(),target=V(),rel=V(0,4,22),lag=new T.Quaternion()
  function change(i=0){
   mode=i;last=-1;az=tilt=0;zoom=1
@@ -13,8 +16,13 @@ export function cameras(cam,ground,settings={shake:1}){
  const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,-2.73)
  let aperture=0
  const vibrationScale=matchMedia('(pointer:coarse)').matches?.32:.72
- const orbit=(dx,dy)=>{if(mode===0||mode===3){az-=dx*.006;tilt=clamp(tilt+dy*.004,-.85,1.06)}}
- const closer=dy=>zoom=clamp(zoom*Math.exp(.001*dy),.55,2.3)
+ const orbit=(dx,dy)=>{
+  if(mode===1){
+   const sensitivity=.0043*Math.min(1,zoom)
+   az=clamp(az-dx*sensitivity,-pan,pan)
+   tilt=clamp(tilt-dy*sensitivity,-down,upLimit)
+  }else if(mode===0||mode===3){az-=dx*.006;tilt=clamp(tilt+dy*.004,-.85,1.06)}}
+ const closer=dy=>zoom=clamp(zoom*Math.exp(.001*dy),mode===1?.29:.55,mode===1?1.27:2.3)
  function update(f,dt,snap=false){
   snap=snap||last<0||last>f.time
   const portrait=cam.aspect<1, fit=Math.max(1,1.16/cam.aspect)
@@ -24,16 +32,18 @@ export function cameras(cam,ground,settings={shake:1}){
   const shake=V(Math.sin(f.time*31),Math.sin(f.time*43),Math.sin(f.time*37)).multiplyScalar(vib*settings.shake)
   cam.near=.36;cam.up.copy(up)
   if(mode===1){
-   cam.position.copy(V(0,2.81,-3.63).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16)
-   cam.quaternion.copy(f.att);cam.rotateX(-.107);cam.rotateZ(shake.x*.05)
-   fov=portrait?84:74;cam.near=.22
+   cam.position.copy(V(...profile.seat).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16)
+   cam.quaternion.copy(f.att);cam.rotateX(profile.sight);cam.rotateZ(shake.x*.05)
+   head.setFromEuler(angles.set(tilt,az,0,'YXZ'))
+   cam.quaternion.multiply(head)
+   fov=2*Math.atan(Math.tan((portrait?42:37)*rad)*zoom)/rad;cam.near=.085
   }else if(mode===2){
    const strip=nearestStrip(f.pos)
    if(snap||track!==strip.id){
     track=strip.id
     const dir=f.vel.x*strip.dx+f.vel.z*strip.dz<0?-1:1
     const dz=strip.length*.5-120
-    const at=worldPoint(strip,-strip.side*62,clamp(localPoint(strip,f.pos).along+dir*388,-dz,dz))
+    const at=worldPoint(strip,-(strip.side||1)*62,clamp(localPoint(strip,f.pos).along+dir*388,-dz,dz))
     spot.set(at.x,strip.h+2.45,at.z)
    }
    cam.position.copy(spot)
