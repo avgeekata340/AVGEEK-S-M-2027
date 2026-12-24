@@ -1,4 +1,4 @@
-# AvGeek Sim 2027 · Çukurova V7
+# AvGeek Sim 2027 · Çukurova V8
 
 Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLOTÜRK 88-0021, dört kamera, kokpit, fren paraşütü, ayarlar, hangar ve inceleme sayfaları korunur. Oyun gerçek uçuş eğitimi veya seyrüsefer için kullanılamaz.
 
@@ -10,9 +10,9 @@ Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLO
 
 Haritadan Yük menüsünü aç. Yuva seçip katalogdan ekle veya Örnek yük düğmesini kullan. Yedi yuvada toplam 14 puan ve ±5 denge sınırı var. Yükü kaydet normal haritaya döner. Eğitim uçuşu ise ayrı bir sahada havada başlar.
 
-- Uçuşta mühimmat menüsünden türü seç. Kullan veya Bırak düğmesi bir adet tüketir. Sabit top altı seriyle sınırlı. İki saniyelik efekt kalıcı hasar bırakmaz. Eğitimde tekrar başlatmak stoğu yeniler.
+- Uçuşta mühimmat menüsünden türü seç. Kullan veya Bırak düğmesi bir adet tüketir. Sabit top altı seriyle sınırlı. Görsel efekt kalıcı hasar bırakmaz. Eğitimde tekrar başlatmak stoğu yeniler.
 - Normal uçuşta ve eğitimde Kızılötesi kamera yükü ön gövdeye hareketli bir sensör ekler. Havada Bomba kamerası düğmesiyle görüntüyü aç. Görüntüye dokunarak veya sürükleyerek bir nokta seç. Ortala yeni bir bakış noktası belirler. IR ile filtreli ve renkli görüntü arasında geçiş yap. İki parmak, tekerlek veya +/− düğmeleriyle 1–160× yakınlaştır.
-- Bırak düğmesi ayrı çalışır. Kamera seçilen noktada kalır. Bomba efektleri iki saniye içinde dağılır. Şehir ve arazi değişmez. Apronda durunca ikmal açılır.
+- Bırak düğmesi ayrı çalışır. Kamera seçilen noktada kalır. Bomba efektleri yaklaşık 10 saniye sürer. İlk alevin ardından duman yükselip dağılır. Şehir ve arazi değişmez. Apronda durunca ikmal açılır.
 - Hava-hava seçenekleri pasif. Tank yakıtı değiştirmez. Modeller temsili, puanlar ve efektler oyuna özeldir. Katalog gerçek envanter veya teknik uyumluluk kaynağı değildir.
 
 ## V3 güncellemesi

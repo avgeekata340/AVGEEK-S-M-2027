@@ -46,16 +46,52 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  grid.wrapS=grid.wrapT=T.RepeatWrapping;grid.repeat.set(240,240)
  mesh(training,new T.PlaneGeometry(144000,144000),flat(0xffffff,{map:grid})).rotation.x=-Math.PI/2
  training.visible=false
- const explosion=group(scene),rand=rng(77)
+ const rand=rng(77)
  const haze=blob('#ffffff'),glow=blob('#ffffff',21)
- const clouds=Array.from({length:52},(_,i)=>{
-  const obj=new T.Sprite(new T.SpriteMaterial({map:i<26?glow:haze,transparent:true,depthWrite:false,toneMapped:false}))
-  obj.renderOrder=i<26?2:1
-  explosion.add(obj)
-  return {obj,v:V(rand()-.5,rand()*.76,rand()-.5),size:rand()*.55+.48}
- })
- const ripple=mesh(explosion,new T.RingGeometry(.91,1,60),flat(0xffc57a,{transparent:true,depthWrite:false,side:T.DoubleSide}))
- ripple.rotation.x=-Math.PI/2;explosion.visible=false
+ function makeEffect(){
+  const explosion=group(scene)
+  const clouds=Array.from({length:52},(_,i)=>{
+   const obj=new T.Sprite(new T.SpriteMaterial({map:i<26?glow:haze,transparent:true,depthWrite:false,toneMapped:false}))
+   obj.renderOrder=i<26?2:1
+   explosion.add(obj)
+   return {obj,v:V(rand()-.5,rand()*.76,rand()-.5),size:rand()*.55+.48}
+  })
+  const ripple=mesh(explosion,new T.RingGeometry(.91,1,60),flat(0xffc57a,{transparent:true,depthWrite:false,side:T.DoubleSide}))
+  ripple.rotation.x=-Math.PI/2;explosion.visible=false
+  return {explosion,clouds,ripple}
+ }
+ // A lingering cloud should not extend the existing input cooldown.
+ const effects=[]
+ function impact(shot){
+  let fx=effects.find(e=>!e.explosion.visible)
+  if(!fx){fx=makeEffect();effects.push(fx)}
+  fx.explosion.position.copy(shot.end)
+  fx.explosion.visible=true
+  fx.start=shot.time+shot.duration
+  fx.long=isBomb(shot.id)
+  fx.scale=items[shot.id].scale*(fx.long?4.9:1.65)
+ }
+ function animateEffect({explosion,clouds,ripple,start,long,scale:s}){
+  const age=f.time-start,a=age/(long?10:2)
+  if(a>=1){explosion.visible=false;return}
+  const spread=long?Math.sqrt(age/(age+1.4)):Math.sqrt(a)
+  const smoke=long?.83*clamp(age*1.6)*clamp((10-age)/3.5):.77*Math.sin(Math.PI*a)**.7
+  for(const [i,{obj,v,size}] of clouds.entries()){
+   const flame=i<26
+   const alpha=flame?clamp(1.35-a*2.8):smoke
+   obj.visible=alpha>0
+   if(!obj.visible)continue
+   obj.position.copy(v).multiplyScalar(s*52*spread)
+   obj.position.y+=a*(flame?9:38)*s
+   if(long&&!flame)obj.position.x+=a*28
+   obj.material.color.set(flame?(i%3?0xff7026:0xffe08b):0x524a47)
+   obj.material.opacity=alpha
+   const growth=long?.72+.5*spread+.55*a:.65+a
+   obj.scale.setScalar(s*size*(flame?22:36)*growth)
+  }
+  ripple.visible=age<1
+  ripple.scale.setScalar(63*s*Math.sqrt(age/2));ripple.material.opacity=clamp(1-age)
+ }
  function setRack(){
   for(const [i,m] of mounts.entries()){
    m.visible=f.load[i]>-1&&f.load[i]!==1
@@ -75,7 +111,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   if(restore&&valid(f.plan,true))plan=f.plan.slice()
   f.plan=plan.slice()
   if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===plan[i])||f.load.length!==7){f.load=plan.slice();f.rounds=6}
-  sensor.reset();active=null;fall.clear();explosion.visible=false
+  sensor.reset();active=null;fall.clear();for(const fx of effects)fx.explosion.visible=false
   panel.hidden=true;training.visible=!!f.training
 
   el('mapLive').hidden=!!f.training
@@ -186,25 +222,16 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   el('refill').hidden=!atApron()||f.training
   const shot=active
   if(shot){
-   const {start,end,time,id,duration,att}=shot
-   const t=f.time-time,u=clamp(t/duration),s=items[id].scale*(isBomb(id)?3.6:1.65)
+   const {start,end,time,duration,att}=shot
+   const t=f.time-time,u=clamp(t/duration)
    fall.position.lerpVectors(start,end,u);fall.position.y=start.y+(end.y-start.y)*u*u
    fall.quaternion.copy(att);fall.rotateX(-u*1.23)
-   if(t>=duration){
-    fall.visible=false;explosion.visible=true;explosion.position.copy(end)
-    const a=(t-duration)/2
-    for(const [i,{obj,v,size}] of clouds.entries()){
-     const flame=i<26
-     obj.position.copy(v).multiplyScalar(s*52*Math.sqrt(a))
-     obj.position.y+=a*(flame?9:38)*s
-     obj.material.color.set(flame?(i%3?0xff7026:0xffe08b):0x524a47)
-     obj.material.opacity=flame?clamp(1.35-a*2.8):.77*Math.sin(Math.PI*clamp(a))**.7
-     obj.scale.setScalar(s*size*(flame?22:36)*(.65+a))
-    }
-    ripple.scale.setScalar(63*s*Math.sqrt(a));ripple.material.opacity=clamp(1-2*a)
-    if(a>=1){active=null;fall.clear();explosion.visible=false;armList()}
+   if(t>=duration&&!shot.hit){
+    shot.hit=true;fall.visible=false;impact(shot)
    }
+   if(t>=duration+2){active=null;fall.clear();armList()}
   }
+  for(const fx of effects)if(fx.explosion.visible)animateEffect(fx)
   refreshLamp()
   return sensor.update(cam)
  }
