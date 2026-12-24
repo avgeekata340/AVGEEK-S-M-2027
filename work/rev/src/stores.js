@@ -14,23 +14,32 @@ export const groups=[
  ['ABD · Seyir ve yem','dart','AGM-158 JASSM|AGM-158 JASSM-ER|AGM-88E AARGM|ADM-160 MALD'],
  ['Dahili · Sabit','gun','20 mm M61A1 Vulcan']
 ]
+// Rounded game masses, including the mounting hardware.
+const masses={
+ tank:[150],ir:[150],air:[150],dart:[450],
+ drop:[150,300,450,600,300,300,450,300,450],
+ glide:[450,300,600,450,300,300,150,600],gun:[0]
+}
 export const items=groups.flatMap(([category,type,labels])=>labels.split('|').map((name,i)=>({
- category,type,name,cost:({tank:1,ir:1,air:1,dart:3,glide:2,drop:2,gun:0})[type],
+ category,type,name,kg:masses[type][i]??masses[type][0],cost:({tank:1,ir:1,air:1,dart:3,glide:2,drop:2,gun:0})[type],
  scale:[.86,1.04,1.25][i%3],usable:['dart','glide','drop','gun'].includes(type)
 })))
 export const gun=items.length-1
 export const slots=[-3,-2,-1,0,1,2,3]
 export function inspect(plan){
- let total=0,balance=0
+ let total=0,balance=0,kg=0
  for(const [i,id] of plan.entries()){
   if(id===-1)continue
   const item=items[id]
   if(!item||id===gun)return {error:'Geçersiz yük'}
-  total+=item.cost;balance+=slots[i]*item.cost
+  total+=item.cost;kg+=item.kg;balance+=slots[i]*(item.kg/150)
  }
- const error=plan.filter(id=>id===1).length>1?'Tek kamera seçilebilir':total>14?'14 puan sınırı aşıldı':Math.abs(balance)>5?'Diğer kanadı dengele':''
- return {total,balance,error}
+ const error=Math.abs(balance)>5?'Denge bozuldu':plan.filter(id=>id===1).length>1?'Tek kamera seçilebilir':total>14?'14 puan sınırı aşıldı':''
+ return {total,balance,kg,error}
 }
-export function valid(plan){
- return Array.isArray(plan)&&plan.length===7&&plan.every(Number.isInteger)&&!inspect(plan).error
+export function valid(plan,legacy=false){
+ return Array.isArray(plan)&&plan.length===7&&plan.every(Number.isInteger)&&
+  (!inspect(plan).error||legacy&&plan.every(id=>id===-1||id>=0&&id<gun)&&
+   plan.filter(id=>id===1).length<=1&&plan.reduce((sum,id)=>sum+(items[id]?.cost||0),0)<=14&&
+   Math.abs(plan.reduce((sum,id,i)=>sum+slots[i]*(items[id]?.cost||0),0))<=5)
 }

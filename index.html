@@ -318,6 +318,13 @@ body.min #unhide{display:block}
 #reticle:after{content:"";position:absolute;inset:46%;background:white}
 @media(max-height:570px){#sensorTools{bottom:60px}}
 @media(max-width:620px){#sensorTools{bottom:175px}}
+#readyLamp{align-self:center;margin:0 7px;width:13px;height:13px;border-radius:50%;background:#ff424e;box-shadow:0 0 0 3px #101920d9}
+#readyLamp.ok{background:#32fa87}
+#catalog em{font-style:normal;white-space:normal}
+#catalog .ok{color:#86dfbf}
+#catalog .warn{color:#ff9986}
+#loadout #catalog button{height:auto;min-height:88px;gap:3px;touch-action:pan-y}
+@media(max-height:570px),(max-width:870px){#loadout #catalog button{min-height:68px}#catalog em{font-size:9px}}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -337,7 +344,7 @@ body.min #unhide{display:block}
 <button id="sequence"></button><button id="assist" hidden></button>
 </section>
 <div id="gearBar"><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button id="arm" hidden></button></div>
-<div id="sensorTools" hidden><button id="eye">IR</button><button id="minusZoom" aria-label="Uzaklaştır">−</button><button id="plusZoom" aria-label="Yakınlaştır">+</button><button id="recenter">Ortala</button></div>
+<div id="sensorTools" hidden><button id="eye">IR</button><button id="minusZoom" aria-label="Uzaklaştır">−</button><button id="plusZoom" aria-label="Yakınlaştır">+</button><button id="recenter">Ortala</button><i id="readyLamp" aria-hidden="true"></i></div>
 <div id="reticle" hidden></div>
 <div id="fieldTag" hidden>EĞİTİM SAHASI</div><div id="irView" hidden></div>
 <div id="weapons" hidden><b>YÜK SEÇİMİ</b><div id="ammoList"></div></div>
@@ -395,7 +402,7 @@ body.min #unhide{display:block}
  <div class="loadTop"><b id="balance"></b><span id="limit"></span><button id="unload">Yuvayı boşalt</button></div>
  <div class="loadTop"><input id="filterLoad" type="search" placeholder="Ad veya model ara" aria-label="Yük ara"><select id="categoryLoad" aria-label="Kategori"><option value="">Tüm kategoriler</option></select></div>
  <div id="catalog"></div>
- <div class="loadTop"><span>Kalıcı hasar yok · Oyun puanları<br>Merkez 0 · Dış yuvalar ±3 · Tank görseldir.</span><button id="practice">Eğitim uçuşu ↗</button><button id="equip">Yükü kaydet</button></div>
+ <div class="loadTop"><span>Kg değerleri oyuna özeldir<br>Merkez 0 · Dış yuvalar ±3 · Tank görseldir.</span><button id="practice">Eğitim uçuşu ↗</button><button id="equip">Yükü kaydet</button></div>
  </dialog>
  <dialog id="prefDialog" aria-labelledby="prefTitle"><h2 id="prefTitle">Ayarlar</h2>
 <div id="qualityRow">Grafik kalitesi<output id="fps"></output>
@@ -412,4 +419,4 @@ body.min #unhide{display:block}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
-<script defer src="fly.js?v=88ede5818b6e"></script></body></html>
+<script defer src="fly.js?v=9a2950a3c8db"></script></body></html>

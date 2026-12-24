@@ -72,7 +72,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  }
  function reset(restore=false){
   sel=-1
-  if(restore&&valid(f.plan))plan=f.plan.slice()
+  if(restore&&valid(f.plan,true))plan=f.plan.slice()
   f.plan=plan.slice()
   if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===plan[i])||f.load.length!==7){f.load=plan.slice();f.rounds=6}
   sensor.reset();active=null;fall.clear();explosion.visible=false
@@ -93,15 +93,22 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  const names=Array.from(new Set(items.map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
-  const {total,balance,error}=inspect(draft)
-  el('stations').innerHTML=draft.map((id,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'"><small>'+(i===3?'MERKEZ':(i<3?'SOL ':'SAĞ ')+Math.abs(slots[i]))+'</small>'+(items[id]?.name||'＋')+'</button>').join('')
-  el('balance').textContent='Yük '+total+' / 14   ·   Denge '+(balance>0?'+':'')+balance+' / ±5'
-  el('limit').textContent=error||'Uygun'
+  const {total,balance,kg,error}=inspect(draft)
+  el('stations').innerHTML=draft.map((id,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'"><small>'+(i===3?'MERKEZ':(i<3?'SOL ':'SAĞ ')+Math.abs(slots[i]))+'</small>'+(items[id]?items[id].name+'<small>'+items[id].kg+' kg</small>':'＋')+'</button>').join('')
+  el('balance').textContent=kg+' kg · '+total+' / 14   ·   Denge '+(balance>0?'+':'')+balance+' / ±5'
+  el('limit').textContent=error||'Dengeli'
   el('limit').style.color=error?'#ff9b7d':'#82e4c1'
   el('equip').disabled=el('practice').disabled=!!error
   const q=el('filterLoad').value.toLocaleUpperCase('tr'),cat=el('categoryLoad').value
-  el('catalog').innerHTML=items.map((o,i)=>((!cat||o.category===cat)&&(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))?
-   '<button data-store="'+i+'" '+(i===gun?'disabled':'')+'><small>'+o.category+'</small>'+o.name+'<em>'+(o.type==='air'?'Çevrimdışı · pasif':i===gun?'Sabit · 6 seri':o.cost+' puan')+'</em></button>':'').join('')||'Eşleşme bulunamadı'
+  el('catalog').innerHTML=items.map((o,i)=>{
+   if((cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
+   if(i===gun)return '<button disabled>'+o.name+'<em>Sabit · 6 seri</em></button>'
+   const trial=draft.slice();trial[slot]=i
+   const next=inspect(trial)
+   const label=next.error==='Denge bozuldu'?'Denge bozulur':next.error||'Dengeli'
+   const detail=o.type==='air'?'Pasif':o.cost+' puan'
+   return '<button data-store="'+i+'"><small>'+o.category+'</small>'+o.name+'<em>'+o.kg+' kg · '+detail+'</em><em class="'+(next.error?'warn':'ok')+'">'+label+' ('+(next.balance>0?'+':'')+next.balance+')</em></button>'
+  }).join('')||'Eşleşme bulunamadı'
  }
  el('stations').onclick=e=>{const b=e.target.closest('button');if(b){slot=+b.dataset.slot;draw()}}
  el('catalog').onclick=e=>{
@@ -139,12 +146,19 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   el('ammoList').innerHTML=ids.map(i=>'<button data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+items[i].name+' × '+count(i)+'</button>').join('')
   arm.textContent=(sel===gun?'Top':isBomb(sel)?'Bırak':'Kullan')+' · '+count(sel)
   arm.disabled=!!active||!count(sel)
+  refreshLamp()
  }
  el('ammoList').onclick=e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.id;armList();panel.hidden=true}}
  el('ordnance').onclick=()=>panel.hidden=!panel.hidden
+ const lamp=el('readyLamp')
+ function inLimits(){return f.agl>=90&&f.agl<=2600&&Math.abs(f.roll)<=1.2}
+ function refreshLamp(){
+  const ready=!!(isBomb(sel)&&f.load?.includes(sel)&&!active&&!f.onGround&&!dialog.open&&inLimits())
+  lamp.classList.toggle('ok',ready)
+ }
  function fire(){
   if(f.onGround||active||dialog.open)return
-  if(f.agl<90||f.agl>2600||Math.abs(f.roll)>1.2){notify('Oyun sınırı · 90–2600 m · Kanatları düzleştir');return}
+  if(!inLimits()){notify('Oyun sınırı · 90–2600 m · Kanatları düzleştir');return}
   const id=sel,i=f.load.indexOf(id)
   const start=V(0,1.8,-4).applyQuaternion(f.att).add(f.pos)
   if(id===gun){
@@ -191,6 +205,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
     if(a>=1){active=null;fall.clear();explosion.visible=false;armList()}
    }
   }
+  refreshLamp()
   return sensor.update(cam)
  }
  return {reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},

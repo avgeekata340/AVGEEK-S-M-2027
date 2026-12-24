@@ -19,6 +19,8 @@ export function gimbal(root,f,el){
  carrier.visible=false
  const anchor=V(),origin=V(),up=V(),axis=V(),basis=new T.Matrix4(),inverse=new T.Quaternion()
  const button=el('bomb'),hud=el('irView'),tools=el('sensorTools')
+ // Keep the virtual viewpoint fixed while the external pod follows the airframe.
+ const viewpoint=V()
  let enabled=false,thermal=true,zoom=1,hasFocus=false,previous
  function home(){
   up.set(0,0,-1).applyQuaternion(f.att);up.y=0
@@ -26,7 +28,8 @@ export function gimbal(root,f,el){
   up.normalize()
   anchor.copy(f.pos).addScaledVector(up,Math.max(120,f.agl*.76))
   anchor.y=f.surface(anchor.x,anchor.z)
-  zoom=1;hasFocus=true
+  viewpoint.copy(carrier.position).add(ball.position).applyQuaternion(f.att).add(f.pos)
+  zoom=1;hasFocus=true;previous=null
  }
  function paint(){
   button.setAttribute('aria-pressed',String(enabled))
@@ -68,7 +71,7 @@ export function gimbal(root,f,el){
   }else ball.rotation.x=-.78
   if(!enabled)return false
   root.visible=false
-  cam.position.copy(origin);cam.quaternion.setFromRotationMatrix(basis)
+  cam.position.copy(viewpoint);cam.quaternion.setFromRotationMatrix(basis.lookAt(viewpoint,anchor,up))
   cam.fov=48/zoom;cam.near=.25;cam.updateProjectionMatrix();cam.updateMatrixWorld()
   previous??=new T.PerspectiveCamera()
   previous.copy(cam,false)
