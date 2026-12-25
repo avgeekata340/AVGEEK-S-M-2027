@@ -174,3 +174,21 @@ for(const m of missions){
 }
 assert.deepEqual([0,5,10,15,20,25].map(rank),['Üsteğmen','Yüzbaşı','Binbaşı','Yarbay','Albay','Albay'])
 console.log('V11 · 25 görev, dengeli yükler, zorunlu kamera ve terfiler doğrulandı.')
+
+import {inDropZone} from './src/drop-zone.js'
+{
+ const flight={pos:new Vector3(0,500,0),vel:new Vector3(0,0,-135),roll:0}
+ const marker=new Vector3(0,0,-200)
+ assert.ok(inDropZone(flight,marker))
+ for(const [x,y,z] of [[-300,0,0],[90,0,-20],[0,510,-100],[0,0,200],[0,0,-1800]]){
+  assert.ok(!inDropZone(flight,new Vector3(x,y,z)))
+ }
+ flight.roll=.8
+ assert.ok(!inDropZone(flight,marker))
+ flight.roll=0
+ flight.vel.negate()
+ assert.ok(!inDropZone(flight,marker))
+ flight.pos.z=-190
+ assert.ok(inDropZone(flight,marker))
+ console.log('V12 · Oyun alanı, yön, yatış ve üstten geçiş kontrolleri geçti.')
+}

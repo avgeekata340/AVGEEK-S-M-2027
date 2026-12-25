@@ -18,6 +18,7 @@ export function gimbal(root,f,el){
  }
  carrier.visible=false
  const anchor=V(),origin=V(),up=V(),axis=V(),basis=new T.Matrix4(),inverse=new T.Quaternion()
+ const wings=el('bankWings')
  const button=el('bomb'),hud=el('irView'),tools=el('sensorTools')
  // Only the viewpoint rides the aircraft. Transport the image orientation
  // between successive sight lines to avoid a roll flip passing overhead.
@@ -53,7 +54,7 @@ export function gimbal(root,f,el){
   up.set(0,0,-1).applyQuaternion(f.att);up.y=0
   if(up.lengthSq()<.001)up.set(0,0,-1)
   up.normalize()
-  anchor.copy(f.pos).addScaledVector(up,Math.max(120,f.agl*.76))
+  anchor.copy(f.pos).addScaledVector(up,Math.max(1,f.agl)/Math.tan(down))
   anchor.y=f.surface(anchor.x,anchor.z)
   lastRay.set(0,0,0);lastTime=f.time??0;side=1
   zoom=1;hasFocus=true;previous=null
@@ -61,7 +62,7 @@ export function gimbal(root,f,el){
  function paint(){
   button.setAttribute('aria-pressed',String(enabled))
   el('eye').setAttribute('aria-pressed',String(thermal))
-  tools.hidden=hud.hidden=el('reticle').hidden=!enabled
+  el('bankGauge').hidden=tools.hidden=hud.hidden=el('reticle').hidden=!enabled
   el('sim').style.filter=enabled&&thermal?'grayscale(1) invert(1) contrast(1.26)':''
  }
  function toggle(on){
@@ -120,6 +121,7 @@ export function gimbal(root,f,el){
    ball.quaternion.copy(attitude).premultiply(inverse.copy(f.att).invert())
   }else ball.rotation.x=-.78
   if(!enabled)return false
+  wings.setAttribute('transform','rotate('+((f.roll||0)*180/Math.PI).toFixed(2)+' 80 80)')
   root.visible=false
   cam.position.copy(origin);cam.quaternion.copy(attitude)
   cam.fov=48/zoom;cam.near=.25;cam.updateProjectionMatrix();cam.updateMatrixWorld()
@@ -143,7 +145,7 @@ export function gimbal(root,f,el){
  function focus(point){
   toggle(true);anchor.copy(point);mode(true);lastRay.set(0,0,0);lastTime=f.time
  }
- return {get thermal(){return thermal},focus,toggle,equip,reset,update,closer,get enabled(){return enabled},anchor,
+ return {get locked(){return locked},get thermal(){return thermal},focus,toggle,equip,reset,update,closer,get enabled(){return enabled},anchor,
   tap:(x,y)=>pan(2*x/innerWidth-1,1-2*y/innerHeight),
   orbit:(x,y)=>pan(-2*x/innerWidth,2*y/innerHeight)}
 }

@@ -1,6 +1,10 @@
-# AvGeek Sim 2027 · Çukurova V11
+# AvGeek Sim 2027 · Çukurova V12
 
 Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLOTÜRK 88-0021, dört kamera, kokpit, fren paraşütü, ayarlar, hangar ve inceleme sayfaları korunur. Oyun gerçek uçuş eğitimi veya seyrüsefer için kullanılamaz.
+
+## V12 · Kamera göstergesi
+
+İki modda da bomba seçiliyken ışık ve düğme aynı kontrolü kullanır. Uzakta, yanda veya arkada kalan bir noktaya kamerayı çevirmek tek başına yeterli değildir. Kırmızı ışıkta yük tüketilmez. Kamera kilitliyken uçak ilerledikçe ışık değişir. Ortadaki iki kısa çizgi uçağın yatışını, dıştaki çentikler yatay referansı gösterir. Kurallar oyuna özeldir ve gerçek mühimmat davranışını modellemez.
 
 ## V11 · Story Mode
 

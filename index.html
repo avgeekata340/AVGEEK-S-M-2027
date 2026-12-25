@@ -390,6 +390,9 @@ body.campaign #comms{max-width:40vw}
  #sensorTools button{min-width:33px;padding:0 5px;font-size:11px}
 }
 #pilotName{overflow-wrap:anywhere}
+#bankGauge{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:clamp(115px,26vmin,165px);pointer-events:none}
+#bankGauge svg{display:block;width:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 1px #000)}
+#arm:disabled{opacity:.48}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -411,6 +414,11 @@ body.campaign #comms{max-width:40vw}
 <div id="gearBar"><button id="defend" hidden>Kaçın</button><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button hidden id="missiles">Füzeler</button><button id="arm" hidden></button></div>
 <div id="sensorTools" hidden><button id="eye">IR</button><button id="minusZoom" aria-label="Uzaklaştır">−</button><button id="plusZoom" aria-label="Yakınlaştır">+</button><button id="focusLock" aria-pressed="false">Kilitle</button><button id="recenter">Ortala</button><i id="readyLamp" aria-hidden="true"></i></div>
 <div id="reticle" hidden></div>
+<div id="bankGauge" hidden aria-hidden="true">
+<svg viewBox="0 0 160 160" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+ <path d="M3 80h9m136 0h9" opacity=".73"/>
+ <g id="bankWings"><path d="M18 80h31v6m62 0v-6h31"/></g>
+</svg></div>
 <div id="fieldTag" hidden>EĞİTİM SAHASI</div><div id="irView" hidden></div>
 <section id="missionHud" hidden><b id="stageName"></b><span id="stageGoal"></span><small id="health"></small></section><button id="contact" hidden></button><button id="secondContact" hidden>Deniz 4</button>
 <div id="weapons" hidden><b id="ammoTitle">YÜK SEÇİMİ</b><div id="ammoList"></div><button id="focusEnemy" hidden>Temasa odaklan</button></div>
@@ -501,4 +509,4 @@ body.campaign #comms{max-width:40vw}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
-<script defer src="fly.js?v=9f1fc09aa72f"></script></body></html>
+<script defer src="fly.js?v=bf4e9d4ec1a2"></script></body></html>

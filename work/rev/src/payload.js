@@ -1,3 +1,4 @@
+import {inDropZone} from './drop-zone.js'
 import {requirement} from './episodes.js'
 import {gimbal} from './gimbal.js'
 import * as T from 'three'
@@ -202,13 +203,29 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  el('missiles').onclick=()=>!panel.hidden&&missileMenu?panel.hidden=true:menu(true)
  const lamp=el('readyLamp')
  function inLimits(){return f.agl>=90&&f.agl<=2600&&Math.abs(f.roll)<=1.2}
+ function destination(){
+  if(campaign.active)return campaign.point
+  if(sensor.enabled||sensor.locked)return sensor.anchor
+  return null
+ }
+ function canDrop(){
+  if(!isBomb(sel)||!f.load?.includes(sel)||active||f.onGround||dialog.open||!inLimits())return false
+  if(campaign.active&&campaign.allowed(sel))return false
+  const target=destination()
+  if(!target)return Math.abs(f.roll)<=.42
+  if(campaign.active&&sensor.enabled&&Math.hypot(target.x-sensor.anchor.x,target.z-sensor.anchor.z)>24)return false
+  return inDropZone(f,target)
+ }
  function refreshLamp(){
-  const ready=!!((campaign.active?!campaign.allowed(sel):isBomb(sel))&&f.load?.includes(sel)&&!active&&!f.onGround&&!dialog.open&&inLimits())
+  const ready=isBomb(sel)?canDrop():!!(campaign.active&&sel>=0&&f.load.includes(sel)&&
+   !campaign.allowed(sel)&&!active&&!f.onGround&&!dialog.open&&inLimits())
   lamp.classList.toggle('ok',ready)
+  if(isBomb(sel))arm.disabled=!ready
  }
  function fire(){
   if(f.onGround||active||dialog.open)return
   if(sel===-1){menu(false);return}
+  if(isBomb(sel)&&!canDrop())return
   if(campaign.active&&campaign.allowed(sel)){notify(campaign.allowed(sel));return}
   if(!inLimits()){notify('Oyun sınırı · 90–2600 m · Kanatları düzleştir');return}
   const id=sel,i=f.load.indexOf(id)
@@ -223,10 +240,11 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
   }
   const end=start.clone().addScaledVector(f.vel,1.1);end.y=f.surface(end.x,end.z)+.6
-  if(sensor.enabled&&isBomb(id)){
-   end.copy(sensor.anchor);end.y+=.6
-  }
-  if(campaign.active)end.copy(campaign.point)
+  // Freeze the visual endpoint on release, even if the camera moves.
+  if(isBomb(id)){
+   const target=destination()
+   if(target){end.copy(target);end.y+=.6}
+  }else if(campaign.active)end.copy(campaign.point)
   active={start,end,time:f.time,id,duration:id===gun?.54:items[id].type==='dart'?1.56:2.15,att:f.att.clone()}
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)
  }
@@ -243,7 +261,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   if(shot){
    const {start,end,time,duration,att}=shot
    const t=f.time-time,u=clamp(t/duration)
-   if(campaign.active&&!shot.hit)end.copy(campaign.point)
+   if(campaign.active&&!shot.hit&&!isBomb(shot.id))end.copy(campaign.point)
    fall.position.lerpVectors(start,end,u);fall.position.y=start.y+(end.y-start.y)*u*u
    fall.quaternion.copy(att);fall.rotateX(-u*1.23)
    if(t>=duration&&!shot.hit){
@@ -252,8 +270,9 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    if(t>=duration+2){active=null;fall.clear();armList()}
   }
   for(const fx of effects)if(fx.explosion.visible)animateEffect(fx)
+  const visible=sensor.update(cam)
   refreshLamp()
-  return sensor.update(cam)
+  return visible
  }
  return {get thermal(){return sensor.thermal},prepare:(m,cb)=>open(false,m,cb),focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
   orbit:sensor.orbit,closer:sensor.closer,tap:sensor.tap}
