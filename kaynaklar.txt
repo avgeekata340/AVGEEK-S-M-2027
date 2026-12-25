@@ -137,3 +137,9 @@ kullanıldı. Yerleşim içi bahçe yerleşimi temsilidir.
 Kanat ucu duman çıkışları için görsel referanslar
 https://www.tgrthaber.com/aktuel/30-agustosta-ucus-gosterisi-yapacak-soloturk-tasariminin-oykusu-2969019
 https://www.ensonhaber.com/galeri/soloturk-gosteri-ekibi-son-olarak-erzurumda-gorev-aldi
+
+V13 / F-4E Phantom II 77-0303
+Kullanıcının gönderdiği görseller ve aşağıdaki kaynaklar biçim ve boya referanslarıdır. Blender geometrisi, grafikler ve hangar sahnesi bu proje için oluşturuldu.
+https://www.horizon.mt/2024/11/18/f-4e-phantom-ii-50-years-of-service-in-turkey/
+https://commons.wikimedia.org/wiki/File:McDonnell_Douglas_F-4E_Phantom_II_3-view.svg
+https://www.pov.ro/wp-content/uploads/2025/01/F4-brochure.pdf

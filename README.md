@@ -1,6 +1,16 @@
-# AvGeek Sim 2027 · Çukurova V12
+# AvGeek Sim 2027 · Çukurova V13
 
-Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLOTÜRK 88-0021, dört kamera, kokpit, fren paraşütü, ayarlar, hangar ve inceleme sayfaları korunur. Oyun gerçek uçuş eğitimi veya seyrüsefer için kullanılamaz.
+## V13 · İki uçaklı hangar
+
+Hangarda oklara dokun, klavyenin yön tuşlarını kullan veya görseli yatay kaydır. **Uç** ile haritaya geç. Uçak seçimin ve Serbest Uçuş kayıtların bu tarayıcıda tutulur. İki uçağın kayıtları ayrıdır. Story Mode'da pilot hesabın ve görev ilerlemen ortaktır.
+
+- **F-16C SOLOTÜRK** 88-0021 ve **F-4E Phantom II** 77-0303 seçilebilir. Haritada veya duraklatma menüsünde **Hangar** ile geri dön.
+- **Test uçuşu** Phantom ile İncirlik 05 yaklaşmasını başlatır. Başka bir meydan için haritadan kalkış ya da varış seç.
+- **Apron + taksi** seçilince ekrandaki başlatma sırasının son adımı park frenini bırakır. Phantom durduğunda **Park freni** düğmesi tekrar görünür. **Fren** veya boşluk tekerlek frenini, **Hava freni** veya B hava frenini çalıştırır. Yerde hareket halindeyken ve gaz düşükken **Paraşüt** veya P fren paraşütünü açar. Bir daha basarsan ayrılır.
+- **Yük seç** menüsünde iki uçağın ayrı katalogları vardır. Phantom kataloğu farklı dönem ve varyantların adlarını oyun içinde bir araya getirir. Kütle, denge ve uyumluluk kurgu oyun değerleridir. Gerçek bir uçağın kullanım kılavuzu değildir.
+- Blender hangar renderları sabittir. Uçuş sırasında seçilen uçak gerçek zamanlı 3B çizilir. F-4E özgün bir görsel yorumdur. Kokpit, çift motor sesi ve uçuş davranışı oyun için uyarlanmıştır. Telsiz 77-0303 için kayıtlı rakam kliplerini birleştirir.
+
+Model kaynağı `work/rev/F4E.blend`. Blender 4.3 ile yeniden üretmek için depo kökünde `blender -b -P work/rev/phantom.py` çalıştır. Hangar için `blender -b -P work/rev/garage.py -- phantom` ve `blender -b -P work/rev/garage.py -- jet` kullan. Ardından `work` dizininde `npm test`, `npm run build` ve `npm run offline` çalıştır.
 
 ## V12 · Kamera göstergesi
 

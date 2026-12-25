@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {V,group,mat,flat,rod,box,bulb,mesh,clamp} from './geo.js'
 import {items} from './stores.js'
-import {rank,missions,tasks} from './episodes.js'
+import {rank,missions as baseMissions,tasks} from './episodes.js'
 
 async function request(op,data={}){
  let response
@@ -13,6 +13,10 @@ async function request(op,data={}){
 }
 
 export function campaign(scene,f,el,audio,prefs,notify,prepare,launch,finish,free){
+ const missions=f.phantom?baseMissions.map(m=>{
+  const air=[2,3,7,items.findIndex(o=>o.name==='AIM-4 Falcon')][m.id%4]
+  return {...m,air,plan:m.plan.map(id=>id===m.air?air:id)}
+ }):baseMissions
  const dialog=el('career'),form=el('access'),report=el('debrief'),contact=el('contact')
  const set=(id,t)=>{if(el(id).textContent!==t)el(id).textContent=t}
  const samples={W:[.05,4.42],order:[5.08,4.8],P:[10.5,2.05],R:[13.3,2.1],E:[16.35,2.24],S:[19.48,2.32],G:[22.6,3.65],

@@ -393,8 +393,46 @@ body.campaign #comms{max-width:40vw}
 #bankGauge{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:clamp(115px,26vmin,165px);pointer-events:none}
 #bankGauge svg{display:block;width:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 1px #000)}
 #arm:disabled{opacity:.48}
+#garage{position:fixed;inset:0;z-index:1000;background:#0c0c0c;isolation:isolate;--pad:4.25vw;font:clamp(10px,1vw,16px) Mono;color:white}
+#garage header svg,#garage #tag svg{stroke:none}#bayImage,#garage:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+#garage:before{content:"";z-index:-1;pointer-events:none;background:linear-gradient(#060607d9,transparent 27%,transparent 57%,#050506eb 98%),radial-gradient(ellipse at center,transparent 39%,#0007)}
+#garage header,#garage footer{position:absolute;left:var(--pad);right:var(--pad);display:flex;align-items:center}
+#garage header{top:5vh;letter-spacing:.11em;gap:.9em}
+#garage header svg{width:3.2em;fill:white;height:auto}
+#garage strong{font:800 1.55em Head;letter-spacing:-.05em}
+#garage header span{padding-left:1em;border-left:1px solid #fff8}
+#garage aside{margin-left:auto;color:#bbb;letter-spacing:.14em}
+#garage aside b{color:white}
+#garage aside div{height:2px;background:#fff4;margin-top:7px}
+#bayLine{display:block;height:100%;width:50%;background:white;transition:transform .22s}
+#garage footer{bottom:6vh;align-items:flex-end;justify-content:space-between}
+#garage h1{font:800 clamp(27px,4.35vw,90px)/1.08 Head;letter-spacing:-.052em;margin:.17em 0 .22em;color:#fff}
+#variant{white-space:pre;letter-spacing:.17em;color:#eee}
+#tag{display:flex;align-items:center;letter-spacing:.11em;color:#d1d1d1;font-size:.91em}
+#tag svg{width:1.75em;fill:white;margin-right:.8em}
+#garage button{border-radius:0;height:clamp(42px,4.45vw,84px);width:clamp(42px,4.45vw,84px);padding:0;background:#09090980}
+#garage button svg{width:42%;fill:none;stroke:currentColor;stroke-width:1.6}
+#bayPrev,#bayNext{position:absolute;top:48%;transform:translateY(-50%)}
+#bayPrev{left:var(--pad)}#bayNext{right:var(--pad)}
+#garage #bayFly{background:white;color:#111;justify-content:space-between;padding:0 1.3em;font:800 clamp(17px,1.55vw,34px) Head;width:clamp(132px,16vw,320px);height:clamp(48px,5vw,99px)}
+#garage #bayFly svg{width:1.94em;height:auto}
+#garage button:hover{background:#fff;color:#111}
+#garage #bayFly:hover{background:#dedede}
+@media(max-aspect-ratio:1.36){#bayImage{object-fit:contain}#garage:before{background:linear-gradient(#0c0c0c 6%,transparent 32%,transparent 67%,#0c0c0c 94%)}}
+@media(orientation:portrait){#garage footer{flex-direction:column;align-items:stretch;gap:4vh}#garage #bayFly{width:100%}#garage h1{font-size:9vw}#garage header span{display:none}#bayImage{height:56%;top:12%;object-fit:contain}#garage:before{background:linear-gradient(#0c0c0c 16%,transparent 31%,transparent 56%,#0c0c0c 72%)}#bayPrev,#bayNext{top:59%}}
+@media(max-width:720px){.mapBar:has(#openCareer:not([hidden])) #mapHome:not([hidden]){display:flex;font-size:0}.mapBar #mapHome:after{content:"←";font-size:18px}}
+@media(max-width:920px){.mapBar:has(#trial:not([hidden])) #photos,.mapBar:has(#trial:not([hidden])) #mapTitle{display:none}}
+@media(max-width:510px){.mapBar:has(#trial:not([hidden])){height:auto;flex-wrap:wrap;justify-content:center}.mapBar:has(#trial:not([hidden])) #openCareer{margin:0}}
 </style></head>
-<body>
+<body><section id="garage" aria-label="Uçak seçimi">
+<img id="bayImage" alt="Bakım hangarında seçili uçak" draggable="false">
+<header><svg viewBox="0 0 64 38" fill="currentColor" aria-hidden="true"><path d="M0 4h25l7 13 7-13h25l-5 6H44L32 34 20 10H5zm9 10h10l3 6h-8zm46 0H45l-3 6h8z"/></svg><strong>AVGEEK</strong><span>SIM 2027</span><aside>HANGAR　 <b id="bayIndex">01</b> / 02<div><i id="bayLine"></i></div></aside></header>
+<button id="bayPrev" aria-label="Önceki uçak"><svg viewBox="0 0 24 24"><path d="M16 3l-9 9 9 9"/></svg></button>
+<button id="bayNext" aria-label="Sonraki uçak"><svg viewBox="0 0 24 24"><path d="M8 3l9 9-9 9"/></svg></button>
+<footer><div aria-live="polite"><div id="variant"></div><h1 id="modelName"></h1><div id="tag"><svg viewBox="0 0 26 16"><path d="M0 0h26v16H0zm14 5a5 5 0 1 0 0 6 4 4 0 1 1 0-6zm2 0v6l4-3z" fill-rule="evenodd"/></svg><span id="serial"></span>　·　TÜRK HAVA KUVVETLERİ</div></div>
+<button id="bayFly">Uç <svg viewBox="0 0 40 24"><path d="M1 12h36m-10-10 10 10-10 10"/></svg></button></footer>
+</section>
+
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
 <div id="fade"></div><canvas id="hud"></canvas>
 <div id="flightui" hidden>
@@ -411,7 +449,7 @@ body.campaign #comms{max-width:40vw}
 <div id="rampNote"></div>
 <button id="sequence"></button><button id="assist" hidden></button>
 </section>
-<div id="gearBar"><button id="defend" hidden>Kaçın</button><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button hidden id="missiles">Füzeler</button><button id="arm" hidden></button></div>
+<div id="gearBar"><button id="parking" hidden>Park freni</button><button id="defend" hidden>Kaçın</button><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button hidden id="missiles">Füzeler</button><button id="arm" hidden></button></div>
 <div id="sensorTools" hidden><button id="eye">IR</button><button id="minusZoom" aria-label="Uzaklaştır">−</button><button id="plusZoom" aria-label="Yakınlaştır">+</button><button id="focusLock" aria-pressed="false">Kilitle</button><button id="recenter">Ortala</button><i id="readyLamp" aria-hidden="true"></i></div>
 <div id="reticle" hidden></div>
 <div id="bankGauge" hidden aria-hidden="true">
@@ -442,7 +480,7 @@ body.campaign #comms{max-width:40vw}
 </div>
 <button id="unhide" aria-label="Arayüzü göster">◉</button>
 <section id="tray" hidden><div id="scroll">
-<div class="row"><a id="exit" href="hangar.html">← HANGAR</a><small id="location">ÇUKUROVA</small><button id="settings">Tuşlar</button></div>
+<div class="row"><a id="exit" href="#">← HANGAR</a><small id="location">ÇUKUROVA</small><button id="settings">Tuşlar</button></div>
 <h1 id="title">F-16C SOLOTÜRK</h1>
 <p id="intro">Çukurova · 3 meydan · 4 pist · 88-0021</p>
 <div id="data" hidden></div>
@@ -452,8 +490,8 @@ body.campaign #comms{max-width:40vw}
 <div class="group"><button id="preferences">Ayarlar</button><button id="start" class="white">Devam et</button><button id="reset" hidden>Yeniden başlat</button></div>
 </div></section>
 <dialog id="mapDialog" aria-labelledby="mapTitle">
-<div class="mapBar"><a id="mapHome" href="hangar.html">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
-<button id="openCareer" disabled>Story Mode</button><a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button hidden id="resumeLast">Kayda dön</button><button id="chooseLoad" disabled>Yük seç</button><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
+<div class="mapBar"><a id="mapHome" href="#">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
+<button id="trial" hidden disabled>Test uçuşu</button><button id="openCareer" disabled>Story Mode</button><a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button hidden id="resumeLast">Kayda dön</button><button id="chooseLoad" disabled>Yük seç</button><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
 <input type="hidden" id="field"><input type="hidden" id="destination">
 <div id="chart">
 <svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none" pointer-events="none"/><g fill="#ffd286" stroke="#252120" stroke-width="1.5" pointer-events="none"><circle id="depPoint" vector-effect="non-scaling-stroke"/><circle id="arrPoint" vector-effect="non-scaling-stroke"/></g></svg>
@@ -508,5 +546,5 @@ body.campaign #comms{max-width:40vw}
 <div id="bindings"></div>
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
-<div id="load"><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="hangar.html">Hangara dön</a></div>
+<div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
 <script defer src="fly.js"></script></body></html>

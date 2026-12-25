@@ -138,7 +138,7 @@ export function chart(el,f,clear){
   el('dep').hidden=live
   el('mapClose').hidden=!(live||back)
   el('mapClose').textContent=live?'Uçuşa dön':'Geri'
-  el('planStart').hidden=live
+  el('planStart').hidden=live;el('trial').hidden=live||!f.phantom
   el('resumeLast').hidden=true
   el('openCareer').hidden=live;el('chooseLoad').hidden=live
   el('mapPrefs').hidden=live

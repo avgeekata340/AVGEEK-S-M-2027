@@ -13,7 +13,7 @@ html = (out/'ucus.html').read_text(encoding='utf-8')
 html = re.sub(r'<a id="photos" [^>]*>Fotoğraflar</a>', '', html)
 js = (out/'fly.js').read_text(encoding='utf-8')
 assert 'packedFlight' in js and '</script' not in js.lower()
-names = ['jet.glb','sky.hdr','sky.webp','aerial_asphalt_01.webp','asphalt_02.webp','cracked_concrete_02.webp','grass_ground.webp','land.png','telsiz.wav','mobile.bin','ground.bin','town.bin','atlas.jpg']
+names = ['phantom.glb','bay-jet.jpg','bay-phantom.jpg','jet.glb','sky.hdr','sky.webp','aerial_asphalt_01.webp','asphalt_02.webp','cracked_concrete_02.webp','grass_ground.webp','land.png','telsiz.wav','mobile.bin','ground.bin','town.bin','atlas.jpg']
 data = {name:as64(out/'konya'/name) for name in names}
 data['studio.exr']=as64(out/'studio.exr')
 loader = """<script>
@@ -37,7 +37,8 @@ html = html.replace('inceleme/hangar.jpg','data:image/jpeg;base64,'+as64(out/'in
 html = html.replace('href="hangar.html"','href=""').replace('← HANGAR','↻ BAŞA DÖN').replace('Hangara dön','Yeniden dene')
 html,n = re.subn(r'<script defer src="fly\.js[^"]*"></script>',lambda m:loader+'<script>'+js+'\n</script>',html)
 assert n==1 and 'src="fly.js' not in html and 'href="hangar.html"' not in html
-guide = """AVGEEK • F-16C SOLOTÜRK 88-0021
+guide = """AVGEEK • F-16C SOLOTÜRK 88-0021 / F-4E Phantom II 77-0303
+Hangarda oklarla uçak seç. Uç ile haritayı aç.
 Çukurova • 3 meydan, 4 pist, 8 yön
 
 ZIP dosyasını bir klasöre çıkar. AVGEEK-Ucus.html dosyasını güncel Chrome

@@ -84,7 +84,7 @@ assert.ok(!valid(Array(7).fill(8)))
 assert.ok(!valid([8,-1,-1,-1,-1,-1,-1]))
 assert.ok(!valid([-1,-1,1,-1,1,-1,-1]))
 assert.ok(!valid([-1,-1,-1,gun,-1,-1,-1]))
-assert.equal(items.filter(x=>x.type==='air'&&!x.usable).length,8)
+assert.equal(items.filter(x=>x.type==='air'&&!x.usable).length,9)
 console.log('V4 yük, denge, donanım ve çevrimdışı kontrolü geçti',items.length)
 
 import {PerspectiveCamera,Quaternion} from 'three'
@@ -192,3 +192,20 @@ import {inDropZone} from './src/drop-zone.js'
  assert.ok(inDropZone(flight,marker))
  console.log('V12 · Oyun alanı, yön, yatış ve üstten geçiş kontrolleri geçti.')
 }
+
+import {phantom} from './src/aircraft.js'
+assert.equal(phantom.engines.length,2)
+for(const digit of phantom.registration.replace('-',''))for(const voice of ['pilot','kule'])assert.ok(cues[voice+'_d'+digit])
+const glb=readFileSync(new URL('../../konya/phantom.glb',import.meta.url))
+const parts=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12))).nodes
+for(const name of ['Body','Tail1','Tail-1','Gear0','Gear1','Gear-1','Brake1','Brake-1'])assert.ok(parts.some(n=>n.name===name))
+const twin=new Flight()
+twin.phantom=true;twin.parking=true
+for(let i=0;i<240;i++)twin.step(1/120,{gas:1})
+assert.equal(twin.speed,0)
+checkpoint(twin)
+assert.equal(lastFlight(true).state.parking,true)
+assert.ok(lastFlight().state.smoke)
+assert.equal(items[51].name,'AGM-65A Maverick')
+assert.ok(valid([51,13,0,1,0,13,51]))
+console.log('V13 · Phantom model parçaları, park freni, telsiz, örnek yük ve iki ayrı kayıt doğrulandı.')

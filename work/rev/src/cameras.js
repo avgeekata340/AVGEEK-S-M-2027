@@ -13,6 +13,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
  // Frame the actual silhouette in camera space rather than driving zoom by airspeed.
  const outline=[V(0,1.55,-7.98),V(0,5.24,6.65),V(0,5.19,5.45),V(0,1.12,6.75),V(0,2.54,6.7),V(0,3.4,-3.76)]
  for(const s of [-1,1])outline.push(V(5.08*s,2,.72),V(5.08*s,2,3.46),V(2.95*s,1.74,6.56),V(1.32*s,0,1.23))
+ if(profile.phantom)outline.push(V(0,2,-10),V(0,5.2,8.96),V(5.9,2.1,3.6),V(-5.9,2.1,3.6),V(0,1.4,8.7))
  const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,-2.73)
  let aperture=0
  const vibrationScale=matchMedia('(pointer:coarse)').matches?.32:.72

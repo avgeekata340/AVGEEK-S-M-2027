@@ -29,8 +29,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  let assignment=null,deploy=null,missileMenu=false
  const sensor=gimbal(root,f,el)
  const templates={},rack=group(root),mounts=slots.map(n=>{
-  const a=Math.abs(n),y=a?1.43+a*.041:.39
-  const m=group(rack,n*1.29,y,a?.32+a*.39:.38)
+  const a=Math.abs(n),y=f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
+  const m=group(rack,n*(f.phantom?1.4:1.29),y,a?.32+a*.39:.38)
   box(m,mat(0x38434a),0,a?.23:.24,0,.11,a?.42:.32,1.12)
   return m
  })
@@ -130,7 +130,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   el('practice').hidden=!!m||locked;el('equip').textContent=m?'Göreve başla':locked?'İkmal et':'Yükü kaydet'
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
- const names=Array.from(new Set(items.map(a=>a.category)))
+ const visible=(o,i)=>f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
+ const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
   const {total,balance,kg,error:limit}=inspect(draft)
@@ -142,7 +143,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   el('equip').disabled=el('practice').disabled=!!error
   const q=el('filterLoad').value.toLocaleUpperCase('tr'),cat=el('categoryLoad').value
   el('catalog').innerHTML=items.map((o,i)=>{
-   if((cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
+   if(!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
    if(i===gun)return '<button disabled>'+o.name+'<em>Sabit · 6 seri</em></button>'
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
@@ -161,7 +162,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=assignment?assignment.plan.slice():[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=assignment?assignment.plan.slice():f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){

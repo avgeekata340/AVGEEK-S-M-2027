@@ -1,7 +1,8 @@
 import {clamp} from './geo.js'
 // All sound is synthesised. Jet broadband roar, two spool harmonics and
 // airflow have independent envelopes. No external recording or autoplay.
-export function engineSound(prefs={motor:1,wind:1}){
+export function engineSound(prefs={motor:1,wind:1},twin=false){
+ let second,secondWhine
  let ctx,master,noise,hit,rumble,low,air,flame,bearing,turbine,whine,tyres,hiss,lastTouch=0,muted=false
  function start(){
   if(ctx){ctx.resume().catch(()=>{});return}
@@ -30,6 +31,7 @@ export function engineSound(prefs={motor:1,wind:1}){
   }
   rumble=source('noise',120,.5);low=source('noise',43,.93);air=source('noise',1900,.53)
   flame=source('noise',312,.31);bearing=source('sine',100);turbine=source('sine',670);whine=source('sine',1421);tyres=source('noise',80,.45);hiss=source('noise',3600,1.3)
+  if(twin){second=source('noise',227,.84);secondWhine=source('triangle',642)}
   hit=()=>{
    for(let [q,f,time,amp] of [[.4,76,.6,2.7],[2.6,1320,.32,.66],[.8,376,.15,1.14]]){
     const pulse=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
@@ -50,7 +52,11 @@ export function engineSound(prefs={motor:1,wind:1}){
   const spool=f.spool/.8,burn=f.burner,wind=clamp(f.ias/290),flow=.032+spool*.33
   const trem=1+.046*Math.sin(f.time*15)+burn*.089*Math.cos(f.time*41)
   master.gain.setTargetAtTime(muted?0:vol*(controls.talking?.27:.64),ctx.currentTime,.039)
-  rumble((c?.48:1)*(.052+spool*.62+burn*.71)*trem,(101+spool*130)*dop)
+  if(twin){
+   second((c?.28:.62)*spool*trem,(64+spool*117)*dop)
+   secondWhine((c?.009:.021)*spool,(319+spool*501+Math.sin(f.time*3)*3)*dop)
+  }
+  rumble((c?.48:1)*(.052+spool*.62+burn*.71)*trem,(101+spool*130)*dop*(twin?.78:1))
   low((c?.6:1)*(.125+flow+burn*.96)*trem,(49+spool*34)*dop)
   air((c?.13:.19)*wind**1.5,(610+wind*1330)*dop)
   flame((c?.18:.56)*burn**.8*trem,(307+burn*195)*dop)

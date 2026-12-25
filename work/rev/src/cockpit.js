@@ -76,6 +76,28 @@ export function cockpit(camera,profile=solo){
  })
  box(shell,graphite,0,-.278,-.971,.428,.213,.064)
  const input=flat(0xffffff,{map:ink})
+ const engines=[]
+ if(profile.phantom){
+  // Twin engine gauges flanked by the windscreen standards.
+  for(const side of [-1,1]){
+   rod(shell,graphite,[side*.61,-.21,-1],[side*.4,.61,-1.04],.033,.022)
+   rod(shell,edge,[side*.58,-.21,-1],[side*.37,.61,-1.04],.008,.008)
+   const x=side*.092
+   const rpm=paint(256,256,c=>{
+    c.fillStyle='#121516';c.fillRect(0,0,256,256);c.translate(128,128)
+    c.strokeStyle='#999';c.lineWidth=6;c.beginPath();c.arc(0,0,122,0,7);c.stroke()
+    c.fillStyle='#eee';c.font='bold 20px monospace';c.textAlign='center'
+    c.fillText(side<0?'SOL':'SAĞ',0,-36);c.fillText('DEVİR',0,48)
+    for(let k=0;k<=40;k++){
+     c.save();c.rotate(-2.35+4.7*k/40);c.fillStyle=k>37?'#f33':'white';c.fillRect(-2,-112,4,k%4?10:21);c.restore()
+    }
+   })
+   face(shell,x,-.268,-.929,.166,.166,flat(0xffffff,{map:rpm}))
+   const hand=group(cabin,x,-.268,-.921)
+   box(hand,flat(0xf9f4d3),0,.027,0,.004,.072,.003);engines.push(hand)
+   rod(shell,metal,[x,-.268,-.918],[x,-.268,-.91],.008)
+  }
+ }else{
  face(shell,0,-.268,-.936,.356,.17,input)
  for(let j=0;j<3;j++)for(let i=0;i<6;i++){
   const u=(94+167*i)/1024,v=1-(98+139*j)/512
@@ -84,6 +106,7 @@ export function cockpit(camera,profile=solo){
   const plane=face(shell,x,y,-.923,.044,.032,input)
   const uv=plane.geometry.attributes.uv
   for(let n=0;n<4;n++)uv.setXY(n,u+(uv.getX(n)-.5)*.122,v+(uv.getY(n)-.5)*.185)
+ }
  }
  const dials=flat(0xffffff,{map:paint(1024,512,c=>{
   for(let i=0;i<2;i++){
@@ -170,6 +193,7 @@ export function cockpit(camera,profile=solo){
   if(!show)return
   cabin.quaternion.copy(camera.userData.head).invert()
   controls(f)
+  for(const needle of engines)needle.rotation.z=2.35-4.7*(f.rpm+48*f.spool)/100
   small[0].rotation.z=-f.ias*kts*.002*pi;small[1].rotation.z=-f.pos.y*feet*.002*pi
   lensHUD.visible=Math.abs(cabin.quaternion.y)<.65
   if(lensHUD.visible&&(fresh||f.time<painted||f.time-painted>=(mobile?.048:.024))){
@@ -205,7 +229,7 @@ export function cockpit(camera,profile=solo){
     c.font='30px monospace'
     text('HDG  '+Math.round(f.heading)+'°    NAV  '+(f.hasRoute?f.target.number:'--'),8,41)
     text(f.hasRoute?'STPT  '+f.target.code+'      '+Math.round(d.bearing)+'°':'STPT   ----       ---°',8,89)
-    text('RPM   '+Math.round(f.rpm+f.spool*48)+'%     M '+f.mach.toFixed(2),8,139)
+    text((profile.phantom?'2xRPM ':'RPM   ')+Math.round(f.rpm+f.spool*48)+'%     M '+f.mach.toFixed(2),8,139)
     text('SPD BRK  '+Math.round(f.speedBrakeAngle)+'°   '+(f.gearDown?'LDG':'UP'),8,187)
    }
    tex.needsUpdate=true

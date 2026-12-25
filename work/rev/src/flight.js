@@ -9,7 +9,7 @@ export class Flight {
  reset(mode='runway',key='LTAG-23',destination=null){
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
-  this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=6
+  this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=6
   const final=mode==='landing'
   this.mode=mode
   this.taxi=mode==='apron'?taxiRoute(r):null
@@ -56,6 +56,7 @@ export class Flight {
  step(dt,u={}){
   if(this.crash)return
   this.time+=dt
+  if(this.parking){this.autoTaxi=false;this.power=0;u={...u,gas:0,brake:true}}
   u=groundControls(this,dt,u)
   let v=this.vel.length(),ground=this.onGround
   const density=Math.pow(Math.max(.12,1-Math.max(0,this.pos.y+this.fieldAlt)*.00002256),4.256)
@@ -67,6 +68,7 @@ export class Flight {
   this.spool=approach(this.spool,Math.min(this.power,.8),this.power>this.spool?1.05:1.56,dt)
   this.burner=approach(this.burner,this.spool>.765?clamp((this.power-.8)*5):0,4.5,dt)
   this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
+  if(this.phantom)this.thrust*=1-.08*clamp((this.spool-.23)*2)
   if(this.phase<5)this.thrust=0
   this.stick=approach(this.stick,u.pitch||0,6,dt)
   this.bank=approach(this.bank,clamp((u.roll||0)+(ground?0:this.loadBalance*.003),-1,1),ground||this.gear>.45?6:8.2,dt)
@@ -87,7 +89,7 @@ export class Flight {
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
   }else{
-   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:196)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:8,dt)
+   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?155:196)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:8,dt)
    this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
   }
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)

@@ -4,7 +4,8 @@ import {displaySmoke} from './smoke.js'
 import {radio} from './radio.js'
 import {checkpoint,lastFlight,restore,departure} from './departure.js'
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js'
-import {solo as profile} from './aircraft.js'
+import {hangar} from './fleet.js'
+import {phantomFrame} from './phantom.js'
 import {cockpit} from './cockpit.js'
 import {preferences} from './preferences.js'
 import {chart} from './chart.js'
@@ -21,7 +22,7 @@ const el=id=>document.getElementById(id)
 const set=(id,v)=>{const e=el(id);if(e.textContent!==String(v))e.textContent=v}
 const press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',b)}
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
-async function init(){
+async function init(profile){
  const canvas=el('sim'),hud=el('hud')
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const prefs=preferences(el,touch)
@@ -30,6 +31,7 @@ async function init(){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,70000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
+ f.phantom=!!profile.phantom
  const fingers=new Map()
  const {action}=controls(el,clear)
  const navigation=chart(el,f,clear)
@@ -38,18 +40,18 @@ async function init(){
  navigation.open()
  const [t,studio,{scene:jet},mobileData]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
-  new GLTFLoader().loadAsync(asset('jet.glb')+(globalThis.packedFlight?'':'?v=blender-e147039a'),e=>{
+  new GLTFLoader().loadAsync(asset(profile.file+'.glb')+(globalThis.packedFlight?'':profile.phantom?'?v=13-50':'?v=blender-e147039a'),e=>{
   if(e.total)el('bar').value=e.loaded/e.total*85
  }),
-  touch?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null])
+  touch&&!f.phantom?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)
  f.surface=t.ground;f.reset()
  studio.mapping=T.EquirectangularReflectionMapping
  const panel3D=cockpit(cam,profile)
- const env=world(scene,r,t,prefs),ac=airframe(scene,jet,studio,profile,mobileData),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
- const audio=engineSound(prefs)
+ const env=world(scene,r,t,prefs),ac=(f.phantom?phantomFrame:airframe)(scene,jet,studio,profile,mobileData),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
+ const audio=engineSound(prefs,f.phantom)
  const comms=radio(profile,audio,asset('telsiz.wav'),el,prefs),trail=displaySmoke(scene,profile,touch)
  let last=0,acc=0,notice='',until=0,dirty=true
  const updateRamp=departure(scene,f,el,set,msg=>notify(msg))
@@ -57,7 +59,7 @@ async function init(){
  let savedAt=-10
  const resume=el('resumeLast')
  resume.onclick=()=>{
-  const save=lastFlight()
+  const save=lastFlight(f.phantom)
   if(!save)return
   restore(f,save);f.surface=f.training?()=>0:t.ground;stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
   field.value=f.departure||'';dest.value=f.hasRoute?f.target.key:''
@@ -82,7 +84,7 @@ async function init(){
   el('mapDialog').close('launch');start(true,false)
  },()=>{stop(true);panel.hidden=true},()=>{
   storyMode.clear();stores.camera(false);el('flightui').hidden=true;panel.hidden=true;paused=false
-  navigation.open();resume.hidden=!lastFlight()
+  navigation.open();resume.hidden=!lastFlight(f.phantom)
  })
  function saveFree(f){if(!storyMode.active)checkpoint(f)}
  const stores=payload(scene,ac.root,f,el,notify,clear,()=>{
@@ -179,6 +181,18 @@ async function init(){
  buttons.forEach((b,i)=>{b.onclick=actions['view'+i]=()=>view(i)})
  for(const id of ['gear','speed','chute','smoke','pause','hide','audio'])el(id).onclick=actions[id]
  el('unhide').onclick=actions.hide
+ el('trial').disabled=false
+ el('trial').onclick=()=>{
+  field.value='';dest.value='LTAG-05'
+  el('mapDialog').close('launch');start(true,false)
+  notify('F-4E · İncirlik 05 · Yaklaşma testi')
+ }
+ el('parking').onclick=()=>{
+  if(f.onGround&&f.speed<1.2&&f.phase===5){
+   f.parking=!f.parking
+   notify(f.parking?'Park freni çekildi':'Park freni bırakıldı')
+  }
+ }
  el('planStart').onclick=()=>{
   if(!field.value&&!dest.value)return
   el('mapDialog').close('launch');start(true,false)
@@ -248,6 +262,8 @@ async function init(){
   set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')
   const pct=Math.round(f.power*100);set('powerN',pct+'%');el('throttle').value=pct
   el('power').classList.toggle('hot',f.burner>.05);set('ab',f.burner>.05?'A/B':'GAZ')
+  el('parking').hidden=!f.phantom||!f.onGround||f.phase!==5||f.speed>=1.2
+  press(el('parking'),f.parking)
   press(el('smoke'),f.smoke);press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.deployed);press(el('brake'),hold||key('brake'))
   set('gear',f.gear>.01&&f.gear<.99?'Takım…':'Takım')
   const story=f.time<until?notice:'';set('story',story);el('story').hidden=!story
@@ -312,9 +328,9 @@ async function init(){
   }
  }
  size();addEventListener('resize',size);view(3);tick(0)
- el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;resume.hidden=!lastFlight();set('planStart','Uçuşa başla  →');navigation.sync()
+ el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;resume.hidden=!lastFlight(f.phantom);set('planStart','Uçuşa başla  →');navigation.sync()
 }
-init().catch(e=>{
+hangar(el,profile=>init(profile).catch(e=>{
  el('mapDialog').close();console.error(e);set('msg','Sahne yüklenemedi. WebGL 2 destekli güncel bir tarayıcıda tekrar dene.')
  el('bar').hidden=true;el('home').hidden=false
-})
+}))

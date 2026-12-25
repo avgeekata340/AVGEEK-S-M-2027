@@ -10,7 +10,7 @@ for(const [i,j,expected] of [[0,1,13.1],[0,2,33.8],[1,2,21.2]]){
  assert(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)/1000-expected)<.15)
 }
 for(const r of routes){
- const f=new Flight(ground)
+ const f=Object.assign(new Flight(ground),{phantom:process.argv.includes("--phantom")})
  f.reset('runway',r.key)
  assert.equal(stripAt(f.pos)?.id,r.id)
  assert(Math.abs(f.heading-r.heading)<.001)
@@ -48,7 +48,7 @@ for(const r of routes){
  for(let i=0;i<210;i++)f.step(dt)
  assert.equal(f.speedBrakeAngle,43)
 }
-const f=new Flight(ground)
+const f=Object.assign(new Flight(ground),{phantom:process.argv.includes("--phantom")})
 f.reset('runway','LTAG-23','LTDB-21R');f.power=1
 let best=1e10
 while(f.time<240&&!f.crash){
@@ -63,7 +63,7 @@ console.log('İncirlik → Çukurova',Math.round(best),'m kaldı',Math.round(f.t
 assert(!f.crash&&best<1200&&nearestStrip(f.pos).code==='LTDB')
 const {advance}=await import('./src/taxi.js')
 for(const r of routes){
- const f=new Flight(ground)
+ const f=Object.assign(new Flight(ground),{phantom:process.argv.includes("--phantom")})
  f.reset('apron',r.key)
  const p=f.pos.clone()
  f.power=1

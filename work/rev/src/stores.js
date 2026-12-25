@@ -12,6 +12,11 @@ export const groups=[
  ['Türkiye · Kitler','glide','HGK|KGK|LGK|TEBER|GÖKÇE|GÖZDE'],
  ['Türkiye · Bomba','drop','NEB'],
  ['ABD · Seyir ve yem','dart','AGM-158 JASSM|AGM-158 JASSM-ER|AGM-88E AARGM|ADM-160 MALD'],
+ ['F-4 · ABD / Hava-hava','air','AIM-4 Falcon'],
+ ['F-4 · ABD / Hava-yer','dart','AGM-12 Bullpup|AGM-45 Shrike|AGM-78 Standard'],
+ ['F-4 · ABD / Güdümlü','glide','AGM-62 Walleye'],
+ ['F-4 · Türkiye','dart','AGM-142 Popeye'],
+ ['F-4 · Maverick','dart','AGM-65A Maverick|AGM-65B Maverick|AGM-65D Maverick|AGM-65G Maverick'],
  ['Dahili · Sabit','gun','20 mm M61A1 Vulcan']
 ]
 // Rounded game masses, including the mounting hardware.
