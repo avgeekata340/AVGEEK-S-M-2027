@@ -26,11 +26,15 @@ for center in [-5.11,5.11]:
  dist=np.hypot(x-2.81,y-center)
  pixels[dist<.162,:3]=[.9,.06,.07];pixels[dist<.121,:3]=[1,1,1];pixels[dist<.071,:3]=[.9,.06,.07]
 grain=np.random.default_rng(4).normal(1,.006,(h,w)).astype('f')
-grain[(x%1.01<.016)|(abs(y)%1.18<.014)]=.74
-grain[(x%1.01<.035)&(abs(y)%.12<.021)]=1.23
+# Panel seams follow the planform rather than a square grid.
+span=np.abs(y)
+for seam,region in [(x+7.54,span<.62),(x+4.58,span<.85),(x-3.89,span<1.69),(x-1.11*span+3.89,(span>1.6)&(span<5.62)),(x-2.39-.19*span,span>1.65),(span-3.86,x>-.28),(span-2.67,x>-.71),(span-.48,(x>-.94)&(x<4.3))]:
+ grain[region&(np.abs(seam)<.011)]*=.63
+ grain[region&(np.abs(seam-.017)<.006)]*=1.13
+ grain[region&(np.abs(seam+.037)<.008)&((span+x)%.092<.016)]*=.62
 pixels[:,:,:3]*=grain[:,:,None]
 im=b.data.images.new('1974-2024',width=w,height=h,alpha=False);im.pixels.foreach_set(pixels.ravel());im.pack()
-skin=mat('Bayrak',(.5,.5,.5),.16,.31);nodes=skin.node_tree.nodes;tex=nodes.new('ShaderNodeTexImage');tex.image=im;skin.node_tree.links.new(tex.outputs[0],nodes['Principled BSDF'].inputs[0])
+skin=mat('Bayrak',(.5,.5,.5),.23,.415);nodes=skin.node_tree.nodes;tex=nodes.new('ShaderNodeTexImage');tex.image=im;skin.node_tree.links.new(tex.outputs[0],nodes['Principled BSDF'].inputs[0])
 parts={}
 def mesh(n,v,f,a,smooth=False):
  me=b.data.meshes.new(n);me.from_pydata(v,[],f);me.update()
@@ -56,7 +60,7 @@ def loft(n,a,rows,offset=0,s=1,k=48):
    d[i]=np.divide(2*prev*c,prev+c,out=np.zeros_like(prev),where=prev*c>0)
   rows=[]
   for i,t in enumerate(dx):
-   for u in np.arange(4)/4:
+   for u in np.arange(5)/5:
     rows.append(data[i]*(1-3*u*u+2*u**3)+data[i+1]*(3*u*u-2*u**3)+t*u*(1-u)*((1-u)*d[i]-u*d[i+1]))
   rows.append(data[-1])
  v=[]
@@ -148,7 +152,7 @@ def finArt(k):
   paint(ink,11,u,v,u+5,v,u+16*k+5,v+29,u+16*k+4,v+29,u+4,v+1,u,v+1)
 
 B='Body'
-loft(B,skin,[(-9.66,1.98,.014,.014),(-9.35,2,.235,.21),(-8.8,2.04,.422,.372),(-8,2.1,.57,.508),(-7,2.14,.636,.61),(-5.8,2.16,.694,.73),(-4,2.17,.812,.847),(-2.57,2.19,.91,1.01),(-1.9,2.18,1.01,.995),(0,2.14,1.28,.914),(2.5,2.07,1.21,.91),(4.5,2.17,1,.72),(6,2.39,.72,.46),(8,2.49,.38,.28),(8.59,2.48,.25,.18),(8.73,2.49,.025,.08)],s=.82)
+loft(B,skin,[(-9.66,1.98,.014,.014),(-9.35,2,.235,.21),(-8.8,2.04,.422,.372),(-8,2.1,.57,.508),(-7,2.14,.636,.61),(-5.8,2.16,.694,.73),(-4,2.17,.812,.847),(-2.57,2.19,.91,1.01),(-1.9,2.18,1.01,.995),(0,2.14,1.28,.914),(2.5,2.07,1.21,.91),(4.5,2.17,1,.72),(6,2.39,.72,.46),(8,2.49,.38,.28),(8.59,2.48,.25,.18),(8.73,2.49,.025,.08)],s=.94,k=72)
 loft(B,black,[(-8.63,1.57,.08,.08),(-8.41,1.52,.23,.16),(-7.54,1.46,.31,.212),(-6,1.52,.25,.119)])
 tube(B,steel,(-9.6,0,1.98),(-9.98,0,1.98),.024,.006)
 # Framed tandem glazing
@@ -193,7 +197,7 @@ for k in [-1,1]:
  tube(B,black,(-7.22,k*.424,2.53),(-3,k*.58,2.96),.067)
  # squared splitters, inlet ducts and engine nacelles
  # Intake lip, dark converging duct and recessed back wall.
- loft(B,skin,[(-3.55,2.06,.442,.657),(-3.21,2.08,.475,.699),(-2.41,2.09,.56,.795),(-.65,1.987,.75,.87),(1.55,1.97,.748,.87),(3.96,2.049,.654,.712),(4.68,2.135,.577,.585)],k*1.09,.60)
+ loft(B,skin,[(-3.55,2.06,.442,.657),(-3.21,2.08,.475,.699),(-2.41,2.09,.56,.795),(-.65,1.987,.75,.87),(1.55,1.97,.748,.87),(3.96,2.049,.654,.712),(4.68,2.135,.577,.585)],k*1.09,.72,k=64)
  def lip(x,w,h,slope):
   def bend(v):return m.copysign(abs(v)**.49,v)
   return [(x-slope*bend(sin(i*pi/24)),k*1.09+w*bend(cos(i*pi/24)),2.06+h*bend(sin(i*pi/24))) for i in range(48)]
@@ -218,14 +222,24 @@ for k in [-1,1]:
  for a in [.458,.357,.183]:
   for j in range(32):tube(B,steel,nozzle(5.45,a,j*pi/16),nozzle(5.45,a,(j+1)*pi/16),.012,k=5)
  def wing(rows,n=B,a=skin):
-  for (u,x,X,z,h),(v,y,Y,Z,H) in zip(rows,rows[1:]):
-   def sec(u,x,X,z,h):
-    return [(x+(X-x)*l,k*u,z+d*h) for l,d in [(0,0),(.046,.63),(.25,1),(.69,.65),(1,.08),(1,-.075),(.33,-.61),(.04,-.38)]]
-   vs=sec(u,x,X,z,h)+sec(v,y,Y,Z,H)
-   faces=[(i,(i+1)%8,8+(i+1)%8,8+i) for i in range(8)]+[list(range(7,-1,-1)),list(range(8,16))]
-   mesh(n,vs,[f[::k] for f in faces],a)
- wing([(1,-3.36,3.94,1.59,.277),(2.7,-1.52,4.01,1.61,.174),(3.86,-.24,4.11,1.66,.12),(4.06,-.15,4.08,1.7,.105),(5.68,1.72,3.91,2.08,.063),(5.85,2.08,3.64,2.125,.035)])
- wing([(.2,4.85,8.55,2.58,.105),(3.15,7.23,8.71,1.39,.044)],'Tail'+str(k),black)
+  # Shared spanwise vertices and a rounded leading edge, with a sharp trailing seam.
+  verts=[];faces=[];N=40
+  for j,(u,x,X,z,h) in enumerate(rows):
+   for i in range(N):
+    angle=i*2*pi/N
+    t=(1-cos(angle))/2
+    camber=.16*sin(pi*t)
+    verts.append((x+(X-x)*t,k*u,z+h*(camber+sin(angle)*(1.12-.71*t))))
+   if j:
+    for i in range(N):
+     p=(j-1)*N+i;q=(j-1)*N+(i+1)%N
+     faces.append([p,q,q+N,p+N][::k])
+  faces.extend([list(range(N))[::-k],list(range(len(verts)-N,len(verts)))[::k]])
+  ob=mesh(n,verts,faces,a,True)
+  for e in ob.data.edges:
+   if all(i%N==N//2 for i in e.vertices):e.use_edge_sharp=True
+ wing([(1,-3.36,3.94,1.59,.277),(1.65,-2.65,3.96,1.596,.209),(2.7,-1.52,4.01,1.61,.174),(3.78,-.33,4.1,1.653,.122),(3.86,-.24,4.11,1.66,.12),(4.06,-.15,4.08,1.7,.105),(5.56,1.58,3.926,2.05,.071),(5.68,1.72,3.91,2.08,.063),(5.77,1.84,3.874,2.103,.054),(5.83,1.98,3.795,2.119,.04),(5.86,2.14,3.64,2.127,.024),(5.875,2.42,3.33,2.13,.009)])
+ wing([(.2,4.85,8.55,2.58,.105),(2.98,7.09,8.7,1.46,.047),(3.1,7.2,8.705,1.41,.041),(3.15,7.29,8.67,1.39,.026),(3.17,7.39,8.57,1.38,.009)],'Tail'+str(k),black)
  tube(B,steel,(-.245,3.86*k,1.677),(4.1,3.86*k,1.678),.027)
  tube(B,black,(2.75,1.66*k,1.735),(3.045,3.86*k,1.749),.017)
  tube(B,red if k<0 else white,(2.2,k*5.85,2.14),(2.55,k*5.85,2.14),.034)
