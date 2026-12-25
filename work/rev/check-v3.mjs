@@ -161,3 +161,16 @@ assert.equal(inspect([16,-1,-1,-1,-1,-1,16]).balance,0)
 assert.equal(inspect([16,-1,-1,-1,-1,-1,16]).kg,1200)
 assert.ok(valid([13,-1,-1,-1,-1,-1,-1]))
 console.log('V6 kg, yuva dengesi ve 160× sabit odak kontrolü geçti.')
+
+import {missions,requirement,rank} from './src/episodes.js'
+assert.equal(missions.length,25)
+for(const m of missions){
+ assert.ok(valid(m.plan))
+ assert.equal(inspect(m.plan).balance,0)
+ assert.equal(requirement(m,m.plan),'')
+ assert.ok(requirement(m,Array(7).fill(-1)))
+ assert.equal(items[m.air].type,'air')
+ assert.ok(['drop','glide'].includes(items[m.bomb].type))
+}
+assert.deepEqual([0,5,10,15,20,25].map(rank),['Üsteğmen','Yüzbaşı','Binbaşı','Yarbay','Albay','Albay'])
+console.log('V11 · 25 görev, dengeli yükler, zorunlu kamera ve terfiler doğrulandı.')

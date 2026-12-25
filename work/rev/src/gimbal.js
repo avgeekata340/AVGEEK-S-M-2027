@@ -140,7 +140,10 @@ export function gimbal(root,f,el){
  el('recenter').onclick=home
  el('plusZoom').onclick=()=>closer(-693.147)
  el('minusZoom').onclick=()=>closer(693.147)
- return {toggle,equip,reset,update,closer,get enabled(){return enabled},anchor,
+ function focus(point){
+  toggle(true);anchor.copy(point);mode(true);lastRay.set(0,0,0);lastTime=f.time
+ }
+ return {get thermal(){return thermal},focus,toggle,equip,reset,update,closer,get enabled(){return enabled},anchor,
   tap:(x,y)=>pan(2*x/innerWidth-1,1-2*y/innerHeight),
   orbit:(x,y)=>pan(-2*x/innerWidth,2*y/innerHeight)}
 }

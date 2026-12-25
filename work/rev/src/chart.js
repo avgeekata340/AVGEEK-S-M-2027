@@ -140,10 +140,10 @@ export function chart(el,f,clear){
   el('mapClose').textContent=live?'Uçuşa dön':'Geri'
   el('planStart').hidden=live
   el('resumeLast').hidden=true
-  el('chooseLoad').hidden=live
+  el('openCareer').hidden=live;el('chooseLoad').hidden=live
   el('mapPrefs').hidden=live
   el('mapHome').hidden=live
-  el('mapTitle').textContent=live?'Uçuş haritası':'Çukurova'
+  el('mapTitle').textContent=live?'Uçuş haritası':'Serbest Uçuş'
   trace.setAttribute('d',live&&points.length?'M'+points.join(' L'):'')
   dialog.showModal();el('mapTitle').focus({preventScroll:true});sync()
  }

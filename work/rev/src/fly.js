@@ -1,3 +1,4 @@
+import {campaign} from './campaign.js'
 import {payload} from './payload.js'
 import {displaySmoke} from './smoke.js'
 import {radio} from './radio.js'
@@ -63,23 +64,31 @@ async function init(){
   el('launchMode').querySelector('[data-start="'+(mode==='apron'?'apron':'runway')+'"]').click()
   el('mapDialog').close();navigation.reset();view(0);acc=0;until=0;start(false)
  }
- addEventListener('pagehide',()=>{if(running)checkpoint(f)})
+ addEventListener('pagehide',()=>{if(running)saveFree(f)})
  const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
- el('showMap').onclick=()=>navigation.open(false,true)
- function liveMap(){if(f.training)return;comms.pause();audio.quiet();navigation.open(true)}
+ el('showMap').onclick=()=>storyMode.active?el('leave').click():navigation.open(false,true)
+ function liveMap(){if(f.training||storyMode.active)return;comms.pause();audio.quiet();navigation.open(true)}
  el('mapLive').onclick=liveMap
  el('mapDialog').addEventListener('close',()=>{
   if(!running&&!panel.hidden){
    el('launchMode').querySelector('[data-start="'+(f.mode==='apron'?'apron':'runway')+'"]').click()
    field.value=f.departure;dest.value=f.hasRoute?f.target.key:'';navigation.sync()}
-  if(running)comms.resume()
+  if(running&&!storyMode.active)comms.resume()
   last=0
  })
  const notify=s=>{notice=s;until=f.time+2.25}
  // Only the mobile fast preset adapts resolution after sustained frame pressure.
+ const storyMode=campaign(scene,f,el,audio,prefs,notify,(m,cb)=>stores.prepare(m,cb),()=>{
+  el('mapDialog').close('launch');start(true,false)
+ },()=>{stop(true);panel.hidden=true},()=>{
+  storyMode.clear();stores.camera(false);el('flightui').hidden=true;panel.hidden=true;paused=false
+  navigation.open();resume.hidden=!lastFlight()
+ })
+ function saveFree(f){if(!storyMode.active)checkpoint(f)}
  const stores=payload(scene,ac.root,f,el,notify,clear,()=>{
   el('mapDialog').close('launch');start(true,true)
- },checkpoint)
+ },saveFree,storyMode)
+ storyMode.connect(stores);el("openCareer").disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
  if(touch)quality.value='fast'
@@ -120,10 +129,10 @@ async function init(){
  function clear(){release();fingers.clear();hold=false;keys.clear()}
  function start(fresh,range=f.training){
   if(fresh){
-   if(!range&&!field.value&&!dest.value)return
+   if(!storyMode.active&&!range&&!field.value&&!dest.value)return
    mode=field.value?el('launchMode').value:'landing'
    f.surface=range?()=>0:t.ground
-   if(range){
+   if(storyMode.active){mode='landing';f.reset(mode,'LTAG-05')}else if(range){
     mode='landing';f.reset(mode,'LTAG-05')
     f.training=true;f.hasRoute=false;f.pos.set(0,490,0);f.vel.set(0,0,-146)
     f.frame.identity();f.aoa=.055;f.orient();f.agl=490;f.gearDown=false;f.gear=0;f.power=f.spool=.43
@@ -131,17 +140,19 @@ async function init(){
    stores.reset()
    f.departure=field.value
    trail.reset();comms.reset(f)
+   if(storyMode.active)storyMode.begin()
    navigation.reset();view(0);until=0;acc=0
   }
   savedAt=f.time-5;updateRamp();clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
   try{audio.start()}catch{set('audio','Ses yok')}
-  comms.resume()
+  if(!storyMode.active)comms.resume()
  }
  function stop(end=false){
   if(!running)return
   if(el('mapDialog').open)el('mapDialog').close()
-  if(!end)checkpoint(f)
+  if(!end)saveFree(f)
+  if(storyMode.active)storyMode.silence()
   running=false;paused=!end;clear();comms.pause();audio.quiet();ui(false)
   panel.hidden=false;el('flightui').hidden=true
   set('title',end?f.crash||'İniş tamamlandı':'Uçuş duraklatıldı')
@@ -153,7 +164,7 @@ async function init(){
   for(const [key,val] of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=val;d.append(key,b);data.append(d)}
   if(average)set('fps',Math.round(average)+' FPS')
   else set('fps',canvas.width+' × '+canvas.height)
-  set('location',f.training?'Eğitim sahası':f.origin.label)
+  if(!storyMode.active)set('location',f.training?'Eğitim sahası':f.origin.label)
   el('start').hidden=end
   el('reset').hidden=false
   el('scroll').scrollTop=0
@@ -178,7 +189,7 @@ async function init(){
  el('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>notify('Tam ekran kullanılamıyor'))}
  el('throttle').oninput=e=>{f.autoTaxi=false;f.power=Number(e.target.value)/100}
  addEventListener('keydown',e=>{
-  if(el('loadout').open)return
+  if(el('loadout').open||el('career').open||el('debrief').open)return
   if(el('keyDialog').open||el('prefDialog').open)return
   if(el('mapDialog').open){if(running&&['map','target'].includes(action(e.code))&&!e.repeat)el('mapDialog').close();return}
   if(!running){if(e.code==='Escape'&&paused&&!e.repeat)start(false);return}
@@ -263,10 +274,15 @@ async function init(){
    const u={gas:key('more')-key('less'),brake:hold||key('brake'),
     roll:clamp(x+key('right')-key('left'),-1,1)*(f.onGround||f.gear>.45?.48:.525)*prefs.sensitivity,
     pitch:p*(f.onGround?.83:(f.gearDown?.53:.44)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL')}
+   // Story assist trims unattended flight while reading the mission display.
+   if(storyMode.active){
+    if(!u.roll)u.roll=clamp(-f.roll*.85-f.rollRate*.1-f.loadBalance*.003,-.42,.42)
+    if(!u.pitch)u.pitch=clamp(-f.vel.y*.006+(1050-f.pos.y)*.00025,-.15,.15)
+   }
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
-   updateRamp();readings();if(!f.training){navigation.tick();comms.tick(f)}trail.update(f)
-   if(!f.crash&&f.time-savedAt>=5){checkpoint(f);savedAt=f.time}
+   updateRamp();readings();if(storyMode.active)storyMode.tick();else if(!f.training){navigation.tick();comms.tick(f)}trail.update(f)
+   if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   if(flying||(dirty&&!el('mapDialog').open)){
    const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height)
@@ -275,9 +291,9 @@ async function init(){
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   const special=stores.update(cam);panel3D(f,cams.mode===1&&!special);env(f,f.time,cam);r.render(scene,cam)
+   const special=stores.update(cam);if(storyMode.active)storyMode.draw(cam);panel3D(f,cams.mode===1&&!special);env(f,f.time,cam);r.render(scene,cam)
    dirty=false
-   if(flying&&f.phase<3)audio.quiet()
+   if(!running||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)
    if(running&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
   }

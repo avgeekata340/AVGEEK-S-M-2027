@@ -42,7 +42,8 @@ guide = """AVGEEK • F-16C SOLOTÜRK 88-0021
 
 ZIP dosyasını bir klasöre çıkar. AVGEEK-Ucus.html dosyasını güncel Chrome
 veya Edge ile aç. WebGL 2 ve donanım hızlandırması gerekir. Sunucu, hesap,
-kurulum veya internet gerekmez. Uçuşun tüm varlıkları HTML dosyasının içinde.
+kurulum veya internet gerekmez. Bu dosya Serbest Uçuş içindir.
+Story Mode için sunucu paketini veya hesap servisi açık web sürümünü kullan.
 
 İncirlik LTAG       05 / 23        3.048 × 45 m
 Şakirpaşa LTAF      05 / 23        2.750 × 45 m
@@ -95,7 +96,7 @@ Pistten kalkışta Shift ile tam gaz ver. 140 kt'de aşağı oka bas.
 Havalanınca oku bırak ve G ile iniş takımını topla.
 Yaklaşmada ilk denemede kumandayı ortada tut. Tekerlekler piste değince
 X ile gazı kes, P ile paraşütü aç ve durana kadar boşluk tuşuna bas.
-Haritada Yük menüsünü açıp Örnek yük ve Eğitim uçuşu seç. Kamera yüklediysen havada Bomba kamerası ile görüntüyü aç. Kamera uçakla ilerler. İstersen Kilitle ile nokta takibini aç. Bırak ayrı çalışır. IR ile rengi değiştir. Hasar kalmaz. Normal uçuşta ikmal için apronda dur.
+Haritada Yük menüsünü açıp Örnek yük ve Eğitim uçuşu seç. Kamera yüklediysen havada Kızılötesi kamera ile görüntüyü aç. Kamera uçakla ilerler. İstersen Kilitle ile nokta takibini aç. Yükü menüden seç. IR ile rengi değiştir. Hasar kalmaz. Normal uçuşta ikmal için apronda dur.
 T veya Duman düğmesi iki kanat ucundaki gösteri dumanını açar ve kapatır.
 Telsiz mesajları uçuşa göre otomatik oynar. Ayarlarda Telsiz sesi seviyesini değiştir.
 M tüm sesi kapatır. Telsiz ve izinler tek uçaklı oyun için temsili konuşmalardır.

@@ -1,3 +1,4 @@
+import {requirement} from './episodes.js'
 import {gimbal} from './gimbal.js'
 import * as T from 'three'
 import {V,group,rod,box,mesh,mat,flat,paint,batch,blob,clamp,rng} from './geo.js'
@@ -23,7 +24,8 @@ function model(type){
  return batch(g,false)
 }
 
-export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
+export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campaign){
+ let assignment=null,deploy=null,missileMenu=false
  const sensor=gimbal(root,f,el)
  const templates={},rack=group(root),mounts=slots.map(n=>{
   const a=Math.abs(n),y=a?1.43+a*.041:.39
@@ -107,10 +109,10 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   armList()
  }
  function reset(restore=false){
-  sel=-1
+  sel=-1;missileMenu=false
   if(restore&&valid(f.plan,true))plan=f.plan.slice()
-  f.plan=plan.slice()
-  if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===plan[i])||f.load.length!==7){f.load=plan.slice();f.rounds=6}
+  f.plan=(campaign.active?campaign.load:plan).slice()
+  if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=6}
   sensor.reset();active=null;fall.clear();for(const fx of effects)fx.explosion.visible=false
   panel.hidden=true;training.visible=!!f.training
 
@@ -119,17 +121,19 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   setRack()
  }
  function atApron(){return f.onGround&&f.speed<.6&&apron.some(p=>Math.hypot(p.x-f.pos.x,p.z-f.pos.z)<130)}
- function open(inFlight){
+ function open(inFlight,m=null,cb=null){
+  assignment=m;deploy=cb
   locked=inFlight
   if(locked&&!atApron()){notify('İkmal için apronda dur');return}
-  clear();draft=plan.slice();slot=0
-  el('practice').hidden=locked;el('equip').textContent=locked?'İkmal et':'Yükü kaydet'
+  clear();draft=(m?m.plan:plan).slice();slot=0
+  el('practice').hidden=!!m||locked;el('equip').textContent=m?'Göreve başla':locked?'İkmal et':'Yükü kaydet'
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
  const names=Array.from(new Set(items.map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
-  const {total,balance,kg,error}=inspect(draft)
+  const {total,balance,kg,error:limit}=inspect(draft)
+  const error=limit||(assignment?requirement(assignment,draft):'')
   el('stations').innerHTML=draft.map((id,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'"><small>'+(i===3?'MERKEZ':(i<3?'SOL ':'SAĞ ')+Math.abs(slots[i]))+'</small>'+(items[id]?items[id].name+'<small>'+items[id].kg+' kg</small>':'＋')+'</button>').join('')
   el('balance').textContent=kg+' kg · '+total+' / 14   ·   Denge '+(balance>0?'+':'')+balance+' / ±5'
   el('limit').textContent=error||'Dengeli'
@@ -142,7 +146,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
    const label=next.error==='Denge bozuldu'?'Denge bozulur':next.error||'Dengeli'
-   const detail=o.type==='air'?'Pasif':o.cost+' puan'
+   const detail=o.type==='air'&&!assignment?'Pasif':o.cost+' puan'
    return '<button data-store="'+i+'"><small>'+o.category+'</small>'+o.name+'<em>'+o.kg+' kg · '+detail+'</em><em class="'+(next.error?'warn':'ok')+'">'+label+' ('+(next.balance>0?'+':'')+next.balance+')</em></button>'
   }).join('')||'Eşleşme bulunamadı'
  }
@@ -156,10 +160,11 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=assignment?assignment.plan.slice():[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){
+  if(assignment){dialog.close();deploy(draft);return}
   plan=draft.slice();dialog.close()
   el('chooseLoad').textContent='Yük · '+plan.filter(i=>i>=0).length
   if(locked){reset();checkpoint(f);notify('İkmal tamamlandı')}
@@ -172,28 +177,39 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
  const isBomb=id=>['drop','glide'].includes(items[id]?.type)
  bomb.onclick=()=>{
   sensor.toggle(!sensor.enabled)
-  if(sensor.enabled&& !isBomb(sel))sel=f.load.find(isBomb)??sel
+  if(campaign.active&&sensor.enabled&&!arm.hidden)menu(false)
   armList()
  }
  function armList(){
-  const ids=[...new Set(f.load.filter(i=>items[i]?.usable)),gun]
-  if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids[0]
+  const ids=[...new Set(f.load.filter(i=>items[i]?.usable||campaign.active&&items[i]?.type==='air'))]
+  if(!campaign.active)ids.push(gun)
+  if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids.length===1&&!campaign.active?ids[0]:-1
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length
-  el('ammoList').innerHTML=ids.map(i=>'<button data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+items[i].name+' × '+count(i)+'</button>').join('')
-  arm.textContent=(sel===gun?'Top':isBomb(sel)?'Bırak':'Kullan')+' · '+count(sel)
-  arm.disabled=!!active||!count(sel)
+  const choices=ids.filter(i=>!missileMenu||['air','dart'].includes(items[i].type))
+  el('ammoTitle').textContent=missileMenu?'FÜZELER':'YÜK SEÇİMİ'
+  el('ammoList').innerHTML=choices.map(i=>'<button data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+items[i].name+' × '+count(i)+'</button>').join('')||(missileMenu?'Füze kalmadı':'Kullanılabilir yük yok')
+  el('focusEnemy').hidden=!campaign.active
+  el('missiles').hidden=f.onGround||!f.plan.some(id=>items[id]?.type==='dart'||campaign.active&&items[id]?.type==='air')
+  arm.textContent=sel===-1?'Yük seç':(sel===gun?'Top':items[sel].name.split(' ')[0])+' · '+count(sel)
+  arm.hidden=campaign.active&&!ids.length
+  el('ordnance').hidden=arm.hidden
+  arm.disabled=!!active||sel!==-1&&!count(sel)
   refreshLamp()
  }
  el('ammoList').onclick=e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.id;armList();panel.hidden=true}}
- el('ordnance').onclick=()=>panel.hidden=!panel.hidden
+ function menu(missiles){missileMenu=missiles;panel.hidden=false;armList()}
+ el('ordnance').onclick=()=>!panel.hidden&&!missileMenu?panel.hidden=true:menu(false)
+ el('missiles').onclick=()=>!panel.hidden&&missileMenu?panel.hidden=true:menu(true)
  const lamp=el('readyLamp')
  function inLimits(){return f.agl>=90&&f.agl<=2600&&Math.abs(f.roll)<=1.2}
  function refreshLamp(){
-  const ready=!!(isBomb(sel)&&f.load?.includes(sel)&&!active&&!f.onGround&&!dialog.open&&inLimits())
+  const ready=!!((campaign.active?!campaign.allowed(sel):isBomb(sel))&&f.load?.includes(sel)&&!active&&!f.onGround&&!dialog.open&&inLimits())
   lamp.classList.toggle('ok',ready)
  }
  function fire(){
   if(f.onGround||active||dialog.open)return
+  if(sel===-1){menu(false);return}
+  if(campaign.active&&campaign.allowed(sel)){notify(campaign.allowed(sel));return}
   if(!inLimits()){notify('Oyun sınırı · 90–2600 m · Kanatları düzleştir');return}
   const id=sel,i=f.load.indexOf(id)
   const start=V(0,1.8,-4).applyQuaternion(f.att).add(f.pos)
@@ -202,7 +218,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
    f.rounds--
    mesh(fall,new T.SphereGeometry(.36,8,6),flat(0xffcc66))
   }else{
-   if(i<0||!items[id].usable)return
+   if(i<0||(!items[id].usable&&!(campaign.active&&items[id].type==='air')))return
    start.copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
   }
@@ -210,24 +226,28 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   if(sensor.enabled&&isBomb(id)){
    end.copy(sensor.anchor);end.y+=.6
   }
+  if(campaign.active)end.copy(campaign.point)
   active={start,end,time:f.time,id,duration:id===gun?.54:items[id].type==='dart'?1.56:2.15,att:f.att.clone()}
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)
  }
  arm.onclick=fire
  function update(cam){
   const ground=!!f.onGround
-  el('ordnance').hidden=arm.hidden=ground
+  el('missiles').hidden=ground||!f.plan?.some(id=>items[id]?.type==='dart'||campaign.active&&items[id]?.type==='air')
+  el('ordnance').hidden=ground||campaign.active&&!f.load.some(id=>items[id]?.usable||items[id]?.type==='air')
 
+  arm.hidden=el('ordnance').hidden||sel===-1
   if(ground)panel.hidden=true
-  el('refill').hidden=!atApron()||f.training
+  el('refill').hidden=campaign.active||!atApron()||f.training
   const shot=active
   if(shot){
    const {start,end,time,duration,att}=shot
    const t=f.time-time,u=clamp(t/duration)
+   if(campaign.active&&!shot.hit)end.copy(campaign.point)
    fall.position.lerpVectors(start,end,u);fall.position.y=start.y+(end.y-start.y)*u*u
    fall.quaternion.copy(att);fall.rotateX(-u*1.23)
    if(t>=duration&&!shot.hit){
-    shot.hit=true;fall.visible=false;impact(shot)
+    shot.hit=true;fall.visible=false;impact(shot);if(campaign.active)campaign.impact()
    }
    if(t>=duration+2){active=null;fall.clear();armList()}
   }
@@ -235,6 +255,6 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint){
   refreshLamp()
   return sensor.update(cam)
  }
- return {reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
+ return {get thermal(){return sensor.thermal},prepare:(m,cb)=>open(false,m,cb),focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
   orbit:sensor.orbit,closer:sensor.closer,tap:sensor.tap}
 }

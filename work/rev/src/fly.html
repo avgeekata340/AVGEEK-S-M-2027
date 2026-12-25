@@ -325,6 +325,71 @@ body.min #unhide{display:block}
 #catalog .warn{color:#ff9986}
 #loadout #catalog button{height:auto;min-height:88px;gap:3px;touch-action:pan-y}
 @media(max-height:570px),(max-width:870px){#loadout #catalog button{min-height:68px}#catalog em{font-size:9px}}
+#career,#debrief{color:#e8eff2;border:1px solid #48606a;border-radius:13px;background:radial-gradient(ellipse at top right,#213c43,transparent 65%),#0c161e;padding:24px;margin:auto;font:14px Mono;max-width:96vw;max-height:96dvh;overflow:auto;touch-action:pan-y}
+#career{width:min(920px,96vw)}
+#career::backdrop,#debrief::backdrop{background:#050b12c9}
+#career h2,#debrief h2{font:700 28px Head;margin:8px 0}
+#career p,#career li,#debrief p{line-height:1.5;color:#c9d7df}
+#career small,#debrief small{font:11px Mono;color:#8ce6cf;letter-spacing:.06em}
+#career button,#debrief button{font-size:12px;border-radius:5px;min-height:37px;touch-action:pan-y}
+.careerTop{display:flex;align-items:center;gap:9px;border-bottom:1px solid #ffffff29;padding-bottom:12px;margin-bottom:18px}
+.careerTop strong{margin-right:auto;letter-spacing:.08em}
+#access{max-width:365px;margin:4vh auto}
+#access label{display:block;margin:16px 0}
+#access input{display:block;width:100%;background:#061016;border:1px solid #475c65;color:white;padding:12px;border-radius:5px;font:16px Mono;margin-top:5px}
+#desk{display:grid;grid-template-columns:41% 1fr;gap:26px}
+#desk section,#desk article{min-width:0}
+#desk article{padding:22px;background:#10232c;border:1px solid #46616c;border-radius:9px;align-self:start}
+#assignments{display:grid;gap:4px;max-height:43dvh;overflow:auto;touch-action:pan-y;margin-top:14px}
+#assignments button{text-align:left;display:flex;justify-content:space-between;align-items:center}
+#assignments button:disabled{opacity:.5}
+#careerProgress{accent-color:#87eed1;width:100%;height:7px;display:block;margin:9px 0}
+#assignments button[aria-pressed=true],#career .mint,#debrief .mint,#openCareer{background:#9ce6d4;color:#0b2427;border-color:#9ce6d4}
+#accountError{color:#ffc397;line-height:1.5}
+#debrief{width:min(480px,96vw)}
+#missionHud{position:fixed;right:var(--offset);top:76px;background:#09141ce8;border-right:3px solid #7be0c9;color:white;padding:9px;font:11px Mono;max-width:25vw;pointer-events:none}
+#missionHud b,#missionHud small{display:block;color:#95edd4;margin-bottom:5px}
+#missionHud small{color:#ffd489;font:11px Mono;margin:4px 0 0}
+#contact,#secondContact{position:fixed;transform:translate(-50%,-50%);background:#061218ba;color:#fff;border:1px solid #ffd476;border-radius:4px;font:11px Mono;padding:5px;min-height:28px;z-index:2}
+#secondContact{left:30%;top:45%}#contact:before{content:'◇';color:#ffd476;font-size:16px;margin-right:5px}
+#contact[aria-pressed=true]{background:#174e47ed;border-color:#9bffdc}
+#weapons{z-index:6}
+#weapons button{font:12px Mono;min-height:32px}
+#defend{color:#fff;background:#9f392e}
+body.campaign #irView{top:auto;bottom:145px;right:var(--offset)}
+body.campaign #story{bottom:137px;font-size:11px;white-space:normal}
+body.campaign #comms{max-width:40vw}
+#openCareer{font-weight:bold}
+@media(max-width:1050px){.mapBar:has(#openCareer:not([hidden])) #photos{display:none}}
+@media(max-width:720px){.mapBar:has(#openCareer:not([hidden])) #mapTitle,.mapBar:has(#openCareer:not([hidden])) #mapHome{display:none}#openCareer{margin-right:auto}}
+@media(max-width:600px){#desk{display:block}#assignments{max-height:150px}#desk article{margin-top:12px}.careerTop strong{font-size:9px}#career h2{font-size:21px}}
+@media(max-height:600px),(max-width:720px){
+ #career,#debrief{font-size:11px;padding:12px}
+ #career h2,#debrief h2{font-size:20px}
+ #career button,#debrief button{font-size:10px;min-height:31px;padding:0 8px}
+ #desk{gap:14px}#desk article{padding:12px}#access{margin:0 auto}#access label{margin:7px 0}#access input{padding:6px}
+ .careerTop{margin-bottom:8px;padding-bottom:7px}
+ #missionHud{top:84px;font-size:10px;padding:6px;max-width:24vw}
+ #missionHud small{font-size:10px}
+ body.campaign #gearBar{top:48px;max-width:29vw;flex-wrap:wrap}
+ body.campaign #gearBar button{min-height:28px;padding:0 6px;font-size:10px}
+ body.campaign #weapons{top:110px;max-height:49dvh}
+ body.campaign #irView{top:48px;bottom:auto;font-size:9px}
+ body.campaign #story{bottom:100px;font-size:10px;max-width:50vw}
+}
+@media(max-width:620px){body.campaign #gearBar{top:152px;max-width:48vw}#missionHud{top:152px;max-width:43vw}body.campaign #irView{top:112px}body.campaign #weapons{top:230px}body.campaign #comms{max-width:90vw}body.campaign #story{bottom:223px}}
+@media(min-width:621px) and (max-height:600px){
+ header{top:7px}
+ header button{min-height:34px;font-size:11px;padding:0 9px}
+ #bomb{top:49px;min-height:31px}
+ #bomb:not([hidden])+#comms{top:84px}
+}
+@media(max-width:620px){
+ .mapBar:has(#openCareer:not([hidden])){gap:3px}
+ .mapBar:has(#openCareer:not([hidden])) button{padding:0 4px;font-size:9px}
+ #sensorTools button{min-width:33px;padding:0 5px;font-size:11px}
+}
+#pilotName{overflow-wrap:anywhere}
 </style></head>
 <body>
 <canvas id="sim" aria-label="SOLOTÜRK uçuş simülasyonu"></canvas>
@@ -334,7 +399,7 @@ body.min #unhide{display:block}
 <nav id="cams"><button>Takip</button><button title="Bakmak için sürükle, tekerlek veya iki parmakla yakınlaştır. Ortalamak için tekrar dokun.">Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
 <div class="group"><button id="audio" title="Sesi aç veya kapat · M">Ses açık</button><button id="hide" title="Arayüzü gizle · H">Gizle</button>
 <button id="full" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></svg></button></div></header>
-<button id="bomb" hidden aria-pressed="false">Bomba kamerası</button>
+<button id="bomb" hidden aria-pressed="false">Kızılötesi kamera</button>
 <div id="comms" role="status" hidden><b id="speaker"></b><span id="words"></span></div>
 <section id="taxiPanel" hidden>
 <div class="rampRow"><b id="rampCode"></b><span id="rampStep"></span></div>
@@ -343,11 +408,12 @@ body.min #unhide{display:block}
 <div id="rampNote"></div>
 <button id="sequence"></button><button id="assist" hidden></button>
 </section>
-<div id="gearBar"><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button id="arm" hidden></button></div>
+<div id="gearBar"><button id="defend" hidden>Kaçın</button><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button hidden id="missiles">Füzeler</button><button id="arm" hidden></button></div>
 <div id="sensorTools" hidden><button id="eye">IR</button><button id="minusZoom" aria-label="Uzaklaştır">−</button><button id="plusZoom" aria-label="Yakınlaştır">+</button><button id="focusLock" aria-pressed="false">Kilitle</button><button id="recenter">Ortala</button><i id="readyLamp" aria-hidden="true"></i></div>
 <div id="reticle" hidden></div>
 <div id="fieldTag" hidden>EĞİTİM SAHASI</div><div id="irView" hidden></div>
-<div id="weapons" hidden><b>YÜK SEÇİMİ</b><div id="ammoList"></div></div>
+<section id="missionHud" hidden><b id="stageName"></b><span id="stageGoal"></span><small id="health"></small></section><button id="contact" hidden></button><button id="secondContact" hidden>Deniz 4</button>
+<div id="weapons" hidden><b id="ammoTitle">YÜK SEÇİMİ</b><div id="ammoList"></div><button id="focusEnemy" hidden>Temasa odaklan</button></div>
 <div id="story"  role="status" hidden></div>
 <footer>
 <div id="readings">
@@ -373,13 +439,13 @@ body.min #unhide{display:block}
 <p id="intro">Çukurova · 3 meydan · 4 pist · 88-0021</p>
 <div id="data" hidden></div>
 <p id="keyNote" hidden>Tuşlar yalnızca bu sekmede saklanıyor.</p>
-<div class="routeHead"><button id="showMap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg> Harita</button><output id="routeText"></output></div>
+<div class="routeHead"><button hidden id="missionList">Görevler</button><button id="showMap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg> Harita</button><output id="routeText"></output></div>
 <p id="prefNote" hidden>Ayarlar yalnızca bu oturum için saklandı.</p>
 <div class="group"><button id="preferences">Ayarlar</button><button id="start" class="white">Devam et</button><button id="reset" hidden>Yeniden başlat</button></div>
 </div></section>
 <dialog id="mapDialog" aria-labelledby="mapTitle">
 <div class="mapBar"><a id="mapHome" href="hangar.html">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　120 × 100 KM</span>
-<a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button hidden id="resumeLast">Kayda dön</button><button id="chooseLoad" disabled>Yük seç</button><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
+<button id="openCareer" disabled>Story Mode</button><a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button hidden id="resumeLast">Kayda dön</button><button id="chooseLoad" disabled>Yük seç</button><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
 <input type="hidden" id="field"><input type="hidden" id="destination">
 <div id="chart">
 <svg id="cartography" preserveAspectRatio="none"><defs><clipPath id="bounds"><rect x="-60000" y="-50000" width="120000" height="100000"/></clipPath></defs><g id="drawing" clip-path="url(#bounds)"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none" pointer-events="none"/><g fill="#ffd286" stroke="#252120" stroke-width="1.5" pointer-events="none"><circle id="depPoint" vector-effect="non-scaling-stroke"/><circle id="arrPoint" vector-effect="non-scaling-stroke"/></g></svg>
@@ -396,6 +462,22 @@ body.min #unhide{display:block}
 <div id="fromInfo"><span id="fromName"></span><button id="unsetFrom" aria-label="Kalkışı kaldır">×</button></div>
 <div id="toInfo"><span id="toName"></span><button id="unsetTo" aria-label="Varışı kaldır">×</button></div>
 <span id="eta"></span></div><div id="launchMode" hidden role="group" aria-label="Başlangıç"><button data-start="apron" aria-pressed="false">Apron + taksi</button><button data-start="runway" aria-pressed="true">Direkt kalkış</button></div><button id="planStart"  disabled class="white">Yükleniyor…</button></div></dialog>
+<dialog id="career" aria-label="Story Mode">
+<div class="careerTop"><strong>AVGEEK　/　STORY MODE</strong><button id="signOut" hidden>Çıkış yap</button><button id="backFree">← Serbest Uçuş</button></div>
+<form id="access">
+<small>ADANA　 /　 01</small><h2>Pilot hesabı</h2>
+<p>Görevlerini ve rütbeni bu hesapta sakla.</p>
+<label>Kullanıcı adı<input name="name" required minlength="3" maxlength="20" autocomplete="username" placeholder="Örn. Taha"></label>
+<label>Şifre<input name="pass" required type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="En az 8 karakter"></label>
+<div><button value="login" class="mint">Giriş yap</button> <button value="register">Hesap oluştur</button></div>
+</form>
+<div id="desk" hidden>
+<section><h2 id="pilotName"></h2><progress id="careerProgress" max="25"></progress><small id="promotion"></small><div id="assignments"></div></section>
+<article><small id="sector"></small><h2 id="episode"></h2><p id="brief"></p><ol id="objectives"></ol><small>GÖREV YÜKÜ</small><p id="kit"></p><button id="prepare" class="mint">Yükü kontrol et →</button></article>
+</div>
+<div id="accountError" role="alert"></div>
+</dialog>
+<dialog id="debrief"><small id="outcome"></small><h2 id="reportName"></h2><p id="reportText"></p><button class="mint" id="advance">Görevler</button> <button id="again">Tekrar uç</button> <button id="leave">Serbest Uçuş</button></dialog>
 <dialog id="loadout">
  <div class="loadTop"><div><small>88-0021　 /　 SOLOTÜRK</small><h2>Yük düzeni</h2></div><button id="preset">Örnek yük</button><button id="clearLoad">Temizle</button><button id="cancelLoad" aria-label="Kapat">✕</button></div>
  <div id="stations"></div>

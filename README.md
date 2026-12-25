@@ -1,8 +1,12 @@
-# AvGeek Sim 2027 · Çukurova V10
+# AvGeek Sim 2027 · Çukurova V11
 
 Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLOTÜRK 88-0021, dört kamera, kokpit, fren paraşütü, ayarlar, hangar ve inceleme sayfaları korunur. Oyun gerçek uçuş eğitimi veya seyrüsefer için kullanılamaz.
 
-## V10 kamera ve yük menüsü
+## V11 · Story Mode
+
+Serbest Uçuş hesapsız açılır. Story Mode’da beş rütbe, rütbe başına beş görev, kayıtlı pilot profili ve Türkçe telsiz var. Oyunu iki modla başlatmak için Node.js 24 ile `node story-server.mjs` çalıştır. [Oyun ve sunucu kılavuzu](STORY.md).
+
+## Kamera ve yük menüsü
 
 - Ortala yanındaki nokta seçili bomba bırakılabiliyorsa yeşil, diğer durumlarda kırmızıdır.
 - Takip görünümü uçağın önüne ve aşağı bakar. Uçak ilerlerken arazi akar. Sürükleme bakış açısını değiştirir. Kilitle ile nokta takibi açılır. Kilidi aç, yakınlaştırmayı koruyarak ileri takibe döner. Ortala, yakınlaştırmayı da sıfırlar.
@@ -10,10 +14,10 @@ Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLO
 
 Haritadan Yük menüsünü aç. Yuva seçip katalogdan ekle veya Örnek yük düğmesini kullan. Yedi yuvada toplam 14 puan ve ±5 denge sınırı var. Yükü kaydet normal haritaya döner. Eğitim uçuşu ise ayrı bir sahada havada başlar.
 
-- Uçuşta mühimmat menüsünden türü seç. Kullan veya Bırak düğmesi bir adet tüketir. Sabit top altı seriyle sınırlı. Görsel efekt kalıcı hasar bırakmaz. Eğitimde tekrar başlatmak stoğu yeniler.
-- Normal uçuşta ve eğitimde Kızılötesi kamera yükü ön gövdeye hareketli bir sensör ekler. Havada Bomba kamerası düğmesiyle görüntüyü aç. Görüntüye dokunarak veya sürükleyerek bir nokta seç. Ortala yeni bir bakış noktası belirler. IR ile filtreli ve renkli görüntü arasında geçiş yap. İki parmak, tekerlek veya +/− düğmeleriyle 1–160× yakınlaştır.
-- Bırak düğmesi ayrı çalışır. Kamera seçilen modda kalır. Bomba efektleri yaklaşık 10 saniye sürer. İlk alevin ardından duman yükselip dağılır. Şehir ve arazi değişmez. Apronda durunca ikmal açılır.
-- Hava-hava seçenekleri pasif. Tank yakıtı değiştirmez. Modeller temsili, puanlar ve efektler oyuna özeldir. Katalog gerçek envanter veya teknik uyumluluk kaynağı değildir.
+- Uçuşta mühimmat menüsünden türü seç. Seçilen yükün adıyla görünen düğme bir adet tüketir. Sabit top altı seriyle sınırlı. Görsel efekt kalıcı hasar bırakmaz. Eğitimde tekrar başlatmak stoğu yeniler.
+- Normal uçuşta ve eğitimde Kızılötesi kamera yükü ön gövdeye hareketli bir sensör ekler. Havada Kızılötesi kamera düğmesiyle görüntüyü aç. Görüntüye dokunarak veya sürükleyerek bir nokta seç. Ortala yeni bir bakış noktası belirler. IR ile filtreli ve renkli görüntü arasında geçiş yap. İki parmak, tekerlek veya +/− düğmeleriyle 1–160× yakınlaştır.
+- Yük kullanımı kameradan ayrıdır. Kamera seçilen modda kalır. Bomba efektleri yaklaşık 10 saniye sürer. İlk alevin ardından duman yükselip dağılır. Şehir ve arazi değişmez. Apronda durunca ikmal açılır.
+- Serbest Uçuşta hava-hava seçenekleri pasif. Tank yakıtı değiştirmez. Modeller temsili, puanlar ve efektler oyuna özeldir. Katalog gerçek envanter veya teknik uyumluluk kaynağı değildir.
 
 ## V3 güncellemesi
 
