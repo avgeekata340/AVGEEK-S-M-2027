@@ -1,18 +1,18 @@
-# AvGeek Sim 2027 · Çukurova V9
+# AvGeek Sim 2027 · Çukurova V10
 
 Bu sürüm 7e3df71c71c8ac9f30fdfa125469004ad6a344ae temelinde hazırlandı. SOLOTÜRK 88-0021, dört kamera, kokpit, fren paraşütü, ayarlar, hangar ve inceleme sayfaları korunur. Oyun gerçek uçuş eğitimi veya seyrüsefer için kullanılamaz.
 
-## V9 kamera ve yük menüsü
+## V10 kamera ve yük menüsü
 
 - Ortala yanındaki nokta seçili bomba bırakılabiliyorsa yeşil, diğer durumlarda kırmızıdır.
-- Kamera gövde altındaki sensörle hareket eder. Seçilen nokta uçak dönerken, yükselirken veya noktanın üzerinden geçerken ortada kalır. Nokta arkada kaldığında kamera geriye bakar ve ufku yumuşakça düzeltir. İki parmakla yakınlaştırma odağı değiştirmez. Dokunarak ya da sürükleyerek odağı değiştir. Ortala, uçağın güncel konumuna göre yeni bir nokta seçer.
+- Takip görünümü uçağın önüne ve aşağı bakar. Uçak ilerlerken arazi akar. Sürükleme bakış açısını değiştirir. Kilitle ile nokta takibi açılır. Kilidi aç, yakınlaştırmayı koruyarak ileri takibe döner. Ortala, yakınlaştırmayı da sıfırlar.
 - Kartlardaki kg değerleri oyuna özeldir. Seçili yuvaya takılacak yükün denge sonucu kart üzerinde önceden gösterilir. Her 150 kg, yuvanın merkezden uzaklığı kadar denge puanı getirir.
 
 Haritadan Yük menüsünü aç. Yuva seçip katalogdan ekle veya Örnek yük düğmesini kullan. Yedi yuvada toplam 14 puan ve ±5 denge sınırı var. Yükü kaydet normal haritaya döner. Eğitim uçuşu ise ayrı bir sahada havada başlar.
 
 - Uçuşta mühimmat menüsünden türü seç. Kullan veya Bırak düğmesi bir adet tüketir. Sabit top altı seriyle sınırlı. Görsel efekt kalıcı hasar bırakmaz. Eğitimde tekrar başlatmak stoğu yeniler.
 - Normal uçuşta ve eğitimde Kızılötesi kamera yükü ön gövdeye hareketli bir sensör ekler. Havada Bomba kamerası düğmesiyle görüntüyü aç. Görüntüye dokunarak veya sürükleyerek bir nokta seç. Ortala yeni bir bakış noktası belirler. IR ile filtreli ve renkli görüntü arasında geçiş yap. İki parmak, tekerlek veya +/− düğmeleriyle 1–160× yakınlaştır.
-- Bırak düğmesi ayrı çalışır. Kamera seçilen noktada kalır. Bomba efektleri yaklaşık 10 saniye sürer. İlk alevin ardından duman yükselip dağılır. Şehir ve arazi değişmez. Apronda durunca ikmal açılır.
+- Bırak düğmesi ayrı çalışır. Kamera seçilen modda kalır. Bomba efektleri yaklaşık 10 saniye sürer. İlk alevin ardından duman yükselip dağılır. Şehir ve arazi değişmez. Apronda durunca ikmal açılır.
 - Hava-hava seçenekleri pasif. Tank yakıtı değiştirmez. Modeller temsili, puanlar ve efektler oyuna özeldir. Katalog gerçek envanter veya teknik uyumluluk kaynağı değildir.
 
 ## V3 güncellemesi

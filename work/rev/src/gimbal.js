@@ -41,7 +41,15 @@ export function gimbal(root,f,el){
   attitude.multiply(turn.setFromAxisAngle(localZ,angle)).normalize()
  }
  let enabled=false,thermal=true,zoom=1,hasFocus=false,previous
+ const lock=el('focusLock')
+ let locked=false,yaw=0,down=.74,heading=0
+ function mode(value){
+  locked=value
+  lock.setAttribute('aria-pressed',String(value))
+  lock.textContent=value?'Kilidi aç':'Kilitle'
+ }
  function home(){
+  mode(false);yaw=0;down=.74
   up.set(0,0,-1).applyQuaternion(f.att);up.y=0
   if(up.lengthSq()<.001)up.set(0,0,-1)
   up.normalize()
@@ -61,7 +69,7 @@ export function gimbal(root,f,el){
   if(enabled&&!hasFocus)home()
   paint()
  }
- function reset(){hasFocus=false;thermal=true;previous=null;toggle(false)}
+ function reset(){mode(false);hasFocus=false;thermal=true;previous=null;toggle(false)}
  function equip(on){carrier.visible=on;if(!on)toggle(false)}
  function closer(d){zoom=clamp(zoom*Math.exp(-d*.001),1,160)}
  // Recenter on a tapped pixel or pan using the last rendered view.
@@ -76,7 +84,13 @@ export function gimbal(root,f,el){
    const a=previous.position.x+axis.x*distance,b=previous.position.z+axis.z*distance
    height=f.surface(a,b)
    if(!Number.isFinite(height))return
-   if(i===4)anchor.set(a,height,b)
+   if(i===4){
+    anchor.set(a,height,b)
+    if(!locked){
+     yaw=Math.atan2(axis.x,-axis.z)-heading
+     down=Math.asin(clamp(-axis.y,0,1))
+    }
+   }
   }
  }
  function update(cam){
@@ -85,12 +99,23 @@ export function gimbal(root,f,el){
   if(!carrier.visible)return false
   origin.copy(carrier.position).add(ball.position).applyQuaternion(f.att).add(f.pos)
   if(hasFocus){
-   ray.subVectors(anchor,origin).normalize()
-   if(ray.lengthSq()){
-    if(lastRay.lengthSq())attitude.premultiply(turn.setFromUnitVectors(lastRay,ray)).normalize()
-    else attitude.setFromRotationMatrix(basis.lookAt(origin,anchor,up))
-    level()
+   axis.set(0,0,-1).applyQuaternion(f.att)
+   if(Math.hypot(axis.x,axis.z)>.02)heading=Math.atan2(axis.x,-axis.z)
+   if(!locked){
+    const angle=heading+yaw
+    ray.set(Math.sin(angle)*Math.cos(down),-Math.sin(down),-Math.cos(angle)*Math.cos(down))
+    anchor.copy(origin).addScaledVector(ray,Math.min(18000,Math.max(1,f.agl)/-ray.y))
+    anchor.y=f.surface(anchor.x,anchor.z)
+    attitude.setFromEuler(viewAngles.set(-down,-angle,0,'YXZ'))
     lastRay.copy(ray)
+   }else{
+    ray.subVectors(anchor,origin).normalize()
+    if(ray.lengthSq()){
+     if(lastRay.lengthSq())attitude.premultiply(turn.setFromUnitVectors(lastRay,ray)).normalize()
+     else attitude.setFromRotationMatrix(basis.lookAt(origin,anchor,up))
+     level()
+     lastRay.copy(ray)
+    }
    }
    ball.quaternion.copy(attitude).premultiply(inverse.copy(f.att).invert())
   }else ball.rotation.x=-.78
@@ -100,8 +125,16 @@ export function gimbal(root,f,el){
   cam.fov=48/zoom;cam.near=.25;cam.updateProjectionMatrix();cam.updateMatrixWorld()
   previous??=new T.PerspectiveCamera()
   previous.copy(cam,false)
-  hud.textContent=(thermal?'IR':'RENK')+'  /  '+zoom.toFixed(1)+'×  ·  ODAK SABİT'
+  hud.textContent=(thermal?'IR':'RENK')+'  /  '+zoom.toFixed(1)+'×  ·  '+(locked?'KİLİTLİ':'TAKİP')
   return true
+ }
+ const viewAngles=new T.Euler()
+ lock.onclick=()=>{
+  if(!locked){
+   pan(0,0);mode(true);lastTime=f.time??0
+  }else{
+   mode(false);yaw=0;down=.74
+  }
  }
  el('eye').onclick=()=>{thermal=!thermal;paint()}
  el('recenter').onclick=home

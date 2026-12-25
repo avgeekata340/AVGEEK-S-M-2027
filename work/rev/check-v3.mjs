@@ -96,6 +96,16 @@ import {gimbal} from './src/gimbal.js'
  sensor.toggle(true)
  assert.equal(sensor.enabled,false)
  sensor.equip(true);sensor.toggle(true);sensor.update(camera)
+ const first=sensor.anchor.clone()
+ aircraft.pos.z-=100; sensor.update(camera)
+ assert.ok(Math.abs(sensor.anchor.z-first.z+100)<1e-6)
+ assert.ok(first.project(camera).y<-.1)
+ aircraft.att.setFromAxisAngle(new Vector3(0,1,0),Math.PI/2)
+ sensor.update(camera)
+ assert.ok(camera.getWorldDirection(new Vector3()).x<-.6)
+ aircraft.att.identity();aircraft.pos.z=0;sensor.update(camera)
+ node('focusLock').onclick();sensor.update(camera)
+ console.log('V10 ileri takip ve yön değişimi geçti.')
  const point=sensor.anchor.clone()
  sensor.closer(-12000);sensor.update(camera)
  const start=camera.position.clone()
@@ -123,9 +133,9 @@ import {gimbal} from './src/gimbal.js'
  console.log('V7 hareketli sensör ve sabit odak 160× yakınlaştırmada 721 kare boyunca doğrulandı.')
  for(const fps of [30,60,120]){
   aircraft.pos.copy(initial);aircraft.att.identity();aircraft.time=0
-  node('recenter').onclick();sensor.closer(-12000);sensor.update(camera)
+  node('recenter').onclick();sensor.closer(-12000);sensor.update(camera);node('focusLock').onclick();sensor.update(camera)
   const focus=sensor.anchor.clone(),before=camera.quaternion.clone()
-  for(let frame=1;frame<=fps*6;frame++){
+  for(let frame=1;frame<=fps*8;frame++){
    aircraft.time=frame/fps
    aircraft.pos.z=-150*aircraft.time
    sensor.update(camera)
@@ -136,6 +146,9 @@ import {gimbal} from './src/gimbal.js'
   }
   assert.ok(camera.getWorldDirection(new Vector3()).z>.6)
   assert.ok(new Vector3(0,1,0).applyQuaternion(camera.quaternion).y>.6)
+  assert.equal(camera.fov,.3)
+  node('focusLock').onclick();sensor.update(camera)
+  assert.ok(camera.getWorldDirection(new Vector3()).z<-.6)
   assert.equal(camera.fov,.3)
  }
  console.log('V9 otomatik arka görüş, ufuk düzeltme ve merkez kontrolü 30/60/120 FPS testlerinde geçti.')
