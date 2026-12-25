@@ -6,7 +6,7 @@ export function hangar(el,launch){
  try{index=Number(localStorage.getItem(storage)==='phantom')}catch{}
  function render(){
   const p=fleet[index]
-  el('bayImage').src=asset('bay-'+p.file+'.jpg')+(p.phantom&&!globalThis.packedFlight?'?v=14':'')
+  el('bayImage').src=asset('bay-'+p.file+'.jpg')+(p.phantom&&!globalThis.packedFlight?'?v=15':'')
   el('modelName').textContent=p.name
   el('variant').textContent=p.variant
   el('serial').textContent=p.registration

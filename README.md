@@ -1,4 +1,8 @@
-# AvGeek Sim 2027 · Çukurova V14
+# AvGeek Sim 2027 · Çukurova V15
+
+## V15 · Dış kanopi
+
+F-4E dış görünümünde saydam cam, açık çerçeve kemerleri ve iki koltuk bulunur. Kokpit kamerasının görünümü aynı kaldı.
 
 ## V14 · Phantom ayrıntıları
 

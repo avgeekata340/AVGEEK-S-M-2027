@@ -12,7 +12,7 @@ def mat(n,c,metal=.25,rough=.38):
  a.use_backface_culling=False
  return a
 black=mat('Antrasit',(.012,.018,.027));ink=mat('Carbon',(.003,.004,.006),0,.7);red=mat('Al',(.55,.007,.016))
-white=mat('Ay',(.84,.86,.84));steel=mat('Titanium',(.24,.26,.28),.82);rim=mat('Rim',(.48,.49,.49),.7);glass=mat('Tint',(.065,.123,.158),.65,.12);gold=mat('Amber',(.95,.45,.045))
+white=mat('Ay',(.84,.86,.84));steel=mat('Titanium',(.24,.26,.28),.82);rim=mat('Rim',(.48,.49,.49),.7);glass=mat('Tint',(.112,.185,.217),.32,.105);gold=mat('Amber',(.95,.45,.045))
 # Project the national colours across the curved spine and both wings.
 w,h=2048,1280
 x,y=np.meshgrid(np.linspace(-10,10,w,dtype='f'),np.linspace(-6.25,6.25,h,dtype='f'))
@@ -153,9 +153,42 @@ loft(B,black,[(-8.63,1.57,.08,.08),(-8.41,1.52,.23,.16),(-7.54,1.46,.31,.212),(-
 tube(B,steel,(-9.6,0,1.98),(-9.98,0,1.98),.024,.006)
 # Framed tandem glazing
 can=[(-7.4,2.55,.3,.07),(-6.95,2.63,.43,.34),(-6.32,2.7,.527,.637),(-5.9,2.71,.55,.7),(-5.22,2.77,.573,.682),(-4.91,2.82,.564,.59),(-4.33,2.86,.57,.621),(-3.75,2.91,.54,.536),(-2.85,2.94,.43,.304),(-2.44,3,.35,.16)]
+# Recess the painted fuselage under the two seats. The glass is a single
+# outward-facing surface so transparency isn't compounded at its back wall.
+hull=parts[B][0].data
+for v in hull.vertices:
+ x,y,z=v.co
+ if -7.38<x<-2.56 and z>2.45:
+  fade=min(1,(x+7.38)/.59,(-2.56-x)/.7)
+  v.co.z-=max(0,z-(2.515+.073*(x+7.38)))*fade
+hull.update()
+glass.use_backface_culling=True
+glass.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value=.39
+glass.surface_render_method='BLENDED'
 loft(B,glass,can)
+def arch(row,t,r=0):
+ x,z,w,h=row
+ return x,(w+r)*cos(t),z+(h+r)*sin(t)
 for j in [2,4,5,7,8]:
- x,z,w,h=can[j];loft(B,black,[(x+i,z,w+.023,h+.02) for i in [-.059,.057]])
+ x,z,w,h=can[j]
+ # Thin arched hoops instead of solid elliptical bulkheads.
+ rows=[(x-.047,z,w+.022,h+.024),(x+.047,z,w+.022,h+.024),(x+.047,z,w-.012,h-.018),(x-.047,z,w-.012,h-.018)]
+ pts=[arch(row,i*pi/32) for row in rows for i in range(33)]
+ mesh(B,pts,[(j*33+i,j*33+i+1,(j+1)%4*33+i+1,(j+1)%4*33+i) for j in range(4) for i in range(32)],black,True)
+# Exterior-only cockpit inserts. Reuse the opaque materials to keep draw calls low.
+for x,z in [(-5.53,2.71),(-3.95,2.84)]:
+ def pad(offset,span,rise,width,height,material):
+  u=x+offset
+  loft(B,material,[(u-span,z+rise,width,height*.93),(u,z+rise,width,height),(u+span,z+rise,width*.97,height*.91)],s=.39,k=16)
+ pad(.008,.106,.129,.246,.225,ink)
+ pad(.049,.121,.388,.171,.112,black)
+ pad(-.047,.044,.376,.142,.088,fin)
+ pad(-.61,.143,.073,.336,.114,ink)
+ for k in [-1,1]:
+  tube(B,fin,(x+.02,.24*k,z-.05),(x+.105,.202*k,z+.397),.025)
+  tube(B,steel,(x-.077,.14*k,z+.286),(x-.129,.197*k,z+.05),.018)
+  tube(B,gold,(x-.079,.043*k,z+.492),(x-.062,.117*k,z+.49),.014)
+  tube(B,ink,(x-.7,.395*k,z-.02),(x+.29,.395*k,z+.013),.058)
 for k in [-1,1]:
  tube(B,black,(-7.22,k*.424,2.53),(-3,k*.58,2.96),.067)
  # squared splitters, inlet ducts and engine nacelles

@@ -23,6 +23,7 @@ export function phantomFrame(scene,jet,studio,profile){
   if(!o.isMesh)return
   o.castShadow=true;o.receiveShadow=true
   const m=o.material
+  if(m.name==="Tint"){m.transparent=true;m.depthWrite=false;m.side=T.FrontSide;o.castShadow=false}
   materials.add(m);m.envMap=studio
   if(m.map)m.map.anisotropy=4
  })
