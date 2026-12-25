@@ -130,6 +130,48 @@ export function cockpit(camera,profile=solo){
   rod(shell,edge,[.105*s,-.632,-.857],[.105*s,-.632,-.852],.009)
   small.push(hand)
  }
+ const flightHands=[]
+ if(profile.phantom){
+  const trim=mat(0x303a3e,.32,.54),light=flat(0xeae5cc)
+  const arch=[[-.61,-.21,-.99],[-.46,.406,-1],[-.344,.57,-.96],[0,.637,-.93],[.344,.57,-.96],[.46,.406,-1],[.61,-.21,-.99]]
+  pipe(shell,graphite,arch,.042,42,12)
+  pipe(shell,metal,arch.map(([x,y,z])=>[x*.965,y*.955,z+.018]),.009,42,8)
+  for(const side of [-1,1]){
+   pipe(shell,rubber,[[side*.99,-.38,-.55],[side*.88,.19,-.52],[side*.619,.648,-.4],[side*.33,.82,-.34],[0,.87,-.335]],.049,27,10)
+   for(let j=0;j<7;j++)screw(side*(.58-.025*j),-.115+.094*j,-.957)
+   const hood=box(shell,trim,side*.34,.477,-.934,.174,.088,.042)
+   hood.rotation.z=-side*.31
+   box(shell,metal,side*.34,.477,-.909,.15,.061,.01).rotation.z=-side*.31
+  }
+  box(shell,trim,-.405,-.4,-.939,.384,.382,.063)
+  const labels=['HIZ  KT','İRTİFA  FT','G','DİKEY  HIZ']
+  for(let j=0;j<4;j++){
+   const x=-.494+.179*(j%2),y=-.31-.179*Math.floor(j/2)
+   const dial=paint(384,384,c=>{
+    c.fillStyle='#121416';c.fillRect(0,0,384,384);c.translate(192,192)
+    c.fillStyle='#ebe9da';c.font='bold 21px sans-serif';c.textAlign='center';c.fillText(labels[j],0,61)
+    c.font='bold 24px monospace'
+    for(let i=0;i<=40;i++){
+     const a=-2.45+i*.1225
+     c.save();c.rotate(a);c.fillStyle=i>=37?'#ff775e':'#eceadf';c.fillRect(-2,-168,4,i%5?13:30);c.restore()
+     if(i%5===0)c.fillText(String((i/5)*[100,5,1,5][j]-(j===3?20:0)),110*Math.sin(a),-110*Math.cos(a)+8)
+    }
+    c.fillStyle='#b5beaa';c.font='17px monospace'
+    c.fillText(['','×1000','','×1000 FT/MIN'][j],0,83)
+   })
+   face(shell,x,y,-.9,.172,.172,flat(0xffffff,{map:dial}))
+   ring(shell,rubber,x,y,-.892,.081,.006)
+   ring(shell,metal,x,y,-.886,.078,.0018)
+   const hand=group(cabin,x,y,-.88)
+   box(hand,light,0,.025,0,.0036,.08,.002)
+   rod(shell,metal,[x,y,-.878],[x,y,-.87],.009)
+   flightHands.push(hand)
+  }
+  const idPlate=paint(512,80,c=>{
+   c.fillStyle='#060808';c.fillRect(0,0,512,80);c.fillStyle='#e2dcc4';c.font='bold 44px monospace';c.textAlign='center';c.fillText('F-4E   77-0303',256,56)
+  })
+  face(shell,0,-.154,-.95,.283,.043,flat(0xffffff,{map:idPlate}))
+ }
  const instruments=[]
  for(const s of [-1,1]){
   for(let k=0;k<3;k++){
@@ -138,6 +180,7 @@ export function cockpit(camera,profile=solo){
    box(shell,metal,x,y,-.922,.004,.015,.001).rotation.z=s*(.6+k)
   }
   const x=.405*s,y=-.398
+  if(!profile.phantom||s===1){
   box(shell,rubber,x,y,-.959,.361,.363,.081)
   box(shell,edge,x,y,-.921,.338,.337,.011)
   box(shell,graphite,x,y,-.912,.327,.327,.012)
@@ -150,6 +193,7 @@ export function cockpit(camera,profile=solo){
   const tex=paint(384,384,()=>{});tex.generateMipmaps=false;tex.minFilter=T.LinearFilter
   face(cabin,x,y,-.903,.25,.25,flat(0xffffff,{map:tex,toneMapped:false}))
   instruments.push(tex)
+  }else instruments.push(null)
   const panel=box(shell,graphite,s*.68,-.43,-.983,.19,.31,.086)
   panel.rotation.y=-s*.16
   for(let j=0;j<3;j++){
@@ -193,6 +237,10 @@ export function cockpit(camera,profile=solo){
   if(!show)return
   cabin.quaternion.copy(camera.userData.head).invert()
   controls(f)
+  if(profile.phantom){
+   const values=[f.ias*kts/800,f.agl*feet/40000,f.nz/8,.5+f.vertical*feet*60/40000]
+   flightHands.forEach((hand,j)=>hand.rotation.z=2.45-4.9*T.MathUtils.clamp(values[j],0,1))
+  }
   for(const needle of engines)needle.rotation.z=2.35-4.7*(f.rpm+48*f.spool)/100
   small[0].rotation.z=-f.ias*kts*.002*pi;small[1].rotation.z=-f.pos.y*feet*.002*pi
   lensHUD.visible=Math.abs(cabin.quaternion.y)<.65
@@ -206,6 +254,7 @@ export function cockpit(camera,profile=solo){
   last=f.time
   const d=direction(f)
   for(let i=0;i<3;i++){
+   if(profile.phantom&&i===0)continue
    const tex=i===2?ded:instruments[i],c=tex.image.getContext('2d')
    c.fillStyle='#061310';c.fillRect(0,0,480,384);c.fillStyle=c.strokeStyle='#91e09d';c.font='bold 22px monospace'
    c.lineWidth=2.6

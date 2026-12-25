@@ -143,3 +143,10 @@ Kullanıcının gönderdiği görseller ve aşağıdaki kaynaklar biçim ve boya
 https://www.horizon.mt/2024/11/18/f-4e-phantom-ii-50-years-of-service-in-turkey/
 https://commons.wikimedia.org/wiki/File:McDonnell_Douglas_F-4E_Phantom_II_3-view.svg
 https://www.pov.ro/wp-content/uploads/2025/01/F4-brochure.pdf
+
+V14 / 77-0303 kuyruk yerleşimi ve metin kontrolü
+Philip Stevens, Targeta, Eskişehir 2024
+https://www.targeta.co.uk/eskisehir_2024_50th.htm
+https://www.targeta.co.uk/pages/244_3269w10.htm
+https://www.targeta.co.uk/pages/244_3287w10.htm
+Fotoğraflar referans olarak incelendi. Oyundaki kuyruk çizimleri Blender geometrisidir.

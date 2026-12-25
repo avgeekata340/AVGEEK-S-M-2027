@@ -88,10 +88,10 @@ s.view_settings.exposure=-.75
 s.cycles.sample_clamp_indirect=1.5
 s.cycles.sample_clamp_direct=5.5
 s.cycles.max_bounces=2
-s.cycles.samples=10
+s.cycles.samples=10 if solo else 12
 s.use_nodes=True
 s.view_layers[0].use_pass_diffuse_color=True
 nt=s.node_tree;src=nt.nodes.get("Render Layers")
-flt=nt.nodes.new("CompositorNodeBilateralblur");flt.iterations=1;flt.sigma_color=.098;flt.sigma_space=3.15
+flt=nt.nodes.new("CompositorNodeBilateralblur");flt.iterations=1;flt.sigma_color=.098;flt.sigma_space=3.15 if solo else 2.25
 nt.links.new(src.outputs['Image'],flt.inputs[0]);nt.links.new(src.outputs['DiffCol'],flt.inputs[1]);nt.links.new(flt.outputs[0],nt.nodes.get("Composite").inputs[0])
 s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=95;s.render.filepath=str(root/'konya'/('bay-'+kind+'.jpg'));b.ops.render.render(write_still=True)

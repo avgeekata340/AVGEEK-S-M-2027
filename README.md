@@ -1,4 +1,8 @@
-# AvGeek Sim 2027 · Çukurova V13
+# AvGeek Sim 2027 · Çukurova V14
+
+## V14 · Phantom ayrıntıları
+
+Sağ kuyrukta stilize Atatürk portresi ve “İstikbal Göklerdedir”, sol kuyrukta panter ve “Phantom Phorever” bulunur. Kokpitte dört analog uçuş göstergesi, çift devir saati, orta lövye, iki gaz kolu ve yenilenen konsollar bulunur. Kumanda etiketleri ve portreler görsel yorumdur. Blender modelini yeniden üretmek için DejaVu Sans Condensed Bold gerekir.
 
 ## V13 · İki uçaklı hangar
 

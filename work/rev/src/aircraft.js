@@ -8,6 +8,6 @@ export const phantom={
  phantom:true,registration:'77-0303',name:'F-4E Phantom II',variant:'2020 TERMINATOR    /    50. YIL',file:'phantom',
  smokePorts:[[-5.52,1.925,3.94],[5.52,1.925,3.94]],
  engines:[-1,1].map(k=>({at:[5.97,2.13,k*.83],yaw:0,radius:.49,length:5.72})),
- seat:[0,3.12,-5.83],sight:-.107,look:[116,73,69],stick:[.13,-.66,-.51]
+ seat:[0,3.12,-5.83],sight:-.107,look:[116,73,69],stick:[0,-.719,-.573]
 }
 Object.assign(solo,{name:'F-16C SOLOTÜRK',variant:'GÖSTERİ EKİBİ    /    SOLOTÜRK',file:'jet'})

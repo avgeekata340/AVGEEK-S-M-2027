@@ -14,6 +14,14 @@ export function interior(cabin,shell,{graphite,rubber,edge,key,metal},profile){
    ['AVIONICS POWER','MMC','ST STA','MFD','UFC'],['AIR COND','TEMP','SOURCE','DUMP','RAM'],
    ['HUD CONTROL','SCALES','FPM','DED','BRT'],['LIGHTING','CONSOLE','INST','FLOOD','TEST'],
    ['SENSOR POWER','LEFT','RIGHT','FCR','RALT']]
+  if(profile.phantom){
+   rows[0]=['MOTORLAR','SOL','SAĞ','MARŞ','TEST']
+   rows[1]=['YAKIT','SOL','SAĞ','GÖVDE','HARİCİ']
+   rows[3]=['DIŞ AYDINLATMA','POZ','İNİŞ','TAKSİ','KANAT']
+   rows[5]=['ELEKTRİK','AKÜ','SOL','SAĞ','AC']
+   rows[7]=['GÖSTERGELER','IŞIK','TEST','PANEL','HUD']
+   rows[8]=['KOKPİT','SOL','SAĞ','KONSOL','GECE']
+  }
   rows.forEach(([name,...knobs],i)=>{
    c.save();c.translate(i<5?0:512,(i%5)*409.6)
    c.fillStyle='#c3c8bb';c.font='bold 26px monospace';c.fillText(name,256,45)
@@ -97,6 +105,18 @@ export function interior(cabin,shell,{graphite,rubber,edge,key,metal},profile){
  rod(throttle,red,[.108,.29,0],[.129,.29,0],.016)
  for(let i=0;i<7;i++)ring(throttle,edge,-.074+i*.019,.26,0,.07-i*.001,.003,'x',18)
  box(throttle,guard,.075,.194,.031,.051,.017,.06)
+ if(profile.phantom){
+  box(shell,graphite,0,-.852,-.56,.222,.27,.323)
+  for(const s of [-1,1]){
+   box(shell,edge,.157*s,-.763,-.79,.165,.037,.198).rotation.x=.34
+   for(let j=0;j<5;j++)box(shell,metal,.157*s,-.734-j*.009,-.85+j*.027,.137,.01,.009)
+   for(let i=0;i<6;i++)box(shell,i%2?guard:rubber,s*.395,-.46,-.58+i*.04,.031,.028,.041)
+  }
+  box(throttle,edge,-.134,.132,0,.054,.25,.078)
+  rod(throttle,rubber,[-.207,.26,0],[-.093,.26,0],.064,.073,24)
+  for(let j=0;j<5;j++)ring(throttle,key,-.197+j*.02,.26,0,.067,.003,'x',20)
+  ring(throttle,guard,-.09,.26,0,.071,.006,'x',24)
+ }
  batch(stick,false);batch(throttle,false)
  return f=>{
   stick.rotation.x=f.stick*.112;stick.rotation.z=-f.bank*.1
