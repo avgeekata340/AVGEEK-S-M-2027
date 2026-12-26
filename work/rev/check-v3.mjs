@@ -202,22 +202,30 @@ for(const m of missions){
 assert.deepEqual([0,5,10,15,20,25].map(rank),['Üsteğmen','Yüzbaşı','Binbaşı','Yarbay','Albay','Albay'])
 console.log('V11 · 25 görev, dengeli yükler, zorunlu kamera ve terfiler doğrulandı.')
 
-import {inDropZone} from './src/drop-zone.js'
+import {inDropZone,releaseIn} from './src/drop-zone.js'
 {
  const flight={pos:new Vector3(0,500,0),vel:new Vector3(0,0,-135),roll:0}
  const marker=new Vector3(0,0,-200)
  assert.ok(inDropZone(flight,marker))
- for(const [x,y,z] of [[-300,0,0],[90,0,-20],[0,510,-100],[0,0,200],[0,0,-1800]]){
+ for(const [x,y,z] of [[-900,0,0],[0,510,-100],[0,0,900],[0,0,-2400]]){
   assert.ok(!inDropZone(flight,new Vector3(x,y,z)))
  }
- flight.roll=.8
+ // Any height is fine and more height reaches farther. The wait is measured from the present position.
+ const far=new Vector3(0,0,-4000)
+ for(const y of [30,2700,9000]){flight.pos.y=y;assert.ok(inDropZone(flight,marker))}
+ assert.ok(inDropZone(flight,far));flight.pos.y=500
+ const wait=releaseIn(flight,far);assert.ok(wait>10&&wait<20)
+ flight.pos.z=-675;assert.ok(Math.abs(releaseIn(flight,far)-(wait-5))<.01)
+ flight.vel.z=-270;assert.ok(releaseIn(flight,far)<wait/2);flight.vel.z=-135
+ flight.pos.z=0;assert.equal(releaseIn(flight,new Vector3(0,0,900)),null)
+ flight.roll=1.1
  assert.ok(!inDropZone(flight,marker))
  flight.roll=0
  flight.vel.negate()
  assert.ok(!inDropZone(flight,marker))
  flight.pos.z=-190
  assert.ok(inDropZone(flight,marker))
- console.log('V12 · Oyun alanı, yön, yatış ve üstten geçiş kontrolleri geçti.')
+ console.log('V18 · Her irtifadan bırakma, yön, yatış ve güncel geri sayım kontrolleri geçti.')
 }
 
 import {phantom} from './src/aircraft.js'

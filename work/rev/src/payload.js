@@ -1,4 +1,4 @@
-import {inDropZone} from './drop-zone.js'
+import {inDropZone,releaseIn,fallTime} from './drop-zone.js'
 import {requirement} from './episodes.js'
 import {gimbal} from './gimbal.js'
 import * as T from 'three'
@@ -28,7 +28,7 @@ function model(type){
 export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campaign,rivals){
  // Weapons against other players work only while both sides have them switched on.
  const hot=()=>campaign.active||rivals.armed,mute=()=>rivals.active&&!rivals.armed
- let hotness=''
+ let hotness='',load=''
  let assignment=null,deploy=null,missileMenu=false
  const sensor=gimbal(root,f,el)
  const templates={},rack=group(root),mounts=slots.map(n=>{
@@ -109,8 +109,9 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   const o=new T.Group(),type=items[id].type
   if(id===gun)mesh(o,new T.SphereGeometry(.36,8,6),flat(0xffcc66))
   else{templates[type]??=model(type);o.add(templates[type].clone());if(!isBomb(id))o.add(spark())}
-  const end=who?who.pos.clone():at.clone().addScaledVector(vel,1.1);if(!who)end.y=f.surface(end.x,end.z)
-  scene.add(o);foreign.add({o,start:at,end,who,time:f.time,duration:id===gun?.54:who?clamp(at.distanceTo(end)/850,1,15):2.15})
+  const time=isBomb(id)?fallTime(at.y-f.surface(at.x,at.z)):2.15
+  const end=who?who.pos.clone():at.clone().addScaledVector(vel,isBomb(id)?time:1.1);if(!who)end.y=f.surface(end.x,end.z)
+  scene.add(o);foreign.add({o,start:at,end,who,time:f.time,duration:id===gun?.54:who?clamp(at.distanceTo(end)/850,1,15):time})
  })
  function setRack(){
   for(const [i,m] of mounts.entries()){
@@ -209,7 +210,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   el('ammoList').innerHTML=choices.map(i=>'<button data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+items[i].name+' × '+count(i)+'</button>').join('')||(missileMenu?'Füze kalmadı':'Kullanılabilir yük yok')
   el('focusEnemy').hidden=!campaign.active
   el('missiles').hidden=mute()||f.onGround||!f.plan.some(id=>items[id]?.type==='dart'||hot()&&items[id]?.type==='air')
-  arm.textContent=sel===-1?'Yük seç':(sel===gun?'Top':items[sel].name.split(' ')[0])+' · '+count(sel)
+  arm.textContent=load=sel===-1?'Yük seç':(sel===gun?'Top':items[sel].name.split(' ')[0])+' · '+count(sel)
   arm.hidden=mute()||campaign.active&&!ids.length
   el('ordnance').hidden=arm.hidden
   arm.disabled=!!active||sel!==-1&&!count(sel)
@@ -220,7 +221,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  el('ordnance').onclick=()=>!panel.hidden&&!missileMenu?panel.hidden=true:menu(false)
  el('missiles').onclick=()=>!panel.hidden&&missileMenu?panel.hidden=true:menu(true)
  const lamp=el('readyLamp')
- function inLimits(){return f.agl>=90&&f.agl<=2600&&Math.abs(f.roll)<=1.2}
+ function inLimits(){return Math.abs(f.roll)<=1.2}
  function destination(){
   if(campaign.active)return campaign.point
   if(sensor.enabled||sensor.locked)return sensor.anchor
@@ -230,15 +231,20 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   if(!isBomb(sel)||!f.load?.includes(sel)||active||f.onGround||dialog.open||!inLimits())return false
   if(campaign.active&&campaign.allowed(sel))return false
   const target=destination()
-  if(!target)return Math.abs(f.roll)<=.42
+  if(!target)return Math.abs(f.roll)<=1
   if(campaign.active&&sensor.enabled&&Math.hypot(target.x-sensor.anchor.x,target.z-sensor.anchor.z)>24)return false
-  return inDropZone(f,target)
+  return inDropZone(f,target,items[sel].type==='glide')
  }
  function refreshLamp(){
   const ready=isBomb(sel)?canDrop():!!(campaign.active&&sel>=0&&f.load.includes(sel)&&
    !campaign.allowed(sel)&&!active&&!f.onGround&&!dialog.open&&inLimits())
   lamp.classList.toggle('ok',ready)
-  if(isBomb(sel))arm.disabled=!ready
+  if(!isBomb(sel))return
+  arm.disabled=!ready
+  const target=destination(),wait=target&&!ready&&!active?releaseIn(f,target,items[sel].type==='glide'):null
+  const left=active&&!active.hit?Math.max(0,active.time+active.duration-f.time):0
+  const text=load+(left?' · Çarpma '+Math.ceil(left)+' sn':active?'':ready?' · Bırak':!target?'':wait===null?' · Hedefe dön':wait>0?' · '+Math.ceil(wait)+' sn':Math.abs(f.roll)>1?' · Düzleş':'')
+  if(arm.textContent!==text)arm.textContent=text
  }
  function fire(){
   if(f.onGround||active||dialog.open)return
@@ -248,7 +254,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   if(campaign.active&&campaign.allowed(sel)){notify(campaign.allowed(sel));return}
   const victim=rivals.armed&&!campaign.active&&!isBomb(sel)?rivals.target(sel):null
   if(items[sel].type==='air'&&!campaign.active&&!victim){notify('Önünde menzilde hedef yok');return}
-  if(!victim&&!inLimits()){notify('Oyun sınırı · 90–2600 m · Kanatları düzleştir');return}
+  if(!victim&&!inLimits()){notify('Kanatları düzleştir');return}
   const id=sel,i=f.load.indexOf(id)
   const start=V(0,1.8,-4).applyQuaternion(f.att).add(f.pos)
   if(id===gun){
@@ -260,14 +266,15 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    start.copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
   }
-  const end=start.clone().addScaledVector(f.vel,1.1);end.y=f.surface(end.x,end.z)+.6
+  const airtime=isBomb(id)&&!campaign.active?fallTime(start.y-f.surface(start.x,start.z)):0
+  const end=start.clone().addScaledVector(f.vel,airtime||1.1);end.y=f.surface(end.x,end.z)+.6
   // Freeze the visual endpoint on release, even if the camera moves.
   if(isBomb(id)){
    const target=destination()
    if(target){end.copy(target);end.y+=.6}
   }else if(campaign.active)end.copy(campaign.point)
   if(victim)end.copy(victim.pos)
-  active={start,end,victim,time:f.time,id,duration:id===gun?.54:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:2.15,att:f.att.clone()}
+  active={start,end,victim,time:f.time,id,duration:id===gun?.54:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:airtime||2.15,att:f.att.clone()}
   if(id!==gun&&!isBomb(id))fall.add(spark())
   if(rivals.armed)rivals.report('shot',[id,start.x,start.y,start.z,f.vel.x,f.vel.y,f.vel.z,victim?victim.id:0])
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)

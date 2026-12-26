@@ -244,8 +244,9 @@ body.min #unhide{display:block}
 .multiFoot{flex-wrap:wrap}.multiFoot span{flex:1 1 150px;color:#aab0b2;font-size:12px}#multiDone{min-width:120px}#multiError{color:#ffb199!important;min-height:1.2em}
 #invite{position:fixed;z-index:9;right:max(14px,env(safe-area-inset-right));top:calc(88px + env(safe-area-inset-top));width:196px;padding:8px 9px;color:#fff;background:#0b0c0de0;border:1px solid #ffffff70;border-radius:5px;font:11px Mono}#invite[hidden]{display:none}#invite p{margin:0 0 6px;line-height:1.35}#invite .pair{gap:5px}#invite button{min-height:30px;font-size:11px;padding:0 6px}
 @media(max-width:620px){#invite{top:calc(150px + env(safe-area-inset-top))}}@media(max-height:540px){#invite{top:52px}}
-@media(max-width:560px){#multi{padding:15px}#multi .cards button{padding:11px}.arms{grid-template-columns:1fr;gap:8px}}
+@media(max-width:560px){#multi{padding:15px}.multiFoot span{flex-basis:100%}.multiFoot button{flex:1}#multi .cards button{padding:11px}.arms{grid-template-columns:1fr;gap:8px}}
 @media(max-height:540px){#multi{padding:12px 16px}#multi h2{font-size:20px}#multi label{margin:8px 0}#multi input{padding:8px}.arms{margin:9px 0;padding-top:9px}.who{padding:3px 0 8px}}
+#nightMap{position:absolute;inset:0;background:#04081c;opacity:0;pointer-events:none}#places .sea{font:italic 600 15px Mono;letter-spacing:.42em;color:#bfe3ea99}
 #chart .pin:before{content:"";width:8px;height:8px;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 0 3px #ffffff18}
 #chart .pin{border-radius:5px}
 #chart #pick{z-index:5;border-radius:6px}

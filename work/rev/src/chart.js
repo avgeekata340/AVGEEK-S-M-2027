@@ -39,6 +39,9 @@ export function chart(el,f,clear){
  layer.append(routeLine)
  const places=document.createElement('div');places.id='places';view.prepend(places)
  const hierarchy={city:0,town:1,village:2,suburb:3,hamlet:4}
+ // Places a pilot looks for on the whole-region view.
+ const known=new Set(['Alanya','Anamur','Silifke','Mut','Ereğli','Beyşehir','Seydişehir','Kozan','Pozantı','Ermenek','Karapınar','Erdemli'])
+ const night=document.createElement('div');night.id='nightMap';el('cartography').after(night)
  const labels=towns.concat(places2).sort((a,b)=>hierarchy[a[3]]-hierarchy[b[3]])
  const mode=el('launchMode')
  for(const b of mode.children)b.onclick=()=>{
@@ -110,6 +113,7 @@ export function chart(el,f,clear){
   const text=clock(),name=phaseName()
   if(el('dayClock').textContent!==text)el('dayClock').textContent=text
   if(el('dayName').textContent!==name)el('dayName').textContent=name
+  night.style.opacity=(.5*(1-day.light)).toFixed(2)
   if(document.activeElement!==hour||!hour.matches(':active'))hour.value=Math.round(day.minutes)
   for(const b of el('dayPresets').children)b.setAttribute('aria-pressed',String(Math.abs(b.value-day.minutes)<4))
   for(const b of el('dayFlow').children)b.setAttribute('aria-pressed',String(+b.value===day.speed))
@@ -297,10 +301,21 @@ export function chart(el,f,clear){
   el('scaleBar').textContent=bar<1000?'500 m':bar/1000+' km'
   const boxes=names.filter(n=>!n.b.hidden).map(({b})=>[b.offsetLeft-6,b.offsetTop-5,b.offsetLeft+b.offsetWidth+6,b.offsetTop+b.offsetHeight+5])
   const frag=document.createDocumentFragment()
-  for(const [x,z,name,type] of labels){
-   const X=px(x),Y=py(z),main=type==='city'||name==='Tarsus',margin=(main?6:4)*name.length+16
-   if(detail||X<margin||X>w-margin||Y<24||Y>h-42||(!main&&type!=='town'&&scale<.017)||(!main&&scale<.0075))continue
-   if(boxes.some(([l,t,r,b])=>X+margin>l&&X-margin<r&&Y+16>t&&Y-16<b))continue
+  if(!detail&&wide){
+   const sea=document.createElement('span');sea.className='sea';sea.textContent='AKDENİZ'
+   sea.style.left=px(-40000)+'px';sea.style.top=py(82000)+'px';frag.append(sea)
+  }
+  boxes.push([top.offsetLeft-6,0,top.offsetLeft+top.offsetWidth+6,54])
+  const order=wide?labels.filter(l=>l[3]==='city').concat(labels.filter(l=>l[3]!=='city'&&known.has(l[2]))):labels
+  for(const [x,z,name,type] of order){
+   const main=type==='city'||name==='Tarsus',margin=(main?6:4)*name.length+16
+   let X=px(x),Y=py(z)
+   if(detail||X<margin||X>w-margin||Y<24||Y>h-42||(!main&&type!=='town'&&scale<.017)||(!main&&!wide&&scale<.0075))continue
+   const busy=(X,Y)=>X<margin||X>w-margin||boxes.some(([l,t,r,b])=>X+margin>l&&X-margin<r&&Y+16>t&&Y-16<b)
+   // A field label over the town pushes its name to the nearest free side.
+   const spot=(wide&&(main||known.has(name))?[[0,0],[0,24],[0,-24],[margin,0],[-margin,0],[0,44],[0,-44],[margin+16,26],[-margin-16,26],[margin+34,-16],[-margin-34,-16],[margin+80,0],[0,66]]:[[0,0]]).find(([a,b])=>!busy(X+a,Y+b))
+   if(!spot)continue
+   X+=spot[0];Y+=spot[1]
    const label=document.createElement('span')
    label.textContent=name;label.className=main?'city':type==='town'?'town':'village'
    label.style.left=X+'px';label.style.top=Y+'px';frag.append(label)

@@ -5,7 +5,8 @@
 - **Harita:** Adana'dan Gazipaşa Alanya Havalimanı'na, Konya 3. Ana Jet Üssü'ne ve Konya Havalimanı'na kadar kesintisiz. Yükseklik, arazi örtüsü, yol ve binalar açık veriden işlenir, uydu fotoğrafı kullanılmaz. Güneyde deniz, diğer yönlerde arazi devam eder.
 - **Telsiz:** Kule, yaklaşma ve kontrol arasında frekans değişimi ve radar devri. Sayılar doğal okunur. Adana Yaklaşma, Konya Yaklaşma, Antalya Yaklaşma ve bazı kule frekansları oyuna özel değerlerdir. Gerçek seyrüseferde kullanılmaz.
 - **Gece ve gündüz:** 1 gerçek saniye 1 oyun dakikasıdır. Haritanın üstündeki saatten istediğin saati seç, uçarken de haritayı açıp değiştir. “Gerçek zaman” ve “Sabit saat” seçenekleri de var.
-- **Çok oyunculu:** Haritada **Çok oyunculu** düğmesi. AVGEEK Games hesabı şarttır. Herkesle veya yalnız grubunla uç. Arkadaşının nickini yaz, oyundaysa istek gider. Bomba ve füze aktif değilken kimse seni vuramaz, sen de ateş edemezsin.
+- **Çok oyunculu:** Haritada **Çok oyunculu** düğmesi. AVGEEK Games hesabı şarttır. Herkesle veya yalnız grubunla uç. Arkadaşının nickini yaz, oyundaysa istek gider. Bomba ve füze aktif değilken kimse seni vuramaz, sen de ateş edemezsin. Füze havadaki uçağı, bomba yerdeki uçağı vurur.
+- **Bomba:** Her irtifadan bırakılır. Hedefi kilitleyince düğmede kalan süre uçağın o anki yerine göre sayılır, ışık yeşil olunca bırak.
 - **Klavye:** W yukarı, S aşağı, A ve D dönüş, Q ve E ruder, yukarı ok gaz artırır, aşağı ok gaz azaltır.
 
 ### Hostinge yükleme (www.avgeek.com.tr/Game)
