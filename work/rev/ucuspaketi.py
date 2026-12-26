@@ -13,7 +13,7 @@ html = (out/'ucus.html').read_text(encoding='utf-8')
 html = re.sub(r'<a id="photos" [^>]*>Fotoğraflar</a>', '', html)
 js = (out/'fly.js').read_text(encoding='utf-8')
 assert 'packedFlight' in js and '</script' not in js.lower()
-names = ['phantom.glb','hangar.glb','arsenal.glb','floor-jet.jpg','floor-phantom.jpg','jet.glb','sky.hdr','sky.webp','aerial_asphalt_01.webp','asphalt_02.webp','cracked_concrete_02.webp','grass_ground.webp','land.png','telsiz.bin','mobile.bin','ground.bin','town.bin','atlas.jpg','relief.bin','cover.bin','homes.bin','ways.bin','mosques.bin','bolge.webp','tr-relief.bin','tr-cover.bin','tr-ports.bin','turkiye.webp']
+names = ['phantom.glb','hangar.glb','arsenal.glb','floor-jet.jpg','floor-phantom.jpg','jet.glb','sky.hdr','sky.webp','aerial_asphalt_01.webp','asphalt_02.webp','cracked_concrete_02.webp','grass_ground.webp','land.png','telsiz.bin','mobile.bin','ground.bin','town.bin','atlas.jpg','relief.bin','cover.bin','homes.bin','ways.bin','mosques.bin','bolge.webp','tr-relief.bin','tr-cover.bin','tr-ports.bin','tr-city.bin','turkiye.webp']
 data = {name:as64(out/'konya'/name) for name in names}
 data['studio.exr']=as64(out/'studio.exr')
 loader = """<script>

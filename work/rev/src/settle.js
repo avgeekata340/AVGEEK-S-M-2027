@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {group,mesh,mat,flat,glow,mix,box,rod,bulb,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
 import {airports,strips,worldPoint,fieldsNear,airside} from './airports.js'
 import {fieldMargin} from './land.js'
@@ -11,6 +12,10 @@ import schools from './schools.json'
 // Houses, mosques, greenhouses, roads and trees of one 5 km cell. Cells are
 // built ahead of the aircraft in small steps and released behind it.
 const widths=[17,14,11,8,6.5,6,4.6,4.5],rail=6,dirt=7
+// Pieces that make a box into a home, in unit sizes.
+function joined(...parts){
+ return mergeGeometries(parts.map(([w,h,d,x,y,z,tilt=0])=>new T.BoxGeometry(w,h,d).rotateX(tilt).translate(x,y,z)))
+}
 const hash=(i,j)=>(Math.imul(i+9001,73856093)^Math.imul(j+9001,19349663))>>>0
 const margin=(x,z,m)=>fieldsNear(x,z).some(a=>Math.abs(x-a.x)<5200&&Math.abs(z-a.z)<5200&&fieldMargin(x,z,a)<m)
 // Nothing of the town inside the fence: houses and mosques keep a little way out.
@@ -121,10 +126,61 @@ export function settlements(scene,t,prefs){
    pane=vMapUv;homeId=floor(fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071)*97.)+2.*abs(normal.x)+normal.z;if(abs(normal.y)>.5)homeId=-1e5,pane=vec2(0.);`)
  }
  const plastic=mat(0xffffff,.02,.42),shade=flat(0x161410,{transparent:true,opacity:.36,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3})
+ const balcony=joined([1,.24,1,0,0,.5]),rail=joined([1,.12,.09,0,1.08,.97],[.09,.12,1,-.48,1.08,.5],[.09,.12,1,.48,1.08,.5],[.98,.62,.05,0,.48,.97])
+ const iron=new T.MeshLambertMaterial({color:0x4a4f55})
+ const heater=joined([1.7,.08,1.5,0,.55,.2,.62],[.09,.9,.09,-.7,.45,-.35],[.09,.9,.09,.7,.45,-.35]),tank=new T.CylinderGeometry(.34,.34,1.8,8).rotateZ(pi/2).translate(0,1.12,-.42)
+ const stack=joined([.62,1.7,.62,0,.85,0],[.86,.14,.86,0,1.74,0]),dish=new T.CylinderGeometry(.55,.55,.07,10).rotateX(1.05).translate(0,.75,0)
+ const doorway=joined([1.5,2.3,.16,0,1.15,0],[2.3,.14,1.1,0,2.55,.5]),signboard=joined([1,.72,.16,0,0,0],[1,.1,1.1,0,-.55,.5])
+ const sill=new T.MeshLambertMaterial({color:0xd8d2c4}),panel=new T.MeshStandardMaterial({color:0x1d2c44,metalness:.55,roughness:.3}),zinc=new T.MeshStandardMaterial({color:0xc9ced1,metalness:.5,roughness:.4}),brick=new T.MeshLambertMaterial({color:0x8a4a36}),wood=new T.MeshLambertMaterial({color:0x4a3426}),paintwork=new T.MeshLambertMaterial({color:0xffffff})
+ const shops=[0xc0272d,0x1d5fa8,0x1f7a46,0xe4771d,0x7b2f6b,0xf0c020].map(c=>new T.Color(c))
+ // Balconies, doors, shop fronts, chimneys and rooftop fittings of the homes
+ // of one cell. Only drawn from close by.
+ function fit(root,houses,pitched,level,rand){
+  const meshes=[],share=mobile?.4:1
+  function add(geo,material,list,colors){
+   if(!list.length)return
+   const m=layer(root,geo,material,list.length,!!colors),a=m.instanceMatrix.array
+   for(const [k,[x,y,z,w,h,d,c,s,tint]] of list.entries()){set(a,k,x,y,z,w,h,d,c,s);if(colors)tint.toArray(m.instanceColor.array,k*3)}
+   meshes.push(m)
+  }
+  // A point given in the home's own axes: along the front, and out from it.
+  const at=(x,v,c,s,u,out)=>[x+u*c-out*s,v+u*s+out*c]
+  const balconies=[],rails=[],doors=[],signs=[],solar=[],tanks=[],chimneys=[],dishes=[]
+  // Share the balcony budget over the whole cell.
+  let wanted=0
+  for(const [,,w,,h,kind] of houses){const floors=Math.round((h-.6)/3.15);if(kind!==2&&floors>=3&&w>9)wanted+=(Math.min(9,floors)-1)*1.5*(w>17?2:1)}
+  const some=Math.min(1,22000*share/(wanted||1))
+  for(const [x,v,w,d,h,kind,,y,c,s] of houses){
+   if(kind===2)continue
+   const floors=Math.max(1,Math.round((h-.6)/3.15))
+   if(rand()<share){const [px,pz]=at(x,v,c,s,(rand()-.5)*w*.4,d/2+.06);doors.push([px,y-.1,pz,1,1,1,c,s])}
+   if(floors<3)continue
+   if(w>9&&rand()<some){
+    const sides=rand()<.5?[-1,1]:[1],columns=w>17?[-.25,.25]:[(rand()<.5?-1:1)*.2],wide=Math.min(6.5,w*(w>17?.3:.46))
+    for(const side of sides)for(const q of columns){
+     const [px,pz]=at(x,v,c,s,w*q,side*d/2)
+     for(let f=1;f<floors&&f<9;f++){const item=[px,y+f*3.15+.05,pz,wide,1,1.3,side*c,side*s];balconies.push(item);rails.push(item)}
+    }
+   }
+   if(floors>=4&&rand()<.34*share){const [px,pz]=at(x,v,c,s,0,d/2+.08);signs.push([px,y+3.1,pz,w*.86,1,1,c,s,shops[Math.floor(rand()*6)]])}
+  }
+  for(const [x,v,w,d,h,,,y,c,s] of level){
+   const top=y+h+.86
+   if(h<40&&rand()<.7*share){const [px,pz]=at(x,v,c,s,-w*.22,-d*.16);solar.push([px,top,pz,1,1,1,1,0]);tanks.push([px,top,pz,1,1,1,1,0])
+    if(w>13){const [qx,qz]=at(x,v,c,s,w*.02,-d*.16);solar.push([qx,top,qz,1,1,1,1,0]);tanks.push([qx,top,qz,1,1,1,1,0])}}
+   if(rand()<.4*share){const [px,pz]=at(x,v,c,s,w*(rand()-.5)*.6,d*.3);dishes.push([px,top,pz,1,1,1,c,s])}
+  }
+  for(const [x,v,w,d,h,,,y,c,s] of pitched){
+   if(rand()<.75*share){const [px,pz]=at(x,v,c,s,w*.2*(rand()<.5?-1:1),d*.14);chimneys.push([px,y+h+.2,pz,1,1,1,c,s])}
+   if(rand()<.18*share){const [px,pz]=at(x,v,c,s,w*.1,-d*.2);solar.push([px,y+h+.9,pz,1,1,1,1,0]);tanks.push([px,y+h+.9,pz,1,1,1,1,0])}
+  }
+  add(balcony,sill,balconies);add(rail,iron,rails);add(doorway,wood,doors);add(signboard,paintwork,signs,true);add(heater,panel,solar);add(tank,zinc,tanks);add(stack,brick,chimneys);add(dish,zinc,dishes)
+  return meshes
+ }
  const cube=new T.BoxGeometry(),gable=hip(),arch=vault(),sheet=new T.PlaneGeometry().rotateX(-pi/2),shrine=mosque()
  const glaze=[0xeadac6,0xd3c9ab,0xf1e8d7,0xd1a581,0xbfc1bc,0xced4ce,0xe8d3a6,0xf4f1ea].map(c=>new T.Color(c)),slab=[0xeee4d6,0xb16f57,0xafafa5,0xbbac97,0xc9c9c9].map(c=>new T.Color(c)),clay=[0x9c4a34,0xa85a3e,0x8c4030,0xb06c4e,0x7d4a3a].map(c=>new T.Color(c)),metal=[0xb9c2c6,0x8fa3ad,0xc7c3b8,0x9fb0a4,0xd2d4d2].map(c=>new T.Color(c))
  const earth=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
- const soils=[0x987950,0xb49f78,0x8f884d,0xada07b,0x7a8145].map(c=>new T.Color(c))
+ const soils=[0x987950,0xb49f78,0x8f884d,0xada07b,0x7a8145].map(c=>new T.Color(c)),pavings=[0x6d6c69,0x7c7a75,0x5f5f5e,0x8a867e].map(c=>new T.Color(c))
  const asphalt=new T.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,map:t.aerial_asphalt_01})
  asphalt.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
@@ -169,7 +225,7 @@ export function settlements(scene,t,prefs){
   root.userData.sphere=new T.Sphere(new T.Vector3(0,t.meshHeight(ox,oz),0),cell*.71+900)
   if(!o)return
   // Local offset of a surveyed point, mirrored where the land repeats.
-  const X=x=>(x-o.X)*o.fx,Z=v=>(v-o.Z)*o.fz,open=(x,v)=>!near(x+ox,v+oz,-60)
+  const X=x=>(x-o.X)*o.fx,Z=v=>(v-o.Z)*o.fz,open=(x,v)=>!near(x+ox,v+oz,-60)&&!t.occupied(x+ox,v+oz)
   const lots=[],rows=[],metres=cell/65536
   if(o.core){
    for(const [x,v,factory] of town.homes.get(o.id)||[]){
@@ -180,14 +236,22 @@ export function settlements(scene,t,prefs){
   }
   if(o.far){
    // Streets of houses wherever the country grid says settlement.
-   const step=36,most=mobile?1700:3800
+   const step=36,most=mobile?2000:5200
+   // Thin the whole cell evenly when it holds more homes than the budget, and
+   // let the ones that stay grow so that a city still reads as dense.
+   let wanted=0
+   for(let v=-cell/2+100;v<cell/2;v+=200)for(let x=-cell/2+100;x<cell/2;x+=200){
+    const [town,,water]=t.country(x+ox,v+oz)
+    if(town>=38&&water<=90)wanted+=Math.min(.82,town/230)*(200/step)**2
+   }
+   const share=Math.min(1,most/(wanted||1)),grow=Math.min(1.7,share**-.35)
+   yield
    for(let v=-cell/2+step/2;v<cell/2;v+=step){
     for(let x=-cell/2+step/2;x<cell/2;x+=step){
-     if(lots.length>=most)break
      const [town,,water]=t.country(x+ox,v+oz)
-     if(town<38||water>90||rand()>Math.min(.82,town/230))continue
+     if(town<38||water>90||rand()>Math.min(.82,town/230)*share)continue
      const q=Math.floor((x+ox)/330)*7+Math.floor((v+oz)/330)*13,angle=(Math.imul(q,2654435761)>>>26)/64*pi/2
-     const urban=town>165,r=rand(),w=(urban?13:8)+rand()*9
+     const urban=town>165,r=rand(),w=((urban?13:8)+rand()*9)*grow
      const floors=urban?3+Math.floor(r*r*7):town>90?1+Math.floor(r*r*4):1+(r>.7)
      lots.push([x+(rand()-.5)*13,v+(rand()-.5)*13,w,w*(.62+rand()*.4),floors*3.15+.6,town>110&&rand()<.025?2:0,angle+(rand()<.5?pi/2:0)])
     }
@@ -234,11 +298,14 @@ export function settlements(scene,t,prefs){
    const S=layer(root,sheet,shade,houses.length),a=S.instanceMatrix.array
    for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries())set(a,k,x,y+.19,v,w,h,d,c,s)
    z.shade=S
+   yield
+   z.fittings=fit(root,houses,pitched,level,rand)
    // A short driveway and an irregular garden fit each rural home.
    const pts=[],col=[],idx=[]
    for(const [x,v,w,d,h] of houses){
-    if(w>=18||h>=9||pts.length>60000)continue
-    const n=pts.length/3,c=soils[Math.floor(rand()*5)],ext=4+rand()*8
+    const street=o.far&&h>=9
+    if(!street&&(w>=18||h>=9)||pts.length>(mobile?90000:190000))continue
+    const n=pts.length/3,c=street?pavings[Math.floor(rand()*4)]:soils[Math.floor(rand()*5)],ext=street?9+rand()*9:4+rand()*8
     for(const [p,q] of [[-1,-.7],[-.69,-1],[1,-.83],[1.1,.82],[.43,1.3],[-.31,1.12],[-1,.8]]){
      const e=x+p*(w*.53+ext*rand()+1),k=v+q*(d*.62+ext*rand()+2),g=.8+.32*rand()
      pts.push(e,t.meshHeight(e+ox,k+oz)+.12,k);col.push(c.r*g,c.g*g,c.b*g)
@@ -410,6 +477,7 @@ export function settlements(scene,t,prefs){
    z.root.visible=flat<Math.max(road,2000+17500*scale)
    const on=(m,limit)=>{if(m)m.visible=d<limit}
    on(z.wall,3400+17500*scale);on(z.roof,3500+9300*scale);on(z.pitch,3500+9300*scale);on(z.gear,3300+2850*scale);on(z.shade,3200+8900*scale)
+   if(z.fittings){const close=flat<(mobile?3600:4600)&&y<1900;for(const m of z.fittings)m.visible=close}
    on(z.yards,3900+5800*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
    if(z.lamps)z.lamps.visible=day.night>.03
    on(z.trees,r+1800);on(z.leafShade,Math.min(r,prefs.fast?3150:6700)+1500)

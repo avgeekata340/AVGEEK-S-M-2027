@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,paint,blob,glow,rng,poly,batch} from './geo.js'
 import {landscape} from './province.js'
+import {city,footprints} from './city.js'
 import {base} from './base.js'
 import {facilities,indicators} from './golova.js'
 import {airports,fieldsNear} from './airports.js'
@@ -33,6 +34,7 @@ export async function textures(r){
  Promise.all([data('ground.bin'),open('relief.bin'),open('tr-relief.bin')]).then(([buf,far,country])=>t.ground=elevations(new Uint16Array(buf),heights(far),countryHeights(country))),
  open('tr-cover.bin').then(buf=>t.country=countryCover(buf)),
  open('tr-ports.bin').then(buf=>t.ports=JSON.parse(new TextDecoder().decode(buf))),
+ open('tr-city.bin').then(buf=>{t.city=JSON.parse(new TextDecoder().decode(buf));t.occupied=footprints(t.city)}),
  data('town.bin').then(buf=>t.town=new Int32Array(buf)),
  open('cover.bin').then(buf=>t.cover=new Uint8Array(buf)),
  ...['homes','ways','mosques'].map(name=>open(name+'.bin').then(buf=>t[name]=cells(buf))))
@@ -76,7 +78,7 @@ export function world(scene,r,t,prefs={range:1}){
  function build(p,all){
   for(const a of fieldsNear(p.x,p.z))if(!sites.has(a.code)&&Math.hypot(a.x-p.x,a.z-p.z)<14000){site(a);if(!all)return}
  }
- const turf=terrain(scene,r,t,prefs),outside=landscape(scene,t,prefs)
+ const turf=terrain(scene,r,t,prefs),outside=landscape(scene,t,prefs),town=city(scene,t,prefs)
  const root=group(scene),tex=blob('#ffffff')
  function shade(x,z,w,d,opacity){
   let o=mesh(root,new T.PlaneGeometry(w,d),flat(0x07090f,{map:tex,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),x,.009,z)
@@ -89,14 +91,14 @@ export function world(scene,r,t,prefs={range:1}){
   sky(f,t,cam);outdoor.visible=!f.training
   if(f.training){scene.position.set(0,0,0);return}
   turf.update(cam,t,f)
-  build(cam.position);papi(cam);for(const animate of sites.values())animate(t,cam)
+  build(cam.position);town(cam.position);papi(cam);for(const animate of sites.values())animate(t,cam)
   outside(t,f,cam)
   root.visible=f.agl<4
   root.position.copy(f.pos);root.position.y-=f.agl;root.rotation.y=-f.heading*rad
   root.children[0].material.opacity=.59*clamp(1-f.agl*.27)
   for(let w of wheels)w.material.opacity=.96*clamp(1-f.agl*2)
  }
- step.prime=p=>{build(p,true);turf.prime(p)}
+ step.prime=p=>{build(p,true);town(p,true);turf.prime(p)}
  return step
 }
 
