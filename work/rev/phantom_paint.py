@@ -237,7 +237,7 @@ def build(out):
  finish('under',belly(a,c),L)
  # Stabilator
  a,c=grids('stab');L=Lines('stab',4)
- lead=lambda s:5.5+(s-.12)*.667
+ lead=lambda s:5.77+(s-.12)*.887
  L.line((lead(.1)+.34,.1),(lead(3.1)+.2,3.1));L.line((7.2,.1),(8.2,3.1))
  L.line((8.16,.1),(8.46,3.1))
  for s in (.55,1.05,1.55,2.05,2.55):L.line((lead(s)+.3,s),(8.7,s))
