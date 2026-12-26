@@ -25,7 +25,18 @@ export function phantomFrame(scene,jet,studio,profile){
   const m=o.material
   if(m.name==="Tint"){m.transparent=true;m.depthWrite=false;m.side=T.FrontSide;o.castShadow=false}
   materials.add(m);m.envMap=studio
-  if(m.map)m.map.anisotropy=4
+  if(m.map)m.map.anisotropy=8
+  // The same soft skylight the F-16 paint receives, so dark panels keep their shape.
+  if(m.name==='Bayrak'&&!m.userData.sky){
+   m.userData.sky=true
+   m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    vec3 nw=inverseTransformDirection(normal,viewMatrix);
+    float sky=.5+.5*nw.y;
+    float rim=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);
+    reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.285,.263,.245),vec3(.201,.241,.286),sky);
+    reflectedLight.indirectSpecular+=vec3(.021,.026,.032)*rim*(.34+.66*sky);`)}
+   m.customProgramCacheKey=()=>'phantom-enamel'
+  }
  })
  const legs=[-1,0,1].map(i=>jet.getObjectByName('Gear'+i))
  const wings=[-1,1].map(i=>({i,tail:jet.getObjectByName('Tail'+i),brake:jet.getObjectByName('Brake'+i)}))

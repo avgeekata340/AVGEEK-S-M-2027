@@ -40,7 +40,7 @@ async function init(profile){
  navigation.open()
  const [t,studio,{scene:jet},mobileData]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
-  new GLTFLoader().loadAsync(asset(profile.file+'.glb')+(globalThis.packedFlight?'':profile.phantom?'?v=16-50':'?v=blender-e147039a'),e=>{
+  new GLTFLoader().loadAsync(asset(profile.file+'.glb')+(globalThis.packedFlight?'':profile.phantom?'?v=17-1':'?v=blender-e147039a'),e=>{
   if(e.total)el('bar').value=e.loaded/e.total*85
  }),
   touch&&!f.phantom?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null])

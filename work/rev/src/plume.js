@@ -1,18 +1,18 @@
 import * as T from 'three'
 import {solo} from './aircraft.js'
 export function exhausts(parent,profile=solo){
- const units=profile.engines.map(({at,yaw,radius,length})=>{
-  const fx=makePlume(parent,new T.Vector3(...at),yaw)
+ const units=profile.engines.map(({at,yaw,radius,length,pitch=0,tight=false})=>{
+  const fx=makePlume(parent,new T.Vector3(...at),yaw,pitch,tight)
   fx.obj.scale.set(length/5.39,radius/.405,radius/.405)
   return fx
  })
  return {update:(time,stage,speed,h)=>units.forEach((u,i)=>u.update(time,Array.isArray(stage)?stage[i]:stage,speed,h))}
 }
 // Merkez çizgisi +X. Püskürtme hacmi metre cinsinden, orijin egzoz ağzı.
-export function makePlume(parent,anchor,angle=0){
+export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
  const joint=new T.Group()
  joint.position.copy(anchor)
- joint.rotation.y=angle
+ joint.rotation.set(0,angle,pitch)
  parent.add(joint)
  // Filtered volume samples replace repeated lattice hashes in the ray marcher.
  const mobile=matchMedia('(pointer:coarse)').matches
@@ -27,7 +27,7 @@ export function makePlume(parent,anchor,angle=0){
  const localEye=new T.Vector3()
  const uniforms={uEye:{value:localEye},uBackground:{value:backing},uOrigin:{value:corner},uFlow:{value:1},uTime:{value:0},uStage:{value:0},uNoise:{value:volume}}
  const material=new T.ShaderMaterial({
-  defines:{RAY_STEPS:mobile?12:28},
+  defines:{RAY_STEPS:mobile?12:28,...(tight?{TIGHT:1}:{})},
   depthTest:true,depthWrite:false,side:T.FrontSide,transparent:true,
   toneMapped:false,blending:T.NormalBlending,uniforms,
   vertexShader:`varying vec3 point;
@@ -57,7 +57,14 @@ export function makePlume(parent,anchor,angle=0){
     vec3 safeRay=mix(vec3(-1.),vec3(1.),step(vec3(0.),ray))*max(abs(ray),vec3(.000001));
     vec3 ends=(mix(vec3(-.07,-.91,-.91),vec3(6.75,.91,.91),step(vec3(0.),ray))-point)/safeRay;
     float A=max(.000001,dot(ray.yz,ray.yz)), B=dot(point.yz,ray.yz);
-    float disc=B*B-A*(dot(point.yz,point.yz)-.69*.69);
+    #ifdef TIGHT
+    // Twin engine: bound the ray by the luminous core, so a nearby stabilator is
+    // never covered by the empty rim of the volume.
+    const float bound=.50;
+    #else
+    const float bound=.69;
+    #endif
+    float disc=B*B-A*(dot(point.yz,point.yz)-bound*bound);
     if(disc<=0.)discard;
     float nearT=max(0.,(-B-sqrt(disc))/A);
     float farT=min(min(ends.x,min(ends.y,ends.z)),(-B+sqrt(disc))/A);
@@ -66,7 +73,10 @@ export function makePlume(parent,anchor,angle=0){
     if(farT<=nearT)discard;
     float ds=(farT-nearT)/float(RAY_STEPS);
     float range=max(.01,length(point-eye));
+    float firstT=nearT;
+    #ifndef TIGHT
     gl_FragDepth=gl_FragCoord.z-.5*depthB*gl_FragCoord.w*nearT/(range+nearT);
+    #endif
     float t=uTime;
     float stroke=(.52+4.87*pow(uStage,.89))*uFlow+.019*sin(t*23.);
     vec3 sum=vec3(0.);float optical=0.;vec2 shift=vec2(0.);
@@ -102,7 +112,13 @@ export function makePlume(parent,anchor,angle=0){
       vec3 band=vec3(.49,.36,.31)*shock;
       vec3 haze=vec3(.105,.085,.14)*mist;
       sum+=ds*(body+center+band+haze)*fade*(1.-.18*d);
+      #ifdef TIGHT
+      if(sum.r+sum.b<.09)firstT=nearT+(float(i)+off)*ds;
+      #endif
     }
+    #ifdef TIGHT
+    gl_FragDepth=gl_FragCoord.z-.5*depthB*gl_FragCoord.w*firstT/(range+firstT);
+    #endif
     vec3 radiance=1.-exp(-sum*(1.05+.93*uStage));
     float alpha=max(.00001,max(radiance.r,radiance.b));
     gl_FragColor=vec4(radiance/alpha,alpha*.74*smoothstep(.0,.16,uStage));

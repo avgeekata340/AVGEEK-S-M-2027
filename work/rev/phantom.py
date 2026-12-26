@@ -1,8 +1,10 @@
 """Blender 4.3. Build the original arcade mesh in X aft, Z up coordinates."""
-import bpy as b, math as m, numpy as np
+import bpy as b, math as m, numpy as np, sys
 from mathutils import Vector
 from pathlib import Path
 from math import sin,cos,pi
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from phantom_paint import HULL,NACELLE,dense,place
 root=Path(__file__).resolve().parents[2]
 b.ops.wm.read_factory_settings(use_empty=True)
 def mat(n,c,metal=.25,rough=.38):
@@ -13,36 +15,21 @@ def mat(n,c,metal=.25,rough=.38):
  return a
 black=mat('Antrasit',(.012,.018,.027));ink=mat('Carbon',(.003,.004,.006),0,.7);red=mat('Al',(.55,.007,.016))
 white=mat('Ay',(.84,.86,.84));steel=mat('Titanium',(.24,.26,.28),.82);rim=mat('Rim',(.48,.49,.49),.7);glass=mat('Tint',(.112,.185,.217),.32,.105);gold=mat('Amber',(.95,.45,.045))
-# Project the national colours across the curved spine and both wings.
-w,h=2048,1280
-x,y=np.meshgrid(np.linspace(-10,10,w,dtype='f'),np.linspace(-6.25,6.25,h,dtype='f'))
-r=np.hypot(x-3,y);t=np.arctan2(y,x-3)
-flag=(x> -4.55+np.clip(abs(y)-1,0,6)*.84)&(x<5.2)&(abs(y)<3.58+.21*np.sin(5*x)+.1*np.sin(17*x)+.29*np.sin(2*x))
-moon=(np.hypot(x+.65,y)<2.77)&(np.hypot(x-.09,y)>2.22)
-star=r<.406/np.cos((t+pi/5)%(2*pi/5)-pi/5+np.sign((t+pi/5)%(2*pi/5)-pi/5)*pi/5)
-pixels=np.ones((h,w,4),np.float32)
-pixels[:,:,:3]=[.102,.132,.165];pixels[flag,:3]=[.795,.046,.114];pixels[moon|star,:3]=[.966,.969,.967]
-for center in [-5.11,5.11]:
- dist=np.hypot(x-2.81,y-center)
- pixels[dist<.162,:3]=[.9,.06,.07];pixels[dist<.121,:3]=[1,1,1];pixels[dist<.071,:3]=[.9,.06,.07]
-grain=np.random.default_rng(4).normal(1,.006,(h,w)).astype('f')
-# Panel seams follow the planform rather than a square grid.
-span=np.abs(y)
-for seam,region in [(x+7.54,span<.62),(x+4.58,span<.85),(x-3.89,span<1.69),(x-1.11*span+3.89,(span>1.6)&(span<5.62)),(x-2.39-.19*span,span>1.65),(span-3.86,x>-.28),(span-2.67,x>-.71),(span-.48,(x>-.94)&(x<4.3))]:
- grain[region&(np.abs(seam)<.011)]*=.63
- grain[region&(np.abs(seam-.017)<.006)]*=1.13
- grain[region&(np.abs(seam+.037)<.008)&((span+x)%.092<.016)]*=.62
-pixels[:,:,:3]*=grain[:,:,None]
-im=b.data.images.new('1974-2024',width=w,height=h,alpha=False);im.pixels.foreach_set(pixels.ravel());im.pack()
+# Paint comes from phantom_paint.py. Rebuild the atlas there before this script.
+im=b.data.images.load(str(Path(__file__).resolve().with_name('texture')/'f4_atlas.png'));im.name='1974-2024';im.pack()
 skin=mat('Bayrak',(.5,.5,.5),.23,.415);nodes=skin.node_tree.nodes;tex=nodes.new('ShaderNodeTexImage');tex.image=im;skin.node_tree.links.new(tex.outputs[0],nodes['Principled BSDF'].inputs[0])
 parts={}
-def mesh(n,v,f,a,smooth=False):
+def mesh(n,v,f,a,smooth=False,uvs=None,area='nacelle'):
  me=b.data.meshes.new(n);me.from_pydata(v,[],f);me.update()
  ob=b.data.objects.new(n,me);b.context.collection.objects.link(ob);me.materials.append(a)
  if a==skin:
   uv=me.uv_layers.new()
-  for l in me.loops:
-   p=me.vertices[l.vertex_index].co;uv.data[l.index].uv=(.5+p.x/20,.5+p.y/12.5)
+  if uvs:
+   for l,q in zip(me.loops,(q for face in uvs for q in face)):uv.data[l.index].uv=q
+  else:
+   for l in me.loops:
+    p=me.vertices[l.vertex_index].co
+    uv.data[l.index].uv=place(area,p.x,p.z if area[:3]=='fin' else abs(p.y))
  for p in me.polygons:p.use_smooth=smooth and len(p.vertices)==4
  parts.setdefault(n,[]).append(ob)
  return ob
@@ -50,109 +37,32 @@ def tube(n,a,p,q,r,R=None,k=12):
  d=(Vector(q)-Vector(p)).normalized();u=d.orthogonal().normalized();v=d.cross(u)
  vs=[Vector(c)+rad*(cos(i*2*pi/k)*u+sin(i*2*pi/k)*v) for c,rad in [(p,r),(q,r if R==None else R)] for i in range(k)]
  mesh(n,vs,[(i,(i+1)%k,k+(i+1)%k,k+i) for i in range(k)]+[list(reversed(range(k))),list(range(k,k*2))],a,True)
-def loft(n,a,rows,offset=0,s=1,k=48):
- # Shape-preserving cubic interpolant for curvature-continuous highlights.
- if len(rows)>2:
-  data=np.array(rows,float);dx=np.diff(data[:,0])
-  slopes=np.diff(data,axis=0)/dx[:,None];d=np.zeros_like(data)
-  d[0]=slopes[0];d[-1]=slopes[-1]
-  for i,(prev,c) in enumerate(zip(slopes,slopes[1:]),1):
-   d[i]=np.divide(2*prev*c,prev+c,out=np.zeros_like(prev),where=prev*c>0)
-  rows=[]
-  for i,t in enumerate(dx):
-   for u in np.arange(5)/5:
-    rows.append(data[i]*(1-3*u*u+2*u**3)+data[i+1]*(3*u*u-2*u**3)+t*u*(1-u)*((1-u)*d[i]-u*d[i+1]))
-  rows.append(data[-1])
- v=[]
+def loft(n,a,rows,offset=0,s=1,k=48,area='body'):
+ rows=dense(rows);v=[]
  for x,z,w,h in rows:
   for i in range(k):
    def bend(a):return m.copysign(abs(a)**s,a)
    t=2*pi*i/k;v.append((x,offset+w*bend(cos(t)),z+h*bend(sin(t))))
  j=len(v)-k
- mesh(n,v,[(l+i,l+(i+1)%k,l+(i+1)%k+k,l+i+k) for l in range(0,j,k) for i in range(k)]+[list(reversed(range(k))),list(range(j,j+k))],a,True)
+ # Side k of the port nacelle mirrors the starboard unwrap.
+ def turn(i):return i/k if offset>=0 else (.5-i/k if i<=k/2 else 1.5-i/k)
+ def corner(l,i):
+  x=rows[l//k][0];return place(area,x,turn(i))
+ faces=[(l+i,l+(i+1)%k,l+(i+1)%k+k,l+i+k) for l in range(0,j,k) for i in range(k)]
+ uvs=[]
+ for l in range(0,j,k):
+  for i in range(k):
+   u,w=turn(i),turn(i+1)
+   if offset<0 and i==k//2:u,w=1,turn(i+1)
+   x0,x1=rows[l//k][0],rows[l//k+1][0]
+   uvs.append([place(area,x0,u),place(area,x0,w),place(area,x1,w),place(area,x1,u)])
+ uvs+=[[place(area,rows[0][0],.02)]*k,[place(area,rows[-1][0],.02)]*k]
+ mesh(n,v,faces+[list(reversed(range(k))),list(range(j,j+k))],a,True,uvs)
 def plate(n,a,v,d):
  k=len(v);mesh(n,v+[Vector(p)+Vector(d) for p in v],[list(range(k)),list(reversed(range(k,k*2)))]+[(i,i+k,(i+1)%k+k,(i+1)%k) for i in range(k)],a)
-# Anniversary artwork is static vector geometry. Both outward faces have
-# independent coordinates, so text remains readable from either side.
-font=b.data.fonts.load('/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf')
-def lettering(text,p,width,height,material,side,slant=.16,angle=0):
- b.ops.object.text_add(location=p,rotation=(pi/2,0,pi if side==1 else 0))
- o=b.context.object;d=o.data;d.font=font;d.body=text;d.align_x='CENTER';d.align_y='CENTER';d.shear=slant;d.resolution_u=5
- d.materials.append(material);b.ops.object.convert(target='MESH')
- o=b.context.object;pts=o.data.vertices
- xmin,xmax=min(v.co.x for v in pts),max(v.co.x for v in pts)
- ymin,ymax=min(v.co.y for v in pts),max(v.co.y for v in pts)
- for v in pts:
-  u=width*((v.co.x-xmin)/(xmax-xmin)-.5);z=height*((v.co.y-ymin)/(ymax-ymin)-.5)
-  v.co=(u*cos(angle)-z*sin(angle),u*sin(angle)+z*cos(angle),0)
- parts.setdefault('Body',[]).append(o)
-slate=mat('Duman',(.137,.177,.22),.06,.58)
-silver=mat('Gri',(.426,.48,.546),.09,.55)
-blue=mat('Mavi',(.046,.237,.52),.02,.46)
-navy=mat('Lacivert',(.012,.032,.084),.1,.48)
-scarlet=mat('Kırmızı',(.73,.014,.017),.02,.43)
 fin=mat('Kuyruk',(.027,.035,.049),.17,.47)
-def finArt(k):
- # Local paint positions in the fin plane. Offset successive paint layers
- # enough to avoid depth fighting on mobile devices.
- def loc(u,v,l=1):
-  return (8.54-(u-42 if k==1 else 428-u)*.01135,k*(.09+.0019*l),2.81+((199 if k==1 else 197)-v)*.013)
- def paint(a,l,*coords):
-  points=[loc(u,v,l) for u,v in zip(coords[::2],coords[1::2])]
-  ob=mesh(B,points,[list(range(len(points)))],a)
-  if ob.data.polygons[0].normal.y*k<0:ob.data.flip_normals()
- def oval(a,l,x,z,w,h):
-  paint(a,l,*[v for i in range(32) for v in (x+w*cos(i*pi/16),z+h*sin(i*pi/16))])
- def word(text,x,z,w,h,a,sl=.14):
-  lettering(text,loc(x,z,10),w*.01135,h*.013,a,k,sl)
- if k==1:
-  # Monochrome portrait, framed by the leading edge and rudder.
-  paint(slate,1,110,135,146,149,176,146,152,140,142,123,163,114,183,117,197,128,213,148,230,146,224,118,198,107,150,102,139,96,160,94,179,97,197,87,216,84,243,95,269,107,306,119,327,136,343,127,360,136,369,153,363,192,357,198,146,199,125,179)
-  paint(silver,2,112,137,134,150,155,151,181,146,196,139,186,137,203,135,212,144,195,172,186,196,151,198,126,177)
-  paint(silver,2,256,194,254,169,269,148,300,149,321,134,328,143,337,141,346,154,332,178,345,194,316,197)
-  paint(silver,2,176,103,195,92,214,88,226,92,245,95,258,105,280,110,263,116,253,115,244,127,237,113,235,119,206,108,194,110)
-  paint(black,3,138,114,158,108,177,106,183,111,203,113,222,128,224,160,211,137,201,129,183,124,157,120)
-  paint(black,3,251,128,274,113,291,114,306,120,324,125,307,130,281,125,258,137,251,145)
-  for x in (166,298):
-   paint(black,4,x-24,126,x-13,119,x+13,118,x+23,128,x+7,139,x-10,137)
-   paint(silver,5,x-18,128,x-9,123,x+7,122,x+18,129,x+2,134,x-12,132)
-   oval(blue,6,x,127,9.3,7.5);oval(ink,7,x,125,5.3,5.7);oval(white,8,x+4,124,1.5,1.4)
-   paint(black,9,x-20,126,x-7,119,x+14,119,x+20,128,x+8,123,x-6,123)
-   paint(fin,6,x-18,140,x+1,142,x+20,136,x+7,143,x-6,144)
-  paint(fin,4,227,127,234,147,226,171,225,196,199,197,210,175)
-  paint(silver,3,353,142,361,136,364,152,356,159,350,187,341,190)
-  for u,v in [(124,51),(141,55),(163,60),(181,69),(187,87),(155,96)]:
-   paint(slate,3,u-7,v+1,u-2,v-4,u+8,v,u+4,v+2,u+9,v+6,u+1,v+4)
-  word('İSTİKBAL GÖKLERDEDİR',256,178,172,21,scarlet)
- else:
-  # Panther graphic and offset anniversary logotype.
-  paint(slate,1,425,43,391,43,350,53,331,67,317,87,310,113,312,133,324,153,335,162,344,160,338,180,341,206,365,207,388,198,424,200,426,170,412,189,373,190,355,179,357,136,327,124,323,105,337,77,367,60)
-  paint(navy,2,330,123,351,130,392,128,411,137,415,162,395,193,361,195,350,180,353,147,331,139)
-  paint(ink,3,329,130,366,134,398,130,407,148,394,178,382,194,357,182,350,152)
-  paint(scarlet,4,358,175,358,160,365,155,372,164,381,155,391,158,387,178,373,185,363,183)
-  for x,y in [(337,86),(390,88)]:
-   paint(slate,4,x-19,y,x-8,y-9,x+6,y-11,x+19,y-6,x+9,y-6,x+1,y-4)
-   paint(blue,5,x-12,y,x+10,y-5,x+15,y,x+4,y+6,x-5,y+5)
-   oval(ink,6,x,y-2,4,5)
-  for u,v in [(326,134),(361,135),(351,187),(381,193)]:
-   f=1 if v<160 else -1
-   paint(white,6,u,v,u+11,v-f,u+10,v+19*f,u+4,v+11*f)
-  paint(silver,5,321,112,339,107,354,115,371,110,356,119,351,130,330,124)
-  for j in range(3):
-   for u,h in [(322,-1),(376,1)]:
-    v=101+9*j;paint(silver,6,u,v,u+h*46,v+(j-1)*6,u+h*14,v+2,u,v+2)
-  word('PHANTOM PHOREVER',162,167,234,24,white,.2)
-  word('1974',163,113,35,10,white);word('2024',250,74,37,10,white)
-  word('50',206,92,43,30,scarlet)
-  paint(scarlet,2,167,100,203,100,202,104,166,104)
-  paint(scarlet,2,210,82,242,82,241,86,209,86)
-  paint(silver,3,155,145,289,77,292,82,157,150)
- for j in range(4):
-  v=67+j*29;u=71+11*j if k==1 else 399-11*j
-  paint(ink,11,u,v,u+5,v,u+16*k+5,v+29,u+16*k+4,v+29,u+4,v+1,u,v+1)
-
 B='Body'
-loft(B,skin,[(-9.66,1.98,.014,.014),(-9.35,2,.235,.21),(-8.8,2.04,.422,.372),(-8,2.1,.57,.508),(-7,2.14,.636,.61),(-5.8,2.16,.694,.73),(-4,2.17,.812,.847),(-2.57,2.19,.91,1.01),(-1.9,2.18,1.01,.995),(0,2.14,1.28,.914),(2.5,2.07,1.21,.91),(4.5,2.17,1,.72),(6,2.39,.72,.46),(8,2.49,.38,.28),(8.59,2.48,.25,.18),(8.73,2.49,.025,.08)],s=.94,k=72)
+loft(B,skin,HULL,s=.94,k=96)
 loft(B,black,[(-8.63,1.57,.08,.08),(-8.41,1.52,.23,.16),(-7.54,1.46,.31,.212),(-6,1.52,.25,.119)])
 tube(B,steel,(-9.6,0,1.98),(-9.98,0,1.98),.024,.006)
 # Framed tandem glazing
@@ -197,7 +107,7 @@ for k in [-1,1]:
  tube(B,black,(-7.22,k*.424,2.53),(-3,k*.58,2.96),.067)
  # squared splitters, inlet ducts and engine nacelles
  # Intake lip, dark converging duct and recessed back wall.
- loft(B,skin,[(-3.55,2.06,.442,.657),(-3.21,2.08,.475,.699),(-2.41,2.09,.56,.795),(-.65,1.987,.75,.87),(1.55,1.97,.748,.87),(3.96,2.049,.654,.712),(4.68,2.135,.577,.585)],k*1.09,.72,k=64)
+ loft(B,skin,NACELLE,k*1.09,.72,k=80,area='nacelle')
  def lip(x,w,h,slope):
   def bend(v):return m.copysign(abs(v)**.49,v)
   return [(x-slope*bend(sin(i*pi/24)),k*1.09+w*bend(cos(i*pi/24)),2.06+h*bend(sin(i*pi/24))) for i in range(48)]
@@ -207,23 +117,32 @@ for k in [-1,1]:
  mesh(B,hood[-1],[list(range(47,-1,-1))],ink)
  plate(B,red,[(-4.56,k*.918,2.78),(-3.73,k*.913,2.78),(-3.46,k*.92,1.35),(-4.086,k*.925,1.35)],(0,k*.055,0))
  for j in range(5):tube(B,black,(-4.2+j*.066,k*.985,2.44),(-3.98+j*.066,k*.985,1.71),.012)
- tube(B,steel,(4.05,k*.83,2.04),(5.64,k*.83,2.13),.718,.61,40)
- # Segmented titanium nozzle and concentric inner cooling rings.
- for j in range(4):
-  xx=4.81+j*.132
-  tube(B,steel if j%2 else fin,(xx,.83*k,2.13),(xx+.13,.83*k,2.13),.676-j*.012,.664-j*.012,48)
- def nozzle(x,r,t):return (x,.83*k+r*cos(t),2.13+r*sin(t))
- for j in range(24):
-  u=j*pi/12;v=u+.252
-  for a,x1,r1,x2,r2 in [(steel,5.31,.646,5.93,.557),(rim,5.93,.557,5.94,.526),(fin,5.94,.526,5.34,.486)]:
-   mesh(B,[nozzle(x1,r1,u),nozzle(x1,r1,v),nozzle(x2,r2,v),nozzle(x2,r2,u)],[(0,1,2,3)],a)
-  tube(B,fin,nozzle(5.32,.65,u),nozzle(5.92,.559,u),.008,.006,5)
- tube(B,ink,(5.3,.83*k,2.13),(5.43,.83*k,2.13),.527,k=48)
- for a in [.458,.357,.183]:
-  for j in range(32):tube(B,steel,nozzle(5.45,a,j*pi/16),nozzle(5.45,a,(j+1)*pi/16),.012,k=5)
- def wing(rows,n=B,a=skin):
+ # J79 nozzle. The thrust line runs below the tail boom, 5.25 degrees nose up,
+ # so the jet leaves underneath the stabilators.
+ slope=m.tan(m.radians(5.25))
+ def turned(a,profile,K=96,ridge=0):
+  pts=[]
+  for x,r in profile:
+   for i in range(K):
+    t=2*pi*i/K;q=r*(1-ridge*(abs(sin(t*12))<.16)*(5.02<x<5.6))
+    pts.append((x,.83*k+q*cos(t),1.945-slope*(x-4.7)+q*sin(t)))
+  faces=[(l*K+i,l*K+(i+1)%K,l*K+K+(i+1)%K,l*K+K+i) for l in range(len(profile)-1) for i in range(K)]
+  mesh(B,pts,faces,a,True)
+ turned(steel,[(4.45,.56),(4.60,.600),(4.68,.618),(4.70,.612)])
+ turned(fin,[(4.70,.612),(4.715,.594),(4.80,.590),(4.815,.606)])
+ turned(rim,[(4.815,.606),(4.93,.600),(4.945,.582)])
+ turned(fin,[(4.945,.582),(4.99,.580),(5.0,.592)])
+ turned(steel,[(5.0,.592),(5.04,.594),(5.12,.590),(5.24,.578),(5.36,.560),(5.48,.536),(5.6,.508),(5.62,.502)],ridge=.021)
+ turned(rim,[(5.62,.502),(5.632,.493),(5.624,.482)])
+ turned(fin,[(5.624,.482),(5.46,.497),(5.26,.503),(5.06,.492)],ridge=.03)
+ def nozzle(x,r,t):return (x,.83*k+r*cos(t),1.945-slope*(x-4.7)+r*sin(t))
+ mesh(B,[nozzle(5.06,.495,i*pi/24) for i in range(48)],[list(range(48))],ink)
+ for a in [.41,.29,.15]:
+  for j in range(32):tube(B,steel,nozzle(5.09,a,j*pi/16),nozzle(5.09,a,(j+1)*pi/16),.012,k=5)
+ for j in range(12):tube(B,steel,nozzle(5.09,.06,j*pi/6),nozzle(5.09,.485,j*pi/6),.007,k=5)
+ def wing(rows,n=B,a=skin,area='wing'):
   # Shared spanwise vertices and a rounded leading edge, with a sharp trailing seam.
-  verts=[];faces=[];N=40
+  verts=[];faces=[];N=56
   for j,(u,x,X,z,h) in enumerate(rows):
    for i in range(N):
     angle=i*2*pi/N
@@ -235,16 +154,15 @@ for k in [-1,1]:
      p=(j-1)*N+i;q=(j-1)*N+(i+1)%N
      faces.append([p,q,q+N,p+N][::k])
   faces.extend([list(range(N))[::-k],list(range(len(verts)-N,len(verts)))[::k]])
-  ob=mesh(n,verts,faces,a,True)
+  ob=mesh(n,verts,faces,a,True,area=area)
   for e in ob.data.edges:
    if all(i%N==N//2 for i in e.vertices):e.use_edge_sharp=True
  wing([(1,-3.36,3.94,1.59,.277),(1.65,-2.65,3.96,1.596,.209),(2.7,-1.52,4.01,1.61,.174),(3.78,-.33,4.1,1.653,.122),(3.86,-.24,4.11,1.66,.12),(4.06,-.15,4.08,1.7,.105),(5.56,1.58,3.926,2.05,.071),(5.68,1.72,3.91,2.08,.063),(5.77,1.84,3.874,2.103,.054),(5.83,1.98,3.795,2.119,.04),(5.86,2.14,3.64,2.127,.024),(5.875,2.42,3.33,2.13,.009)])
- wing([(.2,4.85,8.55,2.58,.105),(2.98,7.09,8.7,1.46,.047),(3.1,7.2,8.705,1.41,.041),(3.15,7.29,8.67,1.39,.026),(3.17,7.39,8.57,1.38,.009)],'Tail'+str(k),black)
- tube(B,steel,(-.245,3.86*k,1.677),(4.1,3.86*k,1.678),.027)
- tube(B,black,(2.75,1.66*k,1.735),(3.045,3.86*k,1.749),.017)
+ # Root on the side of the tail boom, 23 degrees of anhedral outboard.
+ low=lambda y:2.79-.4245*y
+ wing([(y,x,X,low(y),h) for y,x,X,h in [(.12,5.86,8.57,.083),(1.4,6.72,8.6,.062),(2.72,7.58,8.63,.036),(2.82,7.66,8.628,.032),(2.9,7.76,8.61,.025),(2.95,7.88,8.57,.016),(2.97,8.02,8.5,.007)]],'Tail'+str(k),skin,'stab')
  tube(B,red if k<0 else white,(2.2,k*5.85,2.14),(2.55,k*5.85,2.14),.034)
  plate('Brake'+str(k),red,[(1.3,k*1.96,1.45),(1.3,k*2.84,1.51),(2.15,k*2.81,1.53),(2.1,k*2,1.46)],(0,0,-.043))
- finArt(k)
  # canopy sills, wing access doors and navigation strips
  for j in range(8):
   x,z,w,h=can[j];X,Z,W,H=can[j+1]
@@ -254,23 +172,35 @@ for k in [-1,1]:
   tube(B,steel,(-6.6+j*.21,k*.659,2.3),(-6.49+j*.21,k*.67,2.3),.009)
  tube(B,steel,(-3.913,k*1.505,2.52),(-3.913,k*1.505,1.65),.016)
  tube(B,gold,(-3.77,k*1.543,2.29),(-3.28,k*1.581,2.29),.014)
- tube(B,steel,(1.76,k*5.685,2.09),(3.87,k*5.69,2.086),.018)
- for xx,yy,zz in [(.87,3.45,1.783),(1.86,4.73,1.964),(2.47,3.41,1.753)]:
-  for j in range(12):
-   def bolt(t):return (xx+.127*cos(t),k*(yy+.125*sin(t)),zz+(.028 if yy>4 else .003)*sin(t))
-   tube(B,black,bolt(j*pi/6),bolt((j+1)*pi/6),.01,k=5)
- tube(B,steel,(4.43,k*.59,2.761),(5.79,k*.44,2.76),.023)
- for x in [4.54,4.74,5.05]:
-  tube(B,black,(x,k*.83,2.107),(x+.029,k*.83,2.107),.682,.681,36)
  for x in [-6.48,-4.98]:tube(B,gold,(x,k*.672,2.36),(x+.23,k*.702,2.38),.015)
- for j in range(5):
-  tube(B,steel,(6.3+j*.32,k*.40,2.55),(6.31+j*.32,k*.40,2.68),.012)
-plate(B,fin,[(2.52,-.09,2.68),(3.18,-.09,2.99),(6.94,-.09,4.93),(7.22,-.09,5.063),(7.52,-.09,5.116),(8.57,-.09,5.116),(8.57,-.09,2.62)],(0,.18,0))
-tube(B,black,(7.33,0,5.056),(8.612,0,5.056),.038,.062)
-tube(B,steel,(8.53,0,4.96),(8.65,0,4.96),.056,.031)
-tube(B,black,(4.88,0,3.91),(5.25,0,3.91),.018,.033)
-tube(B,rim,(8.52,0,2.50),(8.84,0,2.50),.195,.121,32)
-tube(B,ink,(8.84,0,2.50),(8.85,0,2.50),.098,k=24)
+# Vertical tail: symmetric aerofoil sections, rounded leading edge and tip,
+# sharp rudder trailing edge. Each face samples its own drawing.
+def edge(z,data=np.array([(2.5,2.2),(2.62,2.42),(2.74,2.67),(2.86,2.93),(2.99,3.2),(3.3,3.8),(4,5.15),(4.6,6.31),(4.82,6.735),(4.92,6.94),(4.99,7.115),(5.04,7.28),(5.075,7.45),(5.098,7.64),(5.11,7.84),(5.115,8.02)])):
+ return float(np.interp(z,data[:,0],data[:,1]))
+levels=[2.5,2.62,2.74,2.86,2.99,3.15,3.3,3.55,3.8,4,4.2,4.4,4.6,4.72,4.82,4.92,4.99,5.04,5.075,5.098,5.11,5.115]
+N=64;verts=[];faces=[];uvs=[]
+def foil(t):return 5*(.2969*m.sqrt(t)-.126*t-.3516*t*t+.2843*t**3-.1036*t**4)
+def wide(z):
+ body=float(np.interp(z,[2.5,2.99,4.92],[.105,.099,.058]))
+ return body*m.sqrt(max(.004,1-((z-4.92)/.196)**2)) if z>4.92 else body
+for j,z in enumerate(levels):
+ x0,x1=edge(z),8.575-.1*max(0,(z-5.04)/.075)**2
+ for i in range(N):
+  a=2*pi*i/N;t=(1-cos(a))/2
+  verts.append((x0+(x1-x0)*t,m.copysign(foil(t)*2*wide(z),sin(a)) if i%(N//2) else 0,z))
+ if j:
+  for i in range(N):
+   p=(j-1)*N+i;q=(j-1)*N+(i+1)%N;f=[p,p+N,q+N,q];faces.append(f)
+   side='finR' if i<N//2 else 'finL';uvs.append([place(side,verts[n][0],verts[n][2]) for n in f])
+top=list(range(len(verts)-N,len(verts)));faces.append(top);uvs.append([place('finL',verts[n][0],verts[n][2]) for n in top])
+o=mesh(B,verts,faces,skin,True,uvs)
+for e in o.data.edges:
+ if all(i%N==N//2 for i in e.vertices):e.use_edge_sharp=True
+# Fin cap fairing, pitot boom and drag chute housing
+loft(B,fin,[(7.36,5.05,.004,.004),(7.46,5.05,.036,.036),(7.75,5.05,.055,.055),(8.45,5.05,.058,.058),(8.62,5.05,.043,.043),(8.66,5.05,.004,.004)],k=28)
+tube(B,steel,(4.42,0,3.83),(4.8,0,3.83),.008,.013,16);tube(B,fin,(4.79,0,3.83),(5.06,0,3.83),.017,.032,20)
+tube(B,rim,(8.6,0,2.525),(8.84,0,2.515),.165,.118,40)
+tube(B,ink,(8.835,0,2.515),(8.85,0,2.515),.1,k=32)
 for i in [-1,0,1]:
  n='Gear'+str(i);x,y,z=(1.04,2.31*i,.394) if i else (-5.38,0,.286)
  tube(n,rim,(x,y,z),(x+.187,y*.92,1.65),.073,.103)
@@ -292,7 +222,7 @@ for n,obs in parts.items():
  b.ops.object.transform_apply(location=True,rotation=True,scale=True)
  if n!='Body':
   i=int(n[-2:] if '-' in n else n[-1])
-  b.context.scene.cursor.location=(1.3,2*i,1.48) if 'Brake' in n else (6.62,0,2.32) if 'Tail' in n else (1.23,2.16*i,1.57) if i else (-5.19,0,1.49)
+  b.context.scene.cursor.location=(1.3,2*i,1.48) if 'Brake' in n else (7.15,0,2.62) if 'Tail' in n else (1.23,2.16*i,1.57) if i else (-5.19,0,1.49)
   b.ops.object.origin_set(type='ORIGIN_CURSOR')
 b.context.preferences.filepaths.save_version=0
 b.ops.wm.save_as_mainfile(filepath=str(Path(__file__).resolve().with_name('F4E.blend')),compress=True)
