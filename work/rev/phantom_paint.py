@@ -110,8 +110,8 @@ def planform(x,y):
  X,Y=torn(x,y,.03,9);out=np.empty(x.shape+(3,),np.float32);out[:]=DARK
  red=region(WING,X,Y);out[red]=RED;out[red&ensign(x,y)]=IVORY;roundel(out,x,y,2.5,4.72);return out
 def belly(x,y):
- """Lower surface: black inboard, light grey folding panel."""
- X,Y=torn(x,y,.012,3);out=np.empty(x.shape+(3,),np.float32);out[:]=DARK;out[Y>3.92]=GREY;roundel(out,x,y,2.5,4.72);return out
+ """Lower surface: black to the tip, with the original roundel."""
+ X,Y=torn(x,y,.012,3);out=np.empty(x.shape+(3,),np.float32);out[:]=DARK;roundel(out,x,y,2.5,4.72);return out
 
 def build(out):
  from PIL import Image,ImageDraw,ImageFilter

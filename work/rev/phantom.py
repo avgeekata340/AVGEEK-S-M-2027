@@ -23,6 +23,8 @@ fx=nodes.new('ShaderNodeTexImage');fx.image=gl;sep=nodes.new('ShaderNodeSeparate
 links.new(sep.outputs['Green'],nodes['Principled BSDF'].inputs['Roughness']);links.new(sep.outputs['Blue'],nodes['Principled BSDF'].inputs['Metallic'])
 petal=mat('Petal',(.225,.212,.165),.72,.4);lamp=mat('Lamba',(.78,.8,.78),.1,.12);scarlet=mat('Kırmızı',(.60,.006,.012),.2,.415)
 parts={}
+HINGES={}
+AXES={}
 def mesh(n,v,f,a,smooth=False,uvs=None,area='nacelle'):
  me=b.data.meshes.new(n);me.from_pydata(v,[],f);me.update()
  ob=b.data.objects.new(n,me);b.context.collection.objects.link(ob);me.materials.append(a)
@@ -216,13 +218,78 @@ for k in [-1,1]:
   ob=mesh(n,verts,faces,a,True,uvs,area)
   for e in ob.data.edges:
    if all(i%N==N//2 for i in e.vertices):e.use_edge_sharp=True
- wing([(1,-3.36,3.94,1.59,.277),(1.65,-2.65,3.96,1.596,.209),(2.7,-1.52,4.01,1.61,.174),(3.78,-.33,4.1,1.653,.122),(3.86,-.24,4.11,1.66,.12),(4.06,-.15,4.08,1.7,.105),(5.56,1.58,3.926,2.05,.071),(5.68,1.72,3.91,2.08,.063),(5.77,1.84,3.874,2.103,.054),(5.83,1.98,3.795,2.119,.04),(5.86,2.14,3.64,2.127,.024),(5.875,2.42,3.33,2.13,.009)])
+ # Continuous UV coordinates, separate closed leading edges, flaps and ailerons.
+ form=[(1,-3.36,3.94,1.59,.277),(1.65,-2.65,3.96,1.596,.209),(2.7,-1.52,4.01,1.61,.174),(3.78,-.33,4.1,1.653,.122),(3.86,-.24,4.11,1.66,.12),(4.06,-.15,4.08,1.7,.105),(5.56,1.58,3.926,2.05,.071),(5.68,1.72,3.91,2.08,.063),(5.77,1.84,3.874,2.103,.054),(5.83,1.98,3.795,2.119,.04),(5.86,2.14,3.64,2.127,.024),(5.875,2.42,3.33,2.13,.009)]
+ def section(y):
+  return (y,*[float(np.interp(y,[q[0] for q in form],[q[i] for q in form])) for i in range(1,5)])
+ def surface(row,t,upper=1):
+  y,x,X,z,h=row
+  return (x+(X-x)*t,k*y,z+h*(.16*sin(pi*t)+upper*2*m.sqrt(max(0,t*(1-t)))*(1.12-.71*t)))
+ def leaf(rows,start,end,n=B,axis=None):
+  rows=[section(q) for q in rows]
+  verts=[];faces=[];uvs=[]
+  steps=18
+  for j,row in enumerate(rows):
+   a=start(row) if callable(start) else start
+   b=end(row) if callable(end) else end
+   for i in range(steps+1):
+    t=a+(b-a)*(.5-.5*cos(pi*i/steps))
+    for sign in (1,-1):verts.append(surface(row,t,sign))
+  w=2*(steps+1)
+  def face(idx,region='wing'):
+   face=idx[::k]
+   faces.append(face)
+   uvs.append([place(region,verts[l][0],abs(verts[l][1])) for l in face])
+  for j in range(len(rows)-1):
+   for i in range(steps):
+    h=j*w+2*i
+    face([h,h+2,h+2+w,h+w])
+    face([h+1,h+w+1,h+w+3,h+3],'under')
+   h=j*w
+   face([h,h+w,h+w+1,h+1])
+   h+=2*steps
+   face([h,h+1,h+w+1,h+w])
+  for i in range(steps):
+   h=2*i
+   face([h,h+1,h+3,h+2])
+   h+=(len(rows)-1)*w
+   face([h,h+2,h+3,h+1])
+  ob=mesh(n,verts,faces,skin,True,uvs)
+  for f in ob.data.polygons:
+   if f.index>=len(faces)-steps*2 or f.index%w>=steps*2:f.use_smooth=False
+  if axis is not None:
+   def at(r):return surface(r,axis(r) if callable(axis) else axis,0)
+   a,b=at(rows[0]),at(rows[-1])
+   HINGES[n]=a;v=(Vector(b)-Vector(a)).normalized()
+   AXES[n]=[-k*v.x,-k*v.z,k*v.y]
+   for f in (.12,.84):
+    left=tuple(p+(q-p)*(f-.033) for p,q in zip(a,b))
+    right=tuple(p+(q-p)*(f+.033) for p,q in zip(a,b))
+    tube(B,steel,left,right,.046,.043,14)
+    for tip in [left,right]:tube(B,ink,tip,tuple(t+(q-p)*.004 for t,p,q in zip(tip,a,b)),.048,k=12)
+ def rear(r):return (2.96+.086*(r[0]-1.63)-r[1])/(r[2]-r[1])
+ leaf([1,1.59],0,1)
+ for key,span in [('Flap',[1.59,1.88,2.32,2.695]),('Aileron',[2.7,3.2,3.55,3.78,3.86])]:
+  leaf(span,.134,lambda r:rear(r)-.001)
+  leaf(span,lambda r:rear(r)+.001,1,key+str(k),rear)
+ leaf([1.59,1.88,2.32,2.7,3.2,3.78,3.86],0,.132,'Slat'+str(k),.133)
+ leaf([3.86,4.06,4.58,5.16,5.56],.157,1)
+ leaf([3.86,4.06,4.58,5.16,5.56],0,.154,'TipSlat'+str(k),.1555)
+ wing(form[6:])
  # Root on the side of the tail boom, 23 degrees of anhedral outboard.
  # 5.4 m span and a narrow tip, measured on the side photograph of 73-1052.
  low=lambda y:2.79-.4245*y
  wing([(y,x,X,low(y),h) for y,x,X,h in [(.12,5.77,8.21,.084),(1.35,6.86,8.44,.058),(2.5,7.88,8.655,.031),(2.58,7.955,8.665,.027),(2.64,8.035,8.655,.021),(2.68,8.13,8.63,.014),(2.7,8.24,8.58,.006)]],'Tail'+str(k),skin,'stab')
  tube(B,red if k<0 else white,(2.2,k*5.85,2.14),(2.55,k*5.85,2.14),.034)
- plate('Brake'+str(k),red,[(1.3,k*1.96,1.45),(1.3,k*2.84,1.51),(2.15,k*2.81,1.53),(2.1,k*2,1.46)],(0,0,-.043))
+ # Hinged speed brake aft of the wheel. Only the inner surface is red.
+ br='Brake'+str(k)
+ pts=[(1.86,k*1.96,1.418),(1.86,k*2.84,1.476),(2.66,k*2.81,1.491),(2.75,k*2.65,1.48),(2.72,k*2,1.435)]
+ plate(br,black,pts,(0,0,-.024))
+ plate(br,red,[(x,y,z+.002) for x,y,z in pts],(0,0,.009))
+ for t in [.18,.48,.79]:
+  y=1.96+.88*t
+  tube(br,red,(1.89,k*y,1.436+.058*t),(2.65,k*y,1.452+.058*t),.018,k=12)
+ HINGES[br]=(1.86,k*1.96,1.418)
  # wing access doors and navigation strips
  for j in range(3):
   tube(B,steel,(-6.6+j*.21,k*.659,2.3),(-6.49+j*.21,k*.67,2.3),.009)
@@ -290,22 +357,34 @@ loft(B,black,[(8.52,2.525,.249,.187),(8.60,2.525,.244,.182),(8.74,2.52,.19,.145)
 # lowers the whole aircraft by the same amount: it sits closer to the ground.
 LIFT=.2
 chrome=mat('Krom',(.72,.74,.76),.92,.16)
+rubber=mat('Tread',(.016,.018,.021),.01,.78)
+mag=mat('Cast hub',(.49,.50,.46),.44,.44)
 def tyre(n,x,c,z,R,d):
- # a round-shouldered tyre with a dished, bolted hub
- for y0,y1,r0,r1 in [(-d,-.84*d,.78,.91),(-.84*d,-.55*d,.91,.99),(-.55*d,0,.99,1),(0,.55*d,1,.99),(.55*d,.84*d,.99,.91),(.84*d,d,.91,.78)]:
-  tube(n,ink,(x,c+y0,z),(x,c+y1,z),R*r0,R*r1,k=44)
- tube(n,rim,(x,c-d*1.02,z),(x,c+d*1.02,z),R*.6,k=40)
- tube(n,steel,(x,c-d*1.05,z),(x,c+d*1.05,z),R*.46,k=40)
- tube(n,rim,(x,c-d*1.1,z),(x,c+d*1.1,z),R*.2,k=20)
- tube(n,chrome,(x,c-d*1.18,z),(x,c+d*1.18,z),R*.08,k=12)
+ # Revolved, hollow-section tyre with three recessed drainage channels.
+ def revolve(a,profile,N=56):
+  v=[(x+R*r*cos(i*2*pi/N),c+y*d,z+R*r*sin(i*2*pi/N)) for y,r in profile for i in range(N)]
+  faces=[(j*N+i,(j+1)*N+i,(j+1)*N+(i+1)%N,j*N+(i+1)%N) for j in range(len(profile)-1) for i in range(N)]
+  mesh(n,v,faces,a,True)
+ half=[(-.82,.59),(-.94,.64),(-1,.76),(-1.011,.802),(-1,.814),(-.979,.87),(-.89,.938),(-.74,.978),(-.47,.998),(-.43,.998),(-.41,.964),(-.345,.964),(-.327,.998),(-.04,1),(-.026,.965)]
+ revolve(rubber,half+[(-a,r) for a,r in reversed(half)]+[half[0]])
+ tube(n,ink,(x,c-.88*d,z),(x,c+.88*d,z),.61*R,k=48)
  for side in (-1,1):
-  for j in range(8):
-   u=j*pi/4;xx=x+R*.34*cos(u);zz=z+R*.34*sin(u)
-   tube(n,chrome,(xx,c+side*d*1.04,zz),(xx,c+side*d*1.1,zz),R*.045,k=8)
+  def hub(u,h=0,a=0):return (x+R*h*cos(a),c+d*side*u,z+R*h*sin(a))
+  revolve(mag,[(side*u,r) for u,r in [(.75,.606),(.88,.632),(.93,.61),(.927,.568),(.81,.548),(.766,.476),(.82,.32),(.92,.22),(.93,0)]])
+  tube(n,mag,hub(.82),hub(.967),R*.26,R*.22,32)
+  tube(n,steel,hub(.952),hub(1.09),R*.17,R*.141,24)
+  tube(n,rim,hub(1.065),hub(1.125),R*.083,k=8)
+  for j in range(12):
+   u=j*pi/6
+   tube(n,steel,hub(.78,.405,u),hub(.905,.405,u),R*.09,R*.081,16)
+   tube(n,ink,hub(.905,.405,u),hub(.913,.405,u),R*.067,k=14)
+   tube(n,rim,hub(.903,.21,u),hub(1.018,.21,u),R*.026,k=6)
 def part(a,b,f):return tuple(p+(q-p)*f for p,q in zip(a,b))
 def moved(p,dx=0,dy=0,dz=0):return (p[0]+dx,p[1]+dy,p[2]+dz)
 for i in [-1,0,1]:
  n='Gear'+str(i);x,y,zc=(1.04,2.31*i,.394+LIFT) if i else (-5.38,0,.286+LIFT)
+ wheel='Wheel'+str(i)
+ HINGES[wheel]=(x,y,zc)
  A=(x,y,zc);T=(x+.187,y*.92,1.65);fat=1 if i else .76
  tube(n,chrome,A,part(A,T,.46),.064*fat,k=24)
  tube(n,white,part(A,T,.38),T,.108*fat,.12*fat,k=24)
@@ -324,18 +403,23 @@ for i in [-1,0,1]:
   tube(n,steel,part(A,T,.62),(x+.09,i*1.62,1.55),.052,k=14)
   tube(n,steel,A,(x,y-i*.2,zc),.075,k=20)
   tube(n,steel,(x,y-i*.2,zc),(x,y-i*.135,zc),.235,k=32)
-  tyre(n,x,y,zc,.394,.128)
+  tyre(wheel,x,y,zc,.394,.128)
   # the strut fairing rides with the leg
   outline=[(x-.19,1.6),(x+.33,1.6),(x+.33,.98),(x+.24,.86),(x-.1,.86),(x-.19,.98)]
-  plate(n,black,[(px,y+i*.19,pz) for px,pz in outline],(0,i*.028,0))
-  plate(n,white,[(x+(px-x)*.86,y+i*.182,pz+(1.23-pz)*.1) for px,pz in outline],(0,i*.008,0))
+  plate(n,ink,[(px,y+i*.19,pz) for px,pz in outline],(0,i*.028,0))
+  plate(n,black,[(x+(px-x)*.86,y+i*.182,pz+(1.23-pz)*.1) for px,pz in outline],(0,i*.007,0))
+  for side in (-1,1):
+   tube(n,steel,(x+side*.11,y+i*.18,1.33),(x+side*.052,y-i*.1,1.38),.018,k=10)
+   tube(n,steel,(x+side*.11,y+i*.18,1.025),(x+side*.047,y-i*.1,1.07),.014,k=10)
+  for step in range(4):
+   y0=y-i*(.14+.016*step)
+   tube(n,steel if step%2 else ink,(x,y0,zc),(x,y0-i*.014,zc),.217,k=36)
  else:
   tube(n,steel,(x,-.22,zc),(x,.22,zc),.045,k=16)
-  for dy in (-.135,.135):tyre(n,x,dy,zc,.286,.082)
+  for dy in (-.135,.135):tyre(wheel,x,dy,zc,.286,.082)
   tube(n,steel,(-5.6,0,.98),(-5.44,0,.98),.085,.07,18);tube(n,lamp,(-5.615,0,.98),(-5.60,0,.98),.074,.078,18)
   tube(n,steel,moved(part(A,T,.5),-.06,-.12),moved(part(A,T,.5),-.06,.12),.035,k=10)
 # Separate doors, hinged so the game can open and shut them around the legs.
-HINGES={}
 def door(n,x0,x1,hy,hz,drop,inward):
  HINGES[n]=(x0,hy,hz)
  r=drop*.85
@@ -343,7 +427,11 @@ def door(n,x0,x1,hy,hz,drop,inward):
  outline=[(x0,hz),(x1,hz)]+[(x1-r+r*c,hz-drop+r-r*s_) for s_,c in arc]+[(x0+r-r*s_,hz-drop+r-r*c) for s_,c in arc]
  plate(n,black,[(px,hy,pz) for px,pz in outline],(0,.024,0))
  mid=(x0+x1)/2
- plate(n,white,[(mid+(px-mid)*.9,hy+inward*.026 if inward>0 else hy-.008,hz+(pz-hz)*.9-.012) for px,pz in outline],(0,.006,0))
+ plate(n,black if x0>0 else white,[(mid+(px-mid)*.9,hy+inward*.026 if inward>0 else hy-.008,hz+(pz-hz)*.9-.012) for px,pz in outline],(0,.006,0))
+ for f in (.08,.31,.69,.92):
+  xx=x0+(x1-x0)*f
+  tube(n,steel,(xx-.042,hy,hz),(xx+.042,hy,hz),.023,k=16)
+  tube(n,black if x0>0 else rim,(xx,hy+inward*.029,hz-.025),(xx,hy+inward*.029,hz-drop*.72),.012,k=10)
  for f in (.22,.78):
   tube(n,steel,(x0+(x1-x0)*f,hy+inward*.05,hz-drop*.45),(x0+(x1-x0)*f,hy+inward*.2,hz+.03),.016,k=8)
 for i in [-1,1]:door('Door'+str(i),.55,1.7,i*1.5,1.43,.4,-i)
@@ -356,8 +444,9 @@ for n,obs in parts.items():
  b.ops.object.transform_apply(location=True,rotation=True,scale=True)
  if n!='Body':
   i=int(n[-2:] if '-' in n else n[-1])
-  b.context.scene.cursor.location=HINGES[n] if n.startswith('Door') else (1.3,2*i,1.48) if 'Brake' in n else (7.15,0,2.62) if 'Tail' in n else (1.23,2.16*i,1.57) if i else (-5.19,0,1.49)
+  b.context.scene.cursor.location=HINGES[n] if n in HINGES else (1.3,2*i,1.48) if 'Brake' in n else (7.15,0,2.62) if 'Tail' in n else (1.23,2.16*i,1.57) if i else (-5.19,0,1.49)
   b.ops.object.origin_set(type='ORIGIN_CURSOR')
+  if n in AXES:o['hinge']=AXES[n]
 b.context.preferences.filepaths.save_version=0
 b.ops.wm.save_as_mainfile(filepath=str(Path(__file__).resolve().with_name('F4E.blend')),compress=True)
-b.ops.export_scene.gltf(filepath=str(root/'konya/phantom.glb'),export_format='GLB',export_image_format='JPEG',export_jpeg_quality=98)
+b.ops.export_scene.gltf(filepath=str(root/'konya/phantom.glb'),export_format='GLB',export_extras=True,export_image_format='JPEG',export_jpeg_quality=98)

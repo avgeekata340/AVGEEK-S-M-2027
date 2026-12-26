@@ -1,24 +1,12 @@
 import * as T from 'three'
-import {group,rod,mat,batch,clamp} from './geo.js'
+import {group,clamp} from './geo.js'
 import {exhausts} from './plume.js'
 import {canisters} from './smoke.js'
 
-function dragChute(jet){
- const canopy=group(jet,8.58,2.49,0)
- const fabric=[0xbf4d1e,0xe7ddcd].map(color=>new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:1}))
- const line=mat(0x494647)
- for(let i=0;i<16;i++){
-  const t=i*Math.PI/8
-  const panel=new T.Mesh(new T.SphereGeometry(2,5,10,t,Math.PI/8,.11,1.44),fabric[i%2])
-  panel.rotation.z=-Math.PI/2;panel.position.x=7.4;canopy.add(panel)
-  rod(canopy,line,[0,0,0],[7.44,2*Math.cos(t),2*Math.sin(t)],.013,.009,5)
- }
- batch(canopy,false)
- return canopy
-}
+import {brakingChute} from './braking-chute.js'
 // The model's wheels are drawn this far above its datum (see phantom.py).
 const LIFT=.2
-export function phantomFrame(scene,jet,studio,profile){
+export function phantomFrame(scene,jet,studio,profile,mobileData,canopy){
  const root=group(scene),materials=new Set()
  root.add(jet);jet.rotation.y=-Math.PI/2
  jet.traverse(o=>{
@@ -44,7 +32,17 @@ export function phantomFrame(scene,jet,studio,profile){
  // Each door is hinged along the fuselage; closed, it lies flat over its well.
  const doors=[['Door-1',-1.5],['Door1',1.5],['Door2',-1.55],['Door3',1.55]].map(([name,shut])=>({obj:jet.getObjectByName(name),shut}))
  const wings=[-1,1].map(i=>({i,tail:jet.getObjectByName('Tail'+i),brake:jet.getObjectByName('Brake'+i)}))
- const chute=dragChute(jet),fx=exhausts(jet,profile)
+ const wheels=legs.map((leg,i)=>{
+  const w=jet.getObjectByName('Wheel'+(i-1))
+  if(w){w.position.sub(leg.position);leg.add(w)}
+  return w
+ })
+ const panels=[]
+ for(const side of [-1,1])for(const name of ['Slat','TipSlat','Flap','Aileron']){
+  const p=jet.getObjectByName(name+side)
+  if(p)panels.push({p,side,name,axis:new T.Vector3(...p.userData.hinge).normalize()})
+ }
+ const chute=brakingChute(root,profile,canopy),fx=exhausts(jet,profile)
  canisters(jet,profile)
  return {root,reflections(amount){for(const m of materials)m.envMapIntensity=amount*.66},
   update(f,dt,inside){
@@ -53,21 +51,24 @@ export function phantomFrame(scene,jet,studio,profile){
    // Doors open first, then the legs travel; on the way up the doors shut last.
    const g=T.MathUtils.smoothstep(f.gear,.2,.97),open=T.MathUtils.smoothstep(f.gear,.02,.24)
    legs.forEach((leg,i)=>{
-    leg.visible=g>.012
-    if(i===1){leg.rotation.z=1.52*(1-g);leg.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*g*.4}
+    leg.visible=g>.003
+    leg.position.y=(i===1?1.49:1.57)+f.touch*.055
+    if(wheels[i])wheels[i].rotation.z=i===1?f.noseSpin:f.spin
+    if(i===1){leg.rotation.z=1.52*(1-g);leg.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*g*.4*(1-T.MathUtils.smoothstep(f.ias,5,38))}
     // the mains fold inwards into the wing
     else leg.rotation.x=(i?-1.5:1.5)*(1-g)
    })
    for(const d of doors)if(d.obj)d.obj.rotation.x=d.shut*(1-open)
+   const flap=f.flap||0,slat=clamp(Math.max(flap/20,((f.aoa||0)-.08)*5))
+   for(const {p,side,name,axis} of panels){
+    const angle=name==='Flap'?-flap:name==='Aileron'?clamp(-flap*.22-side*f.bank*17,-24,12):slat*(name==='TipSlat'?17:13)
+    p.quaternion.setFromAxisAngle(axis,angle*Math.PI/180)
+   }
    for(const {i,tail,brake} of wings){
     tail.rotation.z=(f.stick*18+f.aoa*16+i*f.bank*3)*Math.PI/180
     brake.rotation.z=-f.speedBrakeAngle*Math.PI/180
    }
-   chute.visible=f.cord>.001
-   if(chute.visible){
-    const a=Math.max(.017,.94*f.chute)*(1+.02*Math.sin(f.time*6))
-    chute.scale.set(f.cord,a,a);chute.rotation.z=clamp(f.pitch,-.15,.25)+.017*Math.sin(f.time*5)
-   }
+   chute(f)
    if(!inside)fx.update(f.time,f.burner,f.ias,f.pos.y)
   }}
 }
