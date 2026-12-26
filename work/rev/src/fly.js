@@ -197,10 +197,12 @@ async function init(profile){
   if(Math.abs(f.nz)>7.6&&!strain){strain=true;comms.call('raptor.g')}else if(Math.abs(f.nz)<5)strain=false
   if(ac.hang){
    const next={amraam:0,sidewinder:0,bomb:0,sdb:0},items_=[]
+   // AMRAAMs move to the centre line when bombs take the outer stations
+   const mixed=(f.load||[]).some(id=>/SDB|JDAM|CBU/.test(items[id]?.name||''))
    for(const id of f.load||[]){
     const name=items[id]?.name||'',kind=/AIM-9/.test(name)?'sidewinder':/AIM-120/.test(name)?'amraam':/SDB/.test(name)?'sdb':/JDAM|CBU/.test(name)?'bomb':null
     if(!kind)continue
-    const spot=ac.stations?.[{sidewinder:'side',amraam:'amraam',bomb:'jdam',sdb:'sdb'}[kind]]?.[next[kind]++]
+    const spot=ac.stations?.[{sidewinder:'side',amraam:mixed?'mixed':'amraam',bomb:'jdam',sdb:'sdb'}[kind]]?.[next[kind]++]
     if(spot)items_.push([kind,spot])
    }
    ac.hang(items_)
@@ -330,8 +332,8 @@ async function init(profile){
   if(flying){
    const p=clamp(y+key('up')-key('down'),-1,1)
    const u={gas:key('more')-key('less'),brake:hold||key('brake'),
-    roll:clamp(x+key('right')-key('left'),-1,1)*(f.onGround||f.gear>.45?.48:.525)*prefs.sensitivity,
-    pitch:p*(f.onGround?.83:(f.gearDown?.53:.44)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL'),pull:p}
+    roll:clamp(x+key('right')-key('left'),-1,1)*(f.onGround||f.gear>.45?.48:.72)*prefs.sensitivity,
+    pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL'),pull:p}
    // Story assist trims unattended flight while reading the mission display.
    if(storyMode.active){
     if(!u.roll)u.roll=clamp(-f.roll*.85-f.rollRate*.1-f.loadBalance*.003,-.42,.42)

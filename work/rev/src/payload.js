@@ -195,7 +195,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=assignment?assignment.plan.slice():f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','AIM-120C AMRAAM','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=assignment?assignment.plan.slice():f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){
@@ -282,7 +282,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
    if(f.raptor){
     // Stores leave from inside: the bay that holds them opens first.
-    if(/AIM-9/.test(items[id].name))f.sideUntil=f.time+2.4;else f.bayUntil=f.time+2.4
+    if(/AIM-9/.test(items[id].name)){f.sideUntil=f.time+2.4;f.sideOpen=Math.max(f.sideOpen||0,.75)}else{f.bayUntil=f.time+2.4;f.bayOpen=Math.max(f.bayOpen||0,.75)}
    }
   }
   const airtime=isBomb(id)&&!campaign.active?fallTime(start.y-f.surface(start.x,start.z)):0

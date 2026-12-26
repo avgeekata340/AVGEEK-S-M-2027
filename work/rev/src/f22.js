@@ -21,8 +21,8 @@ function skin(g,wide=.62){
  for(let i=0;i<p.count;i+=3){
   a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2)
   n.subVectors(b,a).cross(c.clone().sub(a)).normalize()
-  const flank=Math.abs(n.x)>wide,under=n.y<-.55
-  for(const [k,v] of [[0,a],[1,b],[2,c]]){const q=flank?su(v.z+9.9,v.y):under?tu(-7.3+Math.abs(v.x)*.05,(v.z+9.9)*.3):tu(v.x,v.z+9.9);uv[(i+k)*2]=q[0];uv[(i+k)*2+1]=q[1]}
+  const flank=Math.abs(n.x)>wide,under=n.y<-.02&&!flank,belly=under&&Math.max(Math.abs(a.x),Math.abs(b.x),Math.abs(c.x))<2.25
+  for(const [k,v] of [[0,a],[1,b],[2,c]]){const q=flank?su(v.z+9.9,v.y):belly?tu(5-v.x*.55,(v.z+9.9)*.42+.1):under&&Math.max(Math.abs(a.x),Math.abs(b.x),Math.abs(c.x))>2.25?tu(-v.x,v.z+9.9):under?tu(-7.3+Math.abs(v.x)*.05,(v.z+9.9)*.3):tu(v.x,v.z+9.9);uv[(i+k)*2]=q[0];uv[(i+k)*2+1]=q[1]}
  }
  out.setAttribute('uv',new T.BufferAttribute(uv,2));return out
 }
@@ -69,6 +69,27 @@ function spline(pts,n){
 }
 // A closed, rounded cross-section, clockwise from the top seen from behind.
 const oval=(cx,cy,w,h,d,ex=.55,n=24)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI/2-i/n*Math.PI*2,c=Math.cos(a),q=Math.sin(a);return [cx+w*Math.sign(c)*Math.abs(c)**ex,cy+h*Math.sign(q)*Math.abs(q)**.75,at(d)]})
+// Cuts a box-shaped opening out of a skin: whatever lies inside every plane goes.
+// planes: [axis, limit, +1 to keep what is above it | -1 to keep what is below]
+function carve(g,planes,facing=()=>true){
+ const src=g.index?g.toNonIndexed():g,P=src.attributes.position,N=src.attributes.normal,pos=[],nor=[]
+ const emit=q=>{for(let i=1;i<q.length-1;i++)for(const v of [q[0],q[i],q[i+1]]){pos.push(v[0],v[1],v[2]);nor.push(v[3],v[4],v[5])}}
+ for(let i=0;i<P.count;i+=3){
+  let q=[0,1,2].map(k=>[P.getX(i+k),P.getY(i+k),P.getZ(i+k),N.getX(i+k),N.getY(i+k),N.getZ(i+k)])
+  if(!facing(q)){emit(q);continue}
+  for(const [axis,limit,keep] of planes){
+   const kept=[],left=[]
+   for(let j=0;j<q.length;j++){
+    const a=q[j],b=q[(j+1)%q.length],da=keep*(a[axis]-limit),db=keep*(b[axis]-limit)
+    ;(da>0?kept:left).push(a)
+    if(da>0!==db>0){const t=da/(da-db),m=a.map((v,n)=>v+(b[n]-v)*t);kept.push(m);left.push(m)}
+   }
+   if(kept.length>2)emit(kept)
+   q=left;if(q.length<3)break
+  }
+ }
+ const out=new T.BufferGeometry();out.setAttribute('position',new T.Float32BufferAttribute(pos,3));out.setAttribute('normal',new T.Float32BufferAttribute(nor,3));return out
+}
 const merged=list=>mergeGeometries(list.map(g=>{const q=g.index?g.toNonIndexed():g;q.deleteAttribute('uv');return q}))
 // A body of revolution from [station, radius] pairs, nose towards -Z.
 const lathe=(pts,n=18)=>new T.LatheGeometry(pts.map(([z,r])=>new T.Vector2(r,z)),n).rotateX(Math.PI/2)
@@ -203,7 +224,7 @@ export function raptor(){
  const dark=new T.MeshStandardMaterial({color:0x22252b,metalness:.35,roughness:.65,side:T.DoubleSide})
  const inner=new T.MeshStandardMaterial({color:0x7d8388,metalness:.2,roughness:.7,side:T.DoubleSide})
  const burnt=new T.MeshStandardMaterial({color:0x5a5d5c,metalness:.75,roughness:.4,side:T.DoubleSide})
- const gold=new T.MeshStandardMaterial({color:0xc4a464,metalness:.48,roughness:.205,transparent:true,opacity:.36,depthWrite:false,envMapIntensity:1.25,side:T.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});gold.name='Gold'
+ const gold=new T.MeshStandardMaterial({color:0xd2a84c,metalness:1,roughness:.2,envMapIntensity:1.5,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});gold.name='Gold'
  const chrome=new T.MeshStandardMaterial({color:0xc9ced2,metalness:.85,roughness:.3}),tyre=new T.MeshStandardMaterial({color:0x17181a,roughness:.92}),white=new T.MeshStandardMaterial({color:0xd4d6d2,metalness:.3,roughness:.5})
  const mesh=(geo,m,parent=jet)=>{const o=new T.Mesh(geo,m);o.castShadow=true;o.receiveShadow=m===coat;parent.add(o);return o}
  const painted=(list,parent=jet)=>mesh(skin(merged(list)),coat,parent)
@@ -241,38 +262,28 @@ export function raptor(){
  hull.push(facet([...upper.at(-1),...lower.at(-1).slice(1,-1)],true))
  // The pointed fairing between the two nozzles.
  hull.push(sheet([[15.55,.31,1.73,2.45],[16.5,.3,1.76,2.43],[16.95,.19,1.94,2.3],[17.45,.006,2.1,2.125]].map(([d,w,lo,hi])=>oval(0,(lo+hi)/2,w,(hi-lo)/2,d))))
- painted(hull)
+ const cheek=g=>[-1,1].reduce((o,k)=>carve(o,[[0,k*1.35,-k],[1,1.64,-1],[1,2.13,1],[2,at(7.12),-1],[2,at(9.6),1]]),g)
+ painted(hull.map((g,i)=>i?g:cheek(carve(g,[[0,-.9,-1],[0,.9,1],[2,at(8.32),-1],[2,at(12.68),1]],q=>q.every(v=>v[1]<1.75)))))
 
  // Caret intakes: a swept four-sided mouth, the duct running into the body.
  const lips=[],throat=[]
  for(const s of [-1,1]){
   const mouth=[[s*1.02,2.5,at(5.75)],[s*1.96,2.33,at(5.55)],[s*1.72,1.4,at(6.55)],[s*.92,1.38,at(6.75)]]
-  const rear=[[s*1.1,2.52,at(8.6)],[s*2.04,2.29,at(8.9)],[s*1.8,1.4,at(9.2)],[s*.9,1.4,at(9.2)]]
+  const rear=[[s*1.1,2.52,at(8.6)],[s*2,2.25,at(9.1)],[s*1.5,1.5,at(8.9)],[s*.94,1.5,at(8.25)]]
   for(let k=0;k<4;k++){const q=(k+1)%4;lips.push(facet([mouth[k],mouth[q],rear[q],rear[k]],s<0))}
-  const deep=mouth.map(([x,y,z],i)=>[x+(i===1||i===2?-.12:.1)*s,y+(i<2?-.1:.1),z+.75])
+  const deep=mouth.map(([x,y,z],i)=>[x+(i===1||i===2?-.12:.1)*s,y+(i<2?-.1:.1),z+.42])
   for(let k=0;k<4;k++){const q=(k+1)%4;throat.push(facet([mouth[k],mouth[q],deep[q],deep[k]],s>0))}
   throat.push(facet(deep,s<0))
   // Boundary-layer gap plate between the duct and the nose.
   lips.push(facet([[s*.86,2.52,at(5.9)],[s*1.02,2.5,at(5.75)],[s*.92,1.38,at(6.75)],[s*.78,1.45,at(6.9)]],s<0))
  }
- painted(lips);mesh(merged(throat),dark)
+ const cheeks=[hull[0],...lips].map(g=>new T.Mesh(g.clone(),new T.MeshBasicMaterial({side:T.DoubleSide})))
+ const lidded=coat.clone();lidded.name=coat.name;lidded.side=T.DoubleSide
+ painted(lips.map(cheek));mesh(merged(throat),dark)
 
- // Tinted bubble and a recessed pilot station below the transparency.
- const seat=group(jet),suit=new T.MeshStandardMaterial({color:0x4c563f,roughness:.84})
- bulb(seat,dark,0,2.952,at(4.75),.53,.088,1.13)
- bulb(seat,dark,0,3.23,at(5.25),.258,.395,.152)
- bulb(seat,suit,0,3.138,at(4.95),.243,.3,.19)
- bulb(seat,white,0,3.492,at(4.93),.152,.162,.169)
- bulb(seat,dark,0,3.512,at(4.822),.147,.084,.095)
- bulb(seat,inner,0,3.433,at(4.778),.085,.069,.061)
- pipe(seat,dark,[[0,3.414,at(4.762)],[.08,3.31,at(4.735)],[.19,3.21,at(4.83)]],.022,16,8)
- for(const s of [-1,1]){
-  pipe(seat,suit,[[s*.175,3.26,at(4.97)],[s*.247,3.13,at(4.87)],[s*.27,3.052,at(4.59)]],.069,14,8)
-  pipe(seat,inner,[[s*.145,3.34,at(5.13)],[s*.133,3.337,at(4.89)],[s*.085,3.07,at(4.775)]],.019,10,7)
- }
- bulb(seat,dark,0,3.01,at(3.96),.32,.12,.362)
- batch(seat)
- const C=[[2.6,.05,2.9,.01],[2.95,.27,2.87,.25],[3.4,.43,2.86,.54],[3.9,.53,2.87,.76],[4.5,.59,2.89,.89],[5.1,.58,2.94,.87],[5.7,.53,2.99,.74],[6.4,.43,3.04,.52],[7.1,.3,3.1,.27],[7.7,.15,3.13,.06]]
+ // Canopy: one solid gold piece, frameless ahead, nothing seen through it.
+ // A fifth lower than the first cut, so it sits into the nose instead of bulging.
+ const C=[[2.6,.05,2.9,.01],[2.95,.27,2.87,.25],[3.4,.43,2.86,.54],[3.9,.53,2.87,.76],[4.5,.59,2.89,.89],[5.1,.58,2.94,.87],[5.7,.53,2.99,.74],[6.4,.43,3.04,.52],[7.1,.3,3.1,.27],[7.7,.15,3.13,.06]].map(([d,w,y,h])=>[d,w,y,h*.8])
  mesh(sheet(C.map(([d,w,y,h])=>Array.from({length:37},(_,i)=>{const a=Math.PI*(1-i/36),q=Math.cos(a),r=Math.sin(a);return [w*Math.sign(q)*Math.abs(q)**.8,y+h*Math.abs(r)**.92,at(d)]}))),gold)
   const rim=[]
  for(const s of [-1,1])rim.push(sheet(C.map(([d,w,y])=>[[s*(w+.045),y-.03,at(d)],[s*w*.985,y+.035,at(d)]]),s>0))
@@ -281,6 +292,10 @@ export function raptor(){
 
  // Wings with their trailing-edge flaperons, 3 degrees of anhedral.
  const controls={slats:[],flaperons:[],stabs:[],rudders:[]}
+ const spar=(a,b,r0,r1)=>{
+  const v=b.clone().sub(a),o=mesh(new T.CylinderGeometry(r1,r0,v.length(),10),dark)
+  o.position.copy(a).addScaledVector(v,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());o.castShadow=false
+ }
  const wing=s=>{
   const y=x=>2.27-(x-2.1)*.056
   const place=(x,d,h)=>[s*x,y(x)+h,at(d)]
@@ -295,6 +310,7 @@ export function raptor(){
   // Hinge line at 77 % chord.
   const hinge=(x)=>{const [a,b]=[rows[1],rows[2]],k=(x-a[0])/(b[0]-a[0]);const l=a[1]+(b[1]-a[1])*k,t=a[2]+(b[2]-a[2])*k;return l+(t-l)*.775}
   const p0=new T.Vector3(...place(2.72,hinge(2.72),0)),p1=new T.Vector3(...place(6.43,hinge(6.43),0))
+  spar(p0,p1,.075,.03);spar(new T.Vector3(...place(rows[1][0],rows[1][1]+(rows[1][2]-rows[1][1])*.141,0)),new T.Vector3(...place(rows[2][0],rows[2][1]+(rows[2][2]-rows[2][1])*.141,0)),.07,.026)
   const pivot=new T.Group();pivot.position.copy(p0);jet.add(pivot)
   const geo=skin(foil([rows[1],rows[2]],place,s<0,.778,1));geo.translate(-p0.x,-p0.y,-p0.z)
   mesh(geo,coat,pivot);pivot.userData.axis=p1.sub(p0).normalize().multiplyScalar(s);controls.flaperons.push(pivot)
@@ -319,6 +335,7 @@ export function raptor(){
   painted([foil(rows,place,s>0,0,.73)])
   const hinge=u=>{const k=(u+.12)/2.94,l=rows[0][1]+(rows[1][1]-rows[0][1])*k,t=rows[0][2]+(rows[1][2]-rows[0][2])*k;return l+(t-l)*.735}
   const p0=new T.Vector3(...place(.45,hinge(.45),0)),p1=new T.Vector3(...place(2.5,hinge(2.5),0))
+  spar(p0,p1,.055,.024)
   const pivot=new T.Group();pivot.position.copy(p0);jet.add(pivot)
   const geo=skin(foil([[.45,...lerpRow(rows,.45)],[2.5,...lerpRow(rows,2.5)]],place,s>0,.738,1));geo.translate(-p0.x,-p0.y,-p0.z);mesh(geo,coat,pivot)
   // The fixed strips above and below the rudder.
@@ -428,7 +445,6 @@ export function raptor(){
  const bays=[],loads=new T.Group();jet.add(loads)
  const roof=[]
  for(const s of [-1,1]){
-  roof.push(facet([[s*.02,1.372,at(8.3)],[s*.92,1.372,at(8.3)],[s*.92,1.372,at(12.7)],[s*.02,1.372,at(12.7)]],s>0))
   // main doors hinge at their outer edges
   const door=hinged(s*.93,1.36,10.5)
   const toothed=(w,l,t)=>{
@@ -439,11 +455,35 @@ export function raptor(){
   mesh(skin(toothed(.92,4.3,.04)),coat,door)
   const lining=new T.Mesh(toothed(.8,4.1,.012),inner);lining.position.set(-s*.06,.02,0);door.add(lining)
   bays.push({door,open:s*1.72})
-  const flank=hinged(s*1.93,2.2,8.3)
-  const panel=skin(doorPlate(2.75,.62,.035).translate(s*.17,0,0));panel.rotateZ(-s*.3);mesh(panel,coat,flank)
+  const flank=hinged(s*1.93,2.14,8.36)
+  {
+   const ray=new T.Raycaster(),from=new T.Vector3(),way=new T.Vector3(-s,0,0),rows=[]
+   for(let i=0;i<=12;i++){
+    const z=at(7.1)+2.52*i/12,row=[]
+    for(let j=0;j<=5;j++){
+     const y=2.14-.51*j/5;ray.set(from.set(s*4,y,z),way)
+     const hit=ray.intersectObjects(cheeks,false).find(h=>h.point.x*s<2.4)
+     row.push([(hit?hit.point.x:s*1.85)+s*.006,y,z])
+    }
+    rows.push(row)
+   }
+   const cover=skin(sheet(rows,s>0));cover.translate(-s*1.93,-2.14,-at(8.36));const plate=mesh(cover,lidded,flank)
+   const back=new T.Mesh(cover,inner);back.scale.set(.985,.97,.985);back.position.x=-s*.012;flank.add(back);plate.castShadow=false
+  }
   bays.push({door:flank,open:s*1.5,side:true})
-  for(const d of [7.9,9.1]){const arm=mesh(new T.BoxGeometry(.2,.05,.09),inner);arm.position.set(s*1.84,1.87,at(d))}
-  roof.push(facet([[s*1.93,2.2,at(6.9)],[s*1.93,2.2,at(9.7)],[s*1.72,1.55,at(9.7)],[s*1.72,1.55,at(6.9)]],s<0))
+  for(const d of [7.9,9.1]){const arm=mesh(new T.BoxGeometry(.2,.05,.09),inner);arm.position.set(s*1.5,1.88,at(d))}
+ // side bay: a shallow recess in the cheek, closed all round
+  const a=at(7.1),b=at(9.62),tray=[[s*1.8,2.15],[s*1.4,2.15],[s*1.4,1.62],[s*1.66,1.62]]
+  for(let k=0;k<3;k++)roof.push(facet([[...tray[k],a],[...tray[k+1],a],[...tray[k+1],b],[...tray[k],b]]))
+  for(const z of [a,b])roof.push(facet(tray.map(([x,y])=>[x,y,z])))
+ }
+ // Main bay: a real well inside the belly, so everything hangs within the body.
+ {
+  const a=at(8.3),b=at(12.7),tray=[[-.92,1.37],[-.92,2],[.92,2],[.92,1.37]]
+  for(let k=0;k<3;k++)roof.push(facet([[...tray[k],a],[...tray[k+1],a],[...tray[k+1],b],[...tray[k],b]]))
+  for(const z of [a,b])roof.push(facet(tray.map(([x,y])=>[x,y,z])))
+  for(let d=8.9;d<12.6;d+=.75){roof.push(new T.BoxGeometry(1.82,.05,.05).translate(0,1.97,at(d)));for(const k of [-1,1])roof.push(new T.BoxGeometry(.04,.6,.05).translate(k*.9,1.68,at(d)))}
+  roof.push(new T.BoxGeometry(.05,.16,4.36).translate(0,1.92,at(10.5)))
  }
  mesh(merged(roof),inner)
 
@@ -565,12 +605,13 @@ export function raptor(){
   g.traverse(o=>{if(o.isMesh)o.castShadow=true});g.visible=false;return g
  })
  // Where each bay store sits.
+ // Every station lies above the bay doors.
  const stations={
-  side:[-1,1].map(s=>[s*1.93,1.84,at(8.35)]),
-  amraam:[[-.69,1.24,at(10.1)],[-.23,1.24,at(10.1)],[.23,1.24,at(10.1)],[.69,1.24,at(10.1)],[-.46,1.05,at(10.9)],[.46,1.05,at(10.9)]],
-  jdam:[[-.44,1.13,at(10.4)],[.44,1.13,at(10.4)]],
-  sdb:[-.63,-.23,.23,.63].flatMap(x=>[[x,1.22,at(9.55)],[x,1.22,at(11.3)]]),
-  upper:[[-.82,1.22,at(10.5)],[.82,1.22,at(10.5)]]
+  side:[-1,1].map(s=>[s*1.61,1.88,at(8.43)]),
+  amraam:[[-.69,1.76,at(10.6)],[.69,1.76,at(10.6)],[-.23,1.76,at(10.6)],[.23,1.76,at(10.6)],[-.46,1.56,at(10.95)],[.46,1.56,at(10.95)]],
+  mixed:[[-.17,1.72,at(10.65)],[.17,1.72,at(10.65)]],
+  jdam:[[-.62,1.68,at(10.5)],[.62,1.68,at(10.5)]],
+  sdb:[-.74,-.46,.46,.74].flatMap(x=>[[x,1.7,at(9.45)],[x,1.7,at(11.5)]])
  }
  jet.userData={controls,bays,legs,tanks,loads,stations,gold,nozzle,flames,duct,wells,lamps:fitted.lamps,details:{skin:surfaceDetails,parts:fitted.tally}}
  return jet
@@ -606,7 +647,7 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
   if(key===carried)return
   carried=key
   loads.clear()
-  for(const [kind,p] of items){const s=store(kind);s.position.set(...p);loads.add(s)}
+  for(const [kind,p] of items){const s=store(kind);s.position.set(...p);if(kind==='sidewinder')s.scale.z=.85;loads.add(s)}
  }
  return {root,hang,stations:jet.userData.stations,reflections(amount){for(const m of materials)m.envMapIntensity=amount*(m===gold?1.5:.72);lamps.emissiveIntensity=.12+.9*clamp(1-amount,0,1)},
   update(f,dt,inside){
@@ -656,7 +697,7 @@ export function raptorDisplay(jet){
  const {bays,loads,stations,tanks}=jet.userData
  for(const b of bays)b.door.rotation.z=b.open
  for(const p of stations.amraam){const s=store('amraam');s.position.set(...p);loads.add(s)}
- for(const p of stations.side){const s=store('sidewinder');s.position.set(...p);loads.add(s)}
+ for(const p of stations.side){const s=store('sidewinder');s.position.set(...p);s.scale.z=.85;loads.add(s)}
  const cart=new T.MeshStandardMaterial({color:0x6b6f4a,roughness:.7,metalness:.2}),steel=new T.MeshStandardMaterial({color:0x9aa0a3,roughness:.4,metalness:.7}),rubber=new T.MeshStandardMaterial({color:0x17181a,roughness:.9})
  const floor=new T.Group();jet.add(floor)
  // Stores on their dollies, noses outwards, both sides of the aircraft.

@@ -51,7 +51,7 @@ export function fittings(jet,{F,controls,white,dark,chrome,coat}){
    put(box(.3,.014,.27),edging,s*x,yy,at(d),0,0,s*tilt);put(box(.24,.016,.2),dark,s*(x+.004),yy-.004,at(d),0,0,s*tilt);add('flare atıcı kapağı')
   }
   // flush pylon stations under each wing
-  for(const x of [3.35,4.55]){put(plate([[-.07,-.55],[.07,-.55],[.07,.55],[-.07,.55]],.012),edging,s*x,y(x)-.09,at(x<4?11.6:12.2));add('pilon yuvası')}
+  for(const x of [3.35,4.55]){put(plate([[-.07,-.55],[.07,-.55],[.07,.55],[-.07,.55]],.004),grey,s*x,y(x)-.1,at(x<4?11.6:12.2));add('pilon yuvası')}
   put(new T.CylinderGeometry(.07,.07,.02,16),edging,s*3.9,y(3.9)-.1,at(12.4));add('kriko noktası')
   // actuator fairings over the flap roots
   for(const k of [-.34,.34]){put(new T.CylinderGeometry(.012,.04,.3,8).rotateX(Math.PI/2).scale(1,.4,1),grey,s*.9+k,2.452,at(16.25));add('nozul eyleyici kaporta')}
@@ -71,7 +71,7 @@ export function fittings(jet,{F,controls,white,dark,chrome,coat}){
  put(new T.SphereGeometry(.07,12,8,0,Math.PI*2,0,Math.PI/2).scale(1,.6,1.6),red,0,row(11.4)[6]+.008,at(11.4));add('çarpışma lambası')
  put(new T.SphereGeometry(.07,12,8,0,Math.PI*2,0,Math.PI/2).scale(1,.6,1.6),red,0,row(11)[8]-.012,at(11),Math.PI);add('çarpışma lambası')
  put(new T.SphereGeometry(.035,8,6),clear,0,2.12,at(17.46));add('kuyruk lambası')
- for(const d of [5.3,13.2]){put(plate([[-.008,-.1],[.008,-.1],[.008,.16],[-.008,.08]],.18),edging,0,row(d)[8]-.02,at(d));add('anten')}
+ for(const d of [5.3,13.2]){put(new T.ExtrudeGeometry(new T.Shape([[-.11,.02],[.13,.02],[.15,-.12],[.05,-.12]].map(([z,h])=>new T.Vector2(z,h))),{depth:.012,bevelEnabled:false}).translate(0,0,-.006).rotateY(-Math.PI/2),edging,0,row(d)[8],at(d));add('anten')}
  // arrester hook fairing under the tail
  put(new T.CylinderGeometry(.03,.14,2.1,10).rotateX(Math.PI/2).scale(1,.55,1),grey,0,row(14.8)[8]-.015,at(15));add('kanca kaportası')
  put(box(.07,.035,.22),chrome,0,row(15.6)[8]-.07,at(16.1));add('kanca ucu')

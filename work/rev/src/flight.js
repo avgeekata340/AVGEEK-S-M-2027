@@ -75,10 +75,12 @@ export class Flight {
   // Two F119s: it climbs and cruises harder than either of the others.
   if(this.raptor)this.thrust*=1.24
   if(this.phase<5)this.thrust=0
-  this.stick=approach(this.stick,u.pitch||0,6,dt)
+  // Clean and in the air the controls answer at once; on approach they stay gentle.
+  const agile=!ground&&this.gear<=.45
+  this.stick=approach(this.stick,u.pitch||0,agile?10:6,dt)
   // How far the stick itself is held, before the control law scales it.
   this.pull=approach(this.pull||0,u.pull||0,6,dt)
-  this.bank=approach(this.bank,clamp((u.roll||0)+(ground?0:this.loadBalance*.003),-1,1),ground||this.gear>.45?6:8.2,dt)
+  this.bank=approach(this.bank,clamp((u.roll||0)+(ground?0:this.loadBalance*.003),-1,1),agile?12:6,dt)
   this.yaw=approach(this.yaw,u.yaw||0,5,dt)
   this.brake=approach(this.brake,u.brake?1:0,9,dt)
   this.gear=clamp(this.gear+dt*(this.gearDown?.31:-.31))
@@ -96,7 +98,7 @@ export class Flight {
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
   }else{
-   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?155:this.raptor?212:196)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:8,dt)
+   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?190:this.raptor?245:240)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:12,dt)
    this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
   }
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
@@ -110,7 +112,7 @@ export class Flight {
   const snap=this.raptor&&!ground&&!this.gearDown?clamp((this.pull-.75)/.25)*clamp((230-this.ias)/90):0
   target+=snap*(.66-target)*clamp((this.ias-55)/35)
   if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
-  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.raptor?6.6:4.8,dt)
+  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:7.6):4.8,dt)
   let cl=zero+slope*this.aoa
   if(this.aoa>.32)cl-=(this.aoa-.32)*(this.raptor?1.1:3.6)
   const normal=qS*cl+this.thrust*Math.sin(this.aoa)

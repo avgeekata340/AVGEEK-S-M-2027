@@ -157,7 +157,7 @@ function draw(){
   cap(s*1.45,10.6,3.4);cap(s*1.6,12.9,2.6);cap(s*.72,9.6,2.6);cap(s*.3,14.7,2.2)
   streak(s*.86,13.8,2.2,.3,.16);streak(s*1.16,8.9,1.5,.22,.13);streak(s*1.02,12.55,1.6,.2,.1)
   note('NO STEP',s*5,13.62,8);note('NO STEP',s*3.6,14.62,8);note('NO STEP',s*3.3,18.25,7,-s*.7);note('NO STEP',s*3.7,11.05,8,s*.73)
-  note('NO STEP',s*.98,12.95,7,s*1.5708);note('NO HANDHOLD',s*3.35,16.9,6,s*1.5708);note('DANGER INTAKE',s*1.45,6.95,7,s*1.2)
+  note('NO STEP',s*.98,12.95,7,s*1.5708);note('NO HANDHOLD',s*3.35,16.9,6,s*1.5708)
   note('LIFT HERE',s*1.45,10.85,6);note('GND',s*.72,9.82,5);note('HYD',s*1.8,13.68,5);note('ENG ACCESS',s*.95,16,6)
   color.setLineDash([7,5]);stroke(color,M(s,[[1.75,9.9],[1.75,13.6],[2.5,14.2]]).map(top),'rgba(160,166,174,.55)',1.3);color.setLineDash([]);tick('yürüme sınırı')
   // wing: actuator covers, drains and fasteners
@@ -203,7 +203,6 @@ function draw(){
  for(const [d,y,w,h,t] of [[2.0,2.55,.5,.22,0],[4.0,1.95,.7,.3,1],[6.6,1.75,.6,.26,1],[8.0,2.0,.5,.28,0],[9.7,1.65,.8,.24,1],[11.2,1.9,.55,.3,0],[12.3,1.6,.7,.2,1],[14.0,1.95,.6,.26,1],[15.3,1.85,.5,.22,0],[10.4,2.25,.4,.2,0]])hatch(d,y,w,h,!!t,undefined,flank)
  for(const [d,y] of [[2.9,1.9],[5.0,2.6],[8.9,1.6],[10.9,1.55],[13.1,2.2],[14.7,2.25],[16.1,2.15]])cap(d,y,2,flank)
  vent(9.0,2.3,.55,.16,4,flank);vent(13.5,2.25,.42,.14,3,flank)
- note('STATIC PORT',3.2,2.72,5,0,flank);note('OXYGEN',6.9,2.55,5,0,flank);note('CANOPY JETTISON',5.6,1.62,6,0,flank);note('HYD SERVICE',11.2,1.62,5,0,flank);note('FUEL DRAIN',12.3,1.32,5,0,flank)
  // formation of the side insignia
  {const [cx,cy]=flank([8.55,2.0]);star(cx,cy,10)}
 
@@ -215,5 +214,36 @@ function draw(){
   }
  }
  const [map,roughnessMap,bumpMap]=sheets.map(({el},i)=>{const t=new T.CanvasTexture(el);if(!i)t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t})
+ // The body in the wing's manner: dark fields, pale strips with a row of fasteners
+ // down each edge, fine joints and access panels held at the corners.
+ const strip=(pts,view=top,step=.14)=>{ // pts: left edge out, right edge back
+  band(pts,view);const h=pts.length/2,inset=(a,b)=>a.map((v,k)=>v+(b[k]-v)*.16)
+  const l=pts.slice(0,h),r=pts.slice(h).reverse()
+  rivets(l.map((q,k)=>inset(q,r[k])),step,view);rivets(r.map((q,k)=>inset(q,l[k])),step,view)
+ }
+ sides(s=>{
+  for(const f of [[[.16,8.3],[.56,8.5],[.56,10.05],[.16,10.2]],[[.16,10.5],[.56,10.4],[.56,12.4],[.16,12.5]],[[.72,8.9],[1.36,9.3],[1.36,11],[.72,10.9]],[[.72,11.2],[1.36,11.3],[1.36,13.3],[.72,13.2]],[[.72,13.6],[1.36,13.7],[1.36,15.8],[.72,15.8]]])patch(M(s,f),'#4a4d51',88)
+  // shoulder strip, hump strip and the frames between them
+  strip(M(s,[[1.46,8.5],[1.5,11],[1.46,14],[1.4,16.5],[1.58,16.5],[1.66,14],[1.7,11],[1.66,8.7]]))
+  strip(M(s,[[.6,8.2],[.6,11],[.62,15.4],[.7,15.4],[.68,11],[.68,8.4]]),top,.2)
+  strip(M(s,[[1.1,5.95],[1.3,7.1],[1.42,7.1],[1.9,5.95]]))
+  hatch(s*1.04,9.9,.34,.5);hatch(s*.36,9.3,.26,.5);hatch(s*1.04,12.3,.36,.6,true);hatch(s*.36,11.5,.26,.6);hatch(s*1.04,14.6,.36,.55);hatch(s*1.5,7.7,.28,.42)
+  cap(s*.86,11.4,2);cap(s*1.22,13.5,2);cap(s*.36,13.2,2)
+  note('NO STEP',s*1.04,10.35,6);note('NO STEP',s*1.04,13.05,6)
+ })
+ strip([[-1.44,10.98],[0,10.7],[1.44,10.98],[1.44,11.14],[0,10.86],[-1.44,11.14]])
+ strip([[-1.44,13.38],[0,13.1],[1.44,13.38],[1.44,13.54],[0,13.26],[-1.44,13.54]])
+ strip([[-.6,7.9],[0,7.72],[.6,7.9],[.6,8.06],[0,7.9],[-.6,8.06]])
+ // Flanks: a pale strip under the chine and corner-fastened panels.
+ strip([[1.6,2.2],[4.6,2.16],[9.6,2.08],[15.6,2.02],[15.6,1.93],[9.6,1.98],[4.6,2.06],[1.6,2.12]],flank,.16)
+ for(const [d,y,w,h] of [[3.5,1.88,.5,.24],[4.9,2.42,.46,.2],[6.2,1.8,.44,.24],[10.7,1.76,.46,.2],[13.4,1.76,.5,.2]])hatch(d,y,w,h,false,undefined,flank)
+ // Belly: kept in the empty corner of the sheet ahead of the right wing.
+ const below=([x,d])=>top([5+x*.55,d*.42+.1])
+ area(color,[[-2.3,-.1],[2.3,-.1],[2.3,17],[-2.3,17]].map(below),'#505357')
+ for(const s of [-1,1]){
+  strip(M(s,[[1.02,3.2],[1.02,16.2],[1.22,16.2],[1.22,3.2]]),below,.22)
+  for(const [x,d,w,h] of [[.45,4.6,.4,.7],[.45,6.6,.4,.7],[1.5,9.2,.34,.7],[1.5,11,.34,.7],[.5,13.6,.42,.7],[1.5,14.2,.34,.6],[.5,15.3,.42,.7]])hatch(s*x,d,w,h,false,undefined,below)
+ }
+ for(const d of [3.4,5.5,7.6,13,14.6])strip([[-1,d],[1,d],[1,d+.2],[-1,d+.2]],below,.22)
  return {map,roughnessMap,bumpMap,count}
 }
