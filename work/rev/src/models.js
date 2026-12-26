@@ -1,9 +1,9 @@
 import {FileLoader} from 'three'
 import {asset} from './world.js'
 // Aircraft files are shared by the hangar and the flight scene, one download each.
-const version={jet:'?v=blender-e147039a',phantom:'?v=17-3',arsenal:'?v=17-3',hangar:'?v=17-3'}
+const version={jet:'?v=blender-e147039a',phantom:'?v=17-4',arsenal:'?v=17-4',hangar:'?v=17-4'}
 const store=new Map()
-export const link=(name,type)=>asset(name+type)+(globalThis.packedFlight?'':version[name]||'?v=17-3')
+export const link=(name,type)=>asset(name+type)+(globalThis.packedFlight?'':version[name]||'?v=17-4')
 export function model(name,progress){
  let e=store.get(name)
  if(!e){

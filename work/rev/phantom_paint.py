@@ -243,7 +243,7 @@ def build(out):
  for s in (.55,1.05,1.55,2.05,2.55):L.line((lead(s)+.3,s),(8.7,s))
  for x,s in ((6.6,.68),(7.3,1.2),(7.75,1.7)):L.hatch(x,s,x+.36,s+.18)
  base=np.empty(a.shape+(3,),np.float32);base[:]=(.155,.153,.162)
- edge=a<lead(c)+.075;bare=edge|(c<1.52)
+ edge=a<lead(c)+.075;bare=edge
  base[edge]=(.62,.61,.58)
  finish('stab',base,L,bare)
  # Vertical tail, one drawing per side
