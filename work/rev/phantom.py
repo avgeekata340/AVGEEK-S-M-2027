@@ -246,14 +246,15 @@ for k in [-1,1]:
     face([h,h+2,h+2+w,h+w])
     face([h+1,h+w+1,h+w+3,h+3],'under')
    h=j*w
-   face([h,h+w,h+w+1,h+1])
+   # Cut faces stay dark: the flag's red must not shine out of the hinge lines.
+   face([h,h+w,h+w+1,h+1],'under')
    h+=2*steps
-   face([h,h+1,h+w+1,h+w])
+   face([h,h+1,h+w+1,h+w],'under')
   for i in range(steps):
    h=2*i
-   face([h,h+1,h+3,h+2])
+   face([h,h+1,h+3,h+2],'under')
    h+=(len(rows)-1)*w
-   face([h,h+2,h+3,h+1])
+   face([h,h+2,h+3,h+1],'under')
   ob=mesh(n,verts,faces,skin,True,uvs)
   for f in ob.data.polygons:
    if f.index>=len(faces)-steps*2 or f.index%w>=steps*2:f.use_smooth=False
@@ -268,12 +269,24 @@ for k in [-1,1]:
     tube(B,steel,left,right,.046,.043,14)
     for tip in [left,right]:tube(B,ink,tip,tuple(t+(q-p)*.004 for t,p,q in zip(tip,a,b)),.048,k=12)
  def rear(r):return (2.96+.086*(r[0]-1.63)-r[1])/(r[2]-r[1])
- leaf([1,1.59],0,1)
+ # A black spar fills every hinge line, so no daylight shows through the wing.
+ def spar(rows,axis):
+  rows=[section(q) for q in rows]
+  for a,b in zip(rows,rows[1:]):
+   ends=[];size=[]
+   for r in (a,b):
+    t=axis(r) if callable(axis) else axis
+    ends.append(surface(r,t,0));size.append(r[4]*1.72*m.sqrt(t*(1-t))*(1.12-.71*t))
+   tube(B,ink,ends[0],ends[1],size[0],size[1],k=14)
+ leaf([1,1.596],0,1)
  for key,span in [('Flap',[1.59,1.88,2.32,2.695]),('Aileron',[2.7,3.2,3.55,3.78,3.86])]:
-  leaf(span,.134,lambda r:rear(r)-.001)
+  # The fixed panels run a little into each other.
+  leaf([span[0]-.006,*span[1:-1],span[-1]+.006],.134,lambda r:rear(r)-.001)
+  spar(span,rear);spar(span,.133)
   leaf(span,lambda r:rear(r)+.001,1,key+str(k),rear)
  leaf([1.59,1.88,2.32,2.7,3.2,3.78,3.86],0,.132,'Slat'+str(k),.133)
- leaf([3.86,4.06,4.58,5.16,5.56],.157,1)
+ leaf([3.854,4.06,4.58,5.16,5.56],.157,1)
+ spar([3.86,4.06,4.58,5.16,5.56],.1555)
  leaf([3.86,4.06,4.58,5.16,5.56],0,.154,'TipSlat'+str(k),.1555)
  wing(form[6:])
  # Root on the side of the tail boom, 23 degrees of anhedral outboard.
@@ -285,10 +298,11 @@ for k in [-1,1]:
  br='Brake'+str(k)
  pts=[(1.86,k*1.96,1.418),(1.86,k*2.84,1.476),(2.66,k*2.81,1.491),(2.75,k*2.65,1.48),(2.72,k*2,1.435)]
  plate(br,black,pts,(0,0,-.024))
- plate(br,red,[(x,y,z+.002) for x,y,z in pts],(0,0,.009))
+ mx=sum(q[0] for q in pts)/5;my=sum(q[1] for q in pts)/5 # the red face stays inside the black rim
+ plate(br,red,[(mx+(x-mx)*.93,my+(y-my)*.93,z+.002) for x,y,z in pts],(0,0,.009))
  for t in [.18,.48,.79]:
   y=1.96+.88*t
-  tube(br,red,(1.89,k*y,1.436+.058*t),(2.65,k*y,1.452+.058*t),.018,k=12)
+  tube(br,red,(1.93,k*y,1.439+.058*t),(2.61,k*y,1.451+.058*t),.018,k=12)
  HINGES[br]=(1.86,k*1.96,1.418)
  # wing access doors and navigation strips
  for j in range(3):

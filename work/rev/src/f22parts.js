@@ -4,7 +4,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const at=d=>d-9.9
-export function fittings(jet,{F,controls,white,dark,chrome,coat}){
+export function fittings(jet,{F,controls,white,dark,chrome,coat,drape,skinTop}){
  const tally={},add=(kind,n=1)=>tally[kind]=(tally[kind]||0)+n
  const slime=new T.MeshStandardMaterial({color:0xaeb39c,emissive:0x6d7a3e,emissiveIntensity:.08,metalness:.2,roughness:.45});slime.name='Formation'
  const edging=new T.MeshStandardMaterial({color:0x3b3f45,metalness:.15,roughness:.76})
@@ -35,7 +35,10 @@ export function fittings(jet,{F,controls,white,dark,chrome,coat}){
   strip(flank(s,3.3,.55),flank(s,4.35,.55),.045,.012,slime);add('formasyon ışığı')
   put(box(.012,.04,.62),slime,s*6.826,2.27-(6.82-2.1)*.056,at(12.75));add('formasyon ışığı')
   const lean=28*Math.PI/180,fin=(u,d)=>new T.Vector3(s*(1.72+u*Math.sin(lean)+(.085-.011*u)*Math.cos(lean)),2.42+u*Math.cos(lean)-(.085-.011*u)*Math.sin(lean),at(d))
-  strip(fin(1.95,14.35),fin(2.4,14.72),.012,.075,slime);add('formasyon ışığı')
+  {
+   const half=.1-.061*(2.34+.12)/2.78+.009,n=new T.Vector3(s*Math.cos(lean),-Math.sin(lean),0),up=new T.Vector3(s*Math.sin(lean),Math.cos(lean),0),c=new T.Vector3(s*(1.72+2.34*Math.sin(lean)),2.42+2.34*Math.cos(lean),at(14.62)).addScaledVector(n,half)
+   put(box(.62,.055,.008).applyMatrix4(new T.Matrix4().makeBasis(new T.Vector3(0,0,1),up,n)),slime,c.x,c.y,c.z);add('formasyon ışığı')
+  }
   strip(new T.Vector3(s*2.33,2.19,at(14.55)),new T.Vector3(s*2.14,2.22,at(15.5)),.012,.04,slime);add('formasyon ışığı')
   // static dischargers off the wing tip and the fin
   const y=x=>2.27-(x-2.1)*.056
@@ -64,17 +67,17 @@ export function fittings(jet,{F,controls,white,dark,chrome,coat}){
   }
  })
  // gun muzzle door in the right wing root
- put(plate([[-.09,-.42],[.09,-.42],[.12,.3],[0,.46],[-.12,.3]],.012),grey,1.78,row(8.8)[4]+.012,at(8.8),0,0,-.2);add('top ağzı kapağı')
+ put(drape([[1.52,8.6],[1.72,8.6],[1.76,9.3],[1.54,9.3]],.01),grey);add('top ağzı kapağı')
  // refuelling receptacle lamps and door edge
- for(const s of [-1,1]){put(new T.SphereGeometry(.03,8,6).scale(1,.4,1),clear,s*.24,row(9.5)[6]+.002,at(9.45));add('yakıt ikmal lambası')}
+ for(const s of [-1,1]){put(new T.SphereGeometry(.03,8,6).scale(1,.4,1),clear,s*.24,skinTop(.24,9.5)+.004,at(9.5));add('yakıt ikmal lambası')}
  // beacons, tail light, blade antennas
- put(new T.SphereGeometry(.07,12,8,0,Math.PI*2,0,Math.PI/2).scale(1,.6,1.6),red,0,row(11.4)[6]+.008,at(11.4));add('çarpışma lambası')
- put(new T.SphereGeometry(.07,12,8,0,Math.PI*2,0,Math.PI/2).scale(1,.6,1.6),red,0,row(11)[8]-.012,at(11),Math.PI);add('çarpışma lambası')
+ put(new T.SphereGeometry(.07,12,8,0,Math.PI*2,0,Math.PI/2).scale(1,.6,1.6),red,0,skinTop(0,11.4)+.002,at(11.4));add('çarpışma lambası')
+ put(new T.SphereGeometry(.07,12,8,0,Math.PI*2,0,Math.PI/2).scale(1,.6,1.6),red,0,row(13.05)[8]-.01,at(13.05),Math.PI);add('çarpışma lambası')
  put(new T.SphereGeometry(.035,8,6),clear,0,2.12,at(17.46));add('kuyruk lambası')
- for(const d of [5.3,13.2]){put(new T.ExtrudeGeometry(new T.Shape([[-.11,.02],[.13,.02],[.15,-.12],[.05,-.12]].map(([z,h])=>new T.Vector2(z,h))),{depth:.012,bevelEnabled:false}).translate(0,0,-.006).rotateY(-Math.PI/2),edging,0,row(d)[8],at(d));add('anten')}
+ for(const d of [4.9,13.6]){put(new T.ExtrudeGeometry(new T.Shape([[-.11,.02],[.13,.02],[.15,-.12],[.05,-.12]].map(([z,h])=>new T.Vector2(z,h))),{depth:.012,bevelEnabled:false}).translate(0,0,-.006).rotateY(-Math.PI/2),edging,0,row(d)[8],at(d));add('anten')}
  // arrester hook fairing under the tail
  put(new T.CylinderGeometry(.03,.14,2.1,10).rotateX(Math.PI/2).scale(1,.55,1),grey,0,row(14.8)[8]-.015,at(15));add('kanca kaportası')
- put(box(.07,.035,.22),chrome,0,row(15.6)[8]-.07,at(16.1));add('kanca ucu')
+ put(box(.07,.035,.22),edging,0,row(14.8)[8]-.018,at(16.08));add('kanca ucu')
  for(const [m,list] of buckets){const o=new T.Mesh(mergeGeometries(list),m);o.castShadow=true;o.receiveShadow=false;jet.add(o)}
  return {count:Object.values(tally).reduce((a,b)=>a+b,0),tally,lamps:slime}
 }

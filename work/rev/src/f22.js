@@ -7,6 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {paint,clamp,rng,group,glow,blob,batch,pipe,bulb} from './geo.js'
 import {surfaceMaps,TOP,SIDE,WIDE,LONG} from './f22skin.js'
 import {fittings} from './f22parts.js'
+import {flame,liner} from './f22fire.js'
 
 const at=d=>d-9.9,deg=Math.PI/180
 // --- paint ------------------------------------------------------------
@@ -27,8 +28,8 @@ function skin(g,wide=.62){
  out.setAttribute('uv',new T.BufferAttribute(uv,2));return out
 }
 // --- shape helpers ------------------------------------------------------
-// A surface through rows of points, outward when the rows run aft and each row
-// runs clockwise seen from behind.
+// A surface through rows of points. Tubes whose rows run aft, clockwise seen
+// from behind, need flip to face outwards: the paint is chosen by that side.
 function sheet(rows,flip=false){
  const pos=[],idx=[],n=rows[0].length
  for(const row of rows)for(const p of row)pos.push(...p)
@@ -168,41 +169,7 @@ function decals(jet,F){
   put(flank(3.35,4.35,.36,.62),rescue,s);put(flank(2.55,2.95,.2,.75),warning,s);put(flank(4.6,5.55,.34,.86),data,s)
   // the outer wall of the intake
   const wall=(d0,d1,t0,t1)=>(u,v)=>{const d=d0+(d1-d0)*u,t=t0+(t1-t0)*v,top=2.34-(d-5.55)*.012,x=2.06-.28*t;return [s*(x+.016),top-.95*t,at(d+t)]}
-  put(wall(5.62,6.4,.12,.4),intake,s);put(wall(5.85,6.45,.46,.98),badge,s)
- }
-}
-// Reheat from a flat nozzle: nested violet shells around a bright core. They
-// start inside the duct, so their beginning is never seen.
-function flame(parent){
- const lerp=(table,u)=>{let i=1;while(i<table.length-1&&table[i][0]<u)i++;const [a,p]=table[i-1],[b,q]=table[i];return p+(q-p)*clamp((u-a)/(b-a),0,1)}
- const wide=[[0,.51],[.22,.57],[.5,.5],[.78,.33],[1,.09]],high=[[0,.19],[.22,.28],[.5,.26],[.78,.18],[1,.06]]
- const shells=[[1,1,0x6a5c9c,0x9a82bd,.19,T.NormalBlending],[.72,.7,0x8a62a6,0xdfa3cf,.27,T.NormalBlending],[.42,.44,0xb080bc,0xffe2da,.36,T.AdditiveBlending]]
- const holder=new T.Group();holder.position.z=-.12;parent.add(holder)
- const uniforms={uBurn:{value:0},uTime:{value:0},uLen:{value:1}}
- for(const [kw,kh,edge,core,alpha,blending] of shells){
-  const rows=Array.from({length:33},(_,j)=>{const u=j/32;return oval(0,0,lerp(wide,u)*kw,lerp(high,u)*kh,9.9,.6,32).map(([x,y])=>[x,y,u])})
-  const g=sheet(rows),uv=[];for(const row of rows)for(const p of row)uv.push(0,p[2]);g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending,
-   uniforms:{...uniforms,uEdge:{value:new T.Color().setHex(edge,T.LinearSRGBColorSpace)},uCore:{value:new T.Color().setHex(core,T.LinearSRGBColorSpace)},uAlpha:{value:alpha}},
-   vertexShader:`varying vec3 n,v;varying float u;
-    void main(){vec4 mv=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-mv.xyz;u=uv.y;gl_Position=projectionMatrix*mv;}`,
-   fragmentShader:`uniform vec3 uEdge,uCore;uniform float uAlpha,uBurn,uTime,uLen;varying vec3 n,v;varying float u;
-    void main(){
-     float face=abs(dot(normalize(n),normalize(v))),body=pow(face,1.5),z=u*uLen;
-     // shock diamonds begin just past the nozzle lips
-     float knot=pow(max(0.,cos((z-1.55)*9.5)),14.)*smoothstep(1.2,1.4,z)*(1.-smoothstep(.62,.93,u));
-     float fade=1.-smoothstep(.42,1.,u),flick=.92+.08*sin(uTime*37.-z*9.);
-     float churn=.9+.1*sin(z*11.-uTime*53.+u*9.)*sin(z*6.3-uTime*29.);
-     float a=uAlpha*uBurn*fade*flick*churn*(body*.8+knot*1.25*face);
-     gl_FragColor=vec4(mix(uEdge,uCore,clamp(body*body*.75+knot,0.,1.)),min(1.,a));
-    }`})
-  const o=new T.Mesh(g,m);o.renderOrder=4;o.frustumCulled=false;holder.add(o)
- }
- holder.visible=false
- return (burner,time)=>{
-  holder.visible=burner>.01
-  const length=2.3+1.2*burner
-  holder.scale.z=length;uniforms.uLen.value=length;uniforms.uBurn.value=Math.min(1,burner*1.6);uniforms.uTime.value=time%64
+  put(wall(5.6,6.2,.1,.32),intake,s);put(wall(5.72,6.18,.4,.86),badge,s)
  }
 }
 // --- the aircraft ---------------------------------------------------------
@@ -222,6 +189,7 @@ export function raptor(){
  })})
  const coat=new T.MeshStandardMaterial({map,roughnessMap,bumpMap,bumpScale:1.1,metalness:.12,roughness:1,side:T.DoubleSide,shadowSide:T.BackSide});coat.name='RaptorSkin'
  const dark=new T.MeshStandardMaterial({color:0x22252b,metalness:.35,roughness:.65,side:T.DoubleSide})
+ const edge=new T.MeshStandardMaterial({color:0x33363a,metalness:.1,roughness:.9,side:T.DoubleSide})
  const inner=new T.MeshStandardMaterial({color:0x7d8388,metalness:.2,roughness:.7,side:T.DoubleSide})
  const burnt=new T.MeshStandardMaterial({color:0x5a5d5c,metalness:.75,roughness:.4,side:T.DoubleSide})
  const gold=new T.MeshStandardMaterial({color:0xd2a84c,metalness:1,roughness:.2,envMapIntensity:1.5,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});gold.name='Gold'
@@ -243,7 +211,7 @@ export function raptor(){
    [m(r[5],.72),m(r[6]-.075,r[6]-.012)],[m((r[5]+r[3])/2,1.1),m((r[6]+r[4])/2+.012,r[6]-.018)],[r[3],r[4]],[r[1],r[2]+.015]]
  }
  // Under the glass the body is cut down to the sill, so nothing shows through.
- const sill=[[2.6,.05,2.9],[2.95,.27,2.87],[3.4,.43,2.86],[3.9,.53,2.87],[4.5,.59,2.89],[5.1,.58,2.94],[5.7,.53,2.99],[6.4,.43,3.04],[7.1,.3,3.1],[7.7,.15,3.13]]
+ const sill=spline([[2.6,.05,2.9],[2.95,.27,2.87],[3.4,.43,2.86],[3.9,.53,2.87],[4.5,.59,2.89],[5.1,.58,2.94],[5.7,.53,2.99],[6.4,.43,3.04],[7.1,.3,3.1],[7.7,.15,3.13]],8)
  const upper=fine.map(r=>{
   let half=crown(r)
   if(r[0]>2.6&&r[0]<7.7){
@@ -257,25 +225,38 @@ export function raptor(){
   return [...half.map(([x,y])=>[x,y,at(r[0])]),...half.slice(0,-1).reverse().map(([x,y])=>[-x,y,at(r[0])])]
  })
  // Each facet is its own strip, so the light breaks along the creases.
- const hull=[sheet(lower),...Array.from({length:upper[0].length-1},(_,i)=>sheet(upper.map(row=>[row[i],row[i+1]])))]
+ const hull=[sheet(lower,true),...Array.from({length:upper[0].length-1},(_,i)=>sheet(upper.map(row=>[row[i],row[i+1]]),true))]
  const tail=F.at(-1),back=at(tail[0])
  hull.push(facet([...upper.at(-1),...lower.at(-1).slice(1,-1)],true))
  // The pointed fairing between the two nozzles.
- hull.push(sheet([[15.55,.31,1.73,2.45],[16.5,.3,1.76,2.43],[16.95,.19,1.94,2.3],[17.45,.006,2.1,2.125]].map(([d,w,lo,hi])=>oval(0,(lo+hi)/2,w,(hi-lo)/2,d))))
+ hull.push(sheet([[15.55,.31,1.73,2.45],[16.5,.3,1.76,2.43],[16.95,.19,1.94,2.3],[17.45,.006,2.1,2.125]].map(([d,w,lo,hi])=>oval(0,(lo+hi)/2,w,(hi-lo)/2,d)),true))
  const cheek=g=>[-1,1].reduce((o,k)=>carve(o,[[0,k*1.35,-k],[1,1.64,-1],[1,2.13,1],[2,at(7.12),-1],[2,at(9.6),1]]),g)
  painted(hull.map((g,i)=>i?g:cheek(carve(g,[[0,-.9,-1],[0,.9,1],[2,at(8.32),-1],[2,at(12.68),1]],q=>q.every(v=>v[1]<1.75)))))
 
  // Caret intakes: a swept four-sided mouth, the duct running into the body.
- const lips=[],throat=[]
+ const lips=[],throat=[],shell=new T.Mesh(hull[0],new T.MeshBasicMaterial({side:T.DoubleSide}))
  for(const s of [-1,1]){
   const mouth=[[s*1.02,2.5,at(5.75)],[s*1.96,2.33,at(5.55)],[s*1.72,1.4,at(6.55)],[s*.92,1.38,at(6.75)]]
   const rear=[[s*1.1,2.52,at(8.6)],[s*2,2.25,at(9.1)],[s*1.5,1.5,at(8.9)],[s*.94,1.5,at(8.25)]]
-  for(let k=0;k<4;k++){const q=(k+1)%4;lips.push(facet([mouth[k],mouth[q],rear[q],rear[k]],s<0))}
+  for(let k=0;k<4;k++){
+   const q=(k+1)%4;if(k!==1){lips.push(facet([mouth[k],mouth[q],rear[q],rear[k]],s>0));continue}
+   // The outer wall eases into the body: its light turns to the hull's own.
+   const N=12,mix=(a,b,t)=>a.map((v,n)=>v+(b[n]-v)*t),g=sheet(Array.from({length:N+1},(_,j)=>Array.from({length:N+1},(_,i)=>mix(mix(mouth[1],mouth[2],i/N),mix(rear[1],rear[2],i/N),j/N))),s>0)
+   const P=g.attributes.position,Q=g.attributes.normal,ray=new T.Raycaster(),n=new T.Vector3(),flat=new T.Vector3()
+   for(let v=0;v<P.count;v++){
+    const w=T.MathUtils.smoothstep(Math.floor(v/(N+1))/N,.1,.62);flat.fromBufferAttribute(Q,v)
+    ray.set(new T.Vector3(s*4,P.getY(v),P.getZ(v)),new T.Vector3(-s,0,0));const hit=ray.intersectObject(shell,false)[0]
+    if(!hit?.normal)continue
+    n.copy(hit.normal);if(n.x*s<0)n.negate();if(flat.x*s<0)flat.negate()
+    flat.lerp(n,w).normalize();Q.setXYZ(v,flat.x,flat.y,flat.z)
+   }
+   lips.push(g)
+  }
   const deep=mouth.map(([x,y,z],i)=>[x+(i===1||i===2?-.12:.1)*s,y+(i<2?-.1:.1),z+.42])
   for(let k=0;k<4;k++){const q=(k+1)%4;throat.push(facet([mouth[k],mouth[q],deep[q],deep[k]],s>0))}
   throat.push(facet(deep,s<0))
   // Boundary-layer gap plate between the duct and the nose.
-  lips.push(facet([[s*.86,2.52,at(5.9)],[s*1.02,2.5,at(5.75)],[s*.92,1.38,at(6.75)],[s*.78,1.45,at(6.9)]],s<0))
+  lips.push(facet([[s*.86,2.52,at(5.9)],[s*1.02,2.5,at(5.75)],[s*.92,1.38,at(6.75)],[s*.78,1.45,at(6.9)]],s>0))
  }
  const cheeks=[hull[0],...lips].map(g=>new T.Mesh(g.clone(),new T.MeshBasicMaterial({side:T.DoubleSide})))
  const lidded=coat.clone();lidded.name=coat.name;lidded.side=T.DoubleSide
@@ -283,11 +264,13 @@ export function raptor(){
 
  // Canopy: one solid gold piece, frameless ahead, nothing seen through it.
  // A fifth lower than the first cut, so it sits into the nose instead of bulging.
- const C=[[2.6,.05,2.9,.01],[2.95,.27,2.87,.25],[3.4,.43,2.86,.54],[3.9,.53,2.87,.76],[4.5,.59,2.89,.89],[5.1,.58,2.94,.87],[5.7,.53,2.99,.74],[6.4,.43,3.04,.52],[7.1,.3,3.1,.27],[7.7,.15,3.13,.06]].map(([d,w,y,h])=>[d,w,y,h*.8])
- mesh(sheet(C.map(([d,w,y,h])=>Array.from({length:37},(_,i)=>{const a=Math.PI*(1-i/36),q=Math.cos(a),r=Math.sin(a);return [w*Math.sign(q)*Math.abs(q)**.8,y+h*Math.abs(r)**.92,at(d)]}))),gold)
+ const C=[[2.6,.05,2.9,.01],[2.95,.27,2.87,.25],[3.4,.43,2.86,.54],[3.9,.53,2.87,.76],[4.5,.59,2.89,.89],[5.1,.58,2.94,.87],[5.7,.53,2.99,.74],[6.4,.43,3.04,.52],[7.1,.3,3.1,.27],[7.7,.15,3.13,.06]]
+  .map(([d,w,y,h])=>[d,w,y,h*.8])
+ const fairC=spline(C,8),glassAt=d=>{const i=Math.max(1,fairC.findIndex(r=>r[0]>=d)),a=fairC[i-1],b=fairC[i],k=(d-a[0])/(b[0]-a[0]);return a.map((v,n)=>v+(b[n]-v)*k)}
+ mesh(sheet(fairC.map(([d,w,y,h])=>Array.from({length:61},(_,i)=>{const a=Math.PI*(1-i/60),q=Math.cos(a),r=Math.sin(a);return [w*Math.sign(q)*Math.abs(q)**.8,y+h*Math.abs(r)**.92,at(d)]})),true),gold)
   const rim=[]
- for(const s of [-1,1])rim.push(sheet(C.map(([d,w,y])=>[[s*(w+.045),y-.03,at(d)],[s*w*.985,y+.035,at(d)]]),s>0))
- const bow=C[6];rim.push(sheet([-.04,.04].map(k=>Array.from({length:19},(_,i)=>{const a=Math.PI*(1-i/18),q=Math.cos(a);return [(bow[1]+.008)*Math.sign(q)*Math.abs(q)**.8,bow[2]+(bow[3]+.008)*Math.abs(Math.sin(a))**.92,at(bow[0]+k)]}))))
+ for(const s of [-1,1])rim.push(sheet(fairC.map(([d,w,y])=>[[s*(w+.045),y-.03,at(d)],[s*w*.985,y+.035,at(d)]]),s>0))
+ rim.push(sheet([-.045,-.02,.005,.03].map(k=>{const bow=glassAt(5.7+k);return Array.from({length:61},(_,i)=>{const a=Math.PI*(1-i/60),q=Math.cos(a);return [(bow[1]+.016)*Math.sign(q)*Math.abs(q)**.8,bow[2]+(bow[3]+.016)*Math.abs(Math.sin(a))**.92,at(bow[0])]})})))
  mesh(merged(rim),dark)
 
  // Wings with their trailing-edge flaperons, 3 degrees of anhedral.
@@ -300,11 +283,11 @@ export function raptor(){
   const y=x=>2.27-(x-2.1)*.056
   const place=(x,d,h)=>[s*x,y(x)+h,at(d)]
   const rows=[[1.9,7.75,15.35,.3],[2.7,8.53,15.1,.27],[6.2,11.68,14.12,.11],[6.55,11.99,13.9,.075],[6.74,12.2,13.45,.05],[6.82,12.4,13.05,.018]]
-  painted([foil(rows.slice(0,2),place,s<0),foil([rows[1],rows[2]],place,s<0,.142,.773),foil(rows.slice(2),place,s<0)])
+  painted([foil(rows.slice(0,2),place,s<0),foil([rows[1],rows[2]],place,s<0,.1412,.7755),foil(rows.slice(2),place,s<0)])
   const line=rows.slice(1,3).map(([u,l,t])=>new T.Vector3(...place(u,l+(t-l)*.141,0)))
   const slat=new T.Group();slat.position.copy(line[0]);jet.add(slat)
   slat.userData.axis=line[1].sub(line[0]).normalize().multiplyScalar(s)
-  const leading=skin(foil(rows.slice(1,3),place,s<0,0,.140))
+  const leading=skin(foil(rows.slice(1,3),place,s<0,0,.1408))
   leading.translate(-line[0].x,-line[0].y,-line[0].z)
   mesh(leading,coat,slat);controls.slats.push(slat)
   // Hinge line at 77 % chord.
@@ -312,13 +295,13 @@ export function raptor(){
   const p0=new T.Vector3(...place(2.72,hinge(2.72),0)),p1=new T.Vector3(...place(6.43,hinge(6.43),0))
   spar(p0,p1,.075,.03);spar(new T.Vector3(...place(rows[1][0],rows[1][1]+(rows[1][2]-rows[1][1])*.141,0)),new T.Vector3(...place(rows[2][0],rows[2][1]+(rows[2][2]-rows[2][1])*.141,0)),.07,.026)
   const pivot=new T.Group();pivot.position.copy(p0);jet.add(pivot)
-  const geo=skin(foil([rows[1],rows[2]],place,s<0,.778,1));geo.translate(-p0.x,-p0.y,-p0.z)
+  const geo=skin(foil([rows[1],rows[2]],place,s<0,.7765,1));geo.translate(-p0.x,-p0.y,-p0.z)
   mesh(geo,coat,pivot);pivot.userData.axis=p1.sub(p0).normalize().multiplyScalar(s);controls.flaperons.push(pivot)
  }
  // Booms that carry the tails.
  const boom=s=>{
   const R=spline([[11.4,1.6,2.3,2.05,2.5],[13.5,1.55,2.52,1.96,2.46],[15.2,1.46,2.45,1.95,2.38],[16.2,1.45,2.36,2.0,2.31],[17.05,1.5,1.56,2.14,2.17]],4)
-  painted([sheet(R.map(([d,a,b,lo,hi])=>oval(s*(a+b)/2,(lo+hi)/2,(b-a)/2,(hi-lo)/2,d)))])
+  painted([sheet(R.map(([d,a,b,lo,hi])=>oval(s*(a+b)/2,(lo+hi)/2,(b-a)/2,(hi-lo)/2,d)),true)])
  }
  const stab=s=>{
   const pivot=hinged(s*2.35,2.16,16)
@@ -339,7 +322,7 @@ export function raptor(){
   const pivot=new T.Group();pivot.position.copy(p0);jet.add(pivot)
   const geo=skin(foil([[.45,...lerpRow(rows,.45)],[2.5,...lerpRow(rows,2.5)]],place,s>0,.738,1));geo.translate(-p0.x,-p0.y,-p0.z);mesh(geo,coat,pivot)
   // The fixed strips above and below the rudder.
-  painted([foil([rows[0],[.43,...lerpRow(rows,.43)]],place,s>0,.73,1),foil([[2.52,...lerpRow(rows,2.52)],...rows.slice(1)],place,s>0,.73,1)])
+  painted([foil([rows[0],[.448,...lerpRow(rows,.448)]],place,s>0,.73,1),foil([[2.502,...lerpRow(rows,2.502)],...rows.slice(1)],place,s>0,.73,1)])
   pivot.userData.axis=p1.sub(p0).normalize();controls.rudders.push(pivot)
   // Tail code on the outer face, reading the right way from each side.
   const corner=(u,d)=>place(u,d,(.2-.13*(u+.12)/2.94)/2+.012)
@@ -357,9 +340,9 @@ export function raptor(){
  const vanes=[],walls=[],flames=[],shroud=[],lining=[]
  const scorched=paint(256,512,(c,W,H)=>{
   // heat-stained titanium: grey at the root, bronze and a blue bloom at the lip
-  const g=c.createLinearGradient(0,0,0,H);for(const [at_,tone] of [[0,'#77786f'],[.38,'#6f6c5d'],[.6,'#7a6a52'],[.76,'#5e5a62'],[.9,'#57544c'],[1,'#44423d']])g.addColorStop(at_,tone)
+  const g=c.createLinearGradient(0,0,0,H);for(const [at_,tone] of [[0,'#74767a'],[.36,'#6d6e6e'],[.58,'#776d60'],[.74,'#5c5b68'],[.9,'#55565a'],[1,'#434346']])g.addColorStop(at_,tone)
   c.fillStyle=g;c.fillRect(0,0,W,H)
-  const noise=rng(52);for(let i=0;i<900;i++){const x=noise()*W,y=noise()*H,l=10+noise()*70;c.fillStyle=noise()<.5?'rgba(200,196,180,.07)':'rgba(20,18,16,.09)';c.fillRect(x,y,1+noise()*3,l)}
+  const noise=rng(52);for(let i=0;i<900;i++){const x=noise()*W,y=noise()*H,l=10+noise()*70;c.fillStyle=noise()<.5?'rgba(200,200,196,.04)':'rgba(20,19,19,.05)';c.fillRect(x,y,1+noise()*3,l)}
   for(const x of [.2,.36,.64,.8]){c.fillStyle='rgba(22,22,20,.45)';c.fillRect(x*W,0,2,H);c.fillStyle='rgba(215,212,196,.25)';c.fillRect(x*W+2,0,1.5,H)}
   for(const y of [.18,.5]){c.fillStyle='rgba(22,22,20,.5)';c.fillRect(0,y*H,W,2);for(let x=8;x<W;x+=15){c.beginPath();c.arc(x,y*H+9,2.4,0,7);c.fill()}}
   c.strokeStyle='rgba(20,20,18,.6)';c.lineWidth=3;c.beginPath();for(let i=0;i<=8;i++)c.lineTo(i*W/8,H*(.7+(i%2?.05:0)));c.stroke()
@@ -368,7 +351,7 @@ export function raptor(){
  const flankMetal=new T.MeshStandardMaterial({color:0x4a4c45,metalness:.4,roughness:.62,side:T.DoubleSide})
  const planar=(g,uv)=>{const p=g.attributes.position,out=new Float32Array(p.count*2);for(let i=0;i<p.count;i++)out.set(uv(p.getX(i),p.getZ(i)),i*2);g.setAttribute('uv',new T.BufferAttribute(out,2));return g}
  const groove=new T.MeshStandardMaterial({color:0x3f413e,metalness:.5,roughness:.6,side:T.DoubleSide})
- const duct=new T.MeshBasicMaterial({color:0x070609,side:T.DoubleSide,toneMapped:false,vertexColors:true})
+ const fire=liner(),duct=fire.material
  const shade=(g,level)=>{const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)c.fill(level(p,i),i*3,i*3+3);g.setAttribute('color',new T.BufferAttribute(c,3));return g}
  const HINGE=16.65,TIP=17.78
  // Flap outline: [station, width, outer height, inner height] about its pivot.
@@ -414,7 +397,7 @@ export function raptor(){
   // The body around the duct, ending in a chevron over the flap roots.
   const ring=(d,half,top,bot,k=1)=>[[-.8,top,0],[0,top,.28],[.8,top,0],[1,top-.11,-.08],[1,bot+.11,-.08],[.8,bot,0],[0,bot,.28],[-.8,bot,0],[-1,bot+.11,-.08],[-1,top-.11,-.08],[-.8,top,0]]
    .map(([a,y,late])=>[x+a*half*k,y,at(d+late*(d>16.5?1:0))])
-  shroud.push(sheet([ring(14.9,.6,2.44,1.71),ring(15.6,.6,2.452,1.705),ring(16.2,.598,2.452,1.71),ring(16.58,.59,2.44,1.722)]))
+  shroud.push(sheet([ring(14.9,.6,2.44,1.71),ring(15.6,.6,2.452,1.705),ring(16.2,.598,2.452,1.71),ring(16.58,.59,2.44,1.722)],true))
   const deep=ring(16.42,.575,2.425,1.735)
   lining.push(shade(sheet([deep,ring(16.57,.575,2.425,1.737)],true).toNonIndexed(),(p,i)=>p.getZ(i)>at(16.45)?.3:1),shade(facet(deep.slice(0,-1),true),()=>1))
   const throat=hinged(x,y0,HINGE)
@@ -438,22 +421,38 @@ export function raptor(){
  }
  nozzle(0,-.12)
 
+ // Upper skin at a point: height of the crown's facets there.
+ const skinTop=(x,d)=>{
+  const i=Math.max(1,fine.findIndex(r=>r[0]>=d)),a=fine[i-1],b=fine[i],k=(d-a[0])/(b[0]-a[0]),A=crown(a),B=crown(b),X=Math.abs(x)
+  const line=A.map((p,n)=>[p[0]+(B[n][0]-p[0])*k,p[1]+(B[n][1]-p[1])*k]),past=line.findIndex(p=>p[0]>=X),j=past<0?line.length-1:Math.max(1,past),[p,q]=[line[j-1],line[j]]
+  return p[1]+(q[1]-p[1])*clamp((X-p[0])/(q[0]-p[0]||1))
+ }
+ // A four-cornered patch [x,d] laid on that skin.
+ const drape=(c,lift=.008,n=14)=>sheet(Array.from({length:n+1},(_,j)=>Array.from({length:n+1},(_,i)=>{
+  const u=i/n,v=j/n,mix=k=>(c[0][k]*(1-u)+c[1][k]*u)*(1-v)+(c[3][k]*(1-u)+c[2][k]*u)*v,x=mix(0),d=mix(1);return [x,skinTop(x,d)+lift,at(d)]})),true)
  decals(jet,F)
- const fitted=fittings(jet,{F,controls,white,dark,chrome,coat})
+ const fitted=fittings(jet,{F,controls,white,dark,chrome,coat,drape,skinTop})
 
  // Weapon bays: the long belly bay and a shallow one outside each intake.
  const bays=[],loads=new T.Group();jet.add(loads)
  const roof=[]
  for(const s of [-1,1]){
   // main doors hinge at their outer edges
-  const door=hinged(s*.93,1.36,10.5)
+  const door=hinged(s*.93,1.38,10.5)
   const toothed=(w,l,t)=>{
    const half=l/2,pts=[[0,-half],[-w*.25,-half-.17],[-w*.5,-half],[-w*.75,-half-.17],[-w,-half],[-w,half],[-w*.75,half+.17],[-w*.5,half],[-w*.25,half+.17],[0,half]]
    const shape=new T.Shape(pts.map(([x,z])=>new T.Vector2(x*s,z)))
    return new T.ExtrudeGeometry(shape,{depth:t,bevelEnabled:false}).rotateX(Math.PI/2)
   }
   // painted in place, so the belly's strips run on across the closed doors
-  {const g=skin(toothed(.92,4.3,.04).translate(s*.93,1.36,at(10.5)));g.translate(-s*.93,-1.36,-at(10.5));mesh(g,coat,door)}
+  {
+   const solid=toothed(.92,4.3,.04).translate(s*.93,1.38,at(10.5))
+   for(const {start,count,materialIndex} of solid.groups){
+    const part=new T.BufferGeometry(),from=solid.attributes.position.array.slice(start*3,(start+count)*3)
+    part.setAttribute('position',new T.BufferAttribute(from,3));part.computeVertexNormals()
+    const g=materialIndex?part:skin(part);g.translate(-s*.93,-1.38,-at(10.5));mesh(g,materialIndex?edge:coat,door)
+   }
+  }
   const lining=new T.Mesh(toothed(.8,4.1,.012),inner);lining.position.set(-s*.06,.02,0);door.add(lining)
   bays.push({door,open:s*1.72})
   const flank=hinged(s*1.93,2.14,8.36)
@@ -480,13 +479,15 @@ export function raptor(){
  }
  // Main bay: a real well inside the belly, so everything hangs within the body.
  {
-  const a=at(8.3),b=at(12.7),tray=[[-.92,1.37],[-.92,2],[.92,2],[.92,1.37]]
+  const a=at(8.3),b=at(12.7),tray=[[-.92,1.43],[-.92,2],[.92,2],[.92,1.43]]
   for(let k=0;k<3;k++)roof.push(facet([[...tray[k],a],[...tray[k+1],a],[...tray[k+1],b],[...tray[k],b]]))
   for(const z of [a,b])roof.push(facet(tray.map(([x,y])=>[x,y,z])))
   for(let d=8.9;d<12.6;d+=.75){roof.push(new T.BoxGeometry(1.82,.05,.05).translate(0,1.97,at(d)));for(const k of [-1,1])roof.push(new T.BoxGeometry(.04,.6,.05).translate(k*.9,1.68,at(d)))}
   roof.push(new T.BoxGeometry(.05,.16,4.36).translate(0,1.92,at(10.5)))
  }
  mesh(merged(roof),inner)
+ // Dark seals behind the door joints, so the white bay never shines through.
+ mesh(merged([[-.95,.95,8.28,8.5],[-.95,.95,12.5,12.72],[-.95,-.84,8.3,12.7],[.84,.95,8.3,12.7],[-.05,.05,8.3,12.7]].map(([a,b,c,d])=>facet([[a,1.425,at(c)],[b,1.425,at(c)],[b,1.425,at(d)],[a,1.425,at(d)]]))),dark)
 
  // Undercarriage.
  const red=new T.LineBasicMaterial({color:0x8d2c25}),groove2=new T.MeshStandardMaterial({color:0x36383b,roughness:.85}),hose=new T.MeshStandardMaterial({color:0x1d1e20,roughness:.7})
@@ -594,8 +595,8 @@ export function raptor(){
  // Small fittings: air-data ports, cannon door, refuelling receptacle, lamps.
  const bits=[]
  for(const s of [-1,1])bits.push(new T.ConeGeometry(.03,.3,8).rotateX(-Math.PI/2).translate(s*.62,2.33,at(2.2)))
- bits.push(new T.BoxGeometry(.22,.015,.9).rotateZ(-.33).translate(1.2,2.86,at(7.9)))
- bits.push(new T.BoxGeometry(.5,.012,.7).translate(0,3.075,at(9)))
+ // Cooling outlet and refuelling receptacle follow the skin they lie on.
+ bits.push(drape([[1.1,7.62],[1.3,7.62],[1.34,8.3],[1.14,8.3]]),drape([[-.25,8.7],[.25,8.7],[.25,9.35],[-.25,9.35]]))
  mesh(merged(bits),dark)
  // External tanks on the inner pylons, only when carried.
  const tanks=[-1,1].map(s=>{
@@ -614,7 +615,7 @@ export function raptor(){
   jdam:[[-.62,1.68,at(10.5)],[.62,1.68,at(10.5)]],
   sdb:[-.74,-.46,.46,.74].flatMap(x=>[[x,1.7,at(9.45)],[x,1.7,at(11.5)]])
  }
- jet.userData={controls,bays,legs,tanks,loads,stations,gold,nozzle,flames,duct,wells,lamps:fitted.lamps,details:{skin:surfaceDetails,parts:fitted.tally}}
+ jet.userData={controls,bays,legs,tanks,loads,stations,gold,nozzle,flames,fire,petal,wells,lamps:fitted.lamps,details:{skin:surfaceDetails,parts:fitted.tally}}
  return jet
 }
 // --- in the air -------------------------------------------------------------
@@ -625,6 +626,20 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
   if(!o.isMesh)return
   const m=o.material
   if(m.isMeshStandardMaterial){materials.add(m);m.envMap=studio}
+  if(m===jet.userData.gold&&!m.userData.sky){
+   // Outside, the film mirrors sky, horizon and ground in gold; nothing shows
+   // through it. From the seat the aircraft is not drawn, so the view is clear.
+   m.userData.sky=true
+   m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    vec3 gv=normalize(vViewPosition),gr=inverseTransformDirection(reflect(-gv,normal),viewMatrix);
+    float gh=gr.y+.03*sin(gr.x*7.+2.*sin(gr.z*5.));
+    vec3 sky=mix(vec3(1.,.97,.9),vec3(.22,.27,.36),pow(clamp(gh,0.,1.),.55));
+    vec3 land=mix(vec3(.40,.37,.29),vec3(.13,.125,.10),clamp(-gh*1.6,0.,1.));
+    float graze=pow(1.-clamp(dot(normal,gv),0.,1.),4.);
+    vec3 film=mix(vec3(.86,.50,.115),vec3(1.,.84,.56),graze);
+    reflectedLight.indirectSpecular=reflectedLight.indirectSpecular*.42+film*mix(land,sky,smoothstep(-.05,.05,gh))*envMapIntensity*.3;`)}
+   m.customProgramCacheKey=()=>'raptor-gold'
+  }
   const skyFill=m.name==='RaptorSkin'||m.name==='Petal'||m.name==='Trim'?`reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.27,.26,.25),vec3(.17,.2,.245),.5+.5*nw.y)*envMapIntensity*.8;`
    :''
   if(skyFill&&!m.userData.sky){
@@ -635,9 +650,12 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
    m.customProgramCacheKey=()=>'raptor-'+m.name
   }
  })
- const {controls,bays,legs,tanks,loads,gold,nozzle,flames,duct,wells,lamps}=jet.userData
+ const {controls,bays,legs,tanks,loads,gold,nozzle,flames,fire,petal,wells,lamps}=jet.userData
  const chute=brakingChute(root,profile,canopy)
- const spark=blob('#ffffff'),violet=new T.Color(0x4c3a63),black=new T.Color(0x1e1e1b)
+ const spark=blob('#ffffff')
+ // Light thrown on the tail by the reheat, for the player's own aircraft.
+ const lamp=canopy&&!matchMedia('(pointer:coarse)').matches?new T.PointLight(0xd9a0ff,0,9,1.7):null
+ if(lamp){lamp.position.set(0,2.3,at(18.6));jet.add(lamp)}
  const nav=[-1,1].map(s=>glow(jet,s*6.82,1.99,at(13),s<0?0xff2e1a:0x00ffa3,.34,spark,.9))
  const strobe=glow(jet,0,3.25,at(10.8),0xff2710,.34,spark)
  const base=controls.stabs.map(s=>s.quaternion.clone())
@@ -689,8 +707,9 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
    const want=clamp(f.pull||0,-1,1)*.35
    swing+=dt?clamp(want-swing,-dt*1.4,dt*1.4):want-swing
    nozzle(swing,-.12+.165*clamp(f.burner*3))
-   duct.color.copy(black).lerp(violet,clamp(f.burner))
+   fire.update(f.burner,f.time);petal.emissive.setRGB(.045*f.burner,.018*f.burner,.026*f.burner)
    for(const {burn} of flames)burn(f.burner,f.time)
+   if(lamp)lamp.intensity=f.burner*(1.3+.12*Math.sin(f.time*47))
   }}
 }
 // The hangar shows the aircraft with its bays open and its stores around it.
