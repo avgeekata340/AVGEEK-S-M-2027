@@ -61,7 +61,7 @@ function connect(): PDO {
   }
  }
  $my = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
- try { $db->query('SELECT 1 FROM ag_events LIMIT 1'); }
+ try { $db->query('SELECT 1 FROM ag_seats LIMIT 1'); }
  catch (PDOException $e) {
   // Tables are made once, by one visitor at a time.
   $lock = $my ? null : @fopen($file . '.kilit', 'c');
@@ -75,6 +75,9 @@ function connect(): PDO {
    "ag_players(uid BIGINT PRIMARY KEY,seen BIGINT NOT NULL,mode VARCHAR(8) NOT NULL,grp BIGINT NOT NULL DEFAULT 0,armed INTEGER NOT NULL DEFAULT 0,moved BIGINT NOT NULL DEFAULT 0,state TEXT)",
    "ag_invites(id $id,sender BIGINT NOT NULL,target BIGINT NOT NULL,grp BIGINT NOT NULL,at BIGINT NOT NULL)",
    "ag_events(id $id,uid BIGINT NOT NULL,room BIGINT NOT NULL,kind VARCHAR(8) NOT NULL,data TEXT NOT NULL,at BIGINT NOT NULL)",
+   "ag_career(uid BIGINT PRIMARY KEY,points INTEGER NOT NULL DEFAULT 0,wins INTEGER NOT NULL DEFAULT 0,losses INTEGER NOT NULL DEFAULT 0,kills INTEGER NOT NULL DEFAULT 0,downs INTEGER NOT NULL DEFAULT 0)",
+   "ag_match(id $id,owner BIGINT NOT NULL,status INTEGER NOT NULL DEFAULT 0,won INTEGER NOT NULL DEFAULT 0,host BIGINT NOT NULL,at BIGINT NOT NULL,home VARCHAR(12) NOT NULL,away VARCHAR(12) NOT NULL,air INTEGER NOT NULL,bots TEXT,botsat BIGINT NOT NULL DEFAULT 0)",
+   "ag_seats(mid BIGINT NOT NULL,seat INTEGER NOT NULL,uid BIGINT NOT NULL,data VARCHAR(80) NOT NULL,ready INTEGER NOT NULL DEFAULT 0,able BIGINT NOT NULL DEFAULT 0,gone BIGINT NOT NULL DEFAULT 0,killer BIGINT NOT NULL DEFAULT 0,score INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(mid,seat)" . ($my ? ',KEY uid(uid)' : '') . ')',
   ] as $t) $db->exec("CREATE TABLE IF NOT EXISTS $t$end");
   if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
  }
@@ -117,10 +120,119 @@ function numbers($list, int $n): ?array {
  return $out;
 }
 
+// --- Story Mode: matches of up to four against four ---------------------------
+// Seats 0–3 are our side, 4–7 the opponents. A seat without an account is a bot,
+// known to everybody in the match as −(seat+1). One pilot's browser flies the bots.
+const BOTS = ['Doğan', 'Atmaca', 'Yıldırım', 'Bozkurt', 'Kartal', 'Şahin', 'Akbaba', 'Pençe'];
+const STEPS = [0, 150, 400, 800, 1400, 2200, 3200, 4500, 6000];
+function rankOf(int $points): int { $r = 0; foreach (STEPS as $i => $p) if ($points >= $p) $r = $i; return $r; }
+function worth(int $rank): int { return 10 + 10 * $rank; }
+function career(int $uid): array {
+ $c = row('SELECT points,wins,losses,kills,downs FROM ag_career WHERE uid=?', $uid) ?: ['points' => 0, 'wins' => 0, 'losses' => 0, 'kills' => 0, 'downs' => 0];
+ return array_map('intval', $c);
+}
+function seats(int $mid): array {
+ $list = rows('SELECT s.*,a.name,c.points FROM ag_seats s LEFT JOIN ag_pilots a ON a.id=s.uid LEFT JOIN ag_career c ON c.uid=s.uid WHERE s.mid=? ORDER BY s.seat', $mid);
+ foreach ($list as &$s) {
+  foreach (['seat', 'uid', 'ready', 'able', 'gone', 'killer', 'score', 'points'] as $k) $s[$k] = (int) $s[$k];
+  $s['data'] = json_decode($s['data']);
+  $s['id'] = $s['uid'] ?: -$s['seat'] - 1;
+  $s['rank'] = $s['uid'] ? rankOf($s['points']) : (int) $s['data'][1];
+  $s['name'] = $s['uid'] ? $s['name'] : BOTS[$s['seat']];
+ }
+ unset($s);
+ return $list;
+}
+// The newest match this pilot has a place in and has not left.
+function fight(int $uid, int $t) {
+ $m = row('SELECT m.*,s.seat,s.ready FROM ag_match m JOIN ag_seats s ON s.mid=m.id WHERE s.uid=? ORDER BY m.id DESC LIMIT 1', $uid);
+ return $m && (int) $m['ready'] < 2 && (int) $m['status'] < 3 && $t - (int) $m['at'] < ((int) $m['status'] === 1 ? 7200000 : 300000) ? $m : null;
+}
+function settle(int $mid, bool $abandoned = false) {
+ $list = seats($mid);
+ $us = $them = 0;
+ foreach ($list as $s) if (!$s['gone']) { if ($s['seat'] < 4) $us++; else $them++; }
+ if ($us && $them && !$abandoned) return;
+ $won = $us && !$abandoned ? 1 : 0;
+ // Only the request that closes the match hands out the points.
+ if (!run('UPDATE ag_match SET status=2,won=?,at=? WHERE id=? AND status=1', $won, now(), $mid)->rowCount()) return;
+ $total = 0;
+ foreach ($list as $s) if ($s['seat'] > 3) $total += worth($s['rank']);
+ foreach ($list as $s) {
+  if (!$s['uid']) continue;
+  $score = $kills = 0;
+  foreach ($list as $x) if ($x['seat'] > 3 && $x['gone'] && $x['killer'] === $s['uid']) { $kills++; $score += worth($x['rank']); }
+  if ($won) $score += 20 + intdiv($total, 2) + ($s['gone'] ? 0 : 10);
+  run('UPDATE ag_seats SET score=? WHERE mid=? AND seat=?', $score, $mid, $s['seat']);
+  $add = [$score, $won, 1 - $won, $kills, $s['gone'] ? 1 : 0, $s['uid']];
+  $sql = 'UPDATE ag_career SET points=points+?,wins=wins+?,losses=losses+?,kills=kills+?,downs=downs+? WHERE uid=?';
+  if (!run($sql, ...$add)->rowCount()) {
+   try { run('INSERT INTO ag_career(points,wins,losses,kills,downs,uid) VALUES(?,?,?,?,?,?)', ...$add); }
+   catch (PDOException $e) { run($sql, ...$add); }
+  }
+ }
+}
+function fall(int $mid, int $seat, int $killer) {
+ if (run('UPDATE ag_seats SET gone=?,killer=? WHERE mid=? AND seat=? AND gone=0', now(), $killer, $mid, $seat)->rowCount()) settle($mid);
+}
+// Everybody has said yes: the match begins.
+function launch(int $mid) {
+ if ((int) row('SELECT COUNT(*) AS n FROM ag_seats WHERE mid=? AND uid>0 AND ready=0', $mid)['n'] === 0) run('UPDATE ag_match SET status=1,at=? WHERE id=? AND status=0', now(), $mid);
+}
+function quit(array $m, int $uid) {
+ $mid = (int) $m['id'];
+ if ((int) $m['status'] === 0) {
+  if ((int) $m['owner'] === $uid) run('UPDATE ag_match SET status=3 WHERE id=? AND status=0', $mid);
+  else { run('DELETE FROM ag_seats WHERE mid=? AND uid=?', $mid, $uid); launch($mid); }
+  return;
+ }
+ run('UPDATE ag_seats SET ready=2,able=0 WHERE mid=? AND uid=?', $mid, $uid);
+ if ((int) $m['status'] !== 1) return;
+ fall($mid, (int) $m['seat'], 0);
+ if (!row('SELECT s.uid FROM ag_seats s JOIN ag_players p ON p.uid=s.uid WHERE s.mid=? AND s.ready=1 AND p.seen>? LIMIT 1', $mid, now() - 45000)) settle($mid, true);
+}
+function arrange(int $uid, array $in): array {
+ $t = now(); $places = [];
+ foreach (['home', 'away'] as $k) if (!is_string($in[$k] ?? null) || !preg_match('/^[A-Z0-9]{2,6}-\d\d[LRC]?$/', $in[$k])) refuse(400, 'Havalimanı geçersiz.');
+ $me = row('SELECT grp FROM ag_players WHERE uid=?', $uid); $grp = $me ? (int) $me['grp'] : 0; $met = [];
+ foreach (['us' => 0, 'them' => 4] as $side => $first) {
+  $list = $in[$side] ?? null;
+  if (!is_array($list) || count($list) < 1 || count($list) > 4) refuse(400, 'Her takımda 1 ile 4 arası pilot olmalı.');
+  foreach (array_values($list) as $i => $raw) {
+   // account, aircraft, rank, short missile, how many, long missile, how many
+   $s = numbers($raw, 7);
+   if (!$s) refuse(400, 'Senaryo geçersiz.');
+   $s = array_map('intval', $s);
+   if ($s[1] < 0 || $s[1] > 2 || $s[2] < 0 || $s[2] > 8 || $s[3] < -1 || $s[3] > 99 || $s[5] < -1 || $s[5] > 99 || $s[4] < 0 || $s[6] < 0 || $s[4] + $s[6] > 6) refuse(400, 'Senaryo geçersiz.');
+   $who = $s[0];
+   if ($first === 0 && $i === 0 && $who !== $uid || $first && $who || $who < 0) refuse(400, 'Senaryo geçersiz.');
+   if ($who && $who !== $uid) {
+    $p = row('SELECT p.seen,p.grp,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.uid=?', $who);
+    if (!$p || !$grp || (int) $p['grp'] !== $grp) refuse(409, 'Bu pilot grubunda değil.');
+    if ($t - (int) $p['seen'] > 20000) refuse(409, $p['name'] . ' şu an oyunda değil.');
+    $busy = fight($who, $t);
+    if ($busy && (int) $busy['status'] === 1 && $t - (int) $busy['at'] < 3600000) refuse(409, $p['name'] . ' şu an başka bir savaşta.');
+   }
+   if ($who && isset($met[$who])) refuse(400, 'Aynı pilot iki kez seçilmiş.');
+   if ($who) $met[$who] = 1;
+   $places[] = [$first + $i, $who, json_encode(array_slice($s, 1))];
+  }
+ }
+ $old = fight($uid, $t);
+ if ($old && (int) $old['status'] < 2) quit($old, $uid);
+ run('INSERT INTO ag_match(owner,host,at,home,away,air) VALUES(?,?,?,?,?,?)', $uid, $uid, $t, $in['home'], $in['away'], empty($in['air']) ? 0 : 1);
+ $mid = (int) row('SELECT MAX(id) AS n FROM ag_match WHERE owner=?', $uid)['n'];
+ foreach ($places as $p) run('INSERT INTO ag_seats(mid,seat,uid,data) VALUES(?,?,?,?)', $mid, ...$p);
+ return ['id' => $mid];
+}
+
 function sync(int $uid, array $in): array {
  $t = now();
- $mode = in_array($in['mode'] ?? '', ['all', 'group'], true) ? $in['mode'] : 'off';
- $armed = !empty($in['armed']) && $mode !== 'off' ? 1 : 0;
+ $mode = in_array($in['mode'] ?? '', ['all', 'group', 'match'], true) ? $in['mode'] : 'off';
+ $m = fight($uid, $t); $mid = $m ? (int) $m['id'] : 0;
+ $war = $mode === 'match' && $m && (int) $m['status'] === 1 && ($in['m'] ?? 0) === $mid;
+ if ($mode === 'match' && !$war) $mode = 'off';
+ $armed = $war || !empty($in['armed']) && $mode !== 'off' ? 1 : 0;
  $state = $mode === 'off' ? null : numbers($in['s'] ?? null, 16);
  $old = row('SELECT * FROM ag_players WHERE uid=?', $uid);
  $grp = $old && $t - (int) $old['seen'] < 600000 ? (int) $old['grp'] : 0;
@@ -132,15 +244,39 @@ function sync(int $uid, array $in): array {
  }
  // Room 0 is the open sky, −1 nobody, anything else one group.
  $room = $mode === 'all' ? 0 : ($mode === 'group' && $grp ? $grp : -1);
- $players = [];
- if ($room >= 0) {
-  $list = $room ? rows("SELECT p.*,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.mode='group' AND p.grp=? AND p.uid<>? AND p.seen>? LIMIT 60", $room, $uid, $t - 30000)
-   : rows("SELECT p.*,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.mode='all' AND p.uid<>? AND p.seen>? LIMIT 60", $uid, $t - 30000);
-  foreach ($list as $p) $players[] = ['id' => (int) $p['uid'], 'name' => $p['name'], 'armed' => (int) $p['armed'], 'age' => $t - (int) $p['moved'], 's' => $p['state'] ? json_decode($p['state']) : null];
+ $players = $seats = []; $host = false;
+ if ($war) {
+  // Someone else flies the bots once the pilot who did is paused or gone.
+  run('UPDATE ag_seats SET able=? WHERE mid=? AND uid=?', empty($in['h']) ? 0 : $t, $mid, $uid);
+  $seats = seats($mid); $flies = (int) $m['host']; $heir = 0; $ok = false;
+  foreach ($seats as $s) if ($s['uid'] && $s['able'] > $t - 7000) { if ($s['uid'] === $flies) $ok = true; if (!$heir) $heir = $s['uid']; }
+  if (!$ok && $heir) { run('UPDATE ag_match SET host=? WHERE id=? AND host=?', $heir, $mid, $flies); $flies = $heir; }
+  $host = $flies === $uid; $room = 5000000000 + $mid;
+  if ($host && is_array($in['b'] ?? null)) {
+   $bots = [];
+   foreach (array_slice($in['b'], 0, 7) as $b) if ($b = numbers($b, 19)) $bots[] = $b;
+   run('UPDATE ag_match SET bots=?,botsat=? WHERE id=?', json_encode($bots), $t, $mid);
+  }
+  $states = [];
+  foreach (rows("SELECT p.* FROM ag_players p JOIN ag_seats s ON s.uid=p.uid WHERE s.mid=? AND p.uid<>?", $mid, $uid) as $p) $states[(int) $p['uid']] = $p;
+  foreach ($seats as $s) if (isset($states[$s['uid']]) && !$s['gone']) {
+   $p = $states[$s['uid']];
+   if ($t - (int) $p['seen'] > 45000) { fall($mid, $s['seat'], 0); continue; }
+   $players[] = ['id' => $s['uid'], 'name' => $s['name'], 'armed' => 1, 'r' => $s['rank'], 'side' => $s['seat'] < 4 ? 0 : 1, 'age' => $t - (int) $p['moved'], 's' => $p['mode'] === 'match' && $p['state'] ? json_decode($p['state']) : null];
+  }
+  if (!$host && $m['bots']) {
+   $by = array_column($seats, null, 'seat');
+   foreach (json_decode($m['bots']) as $b) if (isset($by[$b[0]]) && !$by[$b[0]]['uid'] && !$by[$b[0]]['gone'])
+    $players[] = ['id' => -$b[0] - 1, 'name' => BOTS[$b[0]], 'armed' => 1, 'r' => $by[$b[0]]['rank'], 'side' => $b[0] < 4 ? 0 : 1, 'age' => $t - (int) $m['botsat'], 's' => array_slice($b, 1, 16), 'x' => array_slice($b, 17)];
+  }
+ } elseif ($room >= 0) {
+  $list = $room ? rows("SELECT p.*,a.name,c.points FROM ag_players p JOIN ag_pilots a ON a.id=p.uid LEFT JOIN ag_career c ON c.uid=p.uid WHERE p.mode='group' AND p.grp=? AND p.uid<>? AND p.seen>? LIMIT 60", $room, $uid, $t - 30000)
+   : rows("SELECT p.*,a.name,c.points FROM ag_players p JOIN ag_pilots a ON a.id=p.uid LEFT JOIN ag_career c ON c.uid=p.uid WHERE p.mode='all' AND p.uid<>? AND p.seen>? LIMIT 60", $uid, $t - 30000);
+  foreach ($list as $p) $players[] = ['id' => (int) $p['uid'], 'name' => $p['name'], 'armed' => (int) $p['armed'], 'r' => rankOf((int) $p['points']), 'age' => $t - (int) $p['moved'], 's' => $p['state'] ? json_decode($p['state']) : null];
  }
  if ($room >= 0 && !empty($in['e']) && is_array($in['e'])) {
   $recent = (int) row('SELECT COUNT(*) AS n FROM ag_events WHERE uid=? AND at>?', $uid, $t - 10000)['n'];
-  foreach (array_slice($in['e'], 0, 8) as $e) {
+  foreach (array_slice($in['e'], 0, $war ? 24 : 8) as $e) {
    $kind = is_array($e) ? ($e[0] ?? '') : '';
    // Chat is plain text: control characters out, at most 120 characters.
    if ($kind === 'chat') {
@@ -153,25 +289,37 @@ function sync(int $uid, array $in): array {
    $data = $size ? numbers($e[1] ?? null, $size) : null;
    // Weapons only exist between two pilots who both switched them on.
    // Flares and chaff are seen by everybody.
-   if (!$data || (!$armed && $kind !== 'cm') || $recent++ > 40) continue;
+   if (!$data || (!$armed && $kind !== 'cm') || $recent++ > ($war ? 200 : 40)) continue;
+   $from = $uid;
+   if ($war && isset($e[2])) {
+    // The pilot who flies the bots speaks for them.
+    foreach ($seats as $s) if ($host && !$s['uid'] && $s['id'] === $e[2]) $from = $e[2];
+    if ($from === $uid) continue;
+   }
    $at = $kind === 'shot' ? 7 : ($kind === 'blast' ? 4 : -1);
    if ($at > 0) {
     $aim = 0;
     foreach ($players as $p) if ($p['id'] === (int) $data[$at] && $p['armed'] && $p['s']) $aim = $p['id'];
+    foreach ($seats as $s) if ($s['id'] === (int) $data[$at] && !$s['gone']) $aim = $s['id'];
     $data[$at] = $aim;
    }
-   run('INSERT INTO ag_events(uid,room,kind,data,at) VALUES(?,?,?,?,?)', $uid, $room, $kind, json_encode($data), $t);
+   run('INSERT INTO ag_events(uid,room,kind,data,at) VALUES(?,?,?,?,?)', $from, $room, $kind, json_encode($data), $t);
+   if ($war && $kind === 'down') {
+    $by = 0; $place = null;
+    foreach ($seats as $s) { if ($s['id'] === (int) $data[0]) $by = $s['id']; if ($s['id'] === $from) $place = $s['seat']; }
+    if ($place !== null) fall($mid, $place, $by);
+   }
   }
  }
  $after = is_int($in['after'] ?? null) ? $in['after'] : -1;
  $last = (int) (row('SELECT MAX(id) AS n FROM ag_events')['n'] ?? 0);
- $events = [];
+ $events = []; $called = array_column($seats, 'name', 'id');
  if ($room >= 0 && $after >= 0 && $after < $last)
-  foreach (rows('SELECT e.*,a.name FROM ag_events e JOIN ag_pilots a ON a.id=e.uid WHERE e.id>? AND e.room=? AND e.uid<>? AND e.at>? ORDER BY e.id LIMIT 60', $after, $room, $uid, $t - 12000) as $e)
-   $events[] = ['from' => (int) $e['uid'], 'name' => $e['name'], 'kind' => $e['kind'], 'd' => json_decode($e['data'])];
+  foreach (rows('SELECT e.*,a.name FROM ag_events e LEFT JOIN ag_pilots a ON a.id=e.uid WHERE e.id>? AND e.room=? AND e.uid<>? AND e.at>? ORDER BY e.id LIMIT 60', $after, $room, $uid, $t - 12000) as $e)
+   if (!$host || (int) $e['uid'] > 0) $events[] = ['from' => (int) $e['uid'], 'name' => $e['name'] ?? $called[(int) $e['uid']] ?? '', 'kind' => $e['kind'], 'd' => json_decode($e['data'])];
  $group = [];
- if ($grp) foreach (rows('SELECT p.uid,p.seen,p.mode,p.state,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.grp=? AND p.seen>? ORDER BY a.name LIMIT 12', $grp, $t - 600000) as $p)
-  $group[] = ['id' => (int) $p['uid'], 'name' => $p['name'], 'on' => $t - (int) $p['seen'] < 15000, 'fly' => $p['state'] !== null && $p['mode'] === 'group'];
+ if ($grp) foreach (rows('SELECT p.uid,p.seen,p.mode,p.state,a.name,c.points FROM ag_players p JOIN ag_pilots a ON a.id=p.uid LEFT JOIN ag_career c ON c.uid=p.uid WHERE p.grp=? AND p.seen>? ORDER BY a.name LIMIT 12', $grp, $t - 600000) as $p)
+  $group[] = ['id' => (int) $p['uid'], 'name' => $p['name'], 'r' => rankOf((int) $p['points']), 'on' => $t - (int) $p['seen'] < 15000, 'fly' => $p['state'] !== null && $p['mode'] === 'group'];
  $invites = [];
  foreach (rows('SELECT i.id,a.name FROM ag_invites i JOIN ag_pilots a ON a.id=i.sender WHERE i.target=? AND i.at>? ORDER BY i.id LIMIT 3', $uid, $t - 60000) as $i) $invites[] = ['id' => (int) $i['id'], 'name' => $i['name']];
  $online = (int) row("SELECT COUNT(*) AS n FROM ag_players WHERE mode='all' AND seen>?", $t - 15000)['n'];
@@ -179,8 +327,19 @@ function sync(int $uid, array $in): array {
   run('DELETE FROM ag_events WHERE at<?', $t - 60000);
   run('DELETE FROM ag_invites WHERE at<?', $t - 120000);
   run('DELETE FROM ag_sessions WHERE expires<?', $t);
+  run('DELETE FROM ag_seats WHERE mid IN (SELECT id FROM ag_match WHERE at<?)', $t - 86400000);
+  run('DELETE FROM ag_match WHERE at<?', $t - 86400000);
  }
- return ['id' => $uid, 'players' => $players, 'group' => $group, 'invites' => $invites, 'events' => $events, 'last' => $last, 'online' => $online];
+ $match = null;
+ if ($m) {
+  // Read again: this very request may have ended it.
+  $m = row('SELECT * FROM ag_match WHERE id=?', $mid); $seats = seats($mid); $kills = array_count_values(array_column(array_filter($seats, function ($s) { return $s['seat'] > 3 && $s['gone']; }), 'killer'));
+  $them = array_count_values(array_column(array_filter($seats, function ($s) { return $s['seat'] < 4 && $s['gone']; }), 'killer'));
+  $match = ['id' => $mid, 'owner' => (int) $m['owner'], 'status' => (int) $m['status'], 'won' => (int) $m['won'], 'host' => $host, 'home' => $m['home'], 'away' => $m['away'], 'air' => (int) $m['air'], 't' => $t - (int) $m['at'], 'seats' => []];
+  foreach ($seats as $s) $match['seats'][] = ['seat' => $s['seat'], 'uid' => $s['uid'], 'id' => $s['id'], 'name' => $s['name'], 'r' => $s['rank'], 'd' => $s['data'], 'ready' => $s['ready'], 'gone' => $s['gone'] ? 1 : 0, 'killer' => $s['killer'], 'kills' => ($s['seat'] < 4 ? $kills : $them)[$s['id']] ?? 0, 'score' => $s['score']];
+  if ($match['status'] === 2) $match['career'] = career($uid);
+ }
+ return ['id' => $uid, 'players' => $players, 'group' => $group, 'invites' => $invites, 'events' => $events, 'last' => $last, 'online' => $online, 'match' => $match];
 }
 
 // Open api/oyun.php?op=durum in a browser to see whether the host keeps what is written.
@@ -191,7 +350,7 @@ function status() {
  $mark = row('SELECT v FROM ag_mark LIMIT 1');
  if (!$mark) { run('INSERT INTO ag_mark(v) VALUES(?)', bin2hex(random_bytes(4))); $mark = row('SELECT v FROM ag_mark LIMIT 1'); }
  $outside = strpos(str_replace('\\', '/', store_shown()), str_replace('\\', '/', __DIR__)) !== 0;
- send(['surum' => 2, 'php' => PHP_VERSION, 'veritabani' => $db->getAttribute(PDO::ATTR_DRIVER_NAME), 'yer' => $outside ? 'web klasörünün dışında' : 'api/veri',
+ send(['surum' => 3, 'php' => PHP_VERSION, 'veritabani' => $db->getAttribute(PDO::ATTR_DRIVER_NAME), 'yer' => $outside ? 'web klasörünün dışında' : 'api/veri',
   'kayitli_oyuncu' => (int) row('SELECT COUNT(*) AS n FROM ag_pilots')['n'], 'kutu' => $mark['v'], 'sunucu' => substr(md5((string) gethostname()), 0, 6)]);
 }
 function store_shown(): string { $f = __DIR__ . '/ayar.php'; return is_file($f) ? __DIR__ . '/mysql' : store(); }
@@ -199,8 +358,8 @@ function serve() {
  global $db;
  if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_GET['op'] ?? '') === 'durum') return status();
  if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_AVGEEK'] ?? '') !== 'story' || ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'cross-site') refuse(403, 'İstek kabul edilmedi.');
- $raw = (string) file_get_contents('php://input', false, null, 0, 6001);
- if (strlen($raw) > 6000) refuse(413, 'İstek çok uzun.');
+ $raw = (string) file_get_contents('php://input', false, null, 0, 12001);
+ if (strlen($raw) > 12000) refuse(413, 'İstek çok uzun.');
  $in = json_decode($raw, true, 6);
  if (!is_array($in)) refuse(400, 'Geçersiz istek.');
  $op = (string) ($_GET['op'] ?? '');
@@ -208,7 +367,7 @@ function serve() {
  $key = is_string($in['k'] ?? null) ? $in['k'] : (string) ($_COOKIE['avgstory'] ?? '');
  $sid = hash('sha256', preg_match('/^[0-9a-f]{64}$/', $key) ? $key : '');
  $t = now();
- $profile = function (int $id) { $p = row('SELECT id,name,level FROM ag_pilots WHERE id=?', $id); return ['id' => (int) $p['id'], 'name' => $p['name'], 'level' => (int) $p['level']]; };
+ $profile = function (int $id) { $p = row('SELECT id,name FROM ag_pilots WHERE id=?', $id); return ['id' => (int) $p['id'], 'name' => $p['name'], 'career' => career($id)]; };
 
  if ($op === 'register' || $op === 'login') {
   $ip = hash('sha256', 'avgeek' . ($_SERVER['REMOTE_ADDR'] ?? ''));
@@ -250,12 +409,16 @@ function serve() {
  $uid = (int) $s['uid'];
  if ($op === 'me') return send($profile($uid));
  if ($op === 'sync') return send(sync($uid, $in));
- if ($op === 'complete') {
-  $id = $in['mission'] ?? null;
-  if (!is_int($id) || $id < 0 || $id >= 25) refuse(400, 'Görev geçersiz.');
-  if ($profile($uid)['level'] < $id) refuse(409, 'Önceki görevleri tamamla.');
-  run('UPDATE ag_pilots SET level=level+1 WHERE id=? AND level=?', $uid, $id);
-  return send($profile($uid));
+ if (in_array($op, ['match', 'ready', 'go', 'quit'], true)) {
+  // Story Mode: 'match' arranges one, 'ready' takes the seat, 'go' does not wait for the rest, 'quit' leaves.
+  if ($op === 'match') return send(arrange($uid, $in));
+  $m = fight($uid, $t);
+  if (!$m || (int) $m['id'] !== ($in['id'] ?? 0)) { if ($op === 'quit') return send(new stdClass()); refuse(410, 'Bu savaş artık yok.'); }
+  if ($op === 'quit') quit($m, $uid);
+  if ($op === 'ready') run('UPDATE ag_seats SET ready=1 WHERE mid=? AND uid=? AND ready=0', $m['id'], $uid);
+  if ($op === 'go') { if ((int) $m['owner'] !== $uid) refuse(403, 'Savaşı kuran başlatır.'); run('DELETE FROM ag_seats WHERE mid=? AND uid>0 AND uid<>? AND ready=0', $m['id'], $uid); }
+  if ($op !== 'quit') launch((int) $m['id']);
+  return send(new stdClass());
  }
  if ($op === 'invite') {
   $to = row('SELECT a.id,a.name,p.seen,p.grp FROM ag_pilots a LEFT JOIN ag_players p ON p.uid=a.id WHERE a.handle=?', handle(trim(is_string($in['name'] ?? null) ? $in['name'] : '')));
