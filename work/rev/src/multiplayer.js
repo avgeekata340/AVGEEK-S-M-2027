@@ -47,7 +47,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   try{
    const r=await request('sync',{mode,armed,s:mode==='off'||f.training?null:pack(),e:sent,after}),now=performance.now(),arrival=now-(now-before)/2
    if(lost)notify('Çok oyunculu bağlantı geri geldi')
-   lost=false;heard=now;pace=now-before;failed=0;online=r.online
+   lost=false;heard=now;pace=now-before;failed=0;online=r.online;if(r.id)me.id=r.id
    const seen=new Set(r.players.map(p=>p.id))
    for(const p of r.players)fleet.report(p,arrival)
    for(const id of [...fleet.pilots.keys()])if(!seen.has(id))fleet.drop(id)
@@ -85,7 +85,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  async function enter(op){
   error('');const data={name:el('multiNick').value,pass:el('multiPass').value}
   const buttons=[...form.querySelectorAll('button')];for(const b of buttons)b.disabled=true
-  try{me=await request(op,data);form.reset();after=-1;draw();soon();sync()}catch(e){error(e.message)}
+  try{me=await request(op,data);if(!me.key)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.reset();after=-1;draw();soon();sync()}catch(e){error(e.message)}
   for(const b of buttons)b.disabled=false
  }
  form.onsubmit=e=>{e.preventDefault();enter(e.submitter?.value||'login')}

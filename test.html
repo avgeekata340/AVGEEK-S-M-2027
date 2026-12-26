@@ -1,0 +1,19 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AvGeek cihaz testi</title>
+<body style="background:#000;color:#fff;font:24px/1.6 sans-serif;padding:20px"><h1 style="font-size:28px">AvGeek cihaz testi</h1><p>Bu ekranın fotoğrafını gönder.</p><div id="o"></div>
+<script>
+(function(){
+ var o=document.getElementById('o');function line(n,v){var d=document.createElement('div');d.textContent=n+': '+v;o.appendChild(d)}
+ function gl(n){try{return document.createElement('canvas').getContext(n)}catch(e){return null}}
+ var two=gl('webgl2'),one=gl('webgl')||gl('experimental-webgl'),g=two||one
+ line('WebGL 2',two?'VAR':'YOK');line('WebGL 1',one?'VAR':'YOK')
+ if(g){line('En büyük doku',g.getParameter(g.MAX_TEXTURE_SIZE));line('Doku birimi',g.getParameter(g.MAX_TEXTURE_IMAGE_UNITS))
+  if(!two)line('Eklentiler',['OES_standard_derivatives','OES_element_index_uint','ANGLE_instanced_arrays','OES_vertex_array_object','EXT_frag_depth','WEBGL_depth_texture','OES_texture_half_float'].map(function(x){return x.replace(/^[A-Z]+_/,'')+(g.getExtension(x)?' +':' -')}).join(', '))}
+ line('Kol (gamepad)',navigator.getGamepads?'VAR':'YOK')
+ line('Sıkıştırma açma',window.DecompressionStream?'VAR':'YOK')
+ line('Pencere (dialog)',window.HTMLDialogElement?'VAR':'YOK')
+ line('WebAssembly',window.WebAssembly?'VAR':'YOK')
+ line('Ekran',innerWidth+' x '+innerHeight)
+ line('Tarayıcı',navigator.userAgent)
+ window.addEventListener('gamepadconnected',function(e){line('Kol bağlandı',e.gamepad.id)})
+})()
+</script></body></html>

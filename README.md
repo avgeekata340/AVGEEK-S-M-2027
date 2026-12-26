@@ -15,6 +15,8 @@
 2. PHP 7.2 veya üstü ve SQLite yeterlidir, ayar gerekmez. Hesaplar mümkünse web klasörünün dışındaki `avgeek-veri` klasöründe saklanır.
 3. Hostingde SQLite kapalıysa `api/ayar.ornek.php` dosyasını `api/ayar.php` adıyla kopyala ve MySQL bilgilerini yaz.
 4. Güncelleme yüklerken `avgeek-veri` klasörünü ve `api/veri` klasörünü silme. Hesaplar oradadır.
+5. Kontrol: tarayıcıda `Game/api/oyun.php?op=durum` adresini iki kez aç. `surum` 2 olmalı, `kutu` değişmemeli, `kayitli_oyuncu` azalmamalı.
+6. Cihaz testi (PS5 gibi): `test.html` dosyasını da yükle ve o cihazda `Game/test.html` adresini aç.
 5. Site HTTPS ile açılmalı. Node.js hosting için `node story-server.mjs` aynı adresleri sunar.
 
 Test: `node work/rev/games-test.mjs` iki sunucuyu da `/Game/` altında dener.

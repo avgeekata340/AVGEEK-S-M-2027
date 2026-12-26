@@ -55,7 +55,10 @@ function connect(): PDO {
   $file = store();
   $db = new PDO('sqlite:' . $file, null, null, $opt);
   $db->exec('PRAGMA busy_timeout=4000');
-  $db->exec('PRAGMA synchronous=NORMAL');
+  // Never WAL: on network disks it makes accounts and sessions seem to vanish.
+  if (strcasecmp((string) $db->query('PRAGMA journal_mode')->fetchColumn(), 'wal') === 0) {
+   try { $db->query('PRAGMA journal_mode=DELETE')->fetchColumn(); } catch (PDOException $e) {}
+  }
  }
  $my = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
  try { $db->query('SELECT 1 FROM ag_events LIMIT 1'); }
@@ -63,7 +66,6 @@ function connect(): PDO {
   // Tables are made once, by one visitor at a time.
   $lock = $my ? null : @fopen($file . '.kilit', 'c');
   if ($lock) flock($lock, LOCK_EX);
-  if (!$my) $db->exec('PRAGMA journal_mode=WAL');
   $id = $my ? 'BIGINT PRIMARY KEY AUTO_INCREMENT' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
   $end = $my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin' : '';
   foreach ([
@@ -173,8 +175,21 @@ function sync(int $uid, array $in): array {
  return ['id' => $uid, 'players' => $players, 'group' => $group, 'invites' => $invites, 'events' => $events, 'last' => $last, 'online' => $online];
 }
 
+// Open api/oyun.php?op=durum in a browser to see whether the host keeps what is written.
+function status() {
+ global $db;
+ $db = connect();
+ $db->exec('CREATE TABLE IF NOT EXISTS ag_mark(v CHAR(12) NOT NULL)');
+ $mark = row('SELECT v FROM ag_mark LIMIT 1');
+ if (!$mark) { run('INSERT INTO ag_mark(v) VALUES(?)', bin2hex(random_bytes(4))); $mark = row('SELECT v FROM ag_mark LIMIT 1'); }
+ $outside = strpos(str_replace('\\', '/', store_shown()), str_replace('\\', '/', __DIR__)) !== 0;
+ send(['surum' => 2, 'php' => PHP_VERSION, 'veritabani' => $db->getAttribute(PDO::ATTR_DRIVER_NAME), 'yer' => $outside ? 'web klasörünün dışında' : 'api/veri',
+  'kayitli_oyuncu' => (int) row('SELECT COUNT(*) AS n FROM ag_pilots')['n'], 'kutu' => $mark['v'], 'sunucu' => substr(md5((string) gethostname()), 0, 6)]);
+}
+function store_shown(): string { $f = __DIR__ . '/ayar.php'; return is_file($f) ? __DIR__ . '/mysql' : store(); }
 function serve() {
  global $db;
+ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_GET['op'] ?? '') === 'durum') return status();
  if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_AVGEEK'] ?? '') !== 'story' || ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'cross-site') refuse(403, 'İstek kabul edilmedi.');
  $raw = (string) file_get_contents('php://input', false, null, 0, 6001);
  if (strlen($raw) > 6000) refuse(413, 'İstek çok uzun.');

@@ -73,6 +73,7 @@ const server=http.createServer(async(req,res)=>{
    if(req.method==='HEAD')return res.end()
    return createReadStream(src).on('error',()=>res.destroy()).pipe(res)
   }
+  if(req.method==='GET'&&path==='/api/story/durum')return send(200,{surum:2,veritabani:'node',kayitli_oyuncu:sql('SELECT COUNT(*) AS n FROM pilots').get().n})
   if(req.method!=='POST'||req.headers['x-avgeek']!=='story'||req.headers['sec-fetch-site']==='cross-site')return fail(403,'İstek kabul edilmedi.')
   let raw=''
   req.setEncoding('utf8')
