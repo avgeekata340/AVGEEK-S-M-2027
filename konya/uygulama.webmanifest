@@ -1,0 +1,27 @@
+{
+ "name": "AVGEEK Sim 2027",
+ "short_name": "AVGEEK",
+ "start_url": "../index.html",
+ "scope": "../",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "any",
+ "background_color": "#0b0c0e",
+ "theme_color": "#0b0c0e",
+ "lang": "tr",
+ "icons": [
+  {
+   "src": "ikon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "ikon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

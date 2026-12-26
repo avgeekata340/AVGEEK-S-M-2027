@@ -15,9 +15,12 @@ export function preferences(el,mobile){
   l.append(label,slider,out);el('prefRows').append(l)
   return {id,slider,base}
  })
+ // The graphics level scales how far the scenery reaches on top of the slider.
+ let chosen=state.range;state.reach=1
+ Object.defineProperty(state,'range',{get:()=>chosen*state.reach,set:v=>chosen=v})
  state.shadow=typeof stored.shadow==='boolean'?stored.shadow:!mobile
  function fill(reset){
-  for(const {slider,id,base} of rows){slider.value=reset?base:Math.round(state[id]*100);slider.oninput()}
+  for(const {slider,id,base} of rows){slider.value=reset?base:Math.round((id==='range'?chosen:state[id])*100);slider.oninput()}
   el('set-shadow').checked=reset?!mobile:state.shadow
  }
  el('preferences').onclick=()=>{fill(false);dlg.showModal()}

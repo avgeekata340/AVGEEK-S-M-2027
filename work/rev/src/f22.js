@@ -452,7 +452,8 @@ export function raptor(){
    const shape=new T.Shape(pts.map(([x,z])=>new T.Vector2(x*s,z)))
    return new T.ExtrudeGeometry(shape,{depth:t,bevelEnabled:false}).rotateX(Math.PI/2)
   }
-  mesh(skin(toothed(.92,4.3,.04)),coat,door)
+  // painted in place, so the belly's strips run on across the closed doors
+  {const g=skin(toothed(.92,4.3,.04).translate(s*.93,1.36,at(10.5)));g.translate(-s*.93,-1.36,-at(10.5));mesh(g,coat,door)}
   const lining=new T.Mesh(toothed(.8,4.1,.012),inner);lining.position.set(-s*.06,.02,0);door.add(lining)
   bays.push({door,open:s*1.72})
   const flank=hinged(s*1.93,2.14,8.36)

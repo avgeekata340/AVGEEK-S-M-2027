@@ -1,7 +1,7 @@
 <!doctype html><html lang="tr"><head>
 <meta charset="UTF-8"><title>AvGeek Sim 2027 · Çukurova</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b0c0e"><link rel="icon" href="data:,">
+<meta name="theme-color" content="#0b0c0e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="AVGEEK"><link rel="manifest" href="konya/uygulama.webmanifest"><link rel="apple-touch-icon" href="konya/ikon-180.png"><link rel="icon" href="data:,">
 <style>
 @font-face{font-family:Head;src:FONT(montserrat/latin-800-normal);font-weight:800}
 @font-face{font-family:Head;src:FONT(montserrat/latin-ext-800-normal);font-weight:800;unicode-range:U+0100-024F}
@@ -468,6 +468,8 @@ body.campaign #comms{max-width:40vw}
 @media(max-width:720px){.mapBar:has(#openCareer:not([hidden])) #mapHome:not([hidden]){display:flex;font-size:0}.mapBar #mapHome:after{content:"←";font-size:18px}}
 @media(max-width:920px){.mapBar:has(#trial:not([hidden])) #photos,.mapBar:has(#trial:not([hidden])) #mapTitle{display:none}}
 @media(max-width:510px){.mapBar:has(#trial:not([hidden])){height:auto;flex-wrap:wrap;justify-content:center}.mapBar:has(#trial:not([hidden])) #openCareer{margin:0}}
+#fullDialog{background:#101214;color:#f4f4f2;border:1px solid #ffffff3d;border-radius:4px;max-width:min(420px,90vw);padding:18px 20px;font-size:14px;line-height:1.5}#fullDialog ol{padding-left:20px;margin:10px 0}#fullDialog::backdrop{background:#000a}#prefFull{width:100%;margin:0 0 10px}#prefFull[hidden]{display:none}
+@media(max-width:720px){body.ios #full:not([hidden]){display:inline-flex}}
 #chat{position:fixed;right:calc(8px + env(safe-area-inset-right));top:120px;z-index:30;width:min(300px,82vw);display:flex;flex-direction:column;gap:6px;padding:8px;color:#fff;background:#000d;border:1px solid #fff6;border-radius:4px}
 #chat[hidden]{display:none}
 #chatLog{max-height:30vh;min-height:44px;overflow:auto;font-size:12px}
@@ -615,10 +617,15 @@ body.campaign #comms{max-width:40vw}
  <dialog id="prefDialog" aria-labelledby="prefTitle"><h2 id="prefTitle">Ayarlar</h2>
 <div id="qualityRow">Grafik kalitesi<output id="fps"></output>
 <select id="quality" aria-label="Görüntü kalitesi">
-<option value="fast">Akıcı</option><option value="balanced" selected>Dengeli</option><option value="sharp">Net</option>
+<option value="min">1 · En düşük, en akıcı</option><option value="low">2 · Düşük, çok akıcı</option><option value="fast">3 · Orta düşük, akıcı</option><option value="balanced" selected>4 · Orta, dengeli</option><option value="sharp">5 · Yüksek, net</option><option value="ultra">6 · En yüksek</option>
 </select></div>
-<div id="prefRows"></div><label class="check">Dinamik gölge <input id="set-shadow" type="checkbox"></label>
+<button id="prefFull">Tam ekran</button><div id="prefRows"></div><label class="check">Dinamik gölge <input id="set-shadow" type="checkbox"></label>
 <div class="group"><button id="prefKeys">Tuş düzeni</button><button id="prefDefault">Sıfırla</button><button id="prefCancel">Vazgeç</button><button class="white" id="prefSave">Kaydet</button></div></dialog>
+<dialog id="fullDialog" aria-labelledby="fullTitle"><h2 id="fullTitle">iPhone’da tam ekran</h2>
+<p>iPhone, oyunların düğmeyle tam ekran olmasına izin vermiyor. Bir kez ana ekrana ekle, hep tam ekran açılsın:</p>
+<ol><li>Safari’de <b>Paylaş</b> düğmesine dokun.</li><li><b>Ana Ekrana Ekle</b>’yi seç.</li><li>Ana ekrandaki <b>AVGEEK</b> simgesinden aç.</li></ol>
+<p>Çok oyunculu için orada bir kez daha giriş yapman gerekir.</p>
+<div class="group"><button class="white" id="fullClose">Tamam</button></div></dialog>
 <dialog id="keyDialog" aria-labelledby="keyTitle">
 <h2 id="keyTitle">Ayarlar · Tuş düzeni</h2>
 <p>Çakışan tuşlar yer değiştirir. Esc menüye ayrılmıştır.</p>

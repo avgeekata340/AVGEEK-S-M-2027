@@ -40,81 +40,133 @@ export function tyreSmoke(scene,body,wheels){
  }}
 }
 // wing: {root:[x,leading z,trailing z,y], tip:[x,leading z,trailing z,y]}
-export function vapor(scene,body,wing){
- const uniforms={uTime:{value:0},uPower:{value:0},uLight:{value:1}}
- const cloud=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
-  vertexShader:`attribute vec2 st;attribute float layer;varying vec2 v;varying float k;
-   uniform float uTime,uPower;
-   void main(){v=st;k=layer;vec3 p=position;
-    // the cloud billows upward as it streams back
-    p.y+=layer*(.12+.5*st.y*uPower)+sin(st.y*9.-uTime*31.+st.x*7.)*.05*layer*st.y;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-  fragmentShader:`uniform float uTime,uPower,uLight;varying vec2 v;varying float k;
-   float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+// Any hard manoeuvre makes it: a pull, a push over, or a sharp roll either way.
+// The cloud sits on the side of the wing where the pressure is low.
+export function vapor(scene,body,wing,prefs={}){
+ const uniforms={uTime:{value:0},uPower:{value:new T.Vector2()},uSide:{value:1},uLight:{value:1}}
+ const noise=`float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+   float fbm(vec2 p){return .5*n(p)+.27*n(p*2.1+3.7)+.15*n(p*4.3+9.1)+.08*n(p*8.7+1.3);}`
+ const cloud=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`attribute vec2 st;attribute float layer,rise,hand;varying vec2 v;varying float k,power;
+   uniform float uTime,uSide;uniform vec2 uPower;
+   void main(){v=st;k=layer;power=hand<0.?uPower.x:uPower.y;vec3 p=position;
+    float lift=rise*(.45+.55*power)+layer*(.05+.34*st.y*st.y*power);
+    p.y+=uSide*(lift+sin(st.y*8.-uTime*27.+st.x*6.+layer)*.045*st.y*(1.+layer*.4));
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+  fragmentShader:`uniform float uTime,uLight;varying vec2 v;varying float k,power;${noise}
    void main(){
-    vec2 q=vec2(v.x*9.+k*3.7,v.y*3.2-uTime*11.);
-    float puff=.55*n(q)+.3*n(q*2.3+5.)+.15*n(q*5.1);
-    float edge=smoothstep(0.,.16,v.y)*(1.-smoothstep(.55,1.,v.y))*smoothstep(0.,.08,v.x)*(1.-smoothstep(.8,1.,v.x));
-    float a=edge*smoothstep(.62-.4*uPower,.95,puff)*uPower*(.5-.12*k);
-    if(a<.01)discard;
-    gl_FragColor=vec4(vec3(.93,.95,.98)*uLight,a);
+    // torn, streaming cloud: fine across the wing, drawn out along the flow
+    vec2 q=vec2(v.x*8.+k*3.7,v.y*2.6-uTime*8.5);
+    float warp=n(q*.7+vec2(uTime*2.3,k));
+    float puff=fbm(q+vec2(warp*1.3,warp*.8));
+    float front=.03+.1*n(vec2(v.x*13.+k,uTime*5.));
+    float edge=smoothstep(front,front+.13,v.y)*(1.-smoothstep(.42+.2*power,1.,v.y+.22*(puff-.5)));
+    edge*=smoothstep(0.,.05,v.x)*(1.-smoothstep(.86,1.,v.x));
+    float a=edge*smoothstep(.55-.45*power,.8,puff+.12*power)*min(1.,power*1.25)*(.66-.06*k);
+    if(a<.008)discard;
+    float shade=.8+.2*smoothstep(.3,.75,puff);
+    gl_FragColor=vec4(vec3(.95,.965,.985)*shade*uLight,a);
    }`})
  const group=new T.Group();group.visible=false;scene.add(group)
- const {root,tip}=wing,N=14,M=10
- for(const s of [-1,1])for(let layer=0;layer<3;layer++){
-  const pos=[],st=[],lay=[],idx=[]
-  for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){
-   const u=i/N,c=j/M,le=root[1]+(tip[1]-root[1])*u,te=root[2]+(tip[2]-root[2])*u
-   pos.push(s*(root[0]+(tip[0]-root[0])*u),root[3]+(tip[3]-root[3])*u+.14+.1*layer+.18*Math.sin(Math.PI*Math.min(1,c*1.4)),le+(te+.9-le)*c)
-   st.push(u,c);lay.push(layer)
+ const {root,tip}=wing,N=16,M=14
+ for(const s of [-1,1]){
+  const pos=[],st=[],lay=[],up=[],hand=[],idx=[]
+  for(let layer=0;layer<5;layer++){
+   const base=pos.length/3
+   for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){
+    const u=i/N,c=j/M,le=root[1]+(tip[1]-root[1])*u,te=root[2]+(tip[2]-root[2])*u
+    // From the root forward it covers the shoulder as well, where the flow is fastest.
+    const inner=root[0]*.55,x=inner+(tip[0]-inner)*u
+    pos.push(s*x,root[3]+(tip[3]-root[3])*u,le+(te+1.9-.8*u-le)*c)
+    up.push(.1+.09*layer+(.42-.24*u)*Math.sin(Math.PI*Math.min(1,c*1.25))+(u<.2?(.2-u)*1.6:0));hand.push(s)
+    st.push(u,c);lay.push(layer)
+   }
+   for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=base+i*(M+1)+j,b=a+M+1;idx.push(a,b,a+1,a+1,b,b+1)}
   }
-  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,b=a+M+1;idx.push(a,b,a+1,a+1,b,b+1)}
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('st',new T.Float32BufferAttribute(st,2))
-  g.setAttribute('layer',new T.Float32BufferAttribute(lay,1));g.setIndex(idx);g.computeBoundingSphere()
+  const g=new T.BufferGeometry(),put=(n,d,k)=>g.setAttribute(n,new T.Float32BufferAttribute(d,k))
+  put('position',pos,3);put('st',st,2);put('layer',lay,1);put('rise',up,1);put('hand',hand,1);g.setIndex(idx)
   const m=new T.Mesh(g,cloud);m.renderOrder=4;m.frustumCulled=false;group.add(m)
  }
- // Tip vortices: a short ribbon left behind in the air at each wing tip.
- const COUNT=36,LIFE=.9
+ // Cloud torn off the wings and left behind in the air.
+ const MAX=240,at=new Float32Array(MAX*3),info=new Float32Array(MAX*3),pool=Array.from({length:MAX},()=>({p:new T.Vector3(),v:new T.Vector3(),age:1,life:0,size:1,dense:0,seed:0}))
+ const pg=new T.BufferGeometry()
+ pg.setAttribute('position',new T.BufferAttribute(at,3).setUsage(T.DynamicDrawUsage));pg.setAttribute('info',new T.BufferAttribute(info,3).setUsage(T.DynamicDrawUsage))
+ const pu={uScale:{value:500},uLight:uniforms.uLight}
+ const shed=new T.Points(pg,new T.ShaderMaterial({uniforms:pu,transparent:true,depthWrite:false,
+  vertexShader:`attribute vec3 info;varying float a,s;uniform float uScale;
+   void main(){a=info.y;s=info.z;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=min(info.x*uScale/max(1.,-mv.z),260.);if(a<=0.)gl_Position=vec4(2.,2.,2.,1.);}`,
+  fragmentShader:`uniform float uLight;varying float a,s;${noise}
+   void main(){vec2 c=gl_PointCoord-.5;float d=length(c)*2.,m=fbm(c*3.+s*17.);float k=a*(1.-smoothstep(.15,.95,d+.5*(m-.45)))*(.45+m);if(k<.006)discard;
+    gl_FragColor=vec4(vec3(.95,.965,.985)*(.84+.16*m)*uLight,k);}`}))
+ shed.frustumCulled=false;shed.renderOrder=4;shed.visible=false;scene.add(shed)
+ const buffer=new T.Vector2()
+ shed.onBeforeRender=(r,_,c)=>{r.getDrawingBufferSize(buffer);pu.uScale.value=c.projectionMatrix.elements[5]*buffer.y*.5}
+ let next=0,due=0
+ // Tip vortices: a ribbon left behind in the air at each wing tip.
+ const COUNT=64,LIFE=1.5
  const ribbon=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
-  vertexShader:`attribute float fade;varying float a;void main(){a=fade;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform float uLight;varying float a;void main(){gl_FragColor=vec4(vec3(.94,.96,1.)*uLight,a);}`})
+  vertexShader:`attribute float fade;varying float a;varying float x;void main(){a=fade;x=mod(float(gl_VertexID),2.)*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform float uLight;varying float a,x;void main(){float k=a*(1.-x*x);if(k<.004)discard;gl_FragColor=vec4(vec3(.95,.965,1.)*uLight,k);}`})
  const trails=[-1,1].map(s=>{
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.BufferAttribute(new Float32Array(COUNT*6),3).setUsage(T.DynamicDrawUsage))
   g.setAttribute('fade',new T.BufferAttribute(new Float32Array(COUNT*2),1).setUsage(T.DynamicDrawUsage))
   const idx=[];for(let i=0;i<COUNT-1;i++)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);g.setIndex(idx)
   const m=new T.Mesh(g,ribbon);m.frustumCulled=false;m.renderOrder=4;m.visible=false;scene.add(m)
-  return {mesh:m,at:new T.Vector3(s*(tip[0]+.05),tip[3],tip[2]-.2),points:[]}
+  return {mesh:m,hand:s,at:new T.Vector3(s*(tip[0]+.05),tip[3],tip[2]-.2),points:[],last:-9}
  })
- const side=new T.Vector3(),now=new T.Vector3()
- let power=0
- return {update(f,dt,inside,light=1){
-  // Past a limit only: high load or high angle of attack, with air moving.
-  const load=clamp((Math.abs(f.nz)-3)/2.6),angle=clamp((f.aoa-.21)/.13)*clamp((f.ias-70)/50)
-  const want=f.onGround||f.crash?0:Math.max(load*clamp((f.ias-90)/50),angle)*clamp((11000-f.pos.y)/3500)
-  power+=(want-power)*(1-Math.exp(-dt*(want>power?9:4)))
-  uniforms.uTime.value=f.time%64;uniforms.uPower.value=power;uniforms.uLight.value=.25+.75*light
-  group.visible=power>.02&&!inside;group.position.copy(body.position);group.quaternion.copy(body.quaternion)
+ const side=new T.Vector3(),now=new T.Vector3(),along=new T.Vector3(),view=new T.Vector3(),power=[0,0]
+ return {get power(){return Math.max(...power)},update(f,dt,inside,light=1,cam=null){
+  const air=f.onGround||f.crash?0:clamp((f.ias-75)/55)*clamp((11500-f.pos.y)/3500)
+  const pull=Math.max(clamp((f.nz-2.3)/3),clamp((f.aoa-.2)/.13)),push=clamp((.1-f.nz)/1.7),rolling=clamp((Math.abs(f.rollRate)-.95)/1.5)*.8
+  for(const k of [0,1]){
+   const s=k?1:-1,down=f.rollRate*s>0 // the wing going down meets the air at the higher angle
+   const want=air*Math.min(1,Math.max(pull,push)+rolling*(down?1:.6))
+   power[k]+=(want-power[k])*(1-Math.exp(-dt*(want>power[k]?11:3.4)))
+  }
+  const top=Math.max(...power);if(top>.03)uniforms.uSide.value+=((push>pull?-1:1)-uniforms.uSide.value)*(1-Math.exp(-dt*14))
+  uniforms.uTime.value=f.time%64;uniforms.uPower.value.set(...power);uniforms.uLight.value=.25+.75*light
+  group.visible=top>.02&&!inside;group.position.copy(body.position);group.quaternion.copy(body.quaternion)
   body.updateMatrixWorld()
+  if(dt&&!inside&&top>.12){
+   due+=dt*(prefs.level<2?45:prefs.fast?85:150)*top
+   while(due>=1){
+    due--;const p=pool[next++%MAX],s=Math.random()*(power[0]+power[1])<power[0]?-1:1,u=Math.random()**1.3,k=power[s<0?0:1]
+    p.p.set(s*(root[0]*.7+(tip[0]-root[0]*.7)*u),root[3]+uniforms.uSide.value*(.3+Math.random()*.45),root[2]+(tip[2]-root[2])*u-1.2+Math.random()*2.2).applyMatrix4(body.matrixWorld)
+    p.p.addScaledVector(f.vel,-Math.random()*dt)
+    p.v.copy(f.vel).multiplyScalar(.5+.25*Math.random());p.age=0;p.life=.16+.3*Math.random()*(.5+k);p.size=1.1+1.3*Math.random();p.dense=.42*k;p.seed=Math.random()
+   }
+  }else due=0
+  let live=0
+  for(let i=0;i<MAX;i++){
+   const p=pool[i];p.age+=dt
+   if(p.age>=p.life||inside){info[i*3+1]=0;continue}
+   live++;const k=p.age/p.life;p.v.multiplyScalar(Math.exp(-5*dt));p.p.addScaledVector(p.v,dt)
+   at[i*3]=p.p.x;at[i*3+1]=p.p.y;at[i*3+2]=p.p.z;info[i*3]=p.size*(1+1.9*k);info[i*3+1]=p.dense*(1-k)*Math.min(1,k*8+.2);info[i*3+2]=p.seed
+  }
+  shed.visible=live>0;if(live)pg.attributes.position.needsUpdate=pg.attributes.info.needsUpdate=true
   for(const t of trails){
-   const p=t.points
+   const p=t.points,strength=Math.max(power[t.hand<0?0:1],top*.6)
    if(p.length&&p[0].p.distanceTo(body.position)>600)p.length=0
-   if(dt&&power>.12&&!inside){
-    now.copy(t.at).applyMatrix4(body.matrixWorld)
-    p.unshift({p:now.clone(),born:f.time,power});if(p.length>COUNT)p.pop()
+   if(dt&&strength>.1&&!inside&&(f.time-t.last>=LIFE/COUNT||f.time<t.last)){
+    now.copy(t.at).applyMatrix4(body.matrixWorld);t.last=f.time
+    p.unshift({p:now.clone(),born:f.time,power:strength});if(p.length>COUNT-1)p.pop()
    }
    while(p.length&&(f.time-p.at(-1).born>LIFE||f.time<p.at(-1).born))p.pop()
    t.mesh.visible=p.length>1&&!inside
    if(!t.mesh.visible)continue
    const pos=t.mesh.geometry.attributes.position,fade=t.mesh.geometry.attributes.fade
-   side.set(1,0,0).applyQuaternion(body.quaternion)
+   now.copy(t.at).applyMatrix4(body.matrixWorld)
    for(let i=0;i<COUNT;i++){
-    const q=p[Math.min(i,p.length-1)],age=clamp((f.time-q.born)/LIFE),w=.05+.3*age
+    // the newest point always sits on the wing tip itself
+    const q=i?p[Math.min(i-1,p.length-1)]:{p:now,born:f.time,power:strength},r=p[Math.min(i,p.length-1)],age=clamp((f.time-q.born)/LIFE),w=.07+.42*age
+    along.subVectors(q.p,r.p);if(along.lengthSq()<1e-6)along.copy(f.vel)
+    if(cam)view.copy(cam.position).sub(q.p);else view.set(0,1,0)
+    side.crossVectors(along,view);if(side.lengthSq()<1e-6)side.set(1,0,0);side.normalize()
     pos.setXYZ(i*2,q.p.x-side.x*w,q.p.y-side.y*w,q.p.z-side.z*w);pos.setXYZ(i*2+1,q.p.x+side.x*w,q.p.y+side.y*w,q.p.z+side.z*w)
-    const a=i<p.length?.55*q.power*(1-age)*clamp(i/2):0
+    const a=i<=p.length?.85*q.power*(1-age)**1.4:0
     fade.setX(i*2,a);fade.setX(i*2+1,a)
    }
    pos.needsUpdate=fade.needsUpdate=true

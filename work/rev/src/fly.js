@@ -56,7 +56,7 @@ async function init(profile){
  studio.mapping=T.EquirectangularReflectionMapping
  const panel3D=cockpit(cam,profile)
  const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData,canopy),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
- const mist=vapor(scene,ac.root,profile.wing),rubber=tyreSmoke(scene,ac.root,profile.wheels)
+ const mist=vapor(scene,ac.root,profile.wing,prefs),rubber=tyreSmoke(scene,ac.root,profile.wheels)
  const audio=engineSound(prefs,f.phantom||f.raptor)
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
  let last=0,acc=0,notice='',until=0,dirty=true
@@ -107,8 +107,9 @@ async function init(profile){
  el('chooseLoad').disabled=false
  const quality=el('quality')
  if(touch)quality.value='fast'
- const profiles=touch?{fast:[1.45,640000],balanced:[2.28,1580000],sharp:[3.25,2960000]}:
-  {fast:[1,1450000],balanced:[1.8,3140000],sharp:[2.6,5800000]}
+ // Six levels: [largest pixel ratio, pixel budget, density, scenery reach].
+ const profiles=touch?{min:[1,250000,.5,.55],low:[1.2,420000,.72,.72],fast:[1.45,640000,1,.9],balanced:[2.28,1580000,1.34,1],sharp:[3.25,2960000,1.85,1],ultra:[3.6,4300000,2.4,1.2]}:
+  {min:[.62,560000,.62,.55],low:[.8,950000,.8,.75],fast:[1,1450000,1,.9],balanced:[1.8,3140000,1.26,1],sharp:[2.6,5800000,1.75,1],ultra:[3.4,9400000,2.3,1.25]}
  try{
   const cached=localStorage.getItem('bozkir-display')
   if(Object.hasOwn(profiles,cached))quality.value=cached
@@ -121,13 +122,13 @@ async function init(profile){
  }
  function size(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-  const [limit,budget]=profiles[quality.value]
+  const [limit,budget,density,reach]=profiles[quality.value]
   // Downsample once at presentation. No temporal accumulation or speed-based scaling.
-  const density=quality.value==='fast'?1:quality.value==='sharp'?(touch?1.85:1.75):(touch?1.34:1.26)
   const target=devicePixelRatio*density
-  prefs.fast=quality.value==='fast'
+  prefs.level=Object.keys(profiles).indexOf(quality.value);prefs.fast=prefs.level<3;prefs.reach=reach
+  const shade=prefs.shadow&&prefs.level>1
   const ratio=scale*Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
-  if(r.shadowMap.enabled!==prefs.shadow){r.shadowMap.enabled=prefs.shadow;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
+  if(r.shadowMap.enabled!==shade){r.shadowMap.enabled=shade;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
   ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio)
   set('fps',canvas.width+' × '+canvas.height)
@@ -237,8 +238,19 @@ async function init(profile){
  }
  el('start').onclick=()=>start(false)
  el('reset').onclick=()=>{field.value=f.departure;dest.value=f.hasRoute?f.target.key:'';start(true)}
- el('full').hidden=!document.fullscreenEnabled
- el('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>notify('Tam ekran kullanılamıyor'))}
+ // iPhones give no page a full screen of its own; there the game runs full
+ // screen from the home screen, and the button explains how.
+ const ios=/iPhone|iPod/.test(navigator.userAgent),page=document.documentElement
+ const expand=page.requestFullscreen||page.webkitRequestFullscreen,installed=navigator.standalone||matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches
+ document.body.classList.toggle('ios',ios)
+ el('full').hidden=el('prefFull').hidden=installed||!expand&&!ios
+ el('full').onclick=el('prefFull').onclick=()=>{
+  el('prefDialog').close()
+  if(!expand){clear();el('fullDialog').showModal();return}
+  const on=document.fullscreenElement||document.webkitFullscreenElement
+  Promise.resolve(on?(document.exitFullscreen||document.webkitExitFullscreen).call(document):expand.call(page)).catch(()=>notify('Tam ekran kullanılamıyor'))
+ }
+ el('fullClose').onclick=()=>el('fullDialog').close()
  el('throttle').oninput=e=>{f.autoTaxi=false;f.power=Number(e.target.value)/100}
  addEventListener('keydown',e=>{
   if(e.target.id==='chatText')return
@@ -316,9 +328,9 @@ async function init(profile){
    elapsed+=now-last;count++
    if(elapsed>=1000){
     average=count*1000/elapsed;elapsed=count=0
-    if(touch&&prefs.fast&&!document.hidden&&!el('mapDialog').open){
+    if((touch?prefs.level<4:prefs.level<3)&&!document.hidden&&!el('mapDialog').open){
      slow=average<32?slow+1:0;quick=average>54?quick+1:0
-     const next=clamp(scale+(slow>=2?-.12:quick>=5?.05:0),.6,1)
+     const next=clamp(scale+(slow>=2?-.12:quick>=5?.05:0),.55,1)
      if(scale!==next){scale=next;slow=quick=0;size()}
     }
    }
@@ -345,7 +357,7 @@ async function init(profile){
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=cams.update(f,dt,dirty);multi.names();ac.update(f,dt,cams.mode===1,cam,canvas.height);mist.update(f,dt,cams.mode===1,day.light);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
+   const {range,rate}=cams.update(f,dt,dirty);multi.names();ac.update(f,dt,cams.mode===1,cam,canvas.height);mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)

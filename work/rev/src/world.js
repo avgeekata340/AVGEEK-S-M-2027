@@ -15,7 +15,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {elevations} from './land.js'
 const rand=rng(99554)
 export const asset=n=>globalThis.packedFlight?.[n]||'konya/'+n
-function lowDetailRequested(){try{return localStorage.getItem('bozkir-display')==='fast'}catch{return false}}
+function lowDetailRequested(){try{return ['min','low','fast'].includes(localStorage.getItem('bozkir-display'))}catch{return false}}
 export async function textures(r){
  const t={},loader=new T.TextureLoader()
  const tasks=['sky','aerial_asphalt_01','asphalt_02','grass_ground','cracked_concrete_02'].map(async k=>{
