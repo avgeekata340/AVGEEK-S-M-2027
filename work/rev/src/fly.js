@@ -44,17 +44,18 @@ async function init(profile){
  el('mapPrefs').onclick=()=>el('preferences').click();el('mapPrefs').disabled=true
  el('prefKeys').onclick=()=>{el('prefDialog').close();el('settings').click()}
  navigation.open()
- const [t,studio,{scene:jet},mobileData]=await Promise.all([textures(r),
+ const [t,studio,{scene:jet},mobileData,canopy]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
   profile.build?{scene:profile.build()}:model(profile.file,x=>{el('bar').value=x*85}).then(data=>new GLTFLoader().parseAsync(data,'')),
-  touch&&!f.phantom&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null])
+  touch&&!f.phantom&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
+  (f.phantom||f.raptor)?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)
  f.surface=t.ground;f.reset()
  studio.mapping=T.EquirectangularReflectionMapping
  const panel3D=cockpit(cam,profile)
- const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
+ const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData,canopy),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
  const mist=vapor(scene,ac.root,profile.wing),rubber=tyreSmoke(scene,ac.root,profile.wheels)
  const audio=engineSound(prefs,f.phantom||f.raptor)
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)

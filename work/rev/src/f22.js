@@ -1,9 +1,10 @@
+import {brakingChute} from './braking-chute.js'
 // Lockheed Martin F-22A Raptor, built in code. Scene axes: nose -Z, right +X,
 // up +Y, wheels on the ground at y=0. Stations are given in metres aft of the
 // nose tip (18.9 m long, 13.56 m span, fins canted 28 degrees).
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {paint,clamp,rng,group,glow,blob} from './geo.js'
+import {paint,clamp,rng,group,glow,blob,batch,pipe,bulb} from './geo.js'
 import {surfaceMaps,TOP,SIDE,WIDE,LONG} from './f22skin.js'
 import {fittings} from './f22parts.js'
 
@@ -202,7 +203,7 @@ export function raptor(){
  const dark=new T.MeshStandardMaterial({color:0x22252b,metalness:.35,roughness:.65,side:T.DoubleSide})
  const inner=new T.MeshStandardMaterial({color:0x7d8388,metalness:.2,roughness:.7,side:T.DoubleSide})
  const burnt=new T.MeshStandardMaterial({color:0x5a5d5c,metalness:.75,roughness:.4,side:T.DoubleSide})
- const gold=new T.MeshStandardMaterial({color:0xd2a84c,metalness:1,roughness:.2,envMapIntensity:1.5,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});gold.name='Gold'
+ const gold=new T.MeshStandardMaterial({color:0xc4a464,metalness:.48,roughness:.205,transparent:true,opacity:.36,depthWrite:false,envMapIntensity:1.25,side:T.FrontSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});gold.name='Gold'
  const chrome=new T.MeshStandardMaterial({color:0xc9ced2,metalness:.85,roughness:.3}),tyre=new T.MeshStandardMaterial({color:0x17181a,roughness:.92}),white=new T.MeshStandardMaterial({color:0xd4d6d2,metalness:.3,roughness:.5})
  const mesh=(geo,m,parent=jet)=>{const o=new T.Mesh(geo,m);o.castShadow=true;o.receiveShadow=m===coat;parent.add(o);return o}
  const painted=(list,parent=jet)=>mesh(skin(merged(list)),coat,parent)
@@ -256,7 +257,21 @@ export function raptor(){
  }
  painted(lips);mesh(merged(throat),dark)
 
- // Canopy: one gold piece, frameless ahead, nothing seen through it.
+ // Tinted bubble and a recessed pilot station below the transparency.
+ const seat=group(jet),suit=new T.MeshStandardMaterial({color:0x4c563f,roughness:.84})
+ bulb(seat,dark,0,2.952,at(4.75),.53,.088,1.13)
+ bulb(seat,dark,0,3.23,at(5.25),.258,.395,.152)
+ bulb(seat,suit,0,3.138,at(4.95),.243,.3,.19)
+ bulb(seat,white,0,3.492,at(4.93),.152,.162,.169)
+ bulb(seat,dark,0,3.512,at(4.822),.147,.084,.095)
+ bulb(seat,inner,0,3.433,at(4.778),.085,.069,.061)
+ pipe(seat,dark,[[0,3.414,at(4.762)],[.08,3.31,at(4.735)],[.19,3.21,at(4.83)]],.022,16,8)
+ for(const s of [-1,1]){
+  pipe(seat,suit,[[s*.175,3.26,at(4.97)],[s*.247,3.13,at(4.87)],[s*.27,3.052,at(4.59)]],.069,14,8)
+  pipe(seat,inner,[[s*.145,3.34,at(5.13)],[s*.133,3.337,at(4.89)],[s*.085,3.07,at(4.775)]],.019,10,7)
+ }
+ bulb(seat,dark,0,3.01,at(3.96),.32,.12,.362)
+ batch(seat)
  const C=[[2.6,.05,2.9,.01],[2.95,.27,2.87,.25],[3.4,.43,2.86,.54],[3.9,.53,2.87,.76],[4.5,.59,2.89,.89],[5.1,.58,2.94,.87],[5.7,.53,2.99,.74],[6.4,.43,3.04,.52],[7.1,.3,3.1,.27],[7.7,.15,3.13,.06]]
  mesh(sheet(C.map(([d,w,y,h])=>Array.from({length:37},(_,i)=>{const a=Math.PI*(1-i/36),q=Math.cos(a),r=Math.sin(a);return [w*Math.sign(q)*Math.abs(q)**.8,y+h*Math.abs(r)**.92,at(d)]}))),gold)
   const rim=[]
@@ -265,12 +280,18 @@ export function raptor(){
  mesh(merged(rim),dark)
 
  // Wings with their trailing-edge flaperons, 3 degrees of anhedral.
- const controls={flaperons:[],stabs:[],rudders:[]}
+ const controls={slats:[],flaperons:[],stabs:[],rudders:[]}
  const wing=s=>{
   const y=x=>2.27-(x-2.1)*.056
   const place=(x,d,h)=>[s*x,y(x)+h,at(d)]
   const rows=[[1.9,7.75,15.35,.3],[2.7,8.53,15.1,.27],[6.2,11.68,14.12,.11],[6.55,11.99,13.9,.075],[6.74,12.2,13.45,.05],[6.82,12.4,13.05,.018]]
-  painted([foil(rows.slice(0,2),place,s<0),foil([rows[1],rows[2]],place,s<0,0,.77),foil(rows.slice(2),place,s<0)])
+  painted([foil(rows.slice(0,2),place,s<0),foil([rows[1],rows[2]],place,s<0,.142,.773),foil(rows.slice(2),place,s<0)])
+  const line=rows.slice(1,3).map(([u,l,t])=>new T.Vector3(...place(u,l+(t-l)*.141,0)))
+  const slat=new T.Group();slat.position.copy(line[0]);jet.add(slat)
+  slat.userData.axis=line[1].sub(line[0]).normalize().multiplyScalar(s)
+  const leading=skin(foil(rows.slice(1,3),place,s<0,0,.140))
+  leading.translate(-line[0].x,-line[0].y,-line[0].z)
+  mesh(leading,coat,slat);controls.slats.push(slat)
   // Hinge line at 77 % chord.
   const hinge=(x)=>{const [a,b]=[rows[1],rows[2]],k=(x-a[0])/(b[0]-a[0]);const l=a[1]+(b[1]-a[1])*k,t=a[2]+(b[2]-a[2])*k;return l+(t-l)*.775}
   const p0=new T.Vector3(...place(2.72,hinge(2.72),0)),p1=new T.Vector3(...place(6.43,hinge(6.43),0))
@@ -443,8 +464,19 @@ export function raptor(){
    add(new T.CylinderGeometry(r*.57,r*.57,.02,36).rotateZ(Math.PI/2),white,s*h*.74)
    add(new T.CylinderGeometry(s>0?r*.2:r*.36,s>0?r*.36:r*.2,h*.22,28).rotateZ(Math.PI/2),white,s*h*.84)
    add(new T.CylinderGeometry(r*.11,r*.11,h*.5,14).rotateZ(Math.PI/2),chrome,s*h*.86)
-   for(let i=0;i<10;i++){const a=i*Math.PI/5,b=add(new T.CylinderGeometry(r*.035,r*.035,.02,8).rotateZ(Math.PI/2),chrome,s*h*.775);b.position.y=Math.sin(a)*r*.46;b.position.z=Math.cos(a)*r*.46}
+   // Dished hub, rolled bead, recessed vents and two concentric fastening rings.
+   hoop(r*.522,r*.024,s*h*.86,white)
+   hoop(r*.292,r*.013,s*h*.93,groove2)
+   hoop(r*.16,r*.012,s*h*1.05,chrome)
+   for(let i=0;i<12;i++){
+    const a=i*Math.PI/6
+    for(const [rc,diam,offset,m] of [[.418,.074,.84,groove2],[.42,.053,.865,hose],[.232,.025,1,chrome]]){
+     const part=add(new T.CylinderGeometry(r*diam,r*diam,.012,12).rotateZ(Math.PI/2),m,s*h*offset)
+     part.position.y=Math.sin(a)*r*rc;part.position.z=Math.cos(a)*r*rc
+    }
+   }
   }
+  batch(g)
   return g
  }
  // A door: painted outside, white within, on two short links.
@@ -466,17 +498,28 @@ export function raptor(){
  // nose leg
  {
   const hub=hinged(0,1.62,6.1)
-  rod(hub,[0,0,0],[0,-.82,0],.11);rod(hub,[0,-.75,0],[0,-1.32,.03],.064,chrome)
+  rod(hub,[0,0,0],[0,-.82,0],.11);rod(hub,[0,-.75,0],[0,-.92,.03],.064,chrome)
   rod(hub,[0,-.55,0],[0,-.05,-.75],.04)
   for(const [y,r] of [[-.2,.128],[-.74,.124],[-.83,.084]])rod(hub,[0,y,0],[0,y-.045,0],r,chrome)
   rod(hub,[0,-.34,-.38],[0,-.18,-.56],.062,chrome)
-  for(const s of [-1,1])rod(hub,[s*.17,-1.02,.03],[s*.17,-1.32,.03],.035)
-  rod(hub,[-.17,-1.02,.03],[.17,-1.02,.03],.035)
+  // The fork clears both shoulders of the rotating tyre.
+  for(const s of [-1,1]){
+   rod(hub,[0,-.91,.03],[s*.145,-.994,.03],.044)
+   rod(hub,[s*.145,-.994,.03],[s*.145,-1.31,.03],.035)
+   rod(hub,[s*.116,-1.31,.03],[s*.185,-1.31,.03],.05)
+   rod(hub,[s*.18,-1.31,.03],[s*.196,-1.31,.03],.03,chrome)
+  }
+  rod(hub,[-.14,-1.31,.03],[.14,-1.31,.03],.03,chrome)
+  rod(hub,[-.075,-.9,.235],[.075,-.9,.235],.026,chrome)
+  rod(hub,[0,-.90,.24],[0,-.93,.055],.024)
+  pipe(hub,hose,[[.08,-.22,0],[.126,-.51,.024],[.135,-.73,.096],[.117,-.88,.18],[.158,-1.03,.08],[.166,-1.27,.045]],.009,20,7)
   const w=wheel(hub,.31,.2,-1.31);w.position.z=.03
   // torque links, steering collar and hydraulic lines
-  rod(hub,[0,-.66,.07],[0,-.9,.24],.022);rod(hub,[0,-.9,.24],[0,-1.12,.09],.022)
-  rod(hub,[0,-.5,0],[0,-.66,0],.115);for(const x of [-.09,.09])rod(hub,[x,-.05,-.05],[x*.7,-1.0,-.06],.012,hose)
-  const lamp=new T.Mesh(new T.SphereGeometry(.07,10,8),new T.MeshBasicMaterial({color:0xfff2cf}));lamp.position.set(0,-.62,-.12);hub.add(lamp)
+  rod(hub,[0,-.66,.07],[0,-.9,.24],.022);
+  rod(hub,[0,-.5,0],[0,-.66,0],.115);for(const x of [-.09,.09])rod(hub,[x,-.05,-.05],[x*.7,-.91,-.06],.01,hose)
+  rod(hub,[0,-.62,-.07],[0,-.62,-.195],.087,groove2)
+  rod(hub,[0,-.62,-.17],[0,-.62,-.209],.092,chrome)
+  const lamp=bulb(hub,new T.MeshBasicMaterial({color:0xfff2cf}),0,-.62,-.206,.071,.071,.018)
   const doors=[]
   for(const s of [-1,1]){
    const d=hinged(s*.29,1.49,5.75),[trim]=leaf(d,.95,.34,.028,-s,skin(doorPlate(.95,.34,.028)))
@@ -486,6 +529,12 @@ export function raptor(){
  }
  for(const s of [-1,1]){
   const hub=hinged(s*1.42,1.62,12.05)
+  const brakes=group(hub)
+  for(let j=0;j<5;j++)rod(brakes,[s*(-.05-j*.014),-1.17,0],[s*(-.064-j*.014),-1.17,0],.224-j*.006,j%2?groove2:chrome)
+  rod(brakes,[s*(-.18),-1.17,0],[s*.33,-1.17,0],.069,chrome)
+  rod(brakes,[s*.105,-.78,.30],[s*.27,-.78,.30],.038,chrome)
+  for(const d of [-.04,.04])pipe(brakes,hose,[[s*.1+d,-.12,.03],[s*.09+d,-.48,.14],[s*.055+d,-.65,.22],[-s*.083+d,-.79,.202],[-s*.144+d,-1.02,.087],[-s*.112+d,-1.13,.048]],.011,20,7)
+  batch(brakes)
   rod(hub,[0,0,0],[s*.2,-.72,0],.145);rod(hub,[s*.19,-.68,0],[s*.24,-1.17,0],.092,chrome)
   rod(hub,[s*.1,-.45,0],[-s*.35,-.05,-.55],.045);rod(hub,[s*.19,-.9,0],[s*.19,-.5,.36],.035)
   for(const [a,b,r] of [[[.05,-.18],[.063,-.23],.17],[[.17,-.62],[.183,-.67],.162],[[.195,-.74],[.203,-.78],.118]])rod(hub,[s*a[0],a[1],0],[s*b[0],b[1],0],r,chrome)
@@ -527,7 +576,7 @@ export function raptor(){
  return jet
 }
 // --- in the air -------------------------------------------------------------
-export function raptorFrame(scene,jet,studio,profile){
+export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
  const root=group(scene),materials=new Set()
  root.add(jet)
  jet.traverse(o=>{
@@ -545,6 +594,7 @@ export function raptorFrame(scene,jet,studio,profile){
   }
  })
  const {controls,bays,legs,tanks,loads,gold,nozzle,flames,duct,wells,lamps}=jet.userData
+ const chute=brakingChute(root,profile,canopy)
  const spark=blob('#ffffff'),violet=new T.Color(0x4c3a63),black=new T.Color(0x1e1e1b)
  const nav=[-1,1].map(s=>glow(jet,s*6.82,1.99,at(13),s<0?0xff2e1a:0x00ffa3,.34,spark,.9))
  const strobe=glow(jet,0,3.25,at(10.8),0xff2710,.34,spark)
@@ -562,6 +612,7 @@ export function raptorFrame(scene,jet,studio,profile){
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
    root.position.y+=2.15*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3,0,1)-f.touch*.06
+   chute(f)
    if(inside)return
    for(const [now,until] of [['bayOpen','bayUntil'],['sideOpen','sideUntil']]){
     const want=f.time<(f[until]||0)&&f.time>(f[until]||0)-3?1:0
@@ -569,12 +620,13 @@ export function raptorFrame(scene,jet,studio,profile){
    }
    const g=T.MathUtils.smoothstep(f.gear,.22,.985),door=T.MathUtils.smoothstep(f.gear,.01,.24)
    for(const leg of legs){
+    leg.hub.position.y=1.62+(f.touch||0)*.06
     leg.hub.visible=g>.02
     if(leg.nose){
      leg.hub.rotation.x=-(1-g)*leg.fold
      leg.hub.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*.4*(1-T.MathUtils.smoothstep(f.ias,5,37))*g
-     leg.wheel.rotation.x=f.noseSpin||0;leg.lamp.visible=f.phase!==0&&g>.98
-    }else{leg.hub.rotation.z=-leg.side*(1-g)*leg.fold;leg.wheel.rotation.x=f.spin||0}
+     leg.wheel.rotation.x=-(f.noseSpin||0);leg.lamp.visible=f.phase!==0&&g>.98
+    }else{leg.hub.rotation.z=-leg.side*(1-g)*leg.fold;leg.wheel.rotation.x=-(f.spin||0)}
     for(const d of leg.doors){d.visible=door>.01;d.rotation.z=d.userData.closed*(1-door)+d.userData.open*door;d.userData.trim.visible=door>.02;d.children.forEach((o,i)=>{if(i>1)o.visible=door>.02})}
    }
    wells.visible=door>.02
@@ -582,6 +634,8 @@ export function raptorFrame(scene,jet,studio,profile){
    loads.visible=(f.bayOpen||0)>.02||(f.sideOpen||0)>.02
    const brake=f.speedBrakeAngle||0,stick=(f.stick*18+(f.aoa||0)*16)*deg
    controls.stabs.forEach((p,i)=>{const s=i?1:-1;p.quaternion.copy(base[i]);p.rotateX(-clamp(stick+s*f.bank*5*deg,-.42,.42))})
+   const droop=clamp(Math.max((f.flap||0)*.61,(f.aoa||0)*58),0,21)
+   controls.slats.forEach(p=>p.quaternion.setFromAxisAngle(p.userData.axis,-droop*deg))
    controls.flaperons.forEach((p,i)=>{const s=i?1:-1;p.quaternion.setFromAxisAngle(p.userData.axis,((f.flap||0)-brake*.35+s*f.bank*19)*deg)})
    // No speed brake on the back: both rudders toe out instead.
    controls.rudders.forEach((p,i)=>{const s=i?1:-1;p.quaternion.setFromAxisAngle(p.userData.axis,(-f.yaw*23+s*brake*.45)*deg)})
