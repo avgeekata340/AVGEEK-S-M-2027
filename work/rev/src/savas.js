@@ -131,6 +131,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
   try{const r=await request(op,data);busy=false;return r||{}}catch(e){busy=false;error(e.message);if(!dialog.open)notify(e.message);draw();return false}
  }
  async function start(){
+  if(!multi.me.career){error('Sunucudaki api klasörü eski. api klasörünü yeniden yükle.');return}
   const d=draft(),row=s=>[s.who==='me'?multi.id:s.who==='bot'?0:s.who,s.plane,s.rank,s.load[0],s.load[1],s.load[2],s.load[3]]
   const r=await ask('match',{home:runway(d.home,d.away),away:runway(d.away,d.home),air:d.air,us:d.us.map(row),them:d.them.map(row)});if(!r)return
   view='lobby';enter(r.id,d.us[0].plane)

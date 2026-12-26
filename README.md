@@ -19,7 +19,7 @@
 2. PHP 7.2 veya üstü ve SQLite yeterlidir, ayar gerekmez. Hesaplar mümkünse web klasörünün dışındaki `avgeek-veri` klasöründe saklanır.
 3. Hostingde SQLite kapalıysa `api/ayar.ornek.php` dosyasını `api/ayar.php` adıyla kopyala ve MySQL bilgilerini yaz.
 4. Güncelleme yüklerken `avgeek-veri` klasörünü ve `api/veri` klasörünü silme. Hesaplar oradadır.
-5. Kontrol: tarayıcıda `Game/api/oyun.php?op=durum` adresini iki kez aç. `surum` 2 olmalı, `kutu` değişmemeli, `kayitli_oyuncu` azalmamalı.
+5. Kontrol: tarayıcıda `Game/api/oyun.php?op=durum` adresini iki kez aç. `surum` 3 olmalı, `kutu` değişmemeli, `kayitli_oyuncu` azalmamalı.
 6. Cihaz testi (PS5 gibi): `test.html` dosyasını da yükle ve o cihazda `Game/test.html` adresini aç.
 5. Site HTTPS ile açılmalı. Node.js hosting için `node story-server.mjs` aynı adresleri sunar.
 
@@ -42,7 +42,7 @@ Sağ kuyrukta stilize Atatürk portresi ve “İstikbal Göklerdedir”, sol kuy
 
 ## V13 · İki uçaklı hangar
 
-Hangarda oklara dokun veya klavyenin sağ ve sol ok tuşlarını kullan. **Uç** ile haritaya geç. Uçak seçimin ve Serbest Uçuş kayıtların bu tarayıcıda tutulur. İki uçağın kayıtları ayrıdır. Story Mode'da pilot hesabın ve görev ilerlemen ortaktır.
+Hangarda oklara dokun veya klavyenin sağ ve sol ok tuşlarını kullan. **Uç** ile haritaya geç. Uçak seçimin ve Serbest Uçuş kayıtların bu tarayıcıda tutulur. İki uçağın kayıtları ayrıdır. Story Mode'da çok oyunculu hesabın kullanılır.
 
 - **F-16C SOLOTÜRK** 88-0021 ve **F-4E Phantom II** 77-0303 seçilebilir. Haritada veya duraklatma menüsünde **Hangar** ile geri dön.
 - **Test uçuşu** Phantom ile İncirlik 05 yaklaşmasını başlatır. Başka bir meydan için haritadan kalkış ya da varış seç.
@@ -56,9 +56,9 @@ Model kaynağı `work/rev/F4E.blend`. Boya için `python3 work/rev/phantom_paint
 
 İki modda da bomba seçiliyken ışık ve düğme aynı kontrolü kullanır. Uzakta, yanda veya arkada kalan bir noktaya kamerayı çevirmek tek başına yeterli değildir. Kırmızı ışıkta yük tüketilmez. Kamera kilitliyken uçak ilerledikçe ışık değişir. Ortadaki iki kısa çizgi uçağın yatışını, dıştaki çentikler yatay referansı gösterir. Kurallar oyuna özeldir ve gerçek mühimmat davranışını modellemez.
 
-## V11 · Story Mode
+## Story Mode · Takım savaşı
 
-Serbest Uçuş hesapsız açılır. Story Mode’da beş rütbe, rütbe başına beş görev, kayıtlı pilot profili ve Türkçe telsiz var. Oyunu iki modla başlatmak için Node.js 24 ile `node story-server.mjs` çalıştır. [Oyun ve sunucu kılavuzu](STORY.md).
+Bire birden dörde dört savaşa kadar kendi senaryonu kur: pilotlar, rakip rütbesi, uçaklar, füzeler ve havalimanları. Hazır 1, 2 ve 3 hiç uğraşmadan başlar, istersen değiştirirsin. Çok oyunculu hesabınla girilir, puan ve rütbe hesapta kalır. [Oyun ve sunucu kılavuzu](STORY.md).
 
 ## Kamera ve yük menüsü
 

@@ -48,3 +48,12 @@ if(process.argv[2]==='dene'){
   console.log(name,'kazanan',r.filter(x=>!x.left[1]).length+'/'+r.filter(x=>!x.left[0]).length+' /'+n,'süre',m('time'),'atış',m('shots'),'cm',m('cm'),'top',m('guns'),'alçak',Math.min(...r.map(x=>x.low)).toFixed(0),'yer',m('crash'),'hız',Math.min(...r.map(x=>x.air)).toFixed(0)+'-'+Math.max(...r.map(x=>x.fast)).toFixed(0),'G',Math.max(...r.map(x=>x.g)).toFixed(1))
  }
 }
+else{
+ for(const rank of [0,4,8])assert.ok(skillOf(rank).react>0)
+ const win=(a,b,n)=>{let w=0;for(let i=0;i<n;i++){const r=match(a,b);assert.ok(r.low>10&&r.g<9.3&&r.fast<560,JSON.stringify(r));if(!r.left[1])w++}return w}
+ assert.ok(win([row(0,4)],[row(0,0)],12)>=9,'colonel beats lieutenant')
+ assert.ok(win([row(2,8)],[row(1,1),row(1,1)],8)>=6,'general in a Raptor beats two captains')
+ for(const air of [0,1]){const r=match(Array(4).fill(row(0,3)),[row(1,2),row(2,2),row(0,2),row(0,5)],{air});assert.ok(r.kills.length>=4,'4–4 ends');assert.ok(r.left.includes(0))}
+ for(const load of [[-1,0,-1,0]]){const r=match([[0,8,...load]],[[1,0,...load]],{limit:1500});assert.ok(r.guns>0&&r.left.includes(0),'guns only')}
+ console.log('Story Mode: rütbeler, kalkış, arazi, füze, flare/chaff, top ve 4’e 4 savaş geçti.')
+}

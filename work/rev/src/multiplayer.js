@@ -186,14 +186,16 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   f.crash='Vuruldun · '+name+' ('+items[id].name+')';story?.fell(me.id,from)
  }
  // Name and distance beside every aircraft in view.
- const p=new T.Vector3()
+ const p=new T.Vector3(),placed=[]
  function name(o,w,h){
   let e=labels.get(o.id)
   if(!e){e=document.createElement('div');e.append(document.createElement('b'),document.createElement('i'),document.createElement('span'));tags.append(e);labels.set(o.id,e)}
   p.copy(o.pos);p.y+=o.range<400?5.6:3;if(cam.parent)p.add(cam.parent.position);p.project(cam)
   const show=p.z<1&&Math.abs(p.x)<1.02&&Math.abs(p.y)<1.02&&o.range<60000&&!document.body.classList.contains('min')
   e.hidden=!show;if(!show)return
-  e.style.transform='translate('+((p.x+1)*w/2).toFixed(1)+'px,'+((1-p.y)*h/2-10).toFixed(1)+'px) translate(-50%,-100%)'
+  // Names that would lie on each other are stacked.
+  let x=(p.x+1)*w/2,y=(1-p.y)*h/2-10;for(const [a,b] of placed)if(Math.abs(a-x)<84&&Math.abs(b-y)<40)y=b-41
+  placed.push([x,y]);e.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-100%)'
   const range=(o.stopped?'bekliyor · ':'')+(o.range<1000?Math.round(o.range/10)*10+' m':(o.range/1000).toFixed(1).replace('.',',')+' km')
   if(e.firstChild.textContent!==o.name)e.firstChild.textContent=o.name
   const kind=PLANES[o.kind]+(o.rank<0?'':' · '+RANKS[o.rank]);if(e.children[1].textContent!==kind)e.children[1].textContent=kind
@@ -209,7 +211,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  // After the camera has moved, so a name never trails its aircraft.
  function names(){
   if(!fleet.pilots.size)return
-  cam.updateMatrixWorld();for(const o of fleet.pilots.values())name(o,innerWidth,innerHeight)
+  placed.length=0;cam.updateMatrixWorld();for(const o of [...fleet.pilots.values()].sort((a,b)=>a.range-b.range))name(o,innerWidth,innerHeight)
  }
  document.addEventListener('visibilitychange',()=>{sync()})
  addEventListener('pagehide',()=>{if(me)request('sync',{mode,armed:false,s:null},true).catch(()=>{})})

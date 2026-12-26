@@ -1,23 +1,34 @@
 # AvGeek Sim 2027 · Story Mode
 
-## Oyunu açma
+## Oyun
 
-Web sürümünde harita Serbest Uçuş ile açılır. Story Mode düğmesi kullanıcı adı ve şifreyle çalışır. Hesap oluşturduktan sonra ilk görev açılır. Pilot adının önünde mevcut rütben görünür. Aynı sunucuda Taha ve TAHA tek isim sayılır.
+Haritadaki **Story Mode** düğmesi takım savaşını açar. Çok oyunculu hesabınla girilir, ayrı hesap yoktur. Giriş yapmadan savaşa katılamazsın.
 
-Her rütbede beş görev var. Üsteğmen olarak başlarsın. 5 görevden sonra Yüzbaşı, 10 görevden sonra Binbaşı, 15 görevden sonra Yarbay, 20 görevden sonra Albay olursun. Son beş görevi bitirdiğinde 25/25 görünür. Yaş ve bekleme koşulu yok. Eski görevleri tekrar oynayabilirsin. Aynı görevden ikinci kez terfi puanı kazanamazsın.
+- **Takımlar.** Bizim takımda 1–4, rakip takımda 1–4 pilot olur. Tek başına, arkadaşlarınla veya boş yerlere bot koyarak oynarsın. Sayılar eşit olmak zorunda değil.
+- **Rakip rütbesi zorluktur.** Üsteğmen geç fark eder ve seyrek ateş eder. Rütbe yükseldikçe pilot daha erken kilitler, daha sert döner, flare ve chaff'ı daha iyi kullanır.
+- **Uçak ve füze.** Her pilotun uçağını (F-16C, F-4E, F-22A), ısı güdümlü ve radar güdümlü füzesini ve sayısını sen seçersin. Uçak başına en çok 6 füze takılır.
+- **Havalimanı.** Her takım kendi havalimanından kalkar. **Havada başla** seçilirse kalkış atlanır.
+- **Hazır 1, 2, 3** dokunup başlatmak içindir. Üzerlerinde yaptığın değişiklik bu cihazda kalır. **Hazır hâline döndür** ilk hâlini getirir.
+- **Arkadaşlar.** Nickini yazıp gruba çağır, sonra takımına ekle. Savaşı başlatınca ekranına çağrı gider. Seçtiğin uçak farklıysa oyun o uçakla kendiliğinden yeniden açılır.
+- **Kazanan** son pilotu hayatta kalan takımdır. Takım arkadaşına kilit atılmaz. Düşen pilot **Takımım** ve **Rakip** düğmeleriyle kalanları izler.
+- Füzen biterse 20 atımlık topun var. Bir piste inip durunca **İkmal** düğmesi füzeleri geri getirir.
 
-Görev kartında aşamalar ve gerekli yükler görünür. Yükü kontrol et düğmesi dengeli bir düzen önerir. Örnek yük, görev düzenini geri getirir. Her görev Adana haritasında havada başlar. Sınır sektörleri, hedefler ve telsiz olayları kurgusaldır.
+## Puan ve rütbe
 
-- Devriye halkalarından geç. Refakat sırasında nakliye uçağından uzaklaşma.
-- İki çağrı görevinde telsizdeki uçuş kodunu eşleştir. Kurtarma ve keşif görevlerinde işareti seç ve kaydın tamamlanmasını bekle.
-- Kızılötesi kamera içinden Yükler veya Füzeler menüsünü aç. Seçim kendiliğinden yapılmaz. Temas kartı görev nesnesini gösterir. Uyarılar otomatiktir. Ayrılan uçaklara müdahale edilemez.
-- Gelen oyun saldırılarında Kaçın düğmesi veya yatış hareketi kullanılabilir. Üç isabette görev kaybedilir. Hasarsız savunma aşamasında ilk isabet görevi bitirir.
-- Menü ile duraklat, Görevler ile listeye dön. Hesapta son tamamlanan görev saklanır. Yarım kalan görev baştan başlar. Serbest Uçuş kaydı aynı tarayıcıda ayrı tutulur.
+Düşürdüğün rakip 10 puan ve rütbe başına 10 puan daha verir. Kazanan takımdaki herkes 20 puan ile rakiplerin toplam değerinin yarısını alır, hayatta kalan 10 puan daha alır. Puan hiç azalmaz.
+
+Üsteğmen 0 · Yüzbaşı 150 · Binbaşı 400 · Yarbay 800 · Albay 1.400 · Tuğgeneral 2.200 · Tümgeneral 3.200 · Korgeneral 4.500 · Orgeneral 6.000
+
+Rütben hesabında saklanır ve herkesin ekranında nickinin altında uçağınla birlikte yazar.
 
 ## Sunucu
 
-Hazır web dosyaları için Node.js 24 ile depo kökünde `node story-server.mjs` çalıştır. Ek npm paketi gerekmez. Yerel adres `http://localhost:3000/` olur. Sunucu paketindeki baslat.cmd, Windows üzerinde Node.js 24 kuruluysa aynı işlemi yapar.
+PHP hostingde `api/oyun.php`, Node hostingde `story-server.mjs` aynı işi yapar. Güncellemede `api` klasörünü de yeniden yükle. Yeni tablolar kendiliğinden eklenir, eski hesaplar kalır. Kurulum adımları README dosyasındadır. PHP ve Node hesapları ayrı veritabanlarındadır, birini seç. Veritabanını Git deposuna ekleme.
 
-Story Mode ve çok oyunculu aynı AVGEEK Games hesabını kullanır. PHP hostingde `api/oyun.php`, Node hostingde `story-server.mjs` aynı adresleri sunar. Kurulum adımları README dosyasındadır. Canlı sitede HTTPS kullan. PORT ve HOST dinleme adresini seçer. STORY_DB, Node için web klasörünün dışındaki SQLite dosyasının yoludur. PHP ve Node hesapları ayrı veritabanlarındadır, birini seç. Veritabanını Git deposuna ekleme.
+Yerelde denemek için Node.js 24 ile depo kökünde `node story-server.mjs` çalıştır, adres `http://localhost:3000/` olur. PORT ve HOST dinleme adresini, STORY_DB veritabanı dosyasını seçer.
 
-Şifreler kullanıcıya özgü rastgele tuz ile tek yönlü saklanır (PHP bcrypt, Node scrypt). Oturum çerezi otuz gün geçerlidir. Tamamlanma sırasını sunucu kontrol eder, uçuşun başarı sonucunu oyun istemcisi bildirir. Bu sürümde e-posta ve şifre kurtarma yoktur. Sunucu testi için `node work/rev/story-test.mjs` komutunu kullan. Serbest Uçuş için AVGEEK-Ucus.html tek başına yeterlidir.
+Botları oyunculardan birinin oyunu uçurur. O oyuncu duraklatır veya çıkarsa görev kendiliğinden başka bir oyuncuya geçer. Kimin düştüğünü, puanı ve rütbeyi sunucu tutar. Vuruş sonucunu oyun istemcisi bildirir.
+
+Şifreler rastgele tuzla tek yönlü saklanır (PHP bcrypt, Node scrypt). E-posta ve şifre kurtarma yoktur.
+
+Testler: `node work/rev/savas-test.mjs` botları, `node work/rev/games-test.mjs` iki sunucuyu dener.

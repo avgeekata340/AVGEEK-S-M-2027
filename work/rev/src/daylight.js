@@ -106,7 +106,7 @@ export function atmosphere(scene,r,tex,prefs){
  scene.fog=new T.FogExp2(0xd5e0e7,.000096)
  const lamp=V(),black=new T.Color(0)
  return (f,t,cam)=>{
-  // Story missions and the range keep the afternoon they were designed for.
+  // The range keeps the afternoon it was designed for.
   const m=day.held?1110:day.minutes,s=sunAt(m,day.sun),e=s.y
   const light=day.light=ramp(-.13,.16,e),night=1-ramp(-.2,-.02,e)
   day.night=day.uniforms.night.value=night;day.uniforms.daylight.value=mix(.045,1,light)
