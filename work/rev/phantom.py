@@ -43,6 +43,10 @@ def tube(n,a,p,q,r,R=None,k=12):
  mesh(n,vs,[(i,(i+1)%k,k+(i+1)%k,k+i) for i in range(k)]+[list(reversed(range(k))),list(range(k,k*2))],a,True)
 def loft(n,a,rows,offset=0,s=1,k=48,area='body'):
  rows=dense(rows);v=[]
+ if area=='body' and k==96:
+  # Closer rings around the cockpit.
+  xs=np.unique(np.round(np.concatenate([rows[:,0],np.arange(-7,-1.9,.08),[-6.22,-6.2,-2.79,-2.76]]),4))
+  rows=np.stack([xs]+[np.interp(xs,rows[:,0],rows[:,i]) for i in (1,2,3)],1)
  for x,z,w,h in rows:
   for i in range(k):
    def bend(a):return m.copysign(abs(a)**s,a)
@@ -71,49 +75,90 @@ paint=mat('Kömür',(.0128,.0126,.0146),.23,.415)
 fin=mat('Kuyruk',(.0222,.0212,.0255),.17,.47)
 B='Body'
 loft(B,skin,HULL,s=.94,k=96)
-loft(B,black,[(-8.63,1.57,.08,.08),(-8.41,1.52,.23,.16),(-7.54,1.46,.31,.212),(-6,1.52,.25,.119)])
+loft(B,black,[(-8.74,1.585,.115,.1),(-8.66,1.57,.17,.13),(-8.41,1.52,.235,.165),(-7.54,1.46,.31,.212),(-6,1.52,.25,.119)])
 tube(B,steel,(-9.6,0,1.98),(-9.98,0,1.98),.024,.006)
-# Framed tandem glazing
-can=[(-6.42,2.585,.22,.05),(-6.1,2.61,.38,.20),(-5.75,2.63,.47,.36),(-5.33,2.66,.53,.48),(-4.9,2.70,.555,.57),(-4.12,2.752,.565,.672),(-3.74,2.78,.55,.66),(-3.2,2.82,.52,.57),(-2.62,2.86,.46,.42),(-2.25,2.9,.4,.27)]
-# Recess the painted fuselage under the two seats. The glass is a single
-# outward-facing surface so transparency isn't compounded at its back wall.
-hull=parts[B][0].data
+# Tandem glazing measured on the side photograph of 73-1052: x, sill, half width, top.
+CAN=np.array([(-6.52,2.665,.05,2.69),(-6.2,2.69,.30,2.845),(-5.85,2.72,.41,3.0),(-5.38,2.77,.485,3.175),(-4.9,2.825,.52,3.305),(-4.24,2.895,.535,3.39),(-3.9,2.935,.535,3.405),(-3.3,3.005,.505,3.395),(-2.76,3.07,.455,3.355),(-2.3,3.09,.40,3.28)])
+def rim_at(x):return [float(np.interp(x,CAN[:,0],CAN[:,i])) for i in (1,2,3)]
+def shell(x,t,r=0):
+ """Point on the canopy, t=0 at the starboard sill and pi at the port sill."""
+ sill,w,top=rim_at(x);c,q=cos(t),max(0,sin(t))
+ return x,m.copysign(abs(c)**.86,c)*(w+r),sill+q**.86*(top-sill+r)
+# The fuselage sides rise to the sills, with an open tub between them.
+hull=parts[B][0].data;hull.materials.append(ink);tub=set();R=96
 for v in hull.vertices:
- x,y,z=v.co
- if -6.5<x<-2.3 and z>2.45:
-  fade=min(1,(x+6.5)/.3,(-2.3-x)/.42)
-  v.co.z-=max(0,z-(2.49+.078*(x+6.5)))*fade
+ x,y,z=v.co;i=v.index%R
+ if not(-7.1<x<-2) or i>48:continue
+ j=min(i,48-i);side=1 if i<=24 else -1;blend=min(1,(x+7.1)/.75,(-2-x)/.7);blend=blend*blend*(3-2*blend)
+ row=hull.vertices[v.index-i];w=row.co.y;zc=row.co.z;sill,ws,top=rim_at(x)
+ if j<=16:
+  a=j/16*pi/3;Y=ws+(w-ws)*(cos(a)-.5)*2;Z=zc+(sill-zc)*sin(a)/.8661
+ else:
+  u=(j-16)/8
+  if x>-2.765:_,Y,Z=shell(x,u*pi/2)
+  elif x<-6.21:Y=ws*(1-u);Z=sill+.02*sin(u*pi)
+  else:
+   Y=[ws-.03,ws-.05,ws-.06,ws-.07,ws-.08,.3,.15,0][j-17];Z=[sill,sill-.03,sill-.25,sill-.45,sill-.62,2.18,2.18,2.18][j-17];tub.add(v.index)
+ v.co=(x,y+(side*abs(Y)-y)*blend,z+(Z-z)*blend)
+for f in hull.polygons:
+ if sum(i in tub for i in f.vertices)>1:f.material_index=1;f.use_smooth=False
 hull.update()
 glass.use_backface_culling=True
-glass.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value=.39
+glass.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value=.27
 glass.surface_render_method='BLENDED'
-loft(B,glass,can)
-def arch(row,t,r=0):
- x,z,w,h=row
- return x,(w+r)*cos(t),z+(h+r)*sin(t)
-for j in [3,5,6,8]:
- x,z,w,h=can[j]
- # Thin arched hoops instead of solid elliptical bulkheads.
- rows=[(x-.034,z,w+.012,h+.014),(x+.034,z,w+.012,h+.014),(x+.034,z,w-.014,h-.018),(x-.034,z,w-.014,h-.018)]
- pts=[arch(row,i*pi/32) for row in rows for i in range(33)]
- mesh(B,pts,[(j*33+i,j*33+i+1,(j+1)%4*33+i+1,(j+1)%4*33+i) for j in range(4) for i in range(32)],scarlet if j>7 else black,True)
-# Exterior-only cockpit inserts. Reuse the opaque materials to keep draw calls low.
-for x,z in [(-4.72,2.65),(-3.28,2.755)]:
- def pad(offset,span,rise,width,height,material):
-  u=x+offset
-  loft(B,material,[(u-span,z+rise,width,height*.93),(u,z+rise,width,height),(u+span,z+rise,width*.97,height*.91)],s=.39,k=16)
- pad(.008,.106,.129,.246,.225,ink)
- pad(.049,.121,.388,.171,.112,black)
- pad(-.047,.044,.376,.142,.088,fin)
- pad(-.61,.143,.073,.336,.114,ink)
- for k in [-1,1]:
-  tube(B,fin,(x+.02,.24*k,z-.05),(x+.105,.202*k,z+.397),.025)
-  tube(B,steel,(x-.077,.14*k,z+.286),(x-.129,.197*k,z+.05),.018)
-  tube(B,gold,(x-.079,.043*k,z+.492),(x-.062,.117*k,z+.49),.014)
-  tube(B,ink,(x-.7,.395*k,z-.02),(x+.29,.395*k,z+.013),.058)
+def sheet(xs,a,t0=0,t1=pi,r=0,n=32):
+ v=[shell(x,t0+(t1-t0)*i/n,r) for x in xs for i in range(n+1)];w=n+1
+ mesh(B,v,[(j*w+i,(j+1)*w+i,(j+1)*w+i+1,j*w+i+1)[::-1] for j in range(len(xs)-1) for i in range(n)],a,True)
+sheet(np.linspace(-6.5,-5.38,12),glass);sheet(np.linspace(-5.38,-4.24,12),glass);sheet(np.linspace(-3.9,-2.77,12),glass)
+def band(x,X,a,out=.016,inner=.02):
+ """Closed hoop between two stations."""
+ n=40;v=[shell(q,i*pi/n,r) for q,r in ((x,-inner),(x,out),(X,out),(X,-inner)) for i in range(n+1)];w=n+1
+ mesh(B,v,[(j*w+i,j*w+i+1,(j+1)%4*w+i+1,(j+1)%4*w+i) for j in range(4) for i in range(n)],a,True)
+seal=mat('Macun',(.46,.46,.42),0,.6);suit=mat('Tulum',(.052,.062,.030),0,.85);vest=mat('Yelek',(.030,.034,.022),0,.8)
+band(-5.43,-5.35,black);band(-4.30,-4.22,black);band(-3.95,-3.86,black);band(-2.82,-2.72,scarlet)
+# Fixed bay between the two hatches, with its small side windows.
+sheet([-4.23,-4.08,-3.94],black,.62,pi-.62,.008,20);sheet([-4.23,-4.08,-3.94],glass,0,.62,0,6);sheet([-4.23,-4.08,-3.94],glass,pi-.62,pi,0,6)
+for x in (-5.345,-4.305,-3.855,-2.825):
+ for i in range(24):tube(B,seal,shell(x,i*pi/24,.012),shell(x,(i+1)*pi/24,.012),.0085,k=5)
+for side in (0,pi):
+ for x,X in ((-6.44,-5.43),(-5.35,-4.30),(-3.86,-2.82)):
+  xs=np.linspace(x,X,9)
+  for u,v in zip(xs,xs[1:]):
+   tube(B,black,shell(u,side,.012),shell(v,side,.012),.03,k=8)
+   e=.13 if side==0 else pi-.13;tube(B,seal,shell(u,e,.004),shell(v,e,.004),.0085,k=5)
+ # Flat armoured pane of the windscreen.
+ xs=np.linspace(-6.36,-5.42,10)
+ for u,v in zip(xs,xs[1:]):
+  g=lambda x:(lambda w:m.acos(min(.98,(.17+.085*(x+6.36))/w)))(rim_at(x)[1])
+  A,D=(g(u),g(v)) if side==0 else (pi-g(u),pi-g(v));tube(B,black,shell(u,A,.004),shell(v,D,.004),.02,k=8);tube(B,seal,shell(u,A,.022),shell(v,D,.022),.006,k=5)
+def ball(a,c,r,k=20,n=12):
+ v=[(c[0]+r[0]*cos(p*pi/n),c[1]+r[1]*sin(p*pi/n)*cos(q*2*pi/k),c[2]+r[2]*sin(p*pi/n)*sin(q*2*pi/k)) for p in range(n+1) for q in range(k)]
+ mesh(B,v,[(p*k+q,p*k+(q+1)%k,(p+1)*k+(q+1)%k,(p+1)*k+q) for p in range(n) for q in range(k)],a,True)
+def box(a,x,X,y,Y,z,Z):
+ mesh(B,[(i,j,l) for i in (x,X) for j in (y,Y) for l in (z,Z)],[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)],a)
+# Martin-Baker seats and the two crew members.
+for x,z,helmet in ((-4.52,2.72,white),(-3.12,2.80,scarlet)):
+ box(ink,x-.02,x+.10,-.20,.20,z-.5,z+.28);box(black,x-.03,x+.15,-.16,.16,z+.24,z+.52);box(vest,x-.07,x-.02,-.13,.13,z+.27,z+.47)
+ for k in (-1,1):
+  tube(B,steel,(x+.13,.17*k,z-.4),(x+.17,.17*k,z+.5),.022,k=8)
+  tube(B,gold,(x-.05,.03*k,z+.50),(x-.06,.10*k,z+.485),.014,k=6)
+  ball(suit,(x-.12,.185*k,z+.12),(.10,.085,.10))
+  tube(B,suit,(x-.12,.215*k,z+.10),(x-.24,.25*k,z-.13),.062,.05,10);tube(B,suit,(x-.24,.25*k,z-.13),(x-.46,.15*k,z-.14),.05,.04,10)
+  ball(ink,(x-.49,.14*k,z-.14),(.05,.04,.04),10,6)
+  tube(B,gold,(x-.235,.075*k,z+.16),(x-.215,.085*k,z-.12),.013,k=5);tube(B,ink,(x-.6,.42*k,z-.1),(x+.3,.42*k,z-.06),.05)
+ ball(suit,(x-.12,0,z-.06),(.125,.20,.27));ball(vest,(x-.15,0,z-.02),(.115,.15,.19))
+ H=(x-.17,0,z+.365);ball(helmet,H,(.150,.122,.140),28,16);ball(ink,(H[0]-.045,0,H[2]+.012),(.122,.112,.072),24,12)
+ ball(vest,(H[0]-.115,0,H[2]-.075),(.068,.055,.058),16,10);tube(B,ink,(H[0]-.15,0,H[2]-.11),(x-.235,.08,z+.02),.018,.018,8)
+box(ink,-5.62,-5.18,-.36,.36,2.70,2.80);box(black,-5.60,-5.40,-.13,.13,2.80,2.93);box(ink,-4.12,-3.86,-.36,.36,2.76,2.96)
+# Deflector on the centre frame, canopy mirrors and external aerials.
+box(black,-3.99,-3.86,-.085,.085,3.40,3.475)
+for k in (-1,0,1):box(black,-5.31,-5.27,.13*k-.045,.13*k+.045,3.115-.025*abs(k),3.165-.025*abs(k))
+def blade(x,z,h,c,y=0,a=black):plate(B,a,[(x,y-.012,z),(x+c,y-.012,z),(x+c*.95,y-.012,z+h),(x+c*.42,y-.012,z+h)],(0,.024,0))
+blade(1.38,3.0,.27,.25);blade(.62,3.05,.10,.10);blade(-7.62,1.30,-.10,.10);blade(-6.15,1.38,-.10,.10);blade(-5.72,1.38,-.19,.13)
+tube(B,ink,(-8.75,0,1.585),(-8.70,0,1.585),.066,.062,20)
+for k in (-1,1):tube(B,steel,(-7.35,.60*k,2.15),(-7.37,.72*k,2.15),.012,.006,8)
+ball(lamp,(-.35,0,3.075),(.07,.045,.045),14,8)
 for k in [-1,1]:
- 
- for p,q in zip(can[1:],can[2:9]):tube(B,black,(p[0],k*(p[2]+.012),p[1]-.012),(q[0],k*(q[2]+.012),q[1]-.012),.034)
  # squared splitters, inlet ducts and engine nacelles
  # Intake lip, dark converging duct and recessed back wall.
  loft(B,skin,NACELLE,k*1.09,.72,k=80,area='nacelle')
@@ -132,9 +177,10 @@ for k in [-1,1]:
  def turned(a,profile,K=96,ridge=0):
   pts=[]
   for x,r in profile:
+   short=min(x,4.7)+max(0,x-4.7)*.74
    for i in range(K):
     t=2*pi*i/K;q=r*(1-ridge*(abs(sin(t*12))<.16)*(5.02<x<5.6))
-    pts.append((x,.83*k+q*cos(t),1.945-slope*(x-4.7)+q*sin(t)))
+    pts.append((short,.83*k+q*cos(t),1.945-slope*(x-4.7)+q*sin(t)))
   faces=[(l*K+i,l*K+(i+1)%K,l*K+K+(i+1)%K,l*K+K+i) for l in range(len(profile)-1) for i in range(K)]
   mesh(B,pts,faces,a,True)
  turned(petal,[(4.45,.56),(4.60,.600),(4.68,.618),(4.70,.612)])
@@ -144,7 +190,7 @@ for k in [-1,1]:
  turned(petal,[(5.0,.592),(5.04,.594),(5.12,.590),(5.24,.578),(5.36,.560),(5.48,.536),(5.6,.508),(5.62,.502)],ridge=.021)
  turned(rim,[(5.62,.502),(5.632,.493),(5.624,.482)])
  turned(fin,[(5.624,.482),(5.46,.497),(5.26,.503),(5.06,.492)],ridge=.03)
- def nozzle(x,r,t):return (x,.83*k+r*cos(t),1.945-slope*(x-4.7)+r*sin(t))
+ def nozzle(x,r,t):return (4.7+(x-4.7)*.74,.83*k+r*cos(t),1.945-slope*(x-4.7)+r*sin(t))
  mesh(B,[nozzle(5.06,.495,i*pi/24) for i in range(48)],[list(range(48))],ink)
  for a in [.41,.29,.15]:
   for j in range(32):tube(B,steel,nozzle(5.09,a,j*pi/16),nozzle(5.09,a,(j+1)*pi/16),.012,k=5)
@@ -177,14 +223,11 @@ for k in [-1,1]:
  wing([(y,x,X,low(y),h) for y,x,X,h in [(.12,5.77,8.21,.084),(1.35,6.86,8.44,.058),(2.5,7.88,8.655,.031),(2.58,7.955,8.665,.027),(2.64,8.035,8.655,.021),(2.68,8.13,8.63,.014),(2.7,8.24,8.58,.006)]],'Tail'+str(k),skin,'stab')
  tube(B,red if k<0 else white,(2.2,k*5.85,2.14),(2.55,k*5.85,2.14),.034)
  plate('Brake'+str(k),red,[(1.3,k*1.96,1.45),(1.3,k*2.84,1.51),(2.15,k*2.81,1.53),(2.1,k*2,1.46)],(0,0,-.043))
- # canopy sills, wing access doors and navigation strips
- for p,q in (((-6.36,.17,2.615),(-6.1,.222,2.775)),((-6.1,.222,2.775),(-5.75,.285,2.92)),((-5.75,.285,2.92),(-5.34,.345,3.032))):
-  tube(B,black,(p[0],k*p[1],p[2]),(q[0],k*q[1],q[2]),.021)
+ # wing access doors and navigation strips
  for j in range(3):
   tube(B,steel,(-6.6+j*.21,k*.659,2.3),(-6.49+j*.21,k*.67,2.3),.009)
  tube(B,steel,(-3.913,k*1.505,2.52),(-3.913,k*1.505,1.65),.016)
  tube(B,gold,(-3.77,k*1.543,2.29),(-3.28,k*1.581,2.29),.014)
- for x in [-6.48,-4.98]:tube(B,gold,(x,k*.672,2.36),(x+.23,k*.702,2.38),.015)
 # Vertical tail: symmetric aerofoil sections, rounded leading edge and tip,
 # sharp rudder trailing edge. Each face samples its own drawing.
 def edge(z,data=np.array([(2.5,2.2),(2.62,2.42),(2.74,2.67),(2.86,2.93),(2.99,3.2),(3.3,3.8),(4,5.15),(4.6,6.31),(4.82,6.735),(4.92,6.935),(4.99,7.09),(5.04,7.22),(5.075,7.35),(5.1,7.5),(5.116,7.68),(5.12,7.86)])):
@@ -210,6 +253,29 @@ top=list(range(len(verts)-N,len(verts)));faces.append(top);uvs.append([place('fi
 o=mesh(B,verts,faces,skin,True,uvs)
 for e in o.data.edges:
  if all(i%N==N//2 for i in e.vertices):e.use_edge_sharp=True
+# Deep heat shield between and behind the engines, rising to the tail cone.
+hot=mat('Isı',(.135,.122,.105),.72,.43);scorch=mat('Yanık',(.045,.04,.036),.55,.55)
+KEEL=[(4.1,1.90,.24,.52),(4.7,1.87,.215,.55),(5.2,1.91,.235,.55),(5.7,2.02,.30,.50),(6.2,2.14,.31,.43),(6.7,2.26,.29,.345),(7.2,2.36,.25,.25),(7.7,2.43,.18,.15),(8.05,2.47,.08,.06)]
+loft(B,hot,KEEL,s=.7,k=56,area='nacelle')
+def under(x,t,r=.004):
+ q=np.array(KEEL);z,w,h=[float(np.interp(x,dense(KEEL)[:,0],dense(KEEL)[:,i])) for i in (1,2,3)];c=lambda a:m.copysign(abs(a)**.7,a)
+ return x,(w+r)*c(cos(t)),z+(h+r)*c(sin(t))
+for x in (5.35,5.75,6.15,6.55,6.95,7.3):
+ for i in range(20):
+  a,d=pi+i*pi/20,pi+(i+1)*pi/20;tube(B,scorch,under(x,a),under(x,d),.0075,k=5)
+  tube(B,rim,under(x+.035,(a+d)/2,.002),under(x+.043,(a+d)/2,.002),.006,k=5)
+for t in (pi*1.12,pi*1.35,pi*1.5,pi*1.65,pi*1.88):
+ xs=np.linspace(5.2,7.4,12)
+ for u,v in zip(xs,xs[1:]):tube(B,scorch,under(u,t),under(v,t),.0065,k=5)
+for k in (-1,1):
+ # Skirt that carries the fuselage side aft over each nozzle.
+ v=[];n=14;xs=(4.55,4.9,5.3,5.75,6.3)
+ for j,x in enumerate(xs):
+  g=j/4
+  for i in range(n+1):
+   a=pi*(.5+.42*i/n);r=.635-.06*g
+   v.append((x,k*(.83*(1-g*.42)+r*(1-g*.45)*cos(a)),1.955+.05*g+r*(1-g*.22)*sin(a)))
+ w=n+1;mesh(B,v,[(j*w+i,j*w+i+1,(j+1)*w+i+1,(j+1)*w+i) for j in range(4) for i in range(n)],hot,True)
 # Fin tip: slim cap fairing, the fatter antenna bullet below it, and the
 # fuel vent mast under the rudder.
 loft(B,fin,[(7.555,4.494,0.0032,0.0032),(7.651,4.496,0.0272,0.0240),(7.875,4.490,0.0400,0.0360),(8.435,4.464,0.0416,0.0400),(8.643,4.449,0.0368,0.0368),(8.691,4.445,0.0240,0.0240),(8.703,4.444,0.0032,0.0032)],k=32)
@@ -225,6 +291,7 @@ for i in [-1,0,1]:
  tube(n,rim,(x,y,z),(x+.187,y*.92,1.65),.073,.103)
  tube(n,steel,(x,y,z+.28),(x+.72,y*.935,1.48),.039)
  tube(n,white,(x,y,z+.36),(x+.117,y*.95,1.21),.079)
+ if not i:tube(n,steel,(-5.60,0,.98),(-5.46,0,.98),.085,.07,18);tube(n,lamp,(-5.615,0,.98),(-5.60,0,.98),.074,.078,18)
  for dy in ([0] if i else [-.113,.113]):
   c=y+dy;d=.128 if i else .093
   for j,rad in [(1,1),(1.03,.64),(1.07,.31),(1.09,.19)]:

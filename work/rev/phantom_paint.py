@@ -22,7 +22,7 @@ RECTS={
  'finL':((2048,3072,2048,1016),(2.20,8.70),(5.2,2.5)),
 }
 GUTTER=10
-HULL=[(-9.66,1.98,.014,.014),(-9.35,2,.235,.21),(-8.8,2.02,.418,.362),(-8,2.06,.56,.49),(-7,2.05,.63,.58),(-5.8,2.09,.694,.715),(-4,2.14,.812,.835),(-2.57,2.19,.91,1.01),(-1.9,2.18,1.01,.995),(0,2.14,1.28,.914),(2.5,2.1,1.18,.88),(3.9,2.2,1.0,.72),(4.6,2.37,.82,.52),(5.2,2.52,.62,.36),(6,2.555,.475,.312),(7,2.56,.39,.28),(8,2.545,.31,.236),(8.5,2.53,.245,.182),(8.68,2.525,.17,.125),(8.74,2.52,.03,.05)]
+HULL=[(-9.66,1.98,.014,.014),(-9.35,2,.235,.21),(-8.8,2.02,.418,.362),(-8,2.06,.56,.49),(-7,2.05,.63,.58),(-5.8,2.09,.694,.715),(-4,2.14,.812,.835),(-2.57,2.21,.91,1.07),(-1.9,2.2,1.01,1.045),(0,2.14,1.28,.934),(2.5,2.1,1.18,.88),(3.9,2.2,1.0,.72),(4.6,2.37,.82,.52),(5.2,2.52,.62,.36),(6,2.555,.475,.312),(7,2.56,.39,.28),(8,2.545,.31,.236),(8.5,2.53,.245,.182),(8.68,2.525,.17,.125),(8.74,2.52,.03,.05)]
 NACELLE=[(-3.55,2.06,.442,.657),(-3.21,2.08,.475,.699),(-2.41,2.09,.56,.795),(-.65,1.987,.75,.87),(1.55,1.97,.748,.87),(3.3,1.99,.69,.77),(4.1,1.965,.638,.69),(4.7,1.945,.592,.604)]
 
 def dense(rows):
@@ -47,7 +47,7 @@ def place(name,a,c):
  return px/SIZE,1-py/SIZE
 
 # sRGB paint tones, matched to photographs of the aircraft.
-DARK=(.118,.117,.126);RED=(.80,.066,.112);IVORY=(.93,.93,.915);FIN=(.161,.157,.173);METAL=(.50,.475,.435);GREY=(.55,.56,.55)
+DARK=(.118,.117,.126);RED=(.80,.066,.112);IVORY=(.93,.93,.915);FIN=(.161,.157,.173);METAL=(.50,.475,.435);GREY=(.55,.56,.55);CREAM=(.80,.78,.66)
 def torn(x,z,amp=.035,seed=5):
  """Brushed, ragged paint edge: fractal shift of the sample position."""
  r=np.random.default_rng(seed);dx=np.zeros_like(x);dz=np.zeros_like(x)
@@ -90,6 +90,17 @@ def livery(x,y,z,low=1.56):
  X,Z=torn(x,z);out=np.empty(x.shape+(3,),np.float32);out[:]=DARK
  red=region(SIDE,X,Z)&~claws(X,Z)&(z>np.where(x>3.7,low,1.56));out[red]=RED;out[red&ensign(x,y)]=IVORY
  t=np.clip((x-2.4)/2.8,0,1)[...,None];out=np.where(red[...,None],out,np.float32(DARK)*(1-t)+np.float32(FIN)*t).astype(np.float32)
+ # Radome, formation light strips, rescue arrow and canopy warning triangles.
+ out[x<-8.2]*=.82
+ for x0,x1,q in ((-6.12,-5.23,1.76),(-1.66,-.75,1.93)):out[(x>x0)&(x<x1)&(abs(z-q)<.032)&(abs(y)>.5)]=CREAM
+ side=abs(y)>.2
+ arrow=[(-5.62,1.95),(-5.46,2.05),(-5.46,2.005),(-4.98,2.005),(-4.98,1.895),(-5.46,1.895),(-5.46,1.85)]
+ small=[(-5.585,1.95),(-5.477,2.017),(-5.477,1.988),(-4.997,1.988),(-4.997,1.912),(-5.477,1.912),(-5.477,1.883)]
+ mark=region(arrow,x,z)&~region(small,x,z)|(abs(z-1.95)<.012)&(x>-5.42)&(x<-5.05)&(np.sin(x*150)>-.35)
+ for q,h in ((-5.62,2.46),(-3.62,2.62)):mark|=region([(q-.09,h+.075),(q+.09,h+.075),(q,h-.085)],x,z)&~region([(q-.035,h+.045),(q+.035,h+.045),(q,h-.02)],x,z)
+ for q in (-5.86,-5.2):mark|=(abs(x-q)<.006)&(abs(z-2.27)<.1)&(np.sin(z*190)>0)
+ for q in (2.17,2.37):mark|=(abs(z-q)<.006)&(abs(x+5.53)<.33)&(np.sin(x*190)>0)
+ out[mark&side]=(.43,.43,.42)
  metal=(x>6.86)|((x>4.72)&(z<2.215+(x-4.75)*.115))
  return out,metal
 def roundel(out,x,y,cx,cy):
@@ -161,7 +172,7 @@ def build(out):
    seam=np.asarray(lines.seam,'f')/255;grime=np.asarray(lines.seam.filter(ImageFilter.GaussianBlur(11)),'f')/255
    light=np.roll(seam,(-3,0),(0,1))*(1-seam)
    tone=tone*(1-.52*seam)*(1-.34*grime)*(1-.21*np.asarray(lines.rivet,'f')/255)
-   colour=colour*tone[...,None]+.035*light[...,None]
+   colour=colour*tone[...,None]+.05*light[...,None]+.03*np.asarray(lines.rivet,'f')[...,None]/255
   else:colour=colour*tone[...,None]
   (x,y,w,h)=RECTS[name][0]
   im=Image.fromarray((np.clip(colour,0,1)*255+.5).astype('uint8')).resize((w,h),Image.LANCZOS)
