@@ -2,7 +2,7 @@
 
 ## Tüm Türkiye
 
-80 havalimanı, 198 pist yönü ve her biri için Türkçe telsiz. Arazi ve orman/tarla/şehir dağılımı ülke genelindedir; Adana–Konya–Gazipaşa bölgesi eski ayrıntısıyla durur. Haritada meydana dokun veya "Havalimanı seç" listesini kullan. Veriler `work/maps/turkiye.py` ve `work/maps/meydan.py` ile üretilir (OurAirports, Overture Maps, ESA WorldCover 2021 CC BY 4.0, Terrarium). Sunucuya `konya/` klasörünün yeni dosyalarını da yükle: `tr-relief.bin`, `tr-cover.bin`, `tr-ports.bin`, `tr-city.bin`, `turkiye.webp`, `telsiz.bin`. Şehirlerin gerçek gökdelen, stadyum, büyük cami, AVM ve Boğaz köprüleri `work/maps/sehir.py` ile `tr-city.bin` dosyasına yazılır (Overture Maps).
+80 havalimanı, 198 pist yönü ve her biri için Türkçe telsiz. Arazi ve orman/tarla/şehir dağılımı ülke genelindedir; Adana–Konya–Gazipaşa bölgesi eski ayrıntısıyla durur. Haritada meydana dokun veya "Havalimanı seç" listesini kullan. Veriler `work/maps/turkiye.py` ve `work/maps/meydan.py` ile üretilir (OurAirports, Overture Maps, ESA WorldCover 2021 CC BY 4.0, Terrarium). Sunucuya `konya/` klasörünün yeni dosyalarını da yükle: `tr-relief.bin`, `tr-cover.bin`, `tr-ports.bin`, `tr-city.bin`, `turkiye.webp`, `telsiz.bin`. Her meydanın haritadaki gerçek taksi yollarından geçen kendi güzergâhları `work/maps/taksi.py` ile hesaplanır (`meydan.py` sonrasında çalıştır); telsiz frekansları `work/maps/frekans.py` içindedir (OurAirports ve açık kaynaklar; resmî AIP değildir). Şehirlerin gerçek gökdelen, stadyum, büyük cami, AVM ve Boğaz köprüleri `work/maps/sehir.py` ile `tr-city.bin` dosyasına yazılır (Overture Maps).
 
 ## V18 · Büyük harita, gece ve gündüz, çok oyunculu
 

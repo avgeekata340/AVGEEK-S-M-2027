@@ -145,7 +145,7 @@ function airLights(root,airport){
   for(let z=-r.length/2;z<=r.length/2;z+=30){
    for(let k of [-1,1]){
     push(x+k*(r.width/2+.5),.29,z-r.shift,Math.abs(z)>r.length/2-450?0xffbd68:0xfff2db)
-    if(r.code!=='LTDB'&&(z+r.length/2)%60===0)push(ramp(r)[0]+k*13,.22,z-r.shift,0x2f70ff)
+    if(r.code!=='LTDB'&&!airport.taxi&&(z+r.length/2)%60===0)push(ramp(r)[0]+k*13,.22,z-r.shift,0x2f70ff)
    }
    push(x,.09,z-r.shift,0xfff5d5)
   }

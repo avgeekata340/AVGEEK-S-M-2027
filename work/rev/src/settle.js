@@ -266,39 +266,83 @@ export function settlements(scene,t,prefs){
   if(!o)return
   // Local offset of a surveyed point, mirrored where the land repeats.
   const X=x=>(x-o.X)*o.fx,Z=v=>(v-o.Z)*o.fz,open=(x,v)=>!near(x+ox,v+oz,-60)&&!t.occupied(x+ox,v+oz)
-  const lots=[],rows=[],metres=cell/65536
+  const lots=[],metres=cell/65536
+  const strips=[]
+  if(o.core)for(const [k,p] of town.ways.get(o.id)||[])strips.push([k,p.map(([x,v])=>[X(x),Z(v)])])
+  else{
+   const b=new Uint8Array(t.ways(o.id)||0),v=new DataView(b.buffer)
+   for(let q=0;q<b.length;){
+    const k=b[q],n=b[q+1],p=[];q+=2
+    for(let e=0;e<n;e++,q+=4)p.push([(v.getUint16(q,true)*cell/65535-2500)*o.fx,(v.getUint16(q+2,true)*cell/65535-2500)*o.fz])
+    strips.push([k,p])
+   }
+  }
+  // Ground taken by main roads, in 20 m squares.
+  const road=new Set(),spot=(x,v)=>(Math.floor(x/20)+500)*1000+Math.floor(v/20)+500
+  for(const [k,p] of strips){
+   if(k>4)continue
+   for(let e=1;e<p.length;e++){
+    const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)||1
+    for(let q=0;q<=d;q+=9)for(const side of [-9,0,9])road.add(spot(x+dx*q/d-dz/d*side,v+dz*q/d+dx/d*side))
+   }
+  }
   if(o.core){
    for(const [x,v,factory] of town.homes.get(o.id)||[]){
     const metro=Math.min(Math.hypot(x-11156,v+1815),Math.hypot(x+50768,v-19104),Math.hypot(x+27144,v-5939)*2),urban=metro<6900
     const w=(factory?26:urban?15:9)+rand()*9,h=factory?9+rand()*6:urban?6+Math.floor(rand()**2*14)*3.15:4+rand()*5
-    lots.push([X(x),Z(v),w,w*(.63+rand()*.41),h,factory?2:0,0])
+    // In the city two blocks stand wall to wall.
+    if(urban&&!factory){const depth=11+rand()*4,a=w*(.7+rand()*.2),b=w*1.5-a
+     lots.push([X(x)-a/2,Z(v),a,depth,h,0,0],[X(x)+b/2,Z(v),b,depth,Math.max(6,h+(rand()<.5?-3.15:3.15)),0,0])}
+    else lots.push([X(x),Z(v),w,w*(.63+rand()*.41),h,factory?2:0,0])
    }
   }
   if(o.far){
-   // Streets of houses wherever the country grid says settlement.
-   const step=36,most=mobile?1900:4400
-   // Thin the whole cell evenly when it holds more homes than the budget, and
-   // let the ones that stay grow so that a city still reads as dense.
+   // Towns stand in blocks, buildings wall to wall along their streets; the
+   // villages around them keep their separate houses.
+   const step=36,most=mobile?2100:6400,pieces=mobile?1:2,pu=128,pv=52,dist=600
    let wanted=0
    for(let v=-cell/2+100;v<cell/2;v+=200)for(let x=-cell/2+100;x<cell/2;x+=200){
     const [town,,water]=t.country(x+ox,v+oz)
-    if(town>=38&&water<=90)wanted+=Math.min(.82,town/230)*(200/step)**2
+    if(town>=38&&water<=90)wanted+=town>110?Math.min(.95,town/190)*40000/(pu*pv)*2*pieces:Math.min(.82,town/230)*(200/step)**2
    }
-   const share=Math.min(1,most/(wanted||1)),grow=Math.min(mobile?2:1.7,share**-.35)
+   const share=Math.min(1,most/(wanted||1))
    yield
+   // Each district has its own street grid.
+   for(let a=Math.floor((ox-cell/2)/dist);a<=Math.floor((ox+cell/2)/dist);a++){
+    for(let b=Math.floor((oz-cell/2)/dist);b<=Math.floor((oz+cell/2)/dist);b++){
+     const turn=(Math.imul(a*7+b*131,2654435761)>>>26)/64*pi/2,c=Math.cos(turn),sn=Math.sin(turn),cx=(a+.5)*dist,cz=(b+.5)*dist
+     for(let i=-4;i<=4;i++)for(let j=-8;j<=8;j++){
+      const wx=cx+i*pu*c-j*pv*sn,wz=cz+i*pu*sn+j*pv*c,x=wx-ox,v=wz-oz
+      if(Math.abs(wx-cx)>dist/2-30||Math.abs(wz-cz)>dist/2-30||x<-cell/2||x>=cell/2||v<-cell/2||v>=cell/2)continue
+      const [town,,water]=t.country(wx,wz)
+      if(town<=110||water>90||rand()>Math.min(.95,town/190)*share)continue
+      const floors=town>165?4+Math.floor(rand()**2*6):2+Math.floor(rand()*2.4),long=pu-14
+      for(const side of [-1,1]){
+       let from=-long/2
+       for(let q=0;q<pieces;q++){
+        const len=q===pieces-1?long/2-from:long*(.36+rand()*.28),depth=11.5+rand()*2.5,mid=from+len/2,off=side*(pv/2-13)
+        from+=len
+        const px=x+mid*c-off*sn,pz=v+mid*sn+off*c
+        if([-.45,0,.45].some(u=>road.has(spot(px+len*u*c,pz+len*u*sn))))continue
+        lots.push([px,pz,len,depth,Math.max(2,floors+Math.floor(rand()*3)-1)*3.15+.6,town>110&&rand()<.012?2:0,turn])
+       }
+      }
+     }
+    }
+    yield
+   }
    for(let v=-cell/2+step/2;v<cell/2;v+=step){
     for(let x=-cell/2+step/2;x<cell/2;x+=step){
      const [town,,water]=t.country(x+ox,v+oz)
-     if(town<38||water>90||rand()>Math.min(.82,town/230)*share)continue
+     if(town<38||town>110||water>90||rand()>Math.min(.82,town/230)*share)continue
      const q=Math.floor((x+ox)/330)*7+Math.floor((v+oz)/330)*13,angle=(Math.imul(q,2654435761)>>>26)/64*pi/2
-     const urban=town>165,r=rand(),w=((urban?13:8)+rand()*9)*grow
-     const floors=urban?3+Math.floor(r*r*7):town>90?1+Math.floor(r*r*4):1+(r>.7)
-     lots.push([x+(rand()-.5)*13,v+(rand()-.5)*13,w,w*(.62+rand()*.4),floors*3.15+.6,town>110&&rand()<.025?2:0,angle+(rand()<.5?pi/2:0)])
+     const r=rand(),w=8+rand()*9,floors=town>90?1+Math.floor(r*r*4):1+(r>.7)
+     const px=x+(rand()-.5)*13,pz=v+(rand()-.5)*13
+     if(!road.has(spot(px,pz)))lots.push([px,pz,w,w*(.62+rand()*.4),floors*3.15+.6,0,angle+(rand()<.5?pi/2:0)])
     }
     yield
    }
   }
-  if(o.far)for(let k=lots.length-1;k>0;k--){const j=Math.floor(rand()*(k+1)),l=lots[k];lots[k]=lots[j];lots[j]=l}
   const b=t.homes(o.id)
   if(b?.byteLength){
    const n=b.byteLength/8,px=new Uint16Array(b,0,n),pz=new Uint16Array(b,2*n,n),w=new Uint8Array(b,4*n,n),d=new Uint8Array(b,5*n,n),f=new Uint8Array(b,6*n,n),a=new Uint8Array(b,7*n,n)
@@ -310,7 +354,22 @@ export function settlements(scene,t,prefs){
    }
   }
   yield
-  const list=lots.filter(l=>open(l[0],l[1])),houses=list.filter(l=>l[5]!==3),glass=list.filter(l=>l[5]===3)
+  const m=t.mosques(o.id),halls=[]
+  if(m?.byteLength||o.far){
+   const v=new DataView(m||new ArrayBuffer(0)),n=v.byteLength/6
+   // One mosque for each neighbourhood where nothing is surveyed.
+   if(o.far)for(let q=-2;q<3;q++)for(let w=-2;w<3;w++){
+    const x=q*950+(rand()-.5)*500,y=w*950+(rand()-.5)*500,town=t.country(x+ox,y+oz)[0]
+    if(town>60&&rand()<town/260&&open(x,y))halls.push([x,y,.6+rand()*.55])
+   }
+   for(let k=0;k<n;k++){
+    const x=(v.getUint16(k*6,true)*metres-2500)*o.fx,q=(v.getUint16(k*6+2,true)*metres-2500)*o.fz,s=clamp(v.getUint8(k*6+4)/24,.55,1.9)
+    if(open(x,q)&&Math.hypot(x+ox-11880,q+oz+2250)>150)halls.push([x,q,s])
+   }
+  }
+  // A long block has to be clear at both ends, too.
+  const free=l=>open(l[0],l[1])&&(l[2]<26||[-.5,.5].every(u=>open(l[0]+l[2]*u*Math.cos(l[6]),l[1]+l[2]*u*Math.sin(l[6]))))&&!halls.some(([x,v,s])=>Math.hypot(l[0]-x,l[1]-v)<14*s+l[2]*.4)
+  const list=lots.filter(free),houses=list.filter(l=>l[5]!==3),glass=list.filter(l=>l[5]===3)
   for(const l of list)l.push(t.meshHeight(l[0]+ox,l[1]+oz),Math.cos(l[6]),Math.sin(l[6]))
   yield
   if(houses.length){
@@ -363,37 +422,15 @@ export function settlements(scene,t,prefs){
    for(const [k,[x,v,w,d,h,,,y,c,s]] of glass.entries()){const turn=d>w;set(a,k,x,y-.3,v,turn?d:w,h+1.4,turn?w:d,turn?-s:c,turn?c:s);film[Math.floor(rand()*5)].toArray(G.instanceColor.array,k*3)}
    z.glass=G
   }
-  const m=t.mosques(o.id)
-  if(m?.byteLength||o.far){
-   const v=new DataView(m||new ArrayBuffer(0)),n=v.byteLength/6,rows=[]
-   // One mosque for each neighbourhood where nothing is surveyed.
-   if(o.far)for(let q=-2;q<3;q++)for(let w=-2;w<3;w++){
-    const x=q*950+(rand()-.5)*500,y=w*950+(rand()-.5)*500,town=t.country(x+ox,y+oz)[0]
-    if(town>60&&rand()<town/260&&open(x,y))rows.push([x,y,.6+rand()*.55])
-   }
-   for(let k=0;k<n;k++){
-    const x=(v.getUint16(k*6,true)*metres-2500)*o.fx,q=(v.getUint16(k*6+2,true)*metres-2500)*o.fz,s=clamp(v.getUint8(k*6+4)/24,.55,1.9)
-    if(open(x,q)&&Math.hypot(x+ox-11880,q+oz+2250)>150)rows.push([x,q,s])
-   }
-   // Halls face the qibla, a little east of south.
-   if(rows.length)z.mosque=shrine.map(([g,material])=>{
-    const M=layer(root,g,material,rows.length),a=M.instanceMatrix.array
-    for(const [k,[x,q,s]] of rows.entries())set(a,k,x,t.meshHeight(x+ox,q+oz),q,s,.55*s+.45,s,Math.cos(-.32),Math.sin(-.32))
-    return M
-   })
-  }
+  yield
+  // Halls face the qibla, a little east of south.
+  if(halls.length)z.mosque=shrine.map(([g,material])=>{
+   const M=layer(root,g,material,halls.length),a=M.instanceMatrix.array
+   for(const [k,[x,q,s]] of halls.entries())set(a,k,x,t.meshHeight(x+ox,q+oz),q,s,.55*s+.45,s,Math.cos(-.32),Math.sin(-.32))
+   return M
+  })
   yield
   // Roads. Cut at every ground triangle so that ribbons follow the slope.
-  const strips=[]
-  if(o.core)for(const [k,p] of town.ways.get(o.id)||[])strips.push([k,p.map(([x,v])=>[X(x),Z(v)])])
-  else{
-   const b=new Uint8Array(t.ways(o.id)||0),v=new DataView(b.buffer)
-   for(let q=0;q<b.length;){
-    const k=b[q],n=b[q+1],p=[];q+=2
-    for(let e=0;e<n;e++,q+=4)p.push([(v.getUint16(q,true)*cell/65535-2500)*o.fx,(v.getUint16(q+2,true)*cell/65535-2500)*o.fz])
-    strips.push([k,p])
-   }
-  }
   const buffers=paving.map(()=>({p:[],uv:[],idx:[]})),step=t.step;let work=0
   for(const [k,p] of strips){
    if(k<4&&p.length>1)z.main.push(p.map(([x,v])=>[x+ox,v+oz]))

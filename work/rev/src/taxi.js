@@ -10,7 +10,10 @@ export function taxiRoute(r){
  const a=airports.find(v=>v.code===r.code),dir=r.sign
  const entry=(r.shift||0)-dir*(r.length/2-(r.code==='LTDB'?32:52)),axis=r.code==='LTDB'?0:r.offset
  let knots
- if(a.code==='LTDB'){
+ // Fields of the country carry their own routes along the mapped taxiways.
+ const mapped=a.taxi?.[r.number]
+ if(mapped)knots=mapped
+ else if(a.code==='LTDB'){
   const y=dir===1?123:1097,lane=-r.offset
   knots=[[-552,y],[-445,y],[lane,y],[lane,entry],[r.offset,entry],[r.offset,entry+dir*85]]
  }else{
