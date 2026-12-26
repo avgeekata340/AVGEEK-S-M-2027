@@ -4,7 +4,7 @@ const specs=[
  ['rudderL','Sol ruder','KeyQ'],['rudderR','Sağ ruder','KeyE'],
  ['more','Gaz artır','ArrowUp'],['less','Gaz azalt','ArrowDown'],['full','Tam gaz','ShiftLeft','ShiftRight'],
  ['idle','Rölanti','KeyX'],['gear','İniş takımı','KeyG'],['speed','Hava freni','KeyB'],
- ['smoke','Gösteri dumanı','KeyT'],['chute','Fren paraşütü','KeyP'],['brake','Tekerlek freni','Space'],['target','Varış haritası','KeyN'],
+ ['smoke','Gösteri dumanı','KeyT'],['flare','Flare','KeyF'],['chaff','Chaff','KeyC'],['chute','Fren paraşütü','KeyP'],['brake','Tekerlek freni','Space'],['target','Varış haritası','KeyN'],
  ['view0','Takip','Digit1'],['view1','Kokpit','Digit2'],['view2','Spotter','Digit3'],['view3','Sinematik','Digit4'],
  ['map','Harita','KeyV'],['hide','Arayüz','KeyH'],['audio','Ses','KeyM'],['restart','Yeniden başlat','KeyR'],['pause','Duraklat','Escape']
 ]
@@ -22,6 +22,7 @@ export function controls(el,clear){
   const candidate=Object.fromEntries(specs.map(([id])=>[id,saved?.[id]]))
   if(!candidate.map)candidate.map=['KeyV','KeyJ','KeyU','KeyY',...specs.map(v=>v[2])].find(k=>!Object.values(candidate).includes(k))
   if(!candidate.smoke)candidate.smoke=['KeyT','KeyL','KeyK','KeyU','KeyJ','KeyZ','KeyO','KeyF','KeyI','KeyY'].find(k=>!Object.values(candidate).includes(k))
+  for(const [id,first] of [['flare','KeyF'],['chaff','KeyC']])if(!candidate[id])candidate[id]=[first,'KeyZ','KeyL','KeyK','KeyI','KeyO','KeyJ','KeyU'].find(k=>!Object.values(candidate).includes(k))
   if(candidate.pause==='Escape'&&specs.every(([id])=>id==='pause'||supported(candidate[id]))&&new Set(Object.values(candidate)).size===specs.length&&!Object.entries(former).every(([id,k])=>candidate[id]===k))mapping=candidate
  }catch{}
  const dialog=el('keyDialog'),list=el('bindings'),status=el('keyStatus'),buttons=new Map()
@@ -32,7 +33,7 @@ export function controls(el,clear){
  }
  const key=id=>label(mapping[id])
  function sync(){
-  for(const [id,title] of specs)if(['gear','speed','chute','smoke','brake','pause','audio','hide'].includes(id))el(id).title=title+' · '+key(id)
+  for(const [id,title] of specs)if(['gear','speed','chute','smoke','flare','chaff','brake','pause','audio','hide'].includes(id))el(id).title=title+' · '+key(id)
  }
  function paint(){
   for(const [id,b] of buttons){

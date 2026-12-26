@@ -32,8 +32,8 @@ def fr(f):
 p,k,r,c={},{},{},{}
 # text shown, optional text spoken, trailing sign gives the intonation
 for role in (p,k,r):
- for key,name in (('solo','Solotürk 21'),('fantom','Fantom 303')):
-  spoken=dict(solo='Solotürk yirmi bir',fantom='Fantom üç yüz üç')[key]
+ for key,name in (('solo','Solotürk 21'),('fantom','Fantom 303'),('raptor','Raptor 191')):
+  spoken=dict(solo='Solotürk yirmi bir',fantom='Fantom üç yüz üç',raptor='Raptır yüz doksan bir')[key]
   role[key]=(name+',',spoken+',');role[key+'.']=(name+'.',spoken+'.')
 for a,n in ports.items():
  for role in (p,k):role['tower.'+a]=(n+' Kule,',)*2
@@ -83,6 +83,12 @@ add(c,ready=('Kalkış hızı hazır.','Kalkış hızı hazır.'),rotate=('Burun
  minimum=('Pist görüldü, iniyoruz.',)*2,power=('Tam güç, göstergeler normal.',)*2)
 for n in (80,100,120,140,150):c['v.%d'%n]=('%d knot.'%n,say(n)+' nat.')
 for n in (1000,500,200,100,50,30,10):c['h.%d'%n]=('%d feet.'%n,say(n)+' fit.')
+# Cockpit announcements: countermeasures, weapon release and the Raptor's own.
+for key,shown,spoken in (('flare','Flare.','Fleyr.'),('chaff','Chaff.','Çaf.'),('cm.empty','Karşı tedbir bitti.','Karşı tedbir bitti.'),
+ ('missile','Füze! Füze!','Füze, füze!'),('fox2','Fox iki.','Foks iki.'),('fox3','Fox üç.','Foks üç.'),('rifle','Rifle.','Rayfıl.'),
+ ('pickle','Bomba bırakıldı.','Bomba bırakıldı.'),('guns','Top ateşi.','Top ateşi.'),('raptor.ready','Raptor sistemleri hazır.','Raptır sistemleri hazır.'),
+ ('raptor.bay','Silah yuvası açılıyor.','Silah yuvası açılıyor.'),('raptor.cruise','Süper seyir.','Süper seyir.'),('raptor.g','Yüksek G.','Yüksek ge.')):
+ c[key]=(shown,spoken)
 CAST=dict(p=('fahrettin',.86,1,300,3300,3),k=('fettah',.88,1,320,3200,4),r=('fettah',.97,1.1,360,3000,7),c=('fahrettin',.84,1,110,4700,0))
 def record(job):
  role,items,folder=job

@@ -1,4 +1,5 @@
 import {interior} from './interior.js'
+import {raptorPit} from './raptorpit.js'
 import {instruments as symbols} from './hud.js'
 import {solo} from './aircraft.js'
 import * as T from 'three'
@@ -8,6 +9,7 @@ import {kts,feet} from './flight.js'
 
 // Forward instrument stack in camera coordinates. HUD subtends the same angle as the 2D symbology.
 export function cockpit(camera,profile=solo){
+ if(profile.raptor)return raptorPit(camera,profile)
  const cabin=group(camera),shell=group(cabin)
  const graphite=mat(0x15191d,.16,.77),rubber=mat(0x080b0d,.11,.8),edge=mat(0x343a40,.26,.57)
  const key=mat(0x292c2f,.22,.74),metal=mat(0x6a6e70,.58,.49),glass=mat(0xa0bfb9,.15,.44,{transparent:true,opacity:.069,depthWrite:false})

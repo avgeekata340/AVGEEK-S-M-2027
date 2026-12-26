@@ -142,10 +142,18 @@ function sync(int $uid, array $in): array {
   $recent = (int) row('SELECT COUNT(*) AS n FROM ag_events WHERE uid=? AND at>?', $uid, $t - 10000)['n'];
   foreach (array_slice($in['e'], 0, 8) as $e) {
    $kind = is_array($e) ? ($e[0] ?? '') : '';
-   $size = ['shot' => 8, 'blast' => 5, 'down' => 5][is_string($kind) ? $kind : ''] ?? 0;
+   // Chat is plain text: control characters out, at most 120 characters.
+   if ($kind === 'chat') {
+    $say = is_array($e[1] ?? null) && is_string($e[1][0] ?? null) ? trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $e[1][0])) : '';
+    if ($say === '' || !preg_match('/^.{1,120}/u', $say, $cut) || $recent++ > 40) continue;
+    run('INSERT INTO ag_events(uid,room,kind,data,at) VALUES(?,?,?,?,?)', $uid, $room, $kind, json_encode([$cut[0]]), $t);
+    continue;
+   }
+   $size = ['shot' => 8, 'blast' => 5, 'down' => 5, 'cm' => 7][is_string($kind) ? $kind : ''] ?? 0;
    $data = $size ? numbers($e[1] ?? null, $size) : null;
    // Weapons only exist between two pilots who both switched them on.
-   if (!$data || !$armed || $recent++ > 40) continue;
+   // Flares and chaff are seen by everybody.
+   if (!$data || (!$armed && $kind !== 'cm') || $recent++ > 40) continue;
    $at = $kind === 'shot' ? 7 : ($kind === 'blast' ? 4 : -1);
    if ($at > 0) {
     $aim = 0;

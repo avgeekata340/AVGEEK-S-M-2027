@@ -93,19 +93,20 @@ export function bay(canvas,report){
  }
  async function show(p){
   wanted=p.file;report(craft.has(p.file)?1:0)
-  const shade=light(p.file);shade.catch(()=>{})
-  const data=craft.has(p.file)?null:await model(p.file,x=>{if(wanted===p.file)report(Math.min(.97,x))})
+  const shade=light(p.floor||p.file);shade.catch(()=>{})
+  const data=craft.has(p.file)||p.build?null:await model(p.file,x=>{if(wanted===p.file)report(Math.min(.97,x))})
   await ready
   const t=await shade
   if(closed||wanted!==p.file)return
   if(!craft.has(p.file)){
-   const {scene:jet}=await loader.parseAsync(data,'')
+   const jet=p.build?p.build():(await loader.parseAsync(data,'')).scene
    if(closed)return
    // Quick swaps can load one aircraft twice; only the first copy enters the hangar.
    if(!craft.has(p.file)){
    f.phantom=!!p.phantom;f.reset();f.pos.set(0,0,0);Object.assign(f,{agl:0,burner:0,stick:0,gear:1,gearDown:true,aoa:0,ias:0,touch:0,spool:0,time:1.3});f.att.identity()
    const holder=new T.Group();scene.add(holder)
-   const plane=(p.phantom?phantomFrame:airframe)(holder,jet,env,p);plane.reflections(1.25)
+   const plane=(p.frame||(p.phantom?phantomFrame:airframe))(holder,jet,env,p);plane.reflections(1.25)
+   if(p.display){f.phase=0;Object.assign(f,{bayOpen:1,sideOpen:1,flap:0,speedBrakeAngle:0,yaw:0,bank:0,pitch:0});p.display(jet)}
    craft.set(p.file,{holder,plane,phantom:!!p.phantom})
    }
   }

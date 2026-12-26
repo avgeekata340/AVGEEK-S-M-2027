@@ -72,8 +72,12 @@ export class Flight {
   this.burner=approach(this.burner,this.spool>.765?clamp((this.power-.8)*5):0,4.5,dt)
   this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
   if(this.phantom)this.thrust*=1-.08*clamp((this.spool-.23)*2)
+  // Two F119s: it climbs and cruises harder than either of the others.
+  if(this.raptor)this.thrust*=1.24
   if(this.phase<5)this.thrust=0
   this.stick=approach(this.stick,u.pitch||0,6,dt)
+  // How far the stick itself is held, before the control law scales it.
+  this.pull=approach(this.pull||0,u.pull||0,6,dt)
   this.bank=approach(this.bank,clamp((u.roll||0)+(ground?0:this.loadBalance*.003),-1,1),ground||this.gear>.45?6:8.2,dt)
   this.yaw=approach(this.yaw,u.yaw||0,5,dt)
   this.brake=approach(this.brake,u.brake?1:0,9,dt)
@@ -92,19 +96,23 @@ export class Flight {
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
   }else{
-   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?155:196)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:8,dt)
+   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?155:this.raptor?212:196)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:8,dt)
    this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
   }
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
   const slope=4.3/(1+.35*clamp((m-.85)*3)), zero=.082+.0085*this.flap
   const trim=clamp(lift.y,-1,1)
   const gLimit=this.gear>.5?3.9:9-.94*clamp((m-1)*2)
-  const cmd=clamp(trim+this.stick*(this.stick>0?gLimit-1:4),-3,gLimit)
+  const cmd=clamp(trim+this.stick*(this.stick>0?(gLimit-1)*(this.raptor&&this.gear<.5?1.75:1):4),-3,gLimit)
   let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),-.18,.422)
+  // Thrust vectoring: a hard pull below corner speed snaps the F-22's nose
+  // far past what the others can hold, and it keeps flying there.
+  const snap=this.raptor&&!ground&&!this.gearDown?clamp((this.pull-.75)/.25)*clamp((230-this.ias)/90):0
+  target+=snap*(.66-target)*clamp((this.ias-55)/35)
   if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
-  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):4.8,dt)
+  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.raptor?6.6:4.8,dt)
   let cl=zero+slope*this.aoa
-  if(this.aoa>.32)cl-=(this.aoa-.32)*3.6
+  if(this.aoa>.32)cl-=(this.aoa-.32)*(this.raptor?1.1:3.6)
   const normal=qS*cl+this.thrust*Math.sin(this.aoa)
   const cd=.019+.047*this.gear+.082*cl*cl+.033*clamp((m-.82)*4)+.01*clamp(m-1)+(.132*Math.sin(rad*this.speedBrakeAngle)**1.6)
   this.peak=Math.max(this.peak,this.nz);this.minG=Math.min(this.minG,this.nz);this.peakSpeed=Math.max(this.peakSpeed,this.ias*kts);this.maxAgl=Math.max(this.maxAgl,this.agl)

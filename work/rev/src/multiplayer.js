@@ -3,6 +3,8 @@ import {V,clamp} from './geo.js'
 import {request,known} from './account.js'
 import {wingmen} from './wingmen.js'
 import {items,gun} from './stores.js'
+import {radarGuided} from './tedbir.js'
+import {chat} from './sohbet.js'
 export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,frozen,allowed}){
  const dialog=el('multi'),form=el('multiAccess'),desk=el('multiDesk'),set=(id,t)=>{if(el(id).textContent!==t)el(id).textContent=t}
  const fleet=wingmen(scene,studio,touch),tags=el('tags'),labels=new Map()
@@ -39,7 +41,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  function pack(){
   if(!flying())return null
   const r=(v,n=2)=>+v.toFixed(n),p=f.pos,a=f.att,v=f.vel
-  return [Math.round(performance.now()-started),r(p.x),r(p.y),r(p.z),r(a.x,5),r(a.y,5),r(a.z,5),r(a.w,5),r(v.x),r(v.y),r(v.z),r(f.gear),r(f.speedbrake?1:0),r(f.burner),(f.smoke&&f.phase>=4?1:0)|(f.cord>.01?2:0)|(f.phase!==0?4:0)|(f.onGround?8:0)|(frozen()?16:0),f.phantom?1:0]
+  return [Math.round(performance.now()-started),r(p.x),r(p.y),r(p.z),r(a.x,5),r(a.y,5),r(a.z,5),r(a.w,5),r(v.x),r(v.y),r(v.z),r(f.gear),r(f.speedbrake?1:0),r(f.burner),(f.smoke&&f.phase>=4?1:0)|(f.cord>.01?2:0)|(f.phase!==0?4:0)|(f.onGround?8:0)|(frozen()?16:0),f.raptor?2:f.phantom?1:0]
  }
  async function sync(){
   if(!me||busy)return
@@ -135,16 +137,27 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   return best
  }
  const report=(kind,data)=>{if(can()){out.push([kind,data.map(v=>+v.toFixed(2))]);soon()}}
- let visual=()=>{}
+ let visual=()=>{},shield=null,voice=()=>{}
+ const talk=chat(el,{clear,notify,ready:active,send:text=>{out.push(['chat',[text]]);soon()}})
  function receive({from,name,kind,d}){
+  if(kind==='chat'){if(typeof d[0]==='string')talk.add(name,d[0]);return}
   const mine=me.id,at=V(d[1],d[2],d[3])
-  if(kind==='shot'){
+  if(kind==='cm'){
+   if(shield&&flying())visual('cm',d[0]?'chaff':'flare',shield.remote(d[0]?'chaff':'flare',at,V(d[4],d[5],d[6])),from)
+  }else if(kind==='shot'){
    visual('shot',d[0],at,V(d[4],d[5],d[6]),d[7]===mine?f:fleet.pilots.get(d[7]))
-   if(d[7]===mine&&can()&&flying())notify('FÜZE! '+name+' sana ateş etti')
+   if(d[7]===mine&&can()&&flying()){
+    voice('missile')
+    notify('FÜZE! '+name+' sana ateş etti'+(items[d[0]]?.type==='air'?radarGuided(items[d[0]].name)?' · Chaff at (C)':' · Flare at (F)':''))
+   }
   }else if(kind==='blast'){
    visual('blast',d[0],at)
    if(!can()||!flying()||frozen()||f.crash||performance.now()<safe||!items[d[0]])return
    const gap=at.distanceTo(f.pos),bomb=['drop','glide'].includes(items[d[0]].type)
+   if(d[4]===mine&&items[d[0]].type==='air'){
+    const radar=radarGuided(items[d[0]].name)
+    if(shield?.fooled(radar)){notify('Füze '+(radar?'chaff’a':'flare’e')+' gitti, kurtuldun');return}
+   }
    if(d[4]===mine?gap<700:bomb&&f.onGround&&gap<110*items[d[0]].scale)shotDown(from,name,d[0])
   }else if(kind==='down'){
    at.set(d[2],d[3],d[4]);visual('blast',8,at)
@@ -182,6 +195,11 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  document.addEventListener('visibilitychange',()=>{sync()})
  addEventListener('pagehide',()=>{if(me)request('sync',{mode,armed:false,s:null},true).catch(()=>{})})
  if(known())request('me').then(p=>{me=p;draw();sync()}).catch(()=>{});draw()
- return {update,names,target,report,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return me?.id||0},
+ // Seen by everybody in the sky, armed or not.
+ function countermeasure(kind,pos,vel){
+  if(active()){out.push(['cm',[kind==='chaff'?1:0,pos.x,pos.y,pos.z,vel.x,vel.y,vel.z].map(v=>+v.toFixed(2))]);soon()}
+ }
+ function guard(s,say){shield=s;voice=say}
+ return {update,names,target,report,countermeasure,guard,chat:talk,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return me?.id||0},
   get pilots(){return active()?[...fleet.pilots.values()]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn}}
 }

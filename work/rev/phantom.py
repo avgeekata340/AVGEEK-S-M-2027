@@ -286,21 +286,69 @@ loft(B,fin,[(3.98,2.935,.04,.045),(4.02,2.935,.047,.054),(4.45,2.94,.05,.066),(4
 for k in (-1,1):loft(B,lamp,[(7.411,4.167,0.0032,0.0032),(7.427,4.167,0.0240,0.0240),(7.507,4.167,0.0272,0.0256),(7.555,4.167,0.0032,0.0032)],offset=k*.062,k=16)
 tube(B,steel,(5.25,0,3.56),(5.56,0,3.56),.007,.011,16);tube(B,fin,(5.55,0,3.56),(5.80,0,3.56),.014,.027,20)
 loft(B,black,[(8.52,2.525,.249,.187),(8.60,2.525,.244,.182),(8.74,2.52,.19,.145),(8.84,2.515,.11,.088),(8.89,2.513,.02,.02)],k=48)
+# Landing gear. The wheels are drawn LIFT above the model's datum and the game
+# lowers the whole aircraft by the same amount: it sits closer to the ground.
+LIFT=.2
+chrome=mat('Krom',(.72,.74,.76),.92,.16)
+def tyre(n,x,c,z,R,d):
+ # a round-shouldered tyre with a dished, bolted hub
+ for y0,y1,r0,r1 in [(-d,-.84*d,.78,.91),(-.84*d,-.55*d,.91,.99),(-.55*d,0,.99,1),(0,.55*d,1,.99),(.55*d,.84*d,.99,.91),(.84*d,d,.91,.78)]:
+  tube(n,ink,(x,c+y0,z),(x,c+y1,z),R*r0,R*r1,k=44)
+ tube(n,rim,(x,c-d*1.02,z),(x,c+d*1.02,z),R*.6,k=40)
+ tube(n,steel,(x,c-d*1.05,z),(x,c+d*1.05,z),R*.46,k=40)
+ tube(n,rim,(x,c-d*1.1,z),(x,c+d*1.1,z),R*.2,k=20)
+ tube(n,chrome,(x,c-d*1.18,z),(x,c+d*1.18,z),R*.08,k=12)
+ for side in (-1,1):
+  for j in range(8):
+   u=j*pi/4;xx=x+R*.34*cos(u);zz=z+R*.34*sin(u)
+   tube(n,chrome,(xx,c+side*d*1.04,zz),(xx,c+side*d*1.1,zz),R*.045,k=8)
+def part(a,b,f):return tuple(p+(q-p)*f for p,q in zip(a,b))
+def moved(p,dx=0,dy=0,dz=0):return (p[0]+dx,p[1]+dy,p[2]+dz)
 for i in [-1,0,1]:
- n='Gear'+str(i);x,y,z=(1.04,2.31*i,.394) if i else (-5.38,0,.286)
- tube(n,rim,(x,y,z),(x+.187,y*.92,1.65),.073,.103)
- tube(n,steel,(x,y,z+.28),(x+.72,y*.935,1.48),.039)
- tube(n,white,(x,y,z+.36),(x+.117,y*.95,1.21),.079)
- if not i:tube(n,steel,(-5.60,0,.98),(-5.46,0,.98),.085,.07,18);tube(n,lamp,(-5.615,0,.98),(-5.60,0,.98),.074,.078,18)
- for dy in ([0] if i else [-.113,.113]):
-  c=y+dy;d=.128 if i else .093
-  for j,rad in [(1,1),(1.03,.64),(1.07,.31),(1.09,.19)]:
-   tube(n,ink if j==1 else white if j==1.03 else steel,(x,c-d*j,z),(x,c+d*j,z),z*rad,k=32)
-  for side in (-1,1):
-   for j in range(10):
-    u=j*pi/5;xx=x+z*.456*cos(u);zz=z+z*.456*sin(u)
-    tube(n,fin,(xx,c+side*d*1.027,zz),(xx,c+side*d*1.05,zz),z*.079,k=8)
- if i:plate(n,black,[(x-.21,y+i*.175,.53),(x+.27,y+i*.175,.53),(x+.35,y+i*.175,1.58),(x-.23,y+i*.175,1.58)],(0,i*.03,0))
+ n='Gear'+str(i);x,y,zc=(1.04,2.31*i,.394+LIFT) if i else (-5.38,0,.286+LIFT)
+ A=(x,y,zc);T=(x+.187,y*.92,1.65);fat=1 if i else .76
+ tube(n,chrome,A,part(A,T,.46),.064*fat,k=24)
+ tube(n,white,part(A,T,.38),T,.108*fat,.12*fat,k=24)
+ for f in (.38,.44,.72):tube(n,steel,part(A,T,f),part(A,T,f+.035),.132*fat,k=24)
+ # torque links ahead of the oleo, brace and actuator behind it
+ low=moved(part(A,T,.1),-.07*fat);knee=moved(part(A,T,.27),-.26*fat);high=moved(part(A,T,.43),-.11*fat)
+ for dy in (-.045,.045):
+  tube(n,steel,moved(low,dy=dy),moved(knee,dy=dy*.4),.024*fat,k=10);tube(n,steel,moved(knee,dy=dy*.4),moved(high,dy=dy),.024*fat,k=10)
+ tube(n,steel,moved(knee,dy=-.06),moved(knee,dy=.06),.024*fat,k=10)
+ tube(n,steel,part(A,T,.45),(x+.72,y*.935,1.48),.05*fat,k=14)
+ tube(n,chrome,part(A,T,.55),part(part(A,T,.45),(x+.72,y*.935,1.48),.55),.026*fat,k=10)
+ for dx,dy in ((.09,.04),(.09,-.04),(-.085,0)):
+  tube(n,ink,moved(part(A,T,.06),dx*fat,dy),moved(part(A,T,.55),dx*1.25*fat,dy),.011,k=8)
+  tube(n,ink,moved(part(A,T,.55),dx*1.25*fat,dy),moved(T,dx*fat,dy*2),.011,k=8)
+ if i:
+  tube(n,steel,part(A,T,.62),(x+.09,i*1.62,1.55),.052,k=14)
+  tube(n,steel,A,(x,y-i*.2,zc),.075,k=20)
+  tube(n,steel,(x,y-i*.2,zc),(x,y-i*.135,zc),.235,k=32)
+  tyre(n,x,y,zc,.394,.128)
+  # the strut fairing rides with the leg
+  outline=[(x-.19,1.6),(x+.33,1.6),(x+.33,.98),(x+.24,.86),(x-.1,.86),(x-.19,.98)]
+  plate(n,black,[(px,y+i*.19,pz) for px,pz in outline],(0,i*.028,0))
+  plate(n,white,[(x+(px-x)*.86,y+i*.182,pz+(1.23-pz)*.1) for px,pz in outline],(0,i*.008,0))
+ else:
+  tube(n,steel,(x,-.22,zc),(x,.22,zc),.045,k=16)
+  for dy in (-.135,.135):tyre(n,x,dy,zc,.286,.082)
+  tube(n,steel,(-5.6,0,.98),(-5.44,0,.98),.085,.07,18);tube(n,lamp,(-5.615,0,.98),(-5.60,0,.98),.074,.078,18)
+  tube(n,steel,moved(part(A,T,.5),-.06,-.12),moved(part(A,T,.5),-.06,.12),.035,k=10)
+# Separate doors, hinged so the game can open and shut them around the legs.
+HINGES={}
+def door(n,x0,x1,hy,hz,drop,inward):
+ HINGES[n]=(x0,hy,hz)
+ r=drop*.85
+ arc=[(sin(k*pi/14),cos(k*pi/14)) for k in range(8)]
+ outline=[(x0,hz),(x1,hz)]+[(x1-r+r*c,hz-drop+r-r*s_) for s_,c in arc]+[(x0+r-r*s_,hz-drop+r-r*c) for s_,c in arc]
+ plate(n,black,[(px,hy,pz) for px,pz in outline],(0,.024,0))
+ mid=(x0+x1)/2
+ plate(n,white,[(mid+(px-mid)*.9,hy+inward*.026 if inward>0 else hy-.008,hz+(pz-hz)*.9-.012) for px,pz in outline],(0,.006,0))
+ for f in (.22,.78):
+  tube(n,steel,(x0+(x1-x0)*f,hy+inward*.05,hz-drop*.45),(x0+(x1-x0)*f,hy+inward*.2,hz+.03),.016,k=8)
+for i in [-1,1]:door('Door'+str(i),.55,1.7,i*1.5,1.43,.4,-i)
+door('Door2',-5.68,-4.78,.21,1.39,.25,-1)
+door('Door3',-5.68,-4.78,-.234,1.39,.25,1)
 for n,obs in parts.items():
  b.ops.object.select_all(action='DESELECT')
  for ob in obs:ob.select_set(True)
@@ -308,7 +356,7 @@ for n,obs in parts.items():
  b.ops.object.transform_apply(location=True,rotation=True,scale=True)
  if n!='Body':
   i=int(n[-2:] if '-' in n else n[-1])
-  b.context.scene.cursor.location=(1.3,2*i,1.48) if 'Brake' in n else (7.15,0,2.62) if 'Tail' in n else (1.23,2.16*i,1.57) if i else (-5.19,0,1.49)
+  b.context.scene.cursor.location=HINGES[n] if n.startswith('Door') else (1.3,2*i,1.48) if 'Brake' in n else (7.15,0,2.62) if 'Tail' in n else (1.23,2.16*i,1.57) if i else (-5.19,0,1.49)
   b.ops.object.origin_set(type='ORIGIN_CURSOR')
 b.context.preferences.filepaths.save_version=0
 b.ops.wm.save_as_mainfile(filepath=str(Path(__file__).resolve().with_name('F4E.blend')),compress=True)

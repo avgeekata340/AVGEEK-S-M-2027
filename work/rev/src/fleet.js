@@ -1,10 +1,10 @@
-import {solo,phantom} from './aircraft.js'
+import {solo,phantom,raptor} from './aircraft.js'
 import {bay} from './bay.js'
 import {release} from './models.js'
 export function hangar(el,launch){
- const fleet=[solo,phantom],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
+ const fleet=[solo,phantom,raptor],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
  let index=0,view=null
- try{index=Number(localStorage.getItem(storage)==='phantom')}catch{}
+ try{index=Math.max(0,fleet.findIndex(p=>p.file===localStorage.getItem(storage)))}catch{}
  const hint=(matchMedia('(pointer:coarse)').matches?'SÜRÜKLE: DÖNDÜR　·　İKİ PARMAK: YAKINLAŞ':'SÜRÜKLE: DÖNDÜR　·　TEKERLEK: YAKINLAŞ')
  // 0…1 loading, 2 on screen, 3 the player has turned the aircraft, −1 failure
  let used=false
@@ -25,21 +25,23 @@ export function hangar(el,launch){
   el('variant').textContent=p.variant
   el('serial').textContent=p.registration
   el('bayIndex').textContent='0'+(index+1)
+  el('flagUs').toggleAttribute('hidden',p.nation!=='ABD');el('flagTr').toggleAttribute('hidden',p.nation==='ABD')
+  el('nation').textContent=p.nation==='ABD'?'UNITED STATES AIR FORCE':'TÜRK HAVA KUVVETLERİ'
   el('bayLine').style.transform='translateX('+index*100+'%)'
   try{localStorage.setItem(storage,p.file)}catch{}
   view?.show(p).catch(fail)
  }
- function swap(){index=1-index;render()}
- el('bayPrev').onclick=el('bayNext').onclick=swap
+ function swap(step){index=(index+step+fleet.length)%fleet.length;render()}
+ el('bayPrev').onclick=()=>swap(-1);el('bayNext').onclick=()=>swap(1)
  screen.onkeydown=e=>{
   const zoom={ArrowUp:.82,'+':.82,'=':.82,ArrowDown:1.22,'-':1.22}[e.key]
-  if(['ArrowLeft','ArrowRight'].includes(e.key)){swap();e.preventDefault()}
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){swap(e.key==='ArrowLeft'?-1:1);e.preventDefault()}
   else if(zoom&&view){view.zoom(zoom);e.preventDefault()}
  }
  el('bayFly').onclick=()=>{
   if(screen.hidden)return
   const p=fleet[index],photo=view?.picture()
-  view?.close();view=null;release(fleet[1-index].file);release('hangar');release('arsenal')
+  view?.close();view=null;for(const other of fleet)if(other!==p)release(other.file);release('hangar');release('arsenal')
   screen.hidden=true
   el('load').hidden=false
   if(photo){

@@ -29,12 +29,18 @@ function sync(uid,name,input){
  const roomOf=p=>p.mode==='all'?0:p.mode==='group'&&p.grp?p.grp:-1,room=roomOf(me)
  const players=room<0?[]:[...live.values()].filter(p=>p!==me&&t-p.seen<30000&&roomOf(p)===room).slice(0,60).map(p=>({id:p.uid,name:p.name,armed:p.armed,age:t-p.seen,s:p.state}))
  while(events.length&&t-events[0].at>12000)events.shift()
- if(room>=0&&me.armed&&Array.isArray(input.e)){
+ if(room>=0&&Array.isArray(input.e)){
   let recent=events.filter(e=>e.from===uid&&t-e.at<10000).length
   for(const e of input.e.slice(0,8)){
-   const kind=Array.isArray(e)?e[0]:'',size=Object.hasOwn({shot:8,blast:5,down:5},kind)?{shot:8,blast:5,down:5}[kind]:0
+   const kind=Array.isArray(e)?e[0]:'',sizes={shot:8,blast:5,down:5,cm:7},size=Object.hasOwn(sizes,kind)?sizes[kind]:0
+   if(kind==='chat'){
+    const say=Array.isArray(e[1])&&typeof e[1][0]==='string'?e[1][0].replace(/[\p{C}\s]+/gu,' ').trim():''
+    if(say&&recent++<=40)events.push({id:++serial,room,from:uid,name,kind,d:[[...say].slice(0,120).join('')],at:t})
+    continue
+   }
    const d=size&&numbers(e[1],size)
-   if(!d||recent++>40)continue
+   // Weapons need both pilots armed; flares and chaff are seen by everybody.
+   if(!d||(!me.armed&&kind!=='cm')||recent++>40)continue
    // Weapons only exist between two pilots who both switched them on.
    const at=kind==='shot'?7:kind==='blast'?4:-1
    if(at>0&&!players.some(p=>p.id===d[at]&&p.armed&&p.s))d[at]=0

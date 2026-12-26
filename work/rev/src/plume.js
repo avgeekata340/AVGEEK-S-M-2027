@@ -1,15 +1,15 @@
 import * as T from 'three'
 import {solo} from './aircraft.js'
 export function exhausts(parent,profile=solo){
- const units=profile.engines.map(({at,yaw,radius,length,pitch=0,tight=false})=>{
-  const fx=makePlume(parent,new T.Vector3(...at),yaw,pitch,tight)
-  fx.obj.scale.set(length/5.39,radius/.405,radius/.405)
+ const units=profile.engines.map(({at,yaw,radius,length,pitch=0,tight=false,squash=1,violet=false})=>{
+  const fx=makePlume(parent,new T.Vector3(...at),yaw,pitch,tight,violet)
+  fx.obj.scale.set(length/5.39,radius/.405*squash,radius/.405/squash)
   return fx
  })
- return {update:(time,stage,speed,h)=>units.forEach((u,i)=>u.update(time,Array.isArray(stage)?stage[i]:stage,speed,h))}
+ return {units,update:(time,stage,speed,h)=>units.forEach((u,i)=>u.update(time,Array.isArray(stage)?stage[i]:stage,speed,h))}
 }
 // Merkez çizgisi +X. Püskürtme hacmi metre cinsinden, orijin egzoz ağzı.
-export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
+export function makePlume(parent,anchor,angle=0,pitch=0,tight=false,violet=false){
  const joint=new T.Group()
  joint.position.copy(anchor)
  joint.rotation.set(0,angle,pitch)
@@ -27,7 +27,7 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
  const localEye=new T.Vector3()
  const uniforms={uEye:{value:localEye},uBackground:{value:backing},uOrigin:{value:corner},uFlow:{value:1},uTime:{value:0},uStage:{value:0},uNoise:{value:volume}}
  const material=new T.ShaderMaterial({
-  defines:{RAY_STEPS:mobile?12:28,...(tight?{TIGHT:1}:{})},
+  defines:{RAY_STEPS:mobile?18:28,...(tight?{TIGHT:1}:{}),...(violet?{VIOLET:1}:{})},
   depthTest:true,depthWrite:false,side:T.FrontSide,transparent:true,
   toneMapped:false,blending:T.NormalBlending,uniforms,
   vertexShader:`varying vec3 point;
@@ -100,6 +100,11 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
       float cells=cos(phase);
       float radius=(1.+.136*smoothstep(.02,.98,uStage))*(.349+.025*sin(phase)*exp(-2.*d))*(1.-.28*smoothstep(.26,.96,d));
       float r=length(yz)/radius+turb*(.062+.51*d);
+      #ifdef VIOLET
+       // Flat nozzles: a squared-off jet that rounds out as it mixes.
+       float ex=mix(2.9,2.,smoothstep(.0,.4,d));
+       r=pow(pow(abs(yz.x),ex)+pow(abs(yz.y),ex),1./ex)/radius+turb*(.05+.46*d);
+      #endif
       float fade=1.-smoothstep(.065,1.01,d+.31*turb*d);
       float rim=1.-smoothstep(.745-d*.51,1.065+.78*d,r);
       float shock=exp(-14.*pow(abs(r-.65*abs(sin(phase*.5))),2.))*exp(-1.93*d);
@@ -107,10 +112,24 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
       float mist=exp(-1.49*r*r);
       float hot=exp(-4.75*d);
       vec3 gas=mix(vec3(.37,.32,.46),vec3(.96,.43,.25),hot);
+      #ifdef VIOLET
+       gas=mix(vec3(.42,.2,.7),vec3(1.,.42,.55),hot);
+      #endif
       vec3 body=gas*rim*(.82+.09*cells+.4*turb);
       vec3 center=mix(vec3(.84,.64,.78),vec3(1.72,1.02,.52),hot)*core*(.94+.23*cells+.25*turb);
+      #ifdef VIOLET
+       center=mix(vec3(.82,.5,1.),vec3(1.7,.86,.62),hot)*core*(.9+.55*cells+.2*turb);
+      #endif
       vec3 band=vec3(.49,.36,.31)*shock;
+      #ifdef VIOLET
+       // Shock diamonds: bright knots down the centreline.
+       float knot=pow(max(0.,cos(phase*1.55+.4)),7.)*exp(-7.*r*r)*exp(-1.7*d);
+       band=vec3(.55,.3,.7)*shock+vec3(2.6,1.7,1.5)*knot;
+      #endif
       vec3 haze=vec3(.105,.085,.14)*mist;
+      #ifdef VIOLET
+       fade*=smoothstep(.0,.5,x+.3*turb-.08);
+      #endif
       sum+=ds*(body+center+band+haze)*fade*(1.-.18*d);
       #ifdef TIGHT
       if(sum.r+sum.b<.09)firstT=nearT+(float(i)+off)*ds;
@@ -122,6 +141,9 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
     vec3 radiance=1.-exp(-sum*(1.05+.93*uStage));
     float alpha=max(.00001,max(radiance.r,radiance.b));
     gl_FragColor=vec4(radiance/alpha,alpha*.74*smoothstep(.0,.16,uStage));
+    #ifdef VIOLET
+     gl_FragColor.a*=.72;
+    #endif
     vec2 uv=(gl_FragCoord.xy-uOrigin)/vec2(384.,224.);
     vec2 trim=min(uv,1.-uv);
     float coverage=smoothstep(.008,.11,min(trim.x,trim.y))*min(.75,optical*1.9)*uStage;
@@ -149,7 +171,8 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
    }`
  }))
  burner.position.x=-.134;burner.rotation.y=Math.PI/2;burner.renderOrder=3
- joint.add(burner)
+ // The round flame holder belongs to round nozzles only.
+ if(!violet)joint.add(burner)
  const p=new T.Vector3(),eyeAt=new T.Vector3()
  proxy.onBeforeRender=(renderer,scene,camera)=>{
   localEye.setFromMatrixPosition(camera.matrixWorld)

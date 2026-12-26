@@ -449,12 +449,12 @@ body.campaign #comms{max-width:40vw}
 #garage aside{margin-left:auto;color:#bbb;letter-spacing:.14em}
 #garage aside b{color:white}
 #garage aside div{height:2px;background:#fff4;margin-top:7px}
-#bayLine{display:block;height:100%;width:50%;background:white;transition:transform .22s}
+#bayLine{display:block;height:100%;width:33.34%;background:white;transition:transform .22s}
 #garage footer{bottom:6vh;align-items:flex-end;justify-content:space-between}
 #garage h1{font:800 clamp(27px,4.35vw,90px)/1.08 Head;letter-spacing:-.052em;margin:.17em 0 .22em;color:#fff}
 #variant{white-space:pre;letter-spacing:.17em;color:#eee}
 #tag{display:flex;align-items:center;letter-spacing:.11em;color:#d1d1d1;font-size:.91em}
-#tag svg{width:1.75em;fill:white;margin-right:.8em}
+#tag svg{width:1.75em;fill:white;margin-right:.8em}#tag svg[hidden]{display:none}
 #garage button{border-radius:0;height:clamp(42px,4.45vw,84px);width:clamp(42px,4.45vw,84px);padding:0;background:#09090980}
 #garage button svg{width:42%;fill:none;stroke:currentColor;stroke-width:1.6}
 #bayPrev,#bayNext{position:absolute;top:48%;transform:translateY(-50%)}
@@ -468,13 +468,21 @@ body.campaign #comms{max-width:40vw}
 @media(max-width:720px){.mapBar:has(#openCareer:not([hidden])) #mapHome:not([hidden]){display:flex;font-size:0}.mapBar #mapHome:after{content:"←";font-size:18px}}
 @media(max-width:920px){.mapBar:has(#trial:not([hidden])) #photos,.mapBar:has(#trial:not([hidden])) #mapTitle{display:none}}
 @media(max-width:510px){.mapBar:has(#trial:not([hidden])){height:auto;flex-wrap:wrap;justify-content:center}.mapBar:has(#trial:not([hidden])) #openCareer{margin:0}}
+#chat{position:fixed;right:calc(8px + env(safe-area-inset-right));top:120px;z-index:30;width:min(300px,82vw);display:flex;flex-direction:column;gap:6px;padding:8px;color:#fff;background:#000d;border:1px solid #fff6;border-radius:4px}
+#chat[hidden]{display:none}
+#chatLog{max-height:30vh;min-height:44px;overflow:auto;font-size:12px}
+#chat p,#chatFeed p{margin:0 0 3px;overflow-wrap:anywhere}#chat b,#chatFeed b{margin-right:6px}#chat p.mine b,#chatFeed p.mine b{color:#bbb}
+#chatForm{display:flex;gap:4px}#chatText{flex:1;min-width:0;color:#fff;background:#111;border:1px solid #fff6;border-radius:3px;padding:6px 8px;font-size:14px}
+#chatQuick{display:flex;flex-wrap:wrap;gap:4px}#chat button{min-height:30px;padding:0 8px;font-size:11px;color:#fff;background:#111;border:1px solid #fff6;border-radius:3px}
+#chatFeed{position:fixed;right:calc(8px + env(safe-area-inset-right));top:120px;z-index:29;max-width:min(300px,70vw);font-size:12px;color:#fff;pointer-events:none;text-align:right}
+#chatFeed p{display:inline-block;clear:both;float:right;padding:3px 8px;background:#000b;border-radius:3px}
 </style></head>
 <body><section id="garage" aria-label="Uçak seçimi">
 <canvas id="bayView" role="img" aria-label="Hangarda seçili uçağın 3B görünümü. Sürükleyerek döndür, tekerlek veya iki parmakla yakınlaş."></canvas><div id="bayState" role="status"></div>
-<header><svg viewBox="0 0 64 38" fill="currentColor" aria-hidden="true"><path d="M0 4h25l7 13 7-13h25l-5 6H44L32 34 20 10H5zm9 10h10l3 6h-8zm46 0H45l-3 6h8z"/></svg><strong>AVGEEK</strong><span>SIM 2027</span><aside>HANGAR　 <b id="bayIndex">01</b> / 02<div><i id="bayLine"></i></div></aside></header>
+<header><svg viewBox="0 0 64 38" fill="currentColor" aria-hidden="true"><path d="M0 4h25l7 13 7-13h25l-5 6H44L32 34 20 10H5zm9 10h10l3 6h-8zm46 0H45l-3 6h8z"/></svg><strong>AVGEEK</strong><span>SIM 2027</span><aside>HANGAR　 <b id="bayIndex">01</b> / 03<div><i id="bayLine"></i></div></aside></header>
 <button id="bayPrev" aria-label="Önceki uçak"><svg viewBox="0 0 24 24"><path d="M16 3l-9 9 9 9"/></svg></button>
 <button id="bayNext" aria-label="Sonraki uçak"><svg viewBox="0 0 24 24"><path d="M8 3l9 9-9 9"/></svg></button>
-<footer><div aria-live="polite"><div id="variant"></div><h1 id="modelName"></h1><div id="tag"><svg viewBox="0 0 26 16"><path d="M0 0h26v16H0zm14 5a5 5 0 1 0 0 6 4 4 0 1 1 0-6zm2 0v6l4-3z" fill-rule="evenodd"/></svg><span id="serial"></span>　·　TÜRK HAVA KUVVETLERİ</div></div>
+<footer><div aria-live="polite"><div id="variant"></div><h1 id="modelName"></h1><div id="tag"><svg id="flagUs" hidden viewBox="0 0 26 16"><path d="M0 0h26v16H0z" style="fill:#fff"/><path d="M0 0h26v2H0zm0 4h26v2H0zm0 4h26v2H0zm0 4h26v2H0z" style="fill:#b22234"/><path d="M0 0h11v8H0z" style="fill:#3c3b6e"/><path d="M2 2h1v1H2zm3 0h1v1H5zm3 0h1v1H8zM3.5 4h1v1h-1zm3 0h1v1h-1zM2 6h1v1H2zm3 0h1v1H5zm3 0h1v1H8z" style="fill:#fff"/></svg><svg id="flagTr" viewBox="0 0 26 16"><path d="M0 0h26v16H0zm14 5a5 5 0 1 0 0 6 4 4 0 1 1 0-6zm2 0v6l4-3z" fill-rule="evenodd"/></svg><span id="serial"></span>　·　<span id="nation">TÜRK HAVA KUVVETLERİ</span></div></div>
 <button id="bayFly">Uç <svg viewBox="0 0 40 24"><path d="M1 12h36m-10-10 10 10-10 10"/></svg></button></footer>
 </section>
 
@@ -488,6 +496,8 @@ body.campaign #comms{max-width:40vw}
 <div id="clock" hidden title="Oyun saati"></div>
 <div id="dial" hidden title="Telsiz frekansı"></div>
 <button id="bomb" hidden aria-pressed="false">Kızılötesi kamera</button>
+<div id="chat" hidden><div id="chatLog" aria-live="polite"></div><div id="chatQuick"></div><form id="chatForm" autocomplete="off"><input id="chatText" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button>Gönder</button><button type="button" id="chatClose">Kapat</button></form></div>
+<div id="chatFeed"></div>
 <div id="comms" role="status" hidden><b id="speaker"></b><span id="words"></span></div>
 <section id="taxiPanel" hidden>
 <div class="rampRow"><b id="rampCode"></b><span id="rampStep"></span></div>
@@ -519,6 +529,9 @@ body.campaign #comms{max-width:40vw}
 <button id="gear" title="İniş takımı · G">Takım</button>
 <button id="speed" title="Hava freni · B">Hava freni</button>
 <button id="smoke" aria-pressed="false" title="Gösteri dumanı · T">Duman</button>
+<button id="flare" title="Flare · F">Flare</button>
+<button id="chaff" title="Chaff · C">Chaff</button>
+<button id="chatOpen" title="Sohbet · Enter">Sohbet</button>
 <button id="chute" title="Fren paraşütü · P">Paraşüt</button>
 <button id="brake" title="Tekerlek freni · Boşluk">Fren</button>
 </div></footer>

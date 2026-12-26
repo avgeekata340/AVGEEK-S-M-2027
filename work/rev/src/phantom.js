@@ -16,6 +16,8 @@ function dragChute(jet){
  batch(canopy,false)
  return canopy
 }
+// The model's wheels are drawn this far above its datum (see phantom.py).
+const LIFT=.2
 export function phantomFrame(scene,jet,studio,profile){
  const root=group(scene),materials=new Set()
  root.add(jet);jet.rotation.y=-Math.PI/2
@@ -39,19 +41,24 @@ export function phantomFrame(scene,jet,studio,profile){
   }
  })
  const legs=[-1,0,1].map(i=>jet.getObjectByName('Gear'+i))
+ // Each door is hinged along the fuselage; closed, it lies flat over its well.
+ const doors=[['Door-1',-1.5],['Door1',1.5],['Door2',-1.55],['Door3',1.55]].map(([name,shut])=>({obj:jet.getObjectByName(name),shut}))
  const wings=[-1,1].map(i=>({i,tail:jet.getObjectByName('Tail'+i),brake:jet.getObjectByName('Brake'+i)}))
  const chute=dragChute(jet),fx=exhausts(jet,profile)
  canisters(jet,profile)
  return {root,reflections(amount){for(const m of materials)m.envMapIntensity=amount*.66},
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
-   root.position.y+=1.04*clamp(Math.sin(f.pitch))*clamp(1-f.agl/1.3)-f.touch*.055
-   const g=T.MathUtils.smoothstep(f.gear,.07,.985)
+   root.position.y+=1.04*clamp(Math.sin(f.pitch))*clamp(1-f.agl/1.3)-f.touch*.055-LIFT
+   // Doors open first, then the legs travel; on the way up the doors shut last.
+   const g=T.MathUtils.smoothstep(f.gear,.2,.97),open=T.MathUtils.smoothstep(f.gear,.02,.24)
    legs.forEach((leg,i)=>{
-    leg.visible=g>.018;leg.scale.y=.15+.85*g
-    leg.rotation.z=(i===1?1.24:-1.25)*(1-g)
-    if(i===1)leg.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*g*.4
+    leg.visible=g>.012
+    if(i===1){leg.rotation.z=1.52*(1-g);leg.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*g*.4}
+    // the mains fold inwards into the wing
+    else leg.rotation.x=(i?-1.5:1.5)*(1-g)
    })
+   for(const d of doors)if(d.obj)d.obj.rotation.x=d.shut*(1-open)
    for(const {i,tail,brake} of wings){
     tail.rotation.z=(f.stick*18+f.aoa*16+i*f.bank*3)*Math.PI/180
     brake.rotation.z=-f.speedBrakeAngle*Math.PI/180

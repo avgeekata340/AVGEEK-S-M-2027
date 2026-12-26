@@ -9,7 +9,7 @@ export const unitName=u=>station(u).name
 export const unitFrequency=u=>{const f=station(u).f;return f+'0'.repeat(3-f.split('.')[1].length)}
 export function radio(profile,engine,source,el,prefs){
  const box=el('comms'),tag=el('speaker'),copy=el('words'),dial=el('dial')
- const phantom=!!profile.phantom
+ const phantom=!!profile.phantom,callsign=profile.raptor?'raptor':phantom
  const file=fetch(source).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&new Uint8Array(b)).catch(()=>null)
  let bytes=null,amp=null,decoding=false,current=null,queue=[],crew=null,sources=[],inside=[]
  let lock=false,last=-1,remaining=0,waitUntil=0,tuned='',cache=new Map()
@@ -44,7 +44,7 @@ export function radio(profile,engine,source,el,prefs){
   for(const line of lines){
    const [role,...tokens]=line.split(' ')
    if(role==='tune'){queue.push({stage,tune:tokens[0]});unit=tokens[0];continue}
-   const keys=tokens.map(t=>resolve(t,role,r,phantom)).filter(k=>clips[k]),pilot=role==='p'
+   const keys=tokens.map(t=>resolve(t,role,r,callsign)).filter(k=>clips[k]),pilot=role==='p'
    const body=keys.map(k=>clips[k][2]).join(' ').replace(/[,.]$/,'')+'.'
    queue.push({stage,pilot,keys,body:body[0].toLocaleUpperCase('tr-TR')+body.slice(1)})
   }
@@ -69,7 +69,7 @@ export function radio(profile,engine,source,el,prefs){
   const ctx=engine.context
   if(!ctx||!bytes||lock)return
   quiet(inside);crew=ctx.currentTime
-  chain(tokens.map(t=>resolve(t,'c',r,phantom)).filter(k=>clips[k]),ctx.currentTime+.02,1,inside,amp)
+  chain(tokens.map(t=>resolve(t,'c',r,callsign)).filter(k=>clips[k]),ctx.currentTime+.02,1,inside,amp)
   const own=inside
   if(own.length)own.at(-1).onended=()=>{if(inside===own)inside=[]}
  }
@@ -81,7 +81,7 @@ export function radio(profile,engine,source,el,prefs){
    current=item;remaining=.75;return
   }
   current=item;box.hidden=false
-  tag.textContent=item.pilot?(phantom?'FANTOM 303':'SOLOTÜRK 21'):unitName(tuned).toLocaleUpperCase('tr-TR')
+  tag.textContent=item.pilot?(profile.raptor?'RAPTOR 191':phantom?'FANTOM 303':'SOLOTÜRK 21'):unitName(tuned).toLocaleUpperCase('tr-TR')
   copy.textContent=item.body;box.classList.toggle('pilot',item.pilot)
   let length=item.body.length*.062
   if(ctx&&bytes){
@@ -116,5 +116,7 @@ export function radio(profile,engine,source,el,prefs){
   stop();quiet(inside);inside=[];queue=[];logic.reset(f,restored);last=-1
   dial.hidden=!!f.training;if(!f.training)show(logic.unit)
  }
- return {reset,tick,pause,resume}
+ // Short calls from the cockpit: countermeasures, weapons, warnings.
+ function call(key){load();speak([key],null)}
+ return {reset,tick,pause,resume,call}
 }

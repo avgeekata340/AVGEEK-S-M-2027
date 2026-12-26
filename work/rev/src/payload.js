@@ -4,6 +4,7 @@ import {gimbal} from './gimbal.js'
 import * as T from 'three'
 import {V,group,rod,box,mesh,mat,flat,paint,batch,blob,clamp,rng} from './geo.js'
 import {items,gun,slots,inspect,valid} from './stores.js'
+import {radarGuided} from './tedbir.js'
 import {routes} from './airports.js'
 import {taxiRoute} from './taxi.js'
 
@@ -25,6 +26,8 @@ function model(type){
  return batch(g,false)
 }
 
+// The Raptor's published fit: everything inside, tanks under the wings.
+const RAPTOR=['AIM-120B AMRAAM','AIM-120C AMRAAM','AIM-9M Sidewinder','AIM-9X Sidewinder','GBU-32 JDAM','GBU-39 SDB','CBU-103','CBU-105']
 export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campaign,rivals){
  // Weapons against other players work only while both sides have them switched on.
  const hot=()=>campaign.active||rivals.armed,mute=()=>rivals.active&&!rivals.armed
@@ -32,8 +35,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  let assignment=null,deploy=null,missileMenu=false
  const sensor=gimbal(root,f,el)
  const templates={},rack=group(root),mounts=slots.map(n=>{
-  const a=Math.abs(n),y=f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
-  const m=group(rack,n*(f.phantom?1.4:1.29),y,a?.32+a*.39:.38)
+  const a=Math.abs(n),y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
+  const m=group(rack,n*(f.raptor?(a===3?.52:.34):f.phantom?1.4:1.29),y,f.raptor?(a===3?-1:.5):a?.32+a*.39:.38)
   box(m,mat(0x38434a),0,a?.23:.24,0,.11,a?.42:.32,1.12)
   return m
  })
@@ -103,7 +106,9 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  const spark=()=>{const s=new T.Sprite(ember);s.position.z=1.9;s.scale.setScalar(1.7);return s}
  const ahead=V(0,0,-1),aim=V(),point=(o,a,b)=>o.quaternion.setFromUnitVectors(ahead,aim.subVectors(b,a).normalize())
  const foreign=new Set()
+ let callout=()=>{}
  rivals.show((kind,id,at,vel,who)=>{
+  if(kind==='cm'){lured(id,at,vel);return}
   if(!items[id])return
   if(kind==='blast'){impact({end:at,id,time:f.time,duration:0});return}
   const o=new T.Group(),type=items[id].type
@@ -111,15 +116,25 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   else{templates[type]??=model(type);o.add(templates[type].clone());if(!isBomb(id))o.add(spark())}
   const time=isBomb(id)?fallTime(at.y-f.surface(at.x,at.z)):2.15
   const end=who?who.pos.clone():at.clone().addScaledVector(vel,isBomb(id)?time:1.1);if(!who)end.y=f.surface(end.x,end.z)
-  scene.add(o);foreign.add({o,start:at,end,who,time:f.time,duration:id===gun?.54:who?clamp(at.distanceTo(end)/850,1,15):time})
+  scene.add(o);foreign.add({o,id,start:at,end,who,time:f.time,duration:id===gun?.54:who?clamp(at.distanceTo(end)/850,1,15):time})
  })
+ // A decoy of the right kind draws a missile off: mine, or one I fired at its owner.
+ const matches=(id,kind)=>items[id]?.type==='air'&&radarGuided(items[id].name)===(kind==='chaff')
+ function lured(kind,spark,from){
+  if(spark&&active?.victim?.id===from&&matches(active.id,kind))active.victim={id:from,pos:spark.pos}
+ }
+ function decoy(kind,spark){
+  for(const s of foreign)if(s.who===f&&matches(s.id,kind))s.who=spark
+ }
  function setRack(){
   for(const [i,m] of mounts.entries()){
    m.visible=f.load[i]>-1&&f.load[i]!==1
+   const hidden=f.raptor // carried inside: the model is only needed at release
    if(m.children.length>1)m.remove(m.children[1])
    if(!m.visible)continue
    const type=items[f.load[i]].type
    templates[type]??=model(type);m.add(templates[type].clone())
+   if(hidden)m.visible=false
   }
   f.loadBalance=inspect(f.load.map(id=>id===0||id===1?-1:id)).balance||0
   sensor.equip(f.load.includes(1))
@@ -148,7 +163,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   el('practice').hidden=!!m||locked;el('equip').textContent=m?'Göreve başla':locked?'İkmal et':'Yükü kaydet'
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
- const visible=(o,i)=>f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
+ const visible=(o,i)=>f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
  const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
@@ -180,7 +195,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=assignment?assignment.plan.slice():f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=assignment?assignment.plan.slice():f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','AIM-120C AMRAAM','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){
@@ -265,6 +280,10 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    if(i<0||(!items[id].usable&&!(hot()&&items[id].type==='air')))return
    start.copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
+   if(f.raptor){
+    // Stores leave from inside: the bay that holds them opens first.
+    if(/AIM-9/.test(items[id].name))f.sideUntil=f.time+2.4;else f.bayUntil=f.time+2.4
+   }
   }
   const airtime=isBomb(id)&&!campaign.active?fallTime(start.y-f.surface(start.x,start.z)):0
   const end=start.clone().addScaledVector(f.vel,airtime||1.1);end.y=f.surface(end.x,end.z)+.6
@@ -277,6 +296,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   active={start,end,victim,time:f.time,id,duration:id===gun?.54:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:airtime||2.15,att:f.att.clone()}
   if(id!==gun&&!isBomb(id))fall.add(spark())
   if(rivals.armed)rivals.report('shot',[id,start.x,start.y,start.z,f.vel.x,f.vel.y,f.vel.z,victim?victim.id:0])
+  if(f.raptor&&id!==gun)callout('raptor.bay')
+  else callout(id===gun?'guns':items[id].type==='air'?radarGuided(items[id].name)?'fox3':'fox2':items[id].type==='dart'?'rifle':'pickle')
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)
  }
  arm.onclick=fire
@@ -316,6 +337,6 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   refreshLamp()
   return visible
  }
- return {get thermal(){return sensor.thermal},prepare:(m,cb)=>open(false,m,cb),focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
+ return {decoy,set onCallout(fn){callout=fn},get thermal(){return sensor.thermal},prepare:(m,cb)=>open(false,m,cb),focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
   orbit:sensor.orbit,closer:sensor.closer,tap:sensor.tap}
 }
