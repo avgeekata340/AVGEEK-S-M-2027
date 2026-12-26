@@ -170,21 +170,22 @@ export function chart(el,f,clear){
  }
  // Other pilots, exactly where they are.
  const flock=new Map(),plan2=document.createElement('div');plan2.id='flock';view.append(plan2)
- let mates=()=>[],place=null
+ let mates=()=>[],threats=()=>[],place=null
  function pilots(){
   if(!dialog.open||!place)return
   const seen=new Set()
-  for(const o of mates()){
+  // Aircraft first, then the missiles this aircraft has noticed, in red.
+  for(const o of [...mates(),...threats()]){
    let e=flock.get(o.id)
    if(!e){
-    e=document.createElement('div');e.className='mate'
+    e=document.createElement('div');e.className=o.by?'mate missile':'mate'
     e.innerHTML='<svg width="24" height="24" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z"/></svg><b></b>'
     plan2.append(e);flock.set(o.id,e)
    }
    seen.add(o.id);const [x,y,w,h]=place(o.pos.x,o.pos.z)
    e.hidden=x<0||y<0||x>w||y>h;e.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)'
    e.firstChild.style.transform='rotate('+Math.round(Math.atan2(o.vel.x,-o.vel.z)*180/Math.PI)+'deg)'
-   if(e.lastChild.textContent!==o.name)e.lastChild.textContent=o.name
+   const text=o.by?o.name+' · '+o.plane+' · '+o.by:o.name;if(e.lastChild.textContent!==text)e.lastChild.textContent=text
   }
   for(const [id,e] of flock)if(!seen.has(id)){e.remove();flock.delete(id)}
  }
@@ -371,5 +372,5 @@ export function chart(el,f,clear){
  }
  dialog.onclose=()=>{live=false;unpick();trace.setAttribute('d','');clear();sync()}
  addEventListener('resize',sync)
- return {open,sync,tick,hours,pilots,follow(list){mates=list},reset(){points=[];time=last=-10;trace.setAttribute('d','')}}
+ return {open,sync,tick,hours,pilots,follow(list,red){mates=list;if(red)threats=red},reset(){points=[];time=last=-10;trace.setAttribute('d','')}}
 }

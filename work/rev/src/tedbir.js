@@ -3,11 +3,10 @@ import * as T from 'three'
 
 export const radarGuided=name=>/AIM-120|AIM-7|GÖKDOĞAN/.test(name)
 export const carried=profile=>profile.phantom?{flare:60,chaff:90}:{flare:60,chaff:60}
-const WINDOW=5
 
 // One cloud of points is one draw call, however many sparks are in it.
-function cloud(scene,fire){
- const N=fire?260:700,at=new Float32Array(N*3),size=new Float32Array(N),tint=new Float32Array(N*4)
+export function cloud(scene,fire,N=fire?260:700){
+ const at=new Float32Array(N*3),size=new Float32Array(N),tint=new Float32Array(N*4)
  const g=new T.BufferGeometry(),attr=(name,data,n)=>g.setAttribute(name,new T.BufferAttribute(data,n).setUsage(T.DynamicDrawUsage))
  attr('position',at,3);attr('size',size,1);attr('tint',tint,4)
  const uniforms={uScale:{value:500}}
@@ -43,7 +42,7 @@ function cloud(scene,fire){
 }
 
 export function countermeasures(scene,body,f,profile,{notify,say,share,dropped}){
- const max=carried(profile),fire=cloud(scene,true),haze=cloud(scene,false),queue=[],latest={}
+ const max=carried(profile),fire=cloud(scene,true),haze=cloud(scene,false),queue=[]
  const v=new T.Vector3(),w=new T.Vector3()
  const refill=()=>{f.flares=max.flare;f.chaff=max.chaff}
  refill();f.flareAt=f.chaffAt=-99
@@ -77,11 +76,11 @@ export function countermeasures(scene,body,f,profile,{notify,say,share,dropped})
  function drop(kind){
   if(f.onGround||f.crash){notify('Yerde karşı tedbir atılmaz');return false}
   const key=kind==='flare'?'flares':'chaff'
-  if(f[key]<=0){notify((kind==='flare'?'Flare':'Chaff')+' bitti · apronda ikmal edilir');say('cm.empty');return false}
+  if(f[key]<=0){notify((kind==='flare'?'Flare':'Chaff')+' bitti · apronda ikmal edilir');say('w.empty');return false}
   const n=Math.min(f[key],kind==='flare'?4:2);f[key]-=n
   f[kind+'At']=f.time
   for(let i=0;i<n;i++)queue.push({kind,at:f.time+i*.12,side:i%2?1:-1,first:i===0})
-  say(kind)
+  say('w.'+kind)
   return true
  }
  return {drop,
@@ -91,17 +90,17 @@ export function countermeasures(scene,body,f,profile,{notify,say,share,dropped})
    for(const side of [-1,1]){w.set(side*11,-5,0);const s=spawn(kind,pos,vel.clone().add(w));head??=s}
    return head
   },
-  // Is a missile of this kind fooled right now?
-  fooled(radar){const at=radar?f.chaffAt:f.flareAt;return f.time-at>=0&&f.time-at<WINDOW},
   update(dt,light=1){
    // Parked and stopped, the ground crew reload the dispensers.
    if(f.onGround&&f.speed<.6&&(f.flares<max.flare||f.chaff<max.chaff)){refill();notify('Karşı tedbirler ikmal edildi')}
    if(queue.length&&queue[0].at>f.time+2)queue.length=0
    while(queue.length&&queue[0].at<=f.time){
     const q=queue.shift(),out=eject(q.kind,q.side)
-    if(q.first){latest[q.kind]=out.spark;share(q.kind,out.pos,out.vel);dropped(q.kind,out.spark)}
+    if(q.first){share(q.kind,out.pos,out.vel,!!dropped(q.kind,out.spark))}
    }
    fire.update(dt,light);haze.update(dt,light)
   },
+  // A saved flight carries on with what it had; an old save without counts gets a full set.
+  resume(){queue.length=0;f.flareAt=f.chaffAt=-99;if(!Number.isInteger(f.flares)||f.flares<1&&f.onGround)f.flares=max.flare;if(!Number.isInteger(f.chaff)||f.chaff<1&&f.onGround)f.chaff=max.chaff},
   reset(){refill();queue.length=0;f.flareAt=f.chaffAt=-99}}
 }

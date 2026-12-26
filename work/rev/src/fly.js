@@ -67,7 +67,7 @@ async function init(profile){
  resume.onclick=()=>{
   const save=lastFlight(f.raptor?'raptor':f.phantom)
   if(!save)return
-  restore(f,save);f.surface=f.training?()=>0:t.ground;if(!f.training)env.prime(f.pos);stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
+  restore(f,save);f.surface=f.training?()=>0:t.ground;if(!f.training)env.prime(f.pos);shield.resume();stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
   field.value=f.departure||'';dest.value=f.hasRoute?f.target.key:''
   el('launchMode').querySelector('[data-start="'+(mode==='apron'?'apron':'runway')+'"]').click()
   el('mapDialog').close();navigation.reset();view(0);acc=0;until=0;start(false)
@@ -94,13 +94,13 @@ async function init(profile){
  })
  function saveFree(f){if(!storyMode.active)checkpoint(f)}
  const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training&&!storyMode.active,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open,allowed:()=>!storyMode.active})
- navigation.follow(()=>multi.pilots)
+ navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
- const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),share:(k,p,v)=>multi.countermeasure(k,p,v),dropped:(k,spark)=>stores?.decoy(k,spark)})
- multi.guard(shield,k=>comms.call(k))
+ const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
+ multi.guard(shield)
  stores=payload(scene,ac.root,f,el,notify,clear,()=>{
   el('mapDialog').close('launch');start(true,true)
- },saveFree,storyMode,multi)
+ },saveFree,storyMode,multi,{audio,cam})
  stores.onCallout=k=>comms.call(k)
  storyMode.connect(stores);el("openCareer").disabled=f.raptor
  if(f.raptor)el("openCareer").title="F-22 için Story Mode henüz yok"
@@ -154,7 +154,8 @@ async function init(profile){
     f.frame.identity();f.aoa=.055;f.orient();f.agl=490;f.gearDown=false;f.gear=0;f.power=f.spool=.43
    }else f.reset(mode,field.value||dest.value,dest.value||null)
    if(!f.training)env.prime(f.pos)
-   stores.reset()
+   // Full dispensers for every new flight, whatever the last one used up.
+   shield.reset();stores.reset()
    f.departure=field.value
    trail.reset();comms.reset(f)
    if(storyMode.active)storyMode.begin()
@@ -212,7 +213,7 @@ async function init(profile){
  const actions={
   gear:()=>notify(f.toggleGear()),speed:()=>{f.speedbrake=!f.speedbrake},
   smoke:()=>{f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
-  chute:()=>notify(f.toggleChute()),flare:()=>shield.drop('flare'),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
+  chute:()=>notify(f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
   map:liveMap,target:liveMap,restart:()=>start(true),pause:()=>stop()
  }
@@ -286,28 +287,28 @@ async function init(profile){
  let tap=null,pinching=false
  canvas.onpointerdown=e=>{
   if(!running||fingers.size>=2)return
-  pinching=stores.ir&&fingers.size>0
-  tap=stores.ir&&!fingers.size?e:null
+  pinching=stores.grip&&fingers.size>0
+  tap=fingers.size?null:e
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,e)
  }
  canvas.onpointermove=e=>{
   const prev=fingers.get(e.pointerId)
   if(!prev)return
-  if(tap&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)<=5)return
+  if(tap&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)<=(e.pointerType==='touch'?9:4))return
   tap=null
   if(pinching&&fingers.size===1)return
   if(fingers.size===2){
    const other=[...fingers.values()].find(p=>p.pointerId!==e.pointerId)
-   ;(stores.ir?stores:cams).closer(1000*Math.log(distance(prev,other)/distance(e,other)))
-  }else (stores.ir?stores:cams).orbit(e.clientX-prev.clientX,e.clientY-prev.clientY)
+   ;(stores.grip?stores:cams).closer(1000*Math.log(distance(prev,other)/distance(e,other)))
+  }else (stores.grip?stores:cams).orbit(e.clientX-prev.clientX,e.clientY-prev.clientY)
   fingers.set(e.pointerId,e)
  }
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  if(e.type==='pointerup'&&tap?.pointerId===e.pointerId&&fingers.has(e.pointerId))stores.tap(e.clientX,e.clientY)
+  if(e.type==='pointerup'&&tap?.pointerId===e.pointerId&&fingers.has(e.pointerId))stores.tap(e.clientX,e.clientY,e.pointerType==='touch')
   tap=null;fingers.delete(e.pointerId)
  }
- canvas.onwheel=e=>{if(running)(stores.ir?stores:cams).closer(e.deltaY)}
+ canvas.onwheel=e=>{if(running)(stores.grip?stores:cams).closer(e.deltaY)}
  function readings(){
   set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
   set('clock',clock());el('clock').hidden=day.held
@@ -339,7 +340,7 @@ async function init(profile){
   // The clock also runs while the live map is open; only a pause stops it.
   day.held=f.training||storyMode.active
   if(running&&!day.held){advance(dt);if(el('mapDialog').open)navigation.hours()}
-  multi.update(dt);if(el('mapDialog').open)navigation.pilots()
+  multi.update(dt);if(running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   const flying=running&&!el('mapDialog').open&&!el('loadout').open
   if(flying){
    const p=clamp(y+key('up')-key('down'),-1,1)
@@ -357,13 +358,13 @@ async function init(profile){
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=cams.update(f,dt,dirty);multi.names();ac.update(f,dt,cams.mode===1,cam,canvas.height);mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
+   const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height);mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   const special=stores.update(cam);if(storyMode.active)storyMode.draw(cam);panel3D(f,cams.mode===1&&!special);env(f,f.time,cam)
+   const special=stores.update(cam,flying?dt:0);multi.names();if(storyMode.active)storyMode.draw(cam);panel3D(f,cams.mode===1&&!special);env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    r.render(scene,cam)
    dirty=false
