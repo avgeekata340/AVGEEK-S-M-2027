@@ -1,69 +1,96 @@
 import clips from './telsiz.json'
-import {controller} from './traffic-control.js'
-
+import {controller,radars,towers} from './traffic-control.js'
+import {airports} from './airports.js'
+import {decode,resolve} from './voice.js'
+const RATE=11025
+// Every tower and sector has its own voice from the same two speakers.
+const pitch={LTAG:1,LTAF:1.06,LTDB:.955,LTFG:1.04,LTAN:.975,adana:1,konya:.95,antalya:1.05,ankara:.98}
+export const unitName=u=>radars[u]?.name||airports.find(a=>a.code===u).name+' Kule'
+export const unitFrequency=u=>{const f=radars[u]?.f||towers[u];return f+'0'.repeat(3-f.split('.')[1].length)}
 export function radio(profile,engine,source,el,prefs){
- const box=el('comms'),tag=el('speaker'),copy=el('words')
- const registration=profile.registration
- const digits=registration.replace(/[^0-9]/g,'')
- const file=fetch(source).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
- let buffer=null,amp=null,decoding=false,current=null,queue=[],sources=[]
- let lock=false,last=-1,remaining=0,waitUntil=0
- function decode(){
+ const box=el('comms'),tag=el('speaker'),copy=el('words'),dial=el('dial')
+ const phantom=!!profile.phantom
+ const file=fetch(source).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&new Uint8Array(b)).catch(()=>null)
+ let bytes=null,amp=null,decoding=false,current=null,queue=[],crew=null,sources=[],inside=[]
+ let lock=false,last=-1,remaining=0,waitUntil=0,tuned='',cache=new Map()
+ function load(){
   const ctx=engine.context
   if(!ctx||decoding)return
   decoding=true;waitUntil=performance.now()+2800
   amp=ctx.createGain();amp.connect(ctx.destination)
-  file.then(bytes=>bytes&&ctx.decodeAudioData(bytes)).then(data=>{buffer=data})
-   .catch(()=>{box.dataset.silent='true'})
+  file.then(data=>{bytes=data;if(!data)box.dataset.silent='true'})
  }
- function stop(){
-  for(const src of sources){try{src.stop()}catch{}src.disconnect()}
-  sources=[];current=null;box.hidden=true;engine.talking=false;remaining=0
+ function sound(key){
+  let b=cache.get(key)
+  if(!b){b=engine.context.createBuffer(1,clips[key][1],RATE);decode(bytes,clips[key],b.getChannelData(0));cache.set(key,b)}
+  return b
  }
- function transmit(stage,r,lines,clear){
+ const quiet=list=>{for(const s of list.splice(0)){try{s.stop()}catch{}s.disconnect()}}
+ function stop(){quiet(sources);current=null;box.hidden=true;engine.talking=false;remaining=0}
+ function show(u){tuned=u;dial.textContent=unitName(u)+' · '+unitFrequency(u);dial.hidden=false}
+ function transmit(stage,r,lines,clear,first){
+  if(stage==='crew'){
+   if(first||!inside.length)speak(lines[0].slice(2).split(' '),r)
+   return
+  }
   if(clear){
+   // A frequency change that was already agreed still takes effect.
+   const change=queue.filter(q=>q.tune).at(-1)
    queue=[]
+   if(change)show(change.tune)
    if(stage!=='airborne'&&!(stage==='final'&&current?.stage==='inbound'))stop()
   }
+  let unit=tuned
   for(const line of lines){
-   const [role,...tokens]=line.split(' '),pilot=role==='p',prefix=pilot?'pilot_':'kule_'
-   const sounds=[],text=[]
-   for(const token of tokens){
-    const name=token==='tower'?r.code.toLowerCase():token==='runway'?r.number:token
-    if(token==='id'){
-     if(registration==='88-0021')sounds.push(clips[prefix+'id'])
-     else for(const n of digits)sounds.push(clips[prefix+'d'+n])
-     text.push(registration)
-    }else{
-     const c=clips[prefix+name]
-     if(!c)continue
-     sounds.push(c)
-     text.push(token==='tower'?r.name+' Kule':token==='runway'?'pist '+r.number:c[2].replace(/\.$/,''))
-    }
-   }
-   const body=text.map((v,i)=>{
-    if(tokens[i]==='tower'||tokens[i]==='id')return v
-    return v[0][i?'toLocaleLowerCase':'toLocaleUpperCase']('tr-TR')+v.slice(1)
-   }).join(', ')+'.'
-   queue.push({stage,who:pilot?'PİLOT':r.name.toLocaleUpperCase('tr-TR')+' KULE',pilot,body,sounds})
+   const [role,...tokens]=line.split(' ')
+   if(role==='tune'){queue.push({stage,tune:tokens[0]});unit=tokens[0];continue}
+   const keys=tokens.map(t=>resolve(t,role,r,phantom)).filter(k=>clips[k]),pilot=role==='p'
+   const body=keys.map(k=>clips[k][2]).join(' ').replace(/[,.]$/,'')+'.'
+   queue.push({stage,pilot,keys,body:body[0].toLocaleUpperCase('tr-TR')+body.slice(1)})
   }
  }
  const logic=controller(transmit)
- function play(item){
-  current=item;box.hidden=false
-  tag.textContent=item.who;copy.textContent=item.body;box.classList.toggle('pilot',item.pilot)
+ function chain(keys,at,rate,list,gain){
   const ctx=engine.context
-  const startAt=ctx?.currentTime||0
-  let delay=.025
-  for(const [start,duration] of item.sounds){
-   if(ctx&&buffer){
-    const src=ctx.createBufferSource()
-    src.buffer=buffer;src.connect(amp);src.start(startAt+delay,start,duration)
-    sources.push(src)
-   }
-   delay+=duration+.016
+  for(const key of keys){
+   const src=ctx.createBufferSource(),b=sound(key)
+   src.buffer=b;src.playbackRate.value=rate;src.connect(gain);src.start(at);list.push(src)
+   at+=b.duration/rate-.03
   }
-  remaining=delay+.36
+  return at
+ }
+ // Selector click and squelch tail around each transmission.
+ function burst(at,length,level,tone){
+  const ctx=engine.context,b=ctx.createBuffer(1,Math.ceil(length*RATE),RATE),d=b.getChannelData(0)
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*level*(tone?Math.exp(-i/60):1-i/d.length)
+  const src=ctx.createBufferSource();src.buffer=b;src.connect(amp);src.start(at);sources.push(src)
+ }
+ function speak(tokens,r){
+  const ctx=engine.context
+  if(!ctx||!bytes||lock)return
+  quiet(inside);crew=ctx.currentTime
+  chain(tokens.map(t=>resolve(t,'c',r,phantom)).filter(k=>clips[k]),ctx.currentTime+.02,1,inside,amp)
+  const own=inside
+  if(own.length)own.at(-1).onended=()=>{if(inside===own)inside=[]}
+ }
+ function play(item){
+  const ctx=engine.context
+  if(item.tune){
+   show(item.tune);dial.classList.remove('turn');void dial.offsetWidth;dial.classList.add('turn')
+   if(ctx&&bytes)for(const t of [.05,.17,.3])burst(ctx.currentTime+t,.03,.5,true)
+   current=item;remaining=.75;return
+  }
+  current=item;box.hidden=false
+  tag.textContent=item.pilot?(phantom?'FANTOM 303':'SOLOTÜRK 21'):unitName(tuned).toLocaleUpperCase('tr-TR')
+  copy.textContent=item.body;box.classList.toggle('pilot',item.pilot)
+  let length=item.body.length*.062
+  if(ctx&&bytes){
+   const at=ctx.currentTime+.03
+   burst(at,.05,.12)
+   const end=chain(item.keys,at+.05,item.pilot?1:pitch[tuned]||1,sources,amp)
+   burst(end+.02,.11,.16);length=end-ctx.currentTime+.13
+  }
+  remaining=length+(item.pilot?.5:.34)
  }
  function tick(f){
   if(lock)return
@@ -74,17 +101,20 @@ export function radio(profile,engine,source,el,prefs){
   if(current&&remaining<=0)stop()
   logic.update(f)
   if(!current&&queue.length){
-   if(!buffer&&decoding&&performance.now()<waitUntil)return
+   if(!bytes&&decoding&&performance.now()<waitUntil)return
    play(queue.shift())
   }
   if(amp)amp.gain.setTargetAtTime(engine.muted?0:prefs.radio,engine.context.currentTime,.012)
-  engine.talking=!!(current&&buffer&&prefs.radio>0&&!engine.muted)
+  engine.talking=!!((current||inside.length)&&bytes&&prefs.radio>0&&!engine.muted)
  }
  function pause(){
   if(current&&remaining>.8)queue.unshift(current)
-  stop();lock=true
+  stop();quiet(inside);inside=[];lock=true
  }
- function resume(){decode();last=performance.now()/1000;lock=false}
- function reset(f,restored=false){stop();queue=[];logic.reset(f,restored);last=-1}
+ function resume(){load();last=performance.now()/1000;lock=false}
+ function reset(f,restored=false){
+  stop();quiet(inside);inside=[];queue=[];logic.reset(f,restored);last=-1
+  dial.hidden=!!f.training;if(!f.training)show(logic.unit)
+ }
  return {reset,tick,pause,resume}
 }

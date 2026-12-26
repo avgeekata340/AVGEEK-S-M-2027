@@ -8,26 +8,31 @@ import {checkpoint,restore,lastFlight} from './src/departure.js'
 import {displaySmoke,canisters} from './src/smoke.js'
 import {Scene,Vector3} from 'three'
 
-const audio=readFileSync(new URL('../../konya/telsiz.wav',import.meta.url))
+const {resolve,decode}=await import('./src/voice.js')
+const audio=new Uint8Array(readFileSync(new URL('../../konya/telsiz.bin',import.meta.url)))
 const cues=JSON.parse(readFileSync(new URL('./src/telsiz.json',import.meta.url)))
-assert.equal(audio.toString('ascii',8,12),'WAVE')
-const seconds=audio.readUInt32LE(40)/audio.readUInt32LE(28)
-for(const [key,[start,length]] of Object.entries(cues)){
- assert(start>=0&&length>0&&length+start<=seconds+.001,key)
+let used=0
+for(const [key,[start,length,text]] of Object.entries(cues)){
+ assert(start===used&&length>1500&&start+Math.ceil(length/2)<=audio.length&&text,key);used+=Math.ceil(length/2)
 }
-for(const r of routes){
- const events=[]
- const atc=controller((stage,a,lines)=>{
-  events.push(stage)
+assert.equal(used,audio.length)
+const sample=decode(audio,cues['p:s.520'])
+assert(Math.max(...sample)>.5&&cues['p:s.520'][2]==='hız 520 knot,')
+const spoken=[]
+function listen(phantom,events){
+ return controller((stage,r,lines)=>{
+  if(stage!=='crew')events.push(stage.replace(/\d+$/,''))
   for(const line of lines){
-   const [speaker,...tokens]=line.split(' ')
-   for(const word of tokens){
-    const k=(speaker==='p'?'pilot_':'kule_')+(word==='tower'?a.code.toLowerCase():word==='runway'?a.number:word)
-    assert(cues[k],k)
-   }
+   const [role,...tokens]=line.split(' ')
+   if(role==='tune'){spoken.push('   ⟳ '+tokens[0]);continue}
+   const keys=tokens.map(t=>resolve(t,role,r,phantom))
+   for(const k of keys)assert(cues[k],k)
+   spoken.push('   '+role+' '+keys.map(k=>cues[k][2]).join(' '))
   }
  })
- const f=new Flight()
+}
+for(const r of routes)for(const phantom of [false,true]){
+ const events=[],atc=listen(phantom,events),f=new Flight()
  const update=()=>{atc.update(f);atc.update(f)}
  f.reset('apron',r.key);atc.reset(f);update()
  f.phase=4;update()
@@ -35,6 +40,8 @@ for(const r of routes){
  f.taxi=null;update()
  f.onGround=false;f.agl=30;f.hasFlown=true;update()
  assert.deepEqual(events,['start','taxi','line','takeoff','airborne'])
+ f.time+=12;f.agl=900;f.pos.y=r.h+900;update()
+ assert.equal(events.at(-1),'radar')
  f.reset('landing',r.key);atc.reset(f)
  const p=worldPoint(r,0,-r.length/2-8100)
  const pos=f.pos.clone()
@@ -45,9 +52,29 @@ for(const r of routes){
  f.onGround=true;f.contactId=1;f.touchdown=r
  f.pos.set(r.x,r.h,r.z);update()
  f.pos.x+=r.dz*100;f.pos.z-=r.dx*100;update()
- assert.deepEqual(events.slice(5),['inbound','final','around','final','landed','clear'])
- console.log(r.key,events.join(' → '))
+ assert.deepEqual(events.slice(6),['inbound','final','around','final','landed','clear'])
 }
+// A whole trip between every pair of fields: radar changes hands on the way
+// and the destination tower has the aircraft before it lands.
+let trip=''
+for(const a of ['LTFG-26','LTAG-05','LTAN-19R'])for(const b of ['LTAN-01L','LTFG-08','LTAF-23'])if(a.slice(0,4)!==b.slice(0,4)){
+ const events=[],atc=listen(false,events),f=new Flight();spoken.length=0
+ f.reset('runway',a,b);atc.reset(f);atc.update(f)
+ f.onGround=false;f.hasFlown=true;f.speed=250;f.ias=250;f.agl=1500;f.gearDown=false
+ const r=f.target,gate=worldPoint(r,0,-r.length/2-13000),legs=[gate,worldPoint(r,0,-r.length/2-300)]
+ f.pos.y=2600
+ for(const g of legs)for(let left=1e9;left>400;){
+  const dx=g.x-f.pos.x,dz=g.z-f.pos.z;left=Math.hypot(dx,dz)
+  const v=g===legs[0]?240:80;f.vel.set(dx/left*v,g===legs[0]?0:-4,dz/left*v);f.pos.x+=dx/left*v;f.pos.z+=dz/left*v;f.time++;f.speed=v
+  if(g===legs[1]){f.agl=left*.055+15;f.gearDown=true;f.pos.y=r.h+f.agl}
+  atc.update(f)
+ }
+ assert.equal(atc.unit,r.code,a+b);assert.equal(events.at(-1),'final')
+ if(a!=='LTAG-05'||b!=='LTAF-23')assert(events.filter(e=>e==='sector').length>=1&&events.includes('vector')&&events.includes('inbound'),a+b+events.join())
+ if(process.argv.includes('--dialog'))console.log(a,'→',b,events.join(' ')+'\n'+spoken.join('\n'))
+ trip+=events.length+' '
+}
+console.log('Telsiz: 14 yön, iki uçak ve meydanlar arası radar devirleri doğrulandı.',trip)
 const mem=new Map()
 globalThis.localStorage={setItem:(k,v)=>mem.set(k,v),getItem:k=>mem.get(k)}
 const f=new Flight();f.reset('landing','LTAG-05');f.smoke=true;checkpoint(f)
@@ -195,7 +222,6 @@ import {inDropZone} from './src/drop-zone.js'
 
 import {phantom} from './src/aircraft.js'
 assert.equal(phantom.engines.length,2)
-for(const digit of phantom.registration.replace('-',''))for(const voice of ['pilot','kule'])assert.ok(cues[voice+'_d'+digit])
 const glb=readFileSync(new URL('../../konya/phantom.glb',import.meta.url))
 const parts=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12))).nodes
 for(const name of ['Body','Tail1','Tail-1','Gear0','Gear1','Gear-1','Brake1','Brake-1'])assert.ok(parts.some(n=>n.name===name))

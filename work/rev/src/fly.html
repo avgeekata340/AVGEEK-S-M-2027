@@ -241,6 +241,9 @@ body.min #unhide{display:block}
 #places .selectedEnd{background:#8cf6dd;color:#112623;text-shadow:none;font-weight:bold}
 @media(max-height:540px){#places .endLabel{font-size:9px;padding:1px 3px}}
 #comms{--voice:#89f0dc;position:fixed;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;color:#f8f9fa;border:1px solid #a1bbd34f;border-left:3px solid var(--voice);border-radius:4px;background:linear-gradient(105deg,#091722ef,#101a22db);width:max-content;max-width:min(54vw,630px);box-shadow:0 4px 16px #0002;padding:10px 15px;pointer-events:none;line-height:1.46;font-size:13px}
+#dial{position:fixed;left:max(14px,env(safe-area-inset-left));top:calc(62px + env(safe-area-inset-top));font:600 11px Mono;letter-spacing:.05em;color:#d9e6e2;background:#0b1517a8;border-radius:3px;padding:3px 9px;pointer-events:none;white-space:nowrap}
+#dial[hidden]{display:none}#dial.turn{animation:dial 1.1s}@keyframes dial{0%,45%{background:#ffd38d;color:#17120a}}
+body.min #dial{display:none}body.campaign #dial{display:none}
 #comms.pilot{--voice:#ffd38d}
 #speaker{font:600 11px Mono;letter-spacing:.06em;color:var(--voice);white-space:nowrap}
 #speaker:before{content:"";width:5px;height:5px;border-radius:100%;background:var(--voice);display:inline-block;margin:0 7px 2px 0}
@@ -443,6 +446,7 @@ body.campaign #comms{max-width:40vw}
 <nav id="cams"><button>Takip</button><button title="Bakmak için sürükle, tekerlek veya iki parmakla yakınlaştır. Ortalamak için tekrar dokun.">Kokpit</button><button>Spotter</button><button>Sinematik</button></nav>
 <div class="group"><button id="audio" title="Sesi aç veya kapat · M">Ses açık</button><button id="hide" title="Arayüzü gizle · H">Gizle</button>
 <button id="full" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></svg></button></div></header>
+<div id="dial" hidden title="Telsiz frekansı"></div>
 <button id="bomb" hidden aria-pressed="false">Kızılötesi kamera</button>
 <div id="comms" role="status" hidden><b id="speaker"></b><span id="words"></span></div>
 <section id="taxiPanel" hidden>

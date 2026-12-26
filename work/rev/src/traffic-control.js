@@ -1,13 +1,35 @@
-import {localPoint,stripAt,routes} from './airports.js'
-
+import {localPoint,stripAt,routes,airports} from './airports.js'
+// Units, their frequencies and who works which piece of sky.
+export const towers={LTAG:'122.1',LTAF:'121.1',LTDB:'118.4',LTFG:'119.25',LTAN:'123.6'}
+export const radars={adana:{name:'Adana Yaklaşma',f:'126.5',x:5000,z:0,r:88000},konya:{name:'Konya Yaklaşma',f:'124.4',x:-235000,z:-112000,r:78000},
+ antalya:{name:'Antalya Yaklaşma',f:'120.2',x:-262000,z:70000,r:74000},ankara:{name:'Ankara Kontrol',f:'132.7'}}
+const home={LTAG:'adana',LTAF:'adana',LTDB:'adana',LTFG:'antalya',LTAN:'konya'}
+const winds=[50,230,30,210,80,260,10,190]
+const windFor=r=>winds.reduce((a,b)=>Math.abs(b-r.heading%360)<Math.abs(a-r.heading%360)?b:a)
+const feet=3.28084,thousand=y=>Math.max(1,Math.min(40,Math.round(y*feet/1000)))
+const step=v=>Math.max(200,Math.min(700,Math.round(v/20)*20))
+export function sector(p,now){
+ const inside=(k,m)=>Math.hypot(p.x-radars[k].x,p.z-radars[k].z)<radars[k].r+m
+ if(now&&now!=='ankara'&&inside(now,5000))return now
+ return Object.keys(radars).filter(k=>k!=='ankara'&&inside(k,0)).sort((a,b)=>Math.hypot(p.x-radars[a].x,p.z-radars[a].z)/radars[a].r-Math.hypot(p.x-radars[b].x,p.z-radars[b].z)/radars[b].r)[0]||'ankara'
+}
 // Events are derived from simulation state. A new plan, a go-around or a
 // touchdown invalidates queued calls from the previous flight segment.
+// unit: 'LTAG' (tower) or a radar key. A line is 'role token token…'.
 export function controller(transmit){
- let state='',arrival='',lastContact=0,departed=false,low=Infinity,prior=null
+ let state='',arrival='',lastContact=0,departed=false,low=Infinity,prior=null,unit='',calls=0,last=null,told=0,vector='',speed=0,height=Infinity,gear=true
  function reset(f,restored=false){
-  state='';arrival='';prior=null;low=Infinity;lastContact=f.contactId
+  state='';arrival='';prior=null;low=Infinity;lastContact=f.contactId;calls=0;last=null;told=f.time;vector='';speed=0;height=Infinity;gear=f.gearDown
   departed=f.mode==='landing'||(restored&&f.hasFlown)
+  unit=departed&&!f.onGround?(f.agl<1100?f.target.code:sector(f.pos)):f.origin.code
   if(restored&&f.onGround&&f.hasFlown)state='landed'
+ }
+ const freq=u=>towers[u]||radars[u].f,to=u=>'to.'+(towers[u]?u.toLowerCase():u)
+ // A frequency change: instruction, read-back, the click of the selector.
+ function handoff(next,before=[]){
+  const from=unit,role=towers[from]?'k':'r';unit=next
+  return [role+' id '+before.concat(to(next),'f.'+freq(next)).join(' '),
+   'p f.'+freq(next)+' '+(towers[next]?'to.'+next.toLowerCase():'radar.'+next)+' bye id.','tune '+next]
  }
  function update(f){
   const send=(stage,r,lines,clear=false)=>{
@@ -16,29 +38,31 @@ export function controller(transmit){
    transmit(stage,r,lines,clear)
   }
   if(f.crash)return
-  const origin=f.origin
+  callouts(f)
+  const origin=f.origin,wind=r=>'w.'+windFor(r)
   if(f.onGround){
    if(f.contactId!==lastContact){
     lastContact=f.contactId
-    if(f.touchdown)send('landed',f.touchdown,['p id touch','k id touch','p vacate id'],true)
+    if(f.touchdown)send('landed',f.touchdown,['p id touch','k id touch','p vacate id.'],true)
     return
    }
    if(f.hasFlown){
-    if(state==='landed'&&f.touchdown&&!stripAt(f.pos,3))send('clear',f.touchdown,['p tower id clear','k id clear'],true)
+    if(state==='landed'&&f.touchdown&&!stripAt(f.pos,3))send('clear',f.touchdown,['p tower id clear','k id clear f.121.9','p f.121.9 thanks id.'],true)
     return
    }
    if(f.taxi){
     const left=f.taxi.length-f.progress
-    if(f.phase<4)send('start',origin,['p tower id start','k id start','p startok id'])
-    else if(left>110)send('taxi',origin,['p id taxi','k id runway taxi','p runway taxiok id'])
-    else send('line',origin,['k id runway line','p ack id'],true)
-   }else send('takeoff',origin,['p tower id ready','k id runway go','p runway go id'])
+    if(f.phase<4)send('start',origin,['p tower id start','k id tower start','p startok id.'])
+    else if(left>110)send('taxi',origin,['p id taxi','k id runway taxi','p runway taxiok id.'])
+    else send('line',origin,['k id runway line','p runway line id.'],true)
+   }else send('takeoff',origin,['p tower id runway ready','k id '+wind(origin)+' runway go','p runway go id.'])
    return
   }
   if(!departed){
    if(f.agl<6)return
-   departed=true
-   send('airborne',origin,['p id air','k id air'],true)
+   departed=true;told=f.time
+   send('airborne',origin,['k id air'],true)
+   return
   }
   // Prefer the selected threshold. For a local flight infer the runway
   // only when actually approaching from the correct side.
@@ -50,29 +74,79 @@ export function controller(transmit){
     return d>300&&d<8000&&Math.abs(p.cross)<Math.max(90,.14*d)&&f.vel.x*a.dx+f.vel.z*a.dz>f.speed*.94
    })
   }
-  if(!r)return
-  const p=localPoint(r,f.pos),d=-p.along-r.length*.5,cross=Math.abs(p.cross)
-  const towards=f.vel.x*r.dx+f.vel.z*r.dz
-  if(arrival!==r.key){
+  const p=r?localPoint(r,f.pos):null,d=r?-p.along-r.length*.5:Infinity,cross=r?Math.abs(p.cross):Infinity
+  const towards=r?f.vel.x*r.dx+f.vel.z*r.dz:0,far=r?Math.hypot(d,cross):Infinity
+  if(r&&arrival!==r.key){
    if(arrival&&(state==='final'||state==='inbound')){state='';transmit('change',r,[],true)}
-   arrival=r.key;low=Infinity
+   arrival=r.key;low=Infinity;vector=''
   }
-  if(state==='final'){
+  if(state==='final'&&r){
    low=Math.min(low,f.agl)
    if((f.agl>low+32&&f.vel.y>3)||d< -r.length||towards<0){
-    send('around',r,['p id around','k id around'],true)
-    low=Infinity
+    send('around',r,['p id around','k id around','p roger id.'],true)
+    told=f.time;low=Infinity
    }
    return
   }
-  if(!Number.isFinite(d)||d<0||f.agl>1100||towards<25)return
-  if(state==='around'&&(d<1200||f.vel.y>1))return
-  if(d<5000&&cross<Math.max(70,.12*d)&&towards>f.speed*.89&&f.agl<550&&f.vel.y<3){
-   low=f.agl
-   send('final',r,['p tower id final','k id runway land','p runway land id'],true)
-  }else if(d<10700&&d>5200&&cross<3500&&towards>f.speed*.55){
-   send('inbound',r,['p tower id inbound','k id runway inbound','p report id'])
+  const level=(h,up)=>[3,4,6,8,10,12,15,18].reduce((a,b)=>(up?b*1000>h*feet+1500:true)&&Math.abs(b*1000-h*feet)<Math.abs(a*1000-h*feet)?b:a,up?18:3)
+  if(r&&Number.isFinite(d)&&d>=0&&f.agl<=2200&&towards>=25){
+   const settled=!(state==='around'&&(d<1200||f.vel.y>1))
+   if(settled&&d<5000&&cross<Math.max(70,.12*d)&&towards>f.speed*.89&&f.agl<550&&f.vel.y<3){
+    low=f.agl
+    const join=unit!==r.code?handoff(r.code):[]
+    send('final',r,[...join,'p tower id runway final','k id '+wind(r)+' runway land','p runway land id.'],true)
+    return
+   }
+   if(settled&&d<19000&&d>5200&&cross<4500&&towards>f.speed*.55&&state!=='inbound'){
+    const join=unit!==r.code?handoff(r.code,['here']):[]
+    send('inbound',r,[...join,'p tower id runway inbound','k id tower cont','p cont id.'])
+    return
+   }
+  }
+  // Everything below is spoken to radar, one exchange at a time.
+  if(state==='inbound'&&far<26000)return
+  const now=f.time,here=sector(f.pos,towers[unit]?undefined:unit),alt=f.pos.y
+  if(towers[unit]){
+   // Tower hands over once clear of the circuit.
+   if(now-told<9||f.agl<240&&state!=='around')return
+   if(far<13000&&f.agl<1200&&state==='around')return
+   told=now
+   send('radar'+calls++,origin,[...handoff(here),'p radar.'+here+' id climb a.'+thousand(alt),'r id radar.'+here+' contact up.'+level(alt,true),'p up.'+level(alt,true)+' id.'])
+   last=here;return
+  }
+  if(here!==unit){
+   const old=unit;told=now
+   send('sector'+calls++,origin,[...handoff(here,['leave']),'p radar.'+here+' id a.'+thousand(alt)+' hello','r id radar.'+here+' swap','p roger id.'],old==='')
+   last=here;return
+  }
+  if(now-told<22)return
+  if(r&&vector!==r.key&&far<62000&&far>21000&&home[r.code]===here){
+   // Steer for a point 12 km out on the extended centreline.
+   const x=r.threshold.x-r.dx*12000,z=r.threshold.z-r.dz*12000
+   const h=(Math.round(Math.atan2(x-f.pos.x,f.pos.z-z)*18/Math.PI)+36)%36*10||360,down=r.h>600?6:3
+   vector=r.key;told=now
+   send('vector'+calls++,r,['r id radar.'+here+' vector for.'+r.code.toLowerCase()+' h.'+h+' '+(alt*feet>down*1000+600?'down.':'up.')+down,'p h.'+h+' '+(alt*feet>down*1000+600?'down.':'up.')+down+' id.','r id runway cleared','p runway cleared id.'])
+   return
+  }
+  if(now-told>150){
+   told=now
+   send('report'+calls++,origin,['r id report','p a.'+thousand(alt)+' s.'+step(f.ias*1.943844)+' id.','r id roger'])
   }
  }
- return {reset,update,get stage(){return state}}
+ // Crew voice inside the cockpit. It never waits for the radio.
+ function callouts(f){
+  const kt=f.ias*1.943844,say=(key,first)=>transmit('crew',f.origin,['c '+key],false,first)
+  if(f.onGround&&!f.hasFlown&&!f.taxi){
+   for(const v of [80,100,120,140,150])if(speed<v&&kt>=v){say(v===150?'v.150 ready':'v.'+v,true);break}
+   speed=kt
+  }
+  if(!f.onGround){
+   if(gear&&!f.gearDown&&f.agl>8&&f.vel.y>1&&f.agl<900)say('positive')
+   if(!gear&&f.gearDown)say('down')
+   gear=f.gearDown
+   if(f.gearDown&&f.vel.y<-.5)for(const v of [1000,500,200,100,50,30,10])if(height>v/feet&&f.agl<=v/feet){say('h.'+v,v<=100);break}
+   height=f.vel.y<-.5?f.agl:Infinity
+  }
+ }
+ return {reset,update,get stage(){return state},get unit(){return unit},get frequency(){return freq(unit)}}
 }

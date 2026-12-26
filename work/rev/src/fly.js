@@ -51,7 +51,7 @@ async function init(profile){
  const panel3D=cockpit(cam,profile)
  const env=world(scene,r,t,prefs),ac=(f.phantom?phantomFrame:airframe)(scene,jet,studio,profile,mobileData),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
  const audio=engineSound(prefs,f.phantom)
- const comms=radio(profile,audio,asset('telsiz.wav'),el,prefs),trail=displaySmoke(scene,profile,touch)
+ const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
  let last=0,acc=0,notice='',until=0,dirty=true
  const updateRamp=departure(scene,f,el,set,msg=>notify(msg))
  f.paved=t.paved
