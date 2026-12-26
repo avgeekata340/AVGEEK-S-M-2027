@@ -101,10 +101,13 @@ export function bay(canvas,report){
   if(!craft.has(p.file)){
    const {scene:jet}=await loader.parseAsync(data,'')
    if(closed)return
+   // Quick swaps can load one aircraft twice; only the first copy enters the hangar.
+   if(!craft.has(p.file)){
    f.phantom=!!p.phantom;f.reset();f.pos.set(0,0,0);Object.assign(f,{agl:0,burner:0,stick:0,gear:1,gearDown:true,aoa:0,ias:0,touch:0,spool:0,time:1.3});f.att.identity()
    const holder=new T.Group();scene.add(holder)
    const plane=(p.phantom?phantomFrame:airframe)(holder,jet,env,p);plane.reflections(1.25)
    craft.set(p.file,{holder,plane,phantom:!!p.phantom})
+   }
   }
   if(wanted!==p.file){craft.get(p.file).holder.visible=false;return}
   for(const [name,c] of craft)c.holder.visible=name===p.file

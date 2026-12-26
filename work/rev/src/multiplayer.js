@@ -6,7 +6,7 @@ import {items,gun} from './stores.js'
 export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,frozen,allowed}){
  const dialog=el('multi'),form=el('multiAccess'),desk=el('multiDesk'),set=(id,t)=>{if(el(id).textContent!==t)el(id).textContent=t}
  const fleet=wingmen(scene,studio,touch),tags=el('tags'),labels=new Map()
- let me=null,mode='off',armed=false,out=[],after=-1,group=[],online=0,timer=0,busy=false,failed=0,started=performance.now(),invite=null,safe=0
+ let me=null,mode='off',armed=false,out=[],after=-1,group=[],online=0,heard=0,crowd=new Map(),timer=0,busy=false,failed=0,started=performance.now(),invite=null,safe=0,lost=false,pace=0
 
  try{const s=JSON.parse(localStorage.getItem('avgeek.coklu'));if(s){mode=['all','group'].includes(s.mode)?s.mode:'off';armed=!!s.armed}}catch{}
  const active=()=>!!me&&mode!=='off'&&!f.training&&allowed()
@@ -35,7 +35,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   set('openMulti',text)
   el('openMulti').classList.toggle('on',active())
  }
- function pick(next){mode=next;keep();if(next==='off')fleet.clear();draw();soon()}
+ function pick(next){mode=next;keep();crowd.clear();if(next==='off')fleet.clear();draw();soon()}
  function pack(){
   if(!flying())return null
   const r=(v,n=2)=>+v.toFixed(n),p=f.pos,a=f.att,v=f.vel
@@ -46,11 +46,12 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   busy=true;clearTimeout(timer);const sent=out.splice(0,8),before=performance.now()
   try{
    const r=await request('sync',{mode,armed,s:mode==='off'||f.training?null:pack(),e:sent,after}),now=performance.now(),arrival=now-(now-before)/2
-   if(failed>2)notify('Çok oyunculu bağlantı geri geldi')
-   failed=0;online=r.online
+   if(lost)notify('Çok oyunculu bağlantı geri geldi')
+   lost=false;heard=now;pace=now-before;failed=0;online=r.online
    const seen=new Set(r.players.map(p=>p.id))
    for(const p of r.players)fleet.report(p,arrival)
    for(const id of [...fleet.pilots.keys()])if(!seen.has(id))fleet.drop(id)
+   news(r.players)
    if(after>=0)for(const e of r.events)receive(e)
    after=r.last
    const names=new Set(group.map(p=>p.id)),grown=group.length&&r.group.filter(p=>!names.has(p.id)&&p.id!==me.id)
@@ -58,17 +59,28 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    ask(r.invites[0]);if(dialog.open)draw();else label()
   }catch(e){
    out.unshift(...sent)
-   if(e.code===401){me=null;fleet.clear();draw()}
-   else if(++failed===3){fleet.clear();if(mode!=='off')notify('Çok oyunculu bağlantı koptu, yeniden deneniyor')}
+   if(e.code===401){me=null;fleet.clear();crowd.clear();draw();if(mode!=='off')notify('Oturum kapandı · Çok oyunculu menüsünden giriş yap')}
+   // A few lost answers must not empty the sky.
+   else if(++failed>3&&performance.now()-heard>12000&&!lost){lost=true;if(mode!=='off')notify('Çok oyunculu bağlantı zayıf, yeniden deneniyor')}
   }
   busy=false;soon()
+ }
+ // Says why somebody appears or disappears.
+ function news(players){
+  const sky=new Map(players.filter(p=>p.s).map(p=>[p.id,p.name])),here=new Set(players.map(p=>p.id))
+  if(active()&&flying()&&sky.size<7){
+   for(const [id,n] of sky)if(!crowd.has(id))notify(n+' gökyüzünde')
+   for(const [id,n] of crowd)if(!sky.has(id))notify(n+(here.has(id)?' uçuşu bitirdi':' oyundan çıktı'))
+  }
+  crowd=sky
  }
  // Closer company needs fresher positions. Alone or in a menu, a slow pulse is enough.
  function soon(){
   clearTimeout(timer);if(!me)return
   let near=1e9;for(const o of fleet.pilots.values())near=Math.min(near,o.range??1e9)
-  const wait=failed?Math.min(8000,700*failed):document.hidden?5000:out.length?120:!active()||!flying()?(dialog.open?1200:3000):near<6000?200:near<40000?450:fleet.pilots.size?900:1600
-  timer=setTimeout(sync,wait)
+  const wait=failed?Math.min(8000,700*failed):document.hidden?5000:out.length?120:!active()||!flying()?(dialog.open?1200:3000):near<6000?350:near<40000?800:fleet.pilots.size?1200:1800
+  // A slow host gets time to breathe.
+  timer=setTimeout(sync,Math.max(wait,Math.min(2500,pace)))
  }
  async function enter(op){
   error('');const data={name:el('multiNick').value,pass:el('multiPass').value}
@@ -153,7 +165,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   const show=p.z<1&&Math.abs(p.x)<1.02&&Math.abs(p.y)<1.02&&o.range<60000&&!document.body.classList.contains('min')
   e.hidden=!show;if(!show)return
   e.style.transform='translate('+((p.x+1)*w/2).toFixed(1)+'px,'+((1-p.y)*h/2-10).toFixed(1)+'px) translate(-50%,-100%)'
-  const range=o.range<1000?Math.round(o.range/10)*10+' m':(o.range/1000).toFixed(1).replace('.',',')+' km'
+  const range=(o.stopped?'bekliyor · ':'')+(o.range<1000?Math.round(o.range/10)*10+' m':(o.range/1000).toFixed(1).replace('.',',')+' km')
   if(e.firstChild.textContent!==o.name)e.firstChild.textContent=o.name
   if(e.lastChild.textContent!==range)e.lastChild.textContent=range
   e.classList.toggle('armed',o.armed&&armed)
@@ -167,7 +179,8 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   if(!fleet.pilots.size)return
   cam.updateMatrixWorld();for(const o of fleet.pilots.values())name(o,innerWidth,innerHeight)
  }
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+ document.addEventListener('visibilitychange',()=>{sync()})
+ addEventListener('pagehide',()=>{if(me)request('sync',{mode,armed:false,s:null},true).catch(()=>{})})
  if(known())request('me').then(p=>{me=p;draw();sync()}).catch(()=>{});draw()
  return {update,names,target,report,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return me?.id||0},
   get pilots(){return active()?[...fleet.pilots.values()]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn}}

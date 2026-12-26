@@ -88,7 +88,7 @@ async function init(profile){
   navigation.open();resume.hidden=!lastFlight(f.phantom)
  })
  function saveFree(f){if(!storyMode.active)checkpoint(f)}
- const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>running&&!f.crash&&!f.training&&!storyMode.active,frozen:()=>el('mapDialog').open||el('loadout').open,allowed:()=>!storyMode.active})
+ const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training&&!storyMode.active,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open,allowed:()=>!storyMode.active})
  navigation.follow(()=>multi.pilots)
  const stores=payload(scene,ac.root,f,el,notify,clear,()=>{
   el('mapDialog').close('launch');start(true,true)

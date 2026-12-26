@@ -35,7 +35,7 @@ export function wingmen(scene,studio,touch){
   o.vel.set(s[8],s[9],s[10]);o.turn=new T.Quaternion(s[4],s[5],s[6],s[7]).normalize()
   o.gear=s[11];o.burner=s[13];o.smoke=!!(s[14]&1);o.stopped=!!(s[14]&16);o.lights=!!(s[14]&4);o.ground=!!(s[14]&8)
   // Keep the picture where it was and let the difference fade out.
-  want.addScaledVector(o.vel,o.stopped?0:clamp((performance.now()-at)/1000,0,1.5))
+  want.addScaledVector(o.vel,o.stopped?0:clamp((performance.now()-at)/1000,0,2.5))
   if(jump){o.pos.copy(want);o.att.copy(o.turn);o.error.set(0,0,0);o.fresh=false}else o.error.subVectors(o.pos,want)
  }
  function dress(o){
@@ -55,8 +55,8 @@ export function wingmen(scene,studio,touch){
  function update(now,dt,cam){
   const eye=cam.position
   for(const o of pilots.values()){
-   if(now-o.heard>9000){drop(o.id);continue}
-   const ahead=o.stopped?0:clamp((now-o.at)/1000,0,1.5)
+   if(now-o.heard>30000){drop(o.id);continue}
+   const ahead=o.stopped?0:clamp((now-o.at)/1000,0,2.5)
    want.set(o.last[1],o.last[2],o.last[3]).addScaledVector(o.vel,ahead)
    o.error.multiplyScalar(Math.exp(-dt*3.2));o.pos.copy(want).add(o.error)
    o.att.slerp(o.turn,1-Math.exp(-dt*7))

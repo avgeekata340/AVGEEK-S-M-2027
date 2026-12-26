@@ -80,7 +80,14 @@ function connect(): PDO {
 }
 
 $db = null;
-function run(string $sql, ...$args): PDOStatement { global $db; $q = $db->prepare($sql); $q->execute($args); return $q; }
+function run(string $sql, ...$args): PDOStatement {
+ global $db;
+ for ($i = 0; ; $i++) {
+  try { $q = $db->prepare($sql); $q->execute($args); return $q; }
+  // Two pilots writing at once: wait a moment instead of failing the request.
+  catch (PDOException $e) { if ($i > 4 || !preg_match('/locked|busy|deadlock/i', $e->getMessage())) throw $e; usleep(30000 * ($i + 1)); }
+ }
+}
 function row(string $sql, ...$args) { $r = run($sql, ...$args)->fetch(); return $r === false ? null : $r; }
 function rows(string $sql, ...$args): array { return run($sql, ...$args)->fetchAll(); }
 
@@ -125,8 +132,8 @@ function sync(int $uid, array $in): array {
  $room = $mode === 'all' ? 0 : ($mode === 'group' && $grp ? $grp : -1);
  $players = [];
  if ($room >= 0) {
-  $list = $room ? rows("SELECT p.*,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.mode='group' AND p.grp=? AND p.uid<>? AND p.seen>? LIMIT 60", $room, $uid, $t - 8000)
-   : rows("SELECT p.*,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.mode='all' AND p.uid<>? AND p.seen>? LIMIT 60", $uid, $t - 8000);
+  $list = $room ? rows("SELECT p.*,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.mode='group' AND p.grp=? AND p.uid<>? AND p.seen>? LIMIT 60", $room, $uid, $t - 30000)
+   : rows("SELECT p.*,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.mode='all' AND p.uid<>? AND p.seen>? LIMIT 60", $uid, $t - 30000);
   foreach ($list as $p) $players[] = ['id' => (int) $p['uid'], 'name' => $p['name'], 'armed' => (int) $p['armed'], 'age' => $t - (int) $p['moved'], 's' => $p['state'] ? json_decode($p['state']) : null];
  }
  if ($room >= 0 && !empty($in['e']) && is_array($in['e'])) {
@@ -175,7 +182,8 @@ function serve() {
  if (!is_array($in)) refuse(400, 'Geçersiz istek.');
  $op = (string) ($_GET['op'] ?? '');
  $db = connect();
- $sid = hash('sha256', preg_match('/^[0-9a-f]{64}$/', (string) ($_COOKIE['avgstory'] ?? '')) ? $_COOKIE['avgstory'] : '');
+ $key = is_string($in['k'] ?? null) ? $in['k'] : (string) ($_COOKIE['avgstory'] ?? '');
+ $sid = hash('sha256', preg_match('/^[0-9a-f]{64}$/', $key) ? $key : '');
  $t = now();
  $profile = function (int $id) { $p = row('SELECT id,name,level FROM ag_pilots WHERE id=?', $id); return ['id' => (int) $p['id'], 'name' => $p['name'], 'level' => (int) $p['level']]; };
 
@@ -191,21 +199,22 @@ function serve() {
   $handle = handle($name);
   $old = row('SELECT id,secret FROM ag_pilots WHERE handle=?', $handle);
   if ($op === 'register') {
-   if ($old) refuse(409, 'Bu nick alınmış. Başka bir nick dene.');
+   if ($old) refuse(409, 'Bu nick alınmış. Senin hesabınsa Giriş yap düğmesine bas.');
    try { run('INSERT INTO ag_pilots(handle,name,secret) VALUES(?,?,?)', $handle, $name, password_hash(fold($pass), PASSWORD_DEFAULT)); }
-   catch (PDOException $e) { if (substr((string) $e->getCode(), 0, 2) === '23') refuse(409, 'Bu nick alınmış. Başka bir nick dene.'); throw $e; }
+   catch (PDOException $e) { if (substr((string) $e->getCode(), 0, 2) === '23') refuse(409, 'Bu nick alınmış. Senin hesabınsa Giriş yap düğmesine bas.'); throw $e; }
    $uid = (int) row('SELECT id FROM ag_pilots WHERE handle=?', $handle)['id'];
   } else {
-   // The same work is done for an unknown nick, so timing does not reveal it.
-   $ok = password_verify(fold($pass), $old ? $old['secret'] : password_hash('x', PASSWORD_DEFAULT));
-   if (!$old || !$ok) refuse(401, 'Nick veya şifre yanlış.');
+   $ok = $old && password_verify(fold($pass), $old['secret']);
+   if (!$old) refuse(401, 'Bu nickte hesap yok. Önce Kaydol düğmesine bas.');
+   if (!$ok) refuse(401, 'Şifre yanlış.');
    $uid = (int) $old['id'];
   }
   $value = bin2hex(random_bytes(32));
   run('DELETE FROM ag_sessions WHERE token=?', $sid);
   run('INSERT INTO ag_sessions(token,uid,expires) VALUES(?,?,?)', hash('sha256', $value), $uid, $t + 2592000000);
   cookie($value, 2592000);
-  return send($profile($uid));
+  // Some hosts drop cookies, so the game keeps the same key itself.
+  return send($profile($uid) + ['key' => $value]);
  }
  $s = row('SELECT uid FROM ag_sessions WHERE token=? AND expires>?', $sid, $t);
  if ($op === 'logout') {

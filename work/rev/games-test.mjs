@@ -29,6 +29,11 @@ async function suite(base){
  for(const op of ['sync','invite','answer','leave','complete'])assert.equal((await call(op)).status,401,op)
  const pair=await Promise.all(['Aslı','ASLI'].map(name=>call('register',{name,pass})))
  assert.deepEqual(pair.map(r=>r.status).sort(),[200,409])
+ // A host or browser that drops cookies: the key in the body is enough.
+ const back=await call('login',{name:'taha',pass});assert.match(back.data.key,/^[0-9a-f]{64}$/)
+ assert.equal((await call('me',{k:back.data.key})).data.name,'Taha');assert.equal((await call('sync',{k:back.data.key,mode:'off'})).status,200)
+ assert.equal((await call('me',{k:'0'.repeat(64)})).data,null)
+ assert.match((await call('login',{name:'Yokboyle',pass})).data.error,/hesap yok/)
  // Everyone sees everyone who chose the open sky, nobody else.
  const s=(x,y=900)=>[1000,x,y,0,0,0,0,1,0,0,-150,0,0,0,0,0]
  const sync=(who,o)=>call('sync',{after:0,...o},who.cookie).then(r=>(assert.equal(r.status,200),r.data))

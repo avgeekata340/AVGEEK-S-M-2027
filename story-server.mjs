@@ -27,7 +27,7 @@ function sync(uid,name,input){
  live.set(uid,me)
  // Room 0 is the open sky, −1 nobody, anything else one group.
  const roomOf=p=>p.mode==='all'?0:p.mode==='group'&&p.grp?p.grp:-1,room=roomOf(me)
- const players=room<0?[]:[...live.values()].filter(p=>p!==me&&t-p.seen<8000&&roomOf(p)===room).slice(0,60).map(p=>({id:p.uid,name:p.name,armed:p.armed,age:t-p.seen,s:p.state}))
+ const players=room<0?[]:[...live.values()].filter(p=>p!==me&&t-p.seen<30000&&roomOf(p)===room).slice(0,60).map(p=>({id:p.uid,name:p.name,armed:p.armed,age:t-p.seen,s:p.state}))
  while(events.length&&t-events[0].at>12000)events.shift()
  if(room>=0&&me.armed&&Array.isArray(input.e)){
   let recent=events.filter(e=>e.from===uid&&t-e.at<10000).length
@@ -79,9 +79,9 @@ const server=http.createServer(async(req,res)=>{
   for await(const part of req){raw+=part;if(raw.length>6000)return fail(413,'İstek çok uzun.')}
   let input
   try{input=JSON.parse(raw)}catch{return fail(400,'Geçersiz istek.')}
-  const op=path.slice(11),sid=digest((req.headers.cookie||'').match(/(?:^|; *)avgstory=([0-9a-f]{64})\b/)?.[1]||'')
+  const op=path.slice(11),sid=digest(typeof input?.k==='string'?/^[0-9a-f]{64}$/.test(input.k)?input.k:'':(req.headers.cookie||'').match(/(?:^|; *)avgstory=([0-9a-f]{64})\b/)?.[1]||'')
   const cookie=(s,ttl)=>res.setHeader('Set-Cookie','avgstory='+s+'; Path='+base+'/api/; HttpOnly; SameSite=Lax; Max-Age='+ttl+(/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host)?'':'; Secure'))
-  const profile=id=>send(200,sql('SELECT id,name,level FROM pilots WHERE id=?').get(id))
+  const profile=(id,extra)=>send(200,{...sql('SELECT id,name,level FROM pilots WHERE id=?').get(id),...extra})
   if(op==='register'||op==='login'){
    const ip=req.socket.remoteAddress,n=(limits.get(ip)||0)+1
    limits.set(ip,n)
@@ -95,16 +95,17 @@ const server=http.createServer(async(req,res)=>{
    let uid
    if(op==='register'){
     const result=sql('INSERT OR IGNORE INTO pilots(handle,name,salt,secret) VALUES(?,?,?,?)').run(handle,name,salt,key)
-    if(!result.changes)return fail(409,'Bu nick alınmış. Başka bir nick dene.')
+    if(!result.changes)return fail(409,'Bu nick alınmış. Senin hesabınsa Giriş yap düğmesine bas.')
     uid=result.lastInsertRowid
    }else{
-    if(!existing||!timingSafeEqual(key,existing.secret))return fail(401,'Nick veya şifre yanlış.')
+    if(!existing)return fail(401,'Bu nickte hesap yok. Önce Kaydol düğmesine bas.')
+    if(!timingSafeEqual(key,existing.secret))return fail(401,'Şifre yanlış.')
     uid=existing.id
    }
    const value=token()
    sql('DELETE FROM sessions WHERE token=?').run(sid)
    sql('INSERT INTO sessions VALUES(?,?,?)').run(digest(value),uid,Date.now()+2592000000)
-   cookie(value,2592000);return profile(uid)
+   cookie(value,2592000);return profile(uid,{key:value})
   }
   const session=sql('SELECT uid FROM sessions WHERE token=? AND expires>?').get(sid,Date.now())
   if(op==='logout'){if(session)live.delete(session.uid);sql('DELETE FROM sessions WHERE token=?').run(sid);cookie('',0);return send(200,{})}
