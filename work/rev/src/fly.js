@@ -310,7 +310,7 @@ async function init(profile){
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height)
+   const {range,rate}=cams.update(f,dt,dirty);multi.names();ac.update(f,dt,cams.mode===1,cam,canvas.height)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)

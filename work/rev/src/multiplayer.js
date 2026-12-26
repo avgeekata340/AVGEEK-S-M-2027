@@ -19,7 +19,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   el('groupBox').hidden=mode!=='group'
   el('skyLeave').hidden=mode==='off'
   set('skyCount',online>0?'Şu an '+online+' pilot açık gökyüzünde.':'')
-  set('armNote',armed?'Bombalar ve füzeler gerçek. Silahı açık olanlar birbirini düşürebilir.':'Kimsenin bombası ve füzesi sana işlemez. Sen de atamazsın.')
+  set('armNote',armed?'Füze havadaki uçağı, bomba yerdeki uçağı vurur. Yalnız silahı açık olanlar birbirini vurabilir.':'Kimsenin bombası ve füzesi sana işlemez. Sen de atamazsın.')
   const list=el('groupList');list.replaceChildren()
   for(const p of group){
    const li=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span')
@@ -114,6 +114,8 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   nose.set(0,0,-1).applyQuaternion(f.att);let best=null,score=0
   for(const o of fleet.pilots.values()){
    if(!o.armed||o.stopped)continue
+   // Air-to-air missiles need a flying target, air-to-ground ones a parked aircraft.
+   if(id!==gun&&(items[id].type==='air')===!!o.ground)continue
    const d=tmp.subVectors(o.pos,f.pos).length(),c=tmp.divideScalar(d||1).dot(nose)
    if(d>reach||c<cone)continue
    const s=(c-cone)/(1-cone)+1.4*(1-d/reach);if(s>score){score=s;best=o}
@@ -131,7 +133,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    visual('blast',d[0],at)
    if(!can()||!flying()||frozen()||f.crash||performance.now()<safe||!items[d[0]])return
    const gap=at.distanceTo(f.pos),bomb=['drop','glide'].includes(items[d[0]].type)
-   if(d[4]===mine?gap<700:bomb&&gap<110*items[d[0]].scale)shotDown(from,name,d[0])
+   if(d[4]===mine?gap<700:bomb&&f.onGround&&gap<110*items[d[0]].scale)shotDown(from,name,d[0])
   }else if(kind==='down'){
    at.set(d[2],d[3],d[4]);visual('blast',8,at)
    if(d[0]===mine)notify(name+' düşürüldü')
@@ -159,10 +161,14 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  function update(dt){
   const now=performance.now();fleet.update(now,dt,cam)
   for(const [id,e] of labels)if(!fleet.pilots.has(id)){e.remove();labels.delete(id)}
-  for(const o of fleet.pilots.values())name(o,innerWidth,innerHeight)
+ }
+ // After the camera has moved, so a name never trails its aircraft.
+ function names(){
+  if(!fleet.pilots.size)return
+  cam.updateMatrixWorld();for(const o of fleet.pilots.values())name(o,innerWidth,innerHeight)
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
  if(known())request('me').then(p=>{me=p;draw();sync()}).catch(()=>{});draw()
- return {update,target,report,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return me?.id||0},
+ return {update,names,target,report,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return me?.id||0},
   get pilots(){return active()?[...fleet.pilots.values()]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn}}
 }

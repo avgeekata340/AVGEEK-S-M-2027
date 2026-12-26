@@ -342,6 +342,7 @@ body.min #dial{display:none}body.campaign #dial{display:none}
 }
 #bomb{position:fixed;top:calc(73px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#243638ed;border:1px solid #a4d4c4;color:#e9fff9;border-radius:5px;font-size:12px;min-height:34px}
 @media(min-width:621px) and (max-width:1180px){#dial{left:auto;right:max(14px,env(safe-area-inset-right))}}
+@media(min-width:1181px){#clock{left:auto;right:max(14px,env(safe-area-inset-right))}#dial{left:auto;right:calc(max(14px,env(safe-area-inset-right)) + 60px)}}
 #bomb:not([hidden])+#comms{top:calc(114px + env(safe-area-inset-top))}
 @media(max-height:570px){#bomb{top:49px;min-height:31px}#bomb:not([hidden])+#comms{top:84px;max-width:45vw}}
 @media(max-width:620px){#bomb{top:100px}#bomb:not([hidden])+#comms{top:auto;bottom:129px;max-width:90vw}}
@@ -605,4 +606,4 @@ body.campaign #comms{max-width:40vw}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
-<script defer src="fly.js?v=a886f79a6017"></script></body></html>
+<script defer src="fly.js?v=b9c45c9784a8"></script></body></html>
