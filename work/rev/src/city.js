@@ -28,14 +28,14 @@ export function footprints(data){
 }
 
 // Windows four bays by four floors; the second canvas is what glows at night.
-function facade(glass){
+function facade(glass,shade){
  const draw=night=>paint(256,256,(c,w,h)=>{
-  c.fillStyle=night?'#000':glass?'#8fa3b4':'#d9d4c8';c.fillRect(0,0,w,h)
+  c.fillStyle=night?'#000':shade?shade[0]:glass?'#8fa3b4':'#d9d4c8';c.fillRect(0,0,w,h)
   for(let j=0;j<4;j++)for(let i=0;i<4;i++){
    const x=i*64,y=j*64,lit=(i*7+j*5+i*j)%9<3
    if(night){if(lit){c.fillStyle=(i+j)%5?'#ffbd6a':'#cfe4ff';c.fillRect(x+7,y+(glass?5:14),glass?50:38,glass?46:34)}continue}
    if(glass){
-    const g=c.createLinearGradient(x,y,x+64,y+64);g.addColorStop(0,'#3c5468');g.addColorStop(.55,(i+j)%3?'#6d8598':'#8aa2b2');g.addColorStop(1,'#31465a')
+    const g=c.createLinearGradient(x,y,x+64,y+64),tones=shade?shade.slice(1):['#3c5468','#6d8598','#8aa2b2','#31465a'];g.addColorStop(0,tones[0]);g.addColorStop(.55,(i+j)%3?tones[1]:tones[2]);g.addColorStop(1,tones[3])
     c.fillStyle=g;c.fillRect(x+2,y+3,60,52);c.fillStyle='#c4ccd1';c.fillRect(x,y,2,64);c.fillStyle='#5a6670';c.fillRect(x,y+55,64,9)
    }else{
     c.fillStyle='#4a5560';c.fillRect(x+13,y+14,38,34);c.fillStyle='#f4f1e8';c.fillRect(x+31,y+14,3,34);c.fillRect(x+11,y+12,42,3)
@@ -84,7 +84,7 @@ export function city(scene,t,prefs){
  for(const v of data.c)if(!surveyed(v[0],v[1]))put(v[0],v[1],'mosque',v)
  for(const v of data.g)put(v[1],v[2],v[0],v)
 
- const office=facade(true),homes=facade(false)
+ const office=facade(true),homes=facade(false),bronze=facade(true,['#b39a6b','#2f2a22','#6b5a3c','#927b4f','#241f19']),teal=facade(true,['#d7dee0','#1f4a50','#3f7f84','#6aa6a6','#173a40'])
  const concrete=mat(0xc3beb2,.04,.86),white=mat(0xe9e9e4,.04,.66),stone=mat(0xe3dccb,.02,.82),lead=mat(0x5d6f74,.35,.55),dark=mat(0x2b2f33,.2,.7),steel=mat(0x9ea4a8,.55,.45),
   red=mat(0xb7232c,.08,.6),grass=mat(0x3f7d34,0,.95),track=mat(0xa34a35,0,.92),tan=mat(0xd6c39a,.03,.85),gold=mat(0xc9a44c,.6,.35),asphalt=mat(0x3f4246,.04,.92)
  const lit=lamp(0xfff2cf),warning=lamp(0xff3424),pitch=new T.MeshStandardMaterial({map:pitchMap(),roughness:.95})
@@ -129,8 +129,11 @@ export function city(scene,t,prefs){
  const scaled=(ring,[x,z],k)=>ring.map(([a,b])=>[x+(a-x)*k,z+(b-z)*k])
 
  function tower(acc,extra,[ring,h,style],n){
-  const c=middle(ring),base=t.meshHeight(...c),tint=tints[n%tints.length],target=acc[style]
+  const c=middle(ring),base=t.meshHeight(...c),tint=tints[n%tints.length],target=acc[style?1+n%3:0]
   prism(target,ring,base,h,tint)
+  // A wider podium of shops under the office towers, and floor bands above.
+  if(style&&h>70)prism(acc[1],scaled(ring,c,1.3),base,10,tints[3])
+  if(h>90)for(const q of [.34,.67,.985])prism(acc[0],scaled(ring,c,1.03),base+h*q,1.6,tints[1])
   // Plant room, and for the tallest a narrower crown with a mast.
   prism(target,scaled(ring,c,.55),base+h,h>140?12:4,tint)
   const g=group(extra,c[0]-acc[0].x,base+h,c[1]-acc[0].z)
@@ -256,14 +259,14 @@ export function city(scene,t,prefs){
  function build(b){
   const holder=b.root=group(root,b.x,0,b.z),extra=new T.Group()
   holder.add(extra)
-  const acc=[0,1].map(()=>({x:b.x,z:b.z,p:[],n:[],t:[],c:[]}))
+  const acc=[0,1,2,3].map(()=>({x:b.x,z:b.z,p:[],n:[],t:[],c:[]}))
   let n=0
   for(const [kind,item] of b.items){
    if(kind==='tower')tower(acc,extra,item,n++)
    else if(kind==='mall')mall(acc,extra,item)
    else shapes[kind](extra,b,item)
   }
-  solid(holder,acc[0],homes);solid(holder,acc[1],office)
+  solid(holder,acc[0],homes);solid(holder,acc[1],office);solid(holder,acc[2],bronze);solid(holder,acc[3],teal)
   // One mesh per material.
   if(extra.children.length)join(extra,true)
  }

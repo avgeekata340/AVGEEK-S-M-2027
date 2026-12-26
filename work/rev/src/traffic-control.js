@@ -1,6 +1,11 @@
 import {localPoint,stripAt,routes,airports} from './airports.js'
+import bands from './frekans.json' with {type:'json'}
 // Units, their frequencies and who works which piece of sky.
-export const towers={LTAG:'122.1',LTAF:'121.1',LTDB:'118.4',LTFG:'119.25',LTAN:'123.6'}
+// Published frequencies (work/maps/frekans.py). A field without one of its own
+// answers on the military common channel.
+export const tuned=v=>Number.isInteger(v)?v.toFixed(1):String(v)
+export const published=a=>bands[a.icao||a]||{}
+export const towers={}
 // Approach units of the rest of the country: name, frequency, centre, range.
 const at=(name,f,lat,lon,r)=>({name,f,x:(lon-35.2)*89040,z:(36.97-lat)*110970,r})
 export const radars={istanbul:at('İstanbul Yaklaşma','120.5',41.2,28.9,170000),izmir:at('İzmir Yaklaşma','119.5',38.4,27.2,150000),
@@ -8,14 +13,22 @@ export const radars={istanbul:at('İstanbul Yaklaşma','120.5',41.2,28.9,170000)
  samsun:at('Samsun Yaklaşma','118.175',41.1,35.9,130000),trabzon:at('Trabzon Yaklaşma','120.1',40.8,39.9,120000),
  erzurum:at('Erzurum Yaklaşma','118.1',39.6,42.0,180000),diyarbakir:at('Diyarbakır Yaklaşma','122.1',37.9,40.5,170000),
  gaziantep:at('Gaziantep Yaklaşma','120.1',37.2,37.6,110000),kayseri:at('Kayseri Yaklaşma','122.1',38.8,35.6,100000),adana:{name:'Adana Yaklaşma',f:'126.5',x:5000,z:0,r:88000},konya:{name:'Konya Yaklaşma',f:'124.4',x:-235000,z:-112000,r:78000},
- antalya:{name:'Antalya Yaklaşma',f:'120.2',x:-262000,z:70000,r:74000},ankara:{name:'Ankara Kontrol',f:'132.7'}}
-const home={LTAG:'adana',LTAF:'adana',LTDB:'adana',LTFG:'antalya',LTAN:'konya'}
+ antalya:{name:'Antalya Yaklaşma',f:'124.35',x:-262000,z:70000,r:74000},ankara:{name:'Ankara Kontrol',f:'132.7'}}
+export const home={LTAG:'adana',LTAF:'adana',LTDB:'adana',LTFG:'antalya',LTAN:'konya'}
 for(const a of airports){
+ const f=published(a);towers[a.code]=tuned(f.twr||f.app||122.1)
  if(!a.generic)continue
- const f=a.twr||a.app||122.1;towers[a.code]=Number.isInteger(f)?f.toFixed(1):String(f)
  home[a.code]=Object.keys(radars).filter(k=>radars[k].r).sort((p,q)=>Math.hypot(a.x-radars[p].x,a.z-radars[p].z)/radars[p].r-Math.hypot(a.x-radars[q].x,a.z-radars[q].z)/radars[q].r)[0]
 }
 const icao=u=>airports.find(a=>a.code===u).icao.toLowerCase()
+// Ground control and the broadcast are units of their own: 'gnd:CODE', 'atis:CODE'.
+export function station(u){
+ const [kind,code]=u.includes(':')?u.split(':'):['twr',u]
+ if(radars[u])return {kind:'radar',name:radars[u].name,f:radars[u].f}
+ const a=airports.find(a=>a.code===code)
+ if(kind==='twr')return {kind,name:a.name+' Kule',f:towers[code],code}
+ return {kind,name:a.name+(kind==='gnd'?' Yer':' ATIS'),f:tuned(published(a)[kind]),code}
+}
 const winds=[50,230,30,210,80,260,10,190]
 const windFor=r=>winds.reduce((a,b)=>Math.abs(b-r.heading%360)<Math.abs(a-r.heading%360)?b:a)
 const feet=3.28084,thousand=y=>Math.max(1,Math.min(40,Math.round(y*feet/1000)))
@@ -39,10 +52,11 @@ export function controller(transmit){
  const freq=u=>towers[u]||radars[u].f,to=u=>'to.'+(towers[u]?icao(u):u)
  // A frequency change: instruction, read-back, the click of the selector.
  function handoff(next,before=[]){
-  const from=unit,role=towers[from]?'k':'r';unit=next
+  const from=unit,role=towers[from]||from.includes(':')?'k':'r';unit=next
   return [role+' id '+before.concat(to(next),'f.'+freq(next)).join(' '),
    'p f.'+freq(next)+' '+(towers[next]?'to.'+icao(next):'radar.'+next)+' bye id.','tune '+next]
  }
+ const ground=r=>published(airports.find(a=>a.code===r.code)).gnd?'gnd:'+r.code:r.code
  function update(f){
   const send=(stage,r,lines,clear=false)=>{
    if(stage===state)return
@@ -59,20 +73,34 @@ export function controller(transmit){
     return
    }
    if(f.hasFlown){
-    if(state==='landed'&&f.touchdown&&!stripAt(f.pos,3))send('clear',f.touchdown,['p tower id clear','k id clear f.121.9','p f.121.9 thanks id.'],true)
+    if(state==='landed'&&f.touchdown&&!stripAt(f.pos,3)){
+     const g=tuned(published(airports.find(a=>a.code===f.touchdown.code)).gnd||121.9)
+     send('clear',f.touchdown,['p tower id clear','k id clear f.'+g,'p f.'+g+' thanks id.'],true)
+    }
     return
    }
+   // The first call of a flight listens to the broadcast, where there is one.
+   const first=lines=>{
+    const got=published(airports.find(a=>a.code===origin.code))
+    if(state||!got.atis)return lines
+    return ['tune atis:'+origin.code,'r atis.'+icao(origin.code)+' inuse runway wind.'+windFor(origin)+' wx','tune '+unit,'p atisok id.',...lines]
+   }
    if(f.taxi){
-    const left=f.taxi.length-f.progress
-    if(f.phase<4)send('start',origin,['p tower id start','k id tower start','p startok id.'])
-    else if(left>110)send('taxi',origin,['p id taxi','k id runway taxi','p runway taxiok id.'])
-    else send('line',origin,['k id runway line','p runway line id.'],true)
-   }else send('takeoff',origin,['p tower id runway ready','k id '+wind(origin)+' runway go','p runway go id.'])
+    const left=f.taxi.length-f.progress,g=ground(origin),call=g===origin.code?'tower':'ground'
+    if(f.phase<4){
+     if(state!=='start'){unit=g;send('start',origin,['tune '+g,...first(['p '+call+' id start','k id '+call+' start','p startok id.'])])}
+    }else if(left>110)send('taxi',origin,['p id taxi','k id runway taxi','p runway taxiok id.'])
+    else if(state!=='line'){
+     const over=unit!==origin.code?handoff(origin.code):[]
+     send('line',origin,[...over,'k id runway line','p runway line id.'],true)
+    }
+   }else send('takeoff',origin,first(['p tower id runway ready','k id '+wind(origin)+' runway go','p runway go id.']))
    return
   }
   if(!departed){
    if(f.agl<6)return
    departed=true;told=f.time
+   if(unit!==origin.code&&unit.includes(':'))unit=origin.code
    send('airborne',origin,['k id air'],true)
    return
   }

@@ -51,6 +51,32 @@ export const fields=`
   farm*=.49+detail*.38+broad.g*.65+mottle*.41+rows*.26+variation*.96;
   farm=mix(farm,vec3(.041,.076,.019)*(.72+detail),.56*smoothstep(.22,.43,variation));
   farm=mix(farm,vec3(.169,.106,.047)*(.74+mottle),1.-smoothstep(.06,.15,crop));
+  // Each parcel carries its own crop, so the plain reads as a patchwork.
+  float sown=floor(fract(crop*7.31+h3.x*.613)*6.);
+  float fineGrain=1.-smoothstep(2.,9.,footprint);
+  float tramline=dash(mod(till,18.)-9.,.55,footprint);
+  if(sown<1.){
+    // Ripe wheat with the sprayer's tramlines.
+    farm=mix(farm,vec3(.44,.305,.078)*(.7+detail*.45+mottle*.45+rows*.35),.86)*(1.-.3*tramline);
+  }else if(sown<2.){
+    // Young cereal and maize.
+    farm=mix(farm,vec3(.072,.175,.026)*(.68+detail*.6+mottle*.45+rows*.5),.84)*(1.-.24*tramline);
+  }else if(sown<3.){
+    // Freshly ploughed, deep furrows.
+    farm=mix(farm,vec3(.182,.088,.041)*(.72+mottle*.6+detail*.3),.88)*(1.+rows*.9);
+  }else if(sown<4.){
+    // Sunflowers in the north west, cotton in the south east, clover elsewhere.
+    float head=1.-smoothstep(.16,.36,length(fract(local/2.7)-.5));
+    head=mix(head,.34,smoothstep(.45,1.9,footprint));
+    vec3 bloom=wide.x<-380000.?vec3(.82,.55,.015):wide.x>230000.?vec3(.72,.72,.66):vec3(.16,.27,.05);
+    farm=mix(vec3(.052,.11,.022)*(.75+detail*.5),bloom,head*.92);
+  }else if(sown<5.){
+    // Orchards, olive groves and vineyards on bare earth.
+    vec2 q=local/vec2(7.4,h3.y>.5?7.4:2.9);
+    float bush=1.-smoothstep(.2,.38,length(fract(q)-.5));
+    bush=mix(bush,.33,smoothstep(1.2,4.5,footprint));
+    farm=mix(vec3(.245,.172,.086)*(.75+mottle*.5),vec3(.03,.082,.022)*(.8+detail*.6),bush);
+  }
   farm=mix(farm,vec3(.058,.088,.017),furrow*.83);
   farm=mix(farm,vec3(.41,.319,.189),track*.86);
   float hedge=dash(border-1.8,3.+broad.r*9.,footprint);

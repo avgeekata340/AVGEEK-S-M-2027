@@ -66,7 +66,9 @@ function sheet(list,maps,ground,slots){
     // The air force has its own apron across the runway at shared fields.
     if(a.joint){const s=-Math.sign(x);c.fillRect(s>0?a.pair+150:-a.pair-330,y-300,180,600)}
    }else for(const v of aprons[a.code])c.fillRect(...v)
-   for(const path of lines)stroke(path,27,grey)
+   // A yellow line along each edge of the taxiways.
+   for(const path of lines)stroke(path,28,yellow)
+   for(const path of lines)stroke(path,26.4,grey)
    for(const path of lines)stroke(path,1.05,yellow)
    const [x,z]=plans[0].knots[0],dual=a.code==='LTDB'
    const stands=a.generic?[[x,z,a.ramp[0]>x?1:-1]]:a.code==='LTAN'?[-1,1].map(side=>ramp({code:'LTAN',side})).map(([lane,s,y])=>[s,y,lane>s?1:-1]):(dual?[z,1097]:[z]).map(y=>[x,y,dual?1:-1])

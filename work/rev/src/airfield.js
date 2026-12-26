@@ -4,6 +4,7 @@ import * as T from 'three'
 import {pi,group,mesh,mat,box,rod,paint,rng} from './geo.js'
 import {localPoint} from './airports.js'
 const white=mat(0xe8eae6,.25,.42),red=mat(0xb8262b,.2,.5),navy=mat(0x1d3a63,.25,.45),olive=mat(0x67705a,.1,.8),concrete=mat(0x9d9a90,.03,.9),door=mat(0x50575c,.35,.6),dark=mat(0x202427,.2,.7),tank=mat(0xd4d2c6,.3,.5)
+const silver_=mat(0xc2c7ca,.6,.35),steel_=mat(0x8f969a,.5,.5),yellow_=mat(0xd8a411,.2,.6),lamp_=mat(0xfff3cf,0,.4,{emissive:0xffe9ae,emissiveIntensity:.55})
 const grey=mat(0x8c939a,.3,.55),darkGrey=mat(0x60676f,.3,.55),lawn=mat(0x4f7a35,0,.95),hedge=mat(0x2c4a27,0,.95),path=mat(0xcfc6b2,.02,.9),soil=mat(0x5a4330,0,1),water=mat(0x2b6e86,.4,.15),spray=mat(0xdfeff5,.1,.3),stone_=mat(0xd8d2c4,.03,.8),tarmac=mat(0x56585b,.04,.92)
 tarmac.polygonOffset=true;tarmac.polygonOffsetFactor=-4;tarmac.polygonOffsetUnits=-4
 const flowers=[mat(0xd4202f,0,.7),mat(0xf2c230,0,.7),mat(0x8b3fae,0,.7),mat(0xf4f1e8,0,.7),mat(0xe8708f,0,.7)]
@@ -80,6 +81,20 @@ function garden(p,x,z,length,out,rand){
   }
  }
 }
+// What stands around an aircraft on its stand: fuel bowser, tug, baggage train.
+function servicing(p,x,z,dir){
+ const g=group(p,x,0,z);g.rotation.y=dir>0?0:pi
+ const wheels=(w,l,cx,cz)=>{for(const a of [-l/2,l/2])for(const b of [-w/2,w/2])rod(g,dark,[cx+a,.45,cz+b-.2],[cx+a,.45,cz+b+.2],.45,.45,10)}
+ box(g,white,-7,1.9,12,2.6,2.2,2.6);rod(g,silver_,[-5.4,2,12],[1.2,2,12],1.25,1.25,14);box(g,red,-7,3.1,12,2.7,.3,2.7);wheels(2.4,8,-3,12)
+ box(g,yellow_,19,1,0,4.6,1.2,2.6);box(g,dark,18.2,2,0,1.8,.9,2.2);wheels(2.6,3,19,0);rod(g,dark,[16.6,.8,0],[13,.8,0],.14,.14,6)
+ for(let i=0;i<4;i++){const cx=-6+i*3.4;box(g,yellow_,cx,.85,-12,2.9,.2,1.9);box(g,[navy,olive,red,door][i],cx,1.55,-12,2.6,1.2,1.7);wheels(1.8,2,cx,-12)}
+ box(g,white,8,2.2,-8,5,.25,2);rod(g,steel_,[6,0,-8],[10,2.2,-8],.12,.12,6);box(g,white,6,1,-8,2,1.4,2.2);wheels(2,2,6,-8)
+ for(const [a,b] of [[14,9],[14,-9],[-10,0]]){rod(g,red,[a,0,b],[a,.8,b],.28,.04,8)}
+}
+function floodlight(p,x,z){
+ rod(p,steel_,[x,0,z],[x,27,z],.45,.22,8);box(p,dark,x,27.3,z,1.2,.6,5)
+ for(let i=-2;i<=2;i++)box(p,lamp_,x+.66,27.3,z+i*.95,.15,.42,.7)
+}
 // Returns where the beacon sits.
 export function airfield(root,a,plans,shared){
  const {stone,glass,roof,steel,silver}=shared,rand=rng(Math.abs(Math.round(a.x+a.z))+7)
@@ -154,9 +169,11 @@ export function airfield(root,a,plans,shared){
     const end=tx-side*depth/2,door_=X(S+104)
     box(root,white,(end+door_)/2,4.4,-along+3.4,Math.abs(end-door_),3,3.2);box(root,steel,door_,2,-along+3.4,1.2,4,1.2)
    }
-   for(let k=0;k<3;k++){const c=group(root,X(S+62+rand()*20),0,-along+(rand()-.5)*34);c.rotation.y=rand()*pi;box(c,rand()<.5?white:red,0,1,0,4.6,1.5,2.2);box(c,dark,0,.4,0,4.8,.6,2.3)}
+   servicing(root,px,-along,side>0?1:-1)
   }
  }
+ // Floodlight masts along the back of the apron.
+ if(civil||base)for(let v=-260;v<=260;v+=104){const fx=X(S+(base?150:138)),fz=-(y+v);if(free(fx,fz,6,6))floodlight(root,fx,fz)}
  if(base){
   // Fighters in a line on the military apron.
   for(let i=0;i<8;i++){const z=-(y+(i%2?-1:1)*(70+Math.floor(i/2)*34));if(free(X(S+92),z,18,14))fighter(root,X(S+92),z,side>0?pi:0)}

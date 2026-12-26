@@ -97,7 +97,7 @@ async function init(profile){
  el('chooseLoad').disabled=false
  const quality=el('quality')
  if(touch)quality.value='fast'
- const profiles=touch?{fast:[1.6,820000],balanced:[2.28,1580000],sharp:[3.25,2960000]}:
+ const profiles=touch?{fast:[1.45,640000],balanced:[2.28,1580000],sharp:[3.25,2960000]}:
   {fast:[1,1450000],balanced:[1.8,3140000],sharp:[2.6,5800000]}
  try{
   const cached=localStorage.getItem('bozkir-display')
@@ -282,8 +282,8 @@ async function init(profile){
    if(elapsed>=1000){
     average=count*1000/elapsed;elapsed=count=0
     if(touch&&prefs.fast&&!document.hidden&&!el('mapDialog').open){
-     slow=average<25?slow+1:0;quick=average>45?quick+1:0
-     const next=clamp(scale+(slow>=2?-.1:quick>=5?.05:0),.8,1)
+     slow=average<32?slow+1:0;quick=average>54?quick+1:0
+     const next=clamp(scale+(slow>=2?-.12:quick>=5?.05:0),.6,1)
      if(scale!==next){scale=next;slow=quick=0;size()}
     }
    }

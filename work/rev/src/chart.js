@@ -5,6 +5,7 @@ import towns from './towns.json'
 import lines from './chartlines.json'
 import country from './anayollar.json'
 import places2 from './yerler.json'
+import {towers,radars,home,published,tuned} from './traffic-control.js'
 import {day,clock,phaseName,setTime,presets,speeds} from './daylight.js'
 import {west,east,north,south,surveyed} from './region.js'
 import {TW,TE,TN,TS} from './turkey.js'
@@ -157,6 +158,13 @@ export function chart(el,f,clear){
    el('heading').textContent=String(Math.round(selected.heading)).padStart(3,'0')+'°'
   }
   mark()
+  const bands=published(a),mhz=f=>(+f).toFixed(3)
+  el('portRadio').textContent=[
+   'Kule '+mhz(towers[ends[0].code])+(bands.twr?'':'*'),
+   bands.gnd&&'Yer '+mhz(tuned(bands.gnd)),
+   bands.atis&&'ATIS '+mhz(tuned(bands.atis)),
+   radars[home[ends[0].code]]&&radars[home[ends[0].code]].name+' '+mhz(radars[home[ends[0].code]].f)
+  ].filter(Boolean).join(' · ')+(bands.twr?'':' · * yayınlanmış kule frekansı yok')
   el('mapNote').textContent=a.code==='LTDB'?'İki paralel pist · 210 m eksen aralığı':a.side?(a.side<0?'Askerî taraf':'Sivil taraf')+' · rakım 1.031 m':a.code==='LTFG'?'Tek pist · deniz ve Toroslar arasında':a.generic?a.role+' · rakım '+Math.round(a.h)+' m':'Tek pist · İki yön'
   names.forEach(({a,b})=>b.setAttribute('aria-pressed',String(a===choice)))
  }

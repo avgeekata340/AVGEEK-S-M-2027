@@ -2,6 +2,7 @@ import * as T from 'three'
 import {V,pi,group,mesh,mat,flat,box,rod,bulb,grid,paint,blob,glow,rng,batch,ring} from './geo.js'
 import {strips,routes,localPoint,worldPoint} from './airports.js'
 import {ramp} from './taxi.js'
+import {taxiway} from './taxiway.js'
 import {airfield} from './airfield.js'
 import {day} from './daylight.js'
 const steel=mat(0x525c66,.53,.4),silver=mat(0xbec3be,.43,.46),roof=mat(0xdddcd2,.37,.55)
@@ -233,6 +234,7 @@ export function facilities(root,a,buildings,plans){
  }
  if(a.code!=='LTAG')batch(buildings,false)
  airLights(root,a)
+ taxiway(root,a,plans)
  const [sx,sz]=a.generic?[Math.sign(a.ramp[1])*(a.pair+150),Math.min(a.length/2-300,900)]:a.code==='LTFG'?[-150,700]:[439,1130],sock=group(root,sx,8.1,sz)
  rod(root,silver,[sx,0,sz],[sx,8.1,sz],.122,.054)
  for(let i=0;i<5;i++)rod(sock,i%2?roof:stripe,[.76*i,-.1*i,0],[.76*(i+1),-.1*(i+1),0],.59-i*.079,.51-i*.079)

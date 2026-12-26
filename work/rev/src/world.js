@@ -76,7 +76,7 @@ export function world(scene,r,t,prefs={range:1}){
   })
  }
  function build(p,all){
-  for(const a of fieldsNear(p.x,p.z))if(!sites.has(a.code)&&Math.hypot(a.x-p.x,a.z-p.z)<14000){site(a);if(!all)return}
+  for(const a of fieldsNear(p.x,p.z))if(!sites.has(a.code)&&Math.hypot(a.x-p.x,a.z-p.z)<(matchMedia('(pointer:coarse)').matches?8500:14000)){site(a);if(!all)return}
  }
  const turf=terrain(scene,r,t,prefs),outside=landscape(scene,t,prefs),town=city(scene,t,prefs)
  const root=group(scene),tex=blob('#ffffff')

@@ -124,6 +124,31 @@ for r in W_:
  h=r['height'] or (r['num_floors'] or 0)*3.6
  if not h:h=min(30,10+math.sqrt(area)*.045) if kind=='T' else min(20,6+math.sqrt(area)*.06) if kind=='H' else 7
  done[f['code']].append((area,kind,round(float(min(34,h)),1),ring(p,2.5 if area<20000 else 6),abs(u)))
+# The stand the flight starts on, and the way from it to both runway ends, must
+# be open ground: move the stand along the apron, or else drop what is in it.
+moved=dropped=0
+for f in fields:
+ v=done.get(f['code'])
+ if not v:continue
+ v.sort(reverse=True)
+ walls=[shapely.Polygon([local(f,*q) for q in item[3]]).buffer(0) for item in v[:90]]
+ lane,stand,along=f['ramp'];half=f['length']/2;out_=1 if stand>0 else -1
+ def clear(y,stand_,lane_):
+  parts=[shapely.box(min(stand_-out_*60,stand_+out_*60),y-175,max(stand_-out_*60,stand_+out_*60),y+175),
+   shapely.LineString([(stand_,y),(lane_,y)]).buffer(34),shapely.LineString([(lane_,-half),(lane_,half)]).buffer(30),
+   shapely.LineString([(lane_,-half+30),(0,-half+30)]).buffer(30),shapely.LineString([(lane_,half-30),(0,half-30)]).buffer(30)]
+  return shapely.unary_union(parts)
+ options=[(y,s) for s in(stand,out_*(f['pair']+215),out_*(f['pair']+300),out_*(f['pair']+420)) for y in sorted(range(int(-half+260),int(half-259),40),key=lambda y:abs(y-along))]
+ for y,s in [(along,stand)]+options:
+  l=out_*max(f['pair']+110,abs(s)-110);zone=clear(y,s,l)
+  if not any(zone.intersects(w) for w in walls):
+   if (y,s)!=(along,stand):f['ramp']=[round(l),round(s),round(y)];moved+=1
+   break
+ else:
+  zone=clear(along,stand,lane)
+  bad={i for i,w in enumerate(walls) if zone.intersects(w)};dropped+=len(bad)
+  done[f['code']]=[item for i,item in enumerate(v) if i not in bad]
+print('park yeri tasinan',moved,'kaldirilan bina',dropped)
 for code,v in done.items():
  f=next(f for f in fields if f['code']==code)
  v.sort(reverse=True)

@@ -1,13 +1,12 @@
 import clips from './telsiz.json'
-import {controller,radars,towers} from './traffic-control.js'
-import {airports} from './airports.js'
+import {controller,station} from './traffic-control.js'
 import {decode,resolve} from './voice.js'
 const RATE=11025
 // Every tower and sector has its own voice from the same two speakers.
 const pitch={LTAG:1,LTAF:1.06,LTDB:.955,LTFG:1.04,LTAN:.975,adana:1,konya:.95,antalya:1.05,ankara:.98}
 const voiceOf=u=>pitch[u]??[1,1.05,.96,1.03,.98][(u.charCodeAt(u.length-1)+u.charCodeAt(u.length-2||0))%5]
-export const unitName=u=>radars[u]?.name||airports.find(a=>a.code===u).name+' Kule'
-export const unitFrequency=u=>{const f=radars[u]?.f||towers[u];return f+'0'.repeat(3-f.split('.')[1].length)}
+export const unitName=u=>station(u).name
+export const unitFrequency=u=>{const f=station(u).f;return f+'0'.repeat(3-f.split('.')[1].length)}
 export function radio(profile,engine,source,el,prefs){
  const box=el('comms'),tag=el('speaker'),copy=el('words'),dial=el('dial')
  const phantom=!!profile.phantom

@@ -22,8 +22,9 @@ radars=dict(adana='Adana Yaklaşma',konya='Konya Yaklaşma',antalya='Antalya Yak
  istanbul='İstanbul Yaklaşma',izmir='İzmir Yaklaşma',dalaman='Dalaman Yaklaşma',esenboga='Esenboğa Yaklaşma',samsun='Samsun Yaklaşma',
  trabzon='Trabzon Yaklaşma',erzurum='Erzurum Yaklaşma',diyarbakir='Diyarbakır Yaklaşma',gaziantep='Gaziantep Yaklaşma',kayseri='Kayseri Yaklaşma')
 runways=sorted({'05','23','03L','21R','03R','21L','08','26','01L','19R','01R','19L',*(e for f in fields for r in f['runways'] for e in r['ends'])})
-freqs=sorted({'122.1','121.1','118.4','119.25','123.6','126.5','124.4','120.2','132.7','121.9','120.5','119.5','119.225','119.1','118.175','120.1','118.1',
- *(str(f.get('twr') or f.get('app') or 122.1) for f in fields)})
+bands=json.load(open('src/frekans.json'))
+freqs=sorted({'122.1','126.5','124.4','124.35','132.7','121.9','120.5','119.5','119.225','119.1','118.175','120.1','118.1',
+ *(str(float(v)) for b in bands.values() for v in b.values())})
 def rw(r):
  n=int(r[:2]);return ('sıfır '+ones[n] if n<10 else say(n))+dict(L=' sol',R=' sağ',C=' orta').get(r[2:],'')+' pisti'
 def fr(f):
@@ -36,7 +37,7 @@ for role in (p,k,r):
   role[key]=(name+',',spoken+',');role[key+'.']=(name+'.',spoken+'.')
 for a,n in ports.items():
  for role in (p,k):role['tower.'+a]=(n+' Kule,',)*2
- r['to.'+a]=(n+' Kule ile temas kurun,',)*2;p['to.'+a]=(n+' Kule,',)*2
+ r['to.'+a]=(n+' Kule ile temas kurun,',)*2;p['to.'+a]=(n+' Kule,',)*2;k['to.'+a]=r['to.'+a]
  r['for.'+a]=(n+' Meydanı için,',)*2
 for a,n in radars.items():
  for role in (p,r):role['radar.'+a]=(n+',',)*2
@@ -56,6 +57,17 @@ for n in (3,4,6,8,10,12,15,18):
 for n in range(10,361,10):
  r['h.%d'%n]=('yön %d,'%n,'yön '+say(n)+',');p['h.%d'%n]=('yön %d,'%n,'yön '+say(n)+',')
 for n in range(200,701,20):p['s.%d'%n]=('hız %d knot,'%n,'hız '+say(n)+' nat,')
+# Ground control and the information broadcast.
+for a,n in ports.items():
+ b=bands.get(a.upper(),{})
+ if 'gnd' in b:
+  p['ground.'+a]=(n+' Yer,',)*2;k['ground.'+a]=(n+' Yer,',)*2
+ if 'atis' in b:r['atis.'+a]=(n+' Meydanı bilgi yayını.',)*2
+for w,v in ((50,6),(230,8),(30,5),(210,9),(80,7),(260,10),(10,6),(190,11)):
+ r['wind.%d'%w]=('Rüzgâr %d derece %d knot.'%(w,v),'Rüzgâr %s derece, %s nat.'%(say(w),say(v)))
+r['inuse']=('Kullanılan',)*2
+r['wx']=('Görüş on kilometreden fazla. Basınç bin on üç. İlk temasta bilgiyi aldığınızı bildirin.',)*2
+p['atisok']=('yayın bilgisini aldık,',)*2
 def add(role,**kw):
  for key,t in kw.items():role[key]=(t,t) if isinstance(t,str) else t
 add(p,start='apronda motor çalıştırma için hazırız.',startok='motor çalıştırma serbest, basınç bin on üç,',taxi='taksi için hazırız.',taxiok='bekleme noktasına taksi ediyoruz,',

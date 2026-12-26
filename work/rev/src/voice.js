@@ -12,5 +12,5 @@ export function decode(bytes,[start,count],out=new Float32Array(count)){
  return out
 }
 export function resolve(token,role,r,phantom){
- return role+':'+(token==='tower'?'tower.'+r.icao.toLowerCase():token==='runway'?r.number:token==='id'?(phantom?'fantom':'solo'):token==='id.'?(phantom?'fantom.':'solo.'):token)
+ return role+':'+(token==='tower'?'tower.'+r.icao.toLowerCase():token==='ground'?'ground.'+r.icao.toLowerCase():token==='runway'?r.number:token==='id'?(phantom?'fantom':'solo'):token==='id.'?(phantom?'fantom.':'solo.'):token)
 }

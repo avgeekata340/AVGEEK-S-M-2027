@@ -4,7 +4,7 @@ import {routes,airports,worldPoint,stripAt} from './src/airports.js'
 import {elevations} from './src/land.js'
 import {heights} from './src/region.js'
 import {countryHeights} from './src/turkey.js'
-import {controller,towers,radars} from './src/traffic-control.js'
+import {controller,towers,radars,station,published} from './src/traffic-control.js'
 import {resolve} from './src/voice.js'
 import {advance} from './src/taxi.js'
 import {readFileSync} from 'node:fs'
@@ -53,7 +53,8 @@ for(const phantom of [false,true])for(const r of routes){
 }
 // Words the short flights do not reach.
 for(const a of airports)for(const k of ['k:tower.'+a.icao.toLowerCase(),'p:tower.'+a.icao.toLowerCase(),'r:to.'+a.icao.toLowerCase(),'p:to.'+a.icao.toLowerCase(),'r:for.'+a.icao.toLowerCase()])if(!clips[k])missing.add(k)
-for(const f of [...Object.values(towers),...Object.values(radars).map(v=>v.f)])for(const role of 'pkr')if(!clips[role+':f.'+f])missing.add(role+':f.'+f)
+const bands=Object.entries(towers).flatMap(([code])=>['gnd','atis'].map(k=>published({icao:airports.find(a=>a.code===code).icao})[k]&&station(k+':'+code).f)).filter(Boolean)
+for(const f of [...Object.values(towers),...bands,...Object.values(radars).map(v=>v.f)])for(const role of 'pkr')if(!clips[role+':f.'+f])missing.add(role+':f.'+f)
 for(const k of Object.keys(radars))for(const c of ['p:radar.','r:radar.','k:to.','r:to.'])if(!clips[c+k])missing.add(c+k)
 for(const r of routes)for(const role of 'pk')if(!clips[role+':'+r.number])missing.add(role+':'+r.number)
 console.log('meydan',new Set(airports.map(a=>a.icao)).size,'pist yonu',routes.length,'telsiz sozcugu',spoken,'eksik kayit',missing.size,[...missing].slice(0,30).join(' '))
