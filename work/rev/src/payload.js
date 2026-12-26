@@ -375,6 +375,6 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  }
  return {decoy,set onCallout(fn){callout=fn},get thermal(){return sensor.thermal},prepare:(m,cb)=>open(false,m,cb),focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
   get grip(){return sensor.enabled||air.filming},orbit:(x,y)=>(air.filming?air:sensor).orbit(x,y),closer:d=>(air.filming?air:sensor).closer(d),
-  tap:(x,y,coarse)=>{if(!air.filming&&!air.tap(x,y,coarse)&&sensor.enabled)sensor.tap(x,y)},
-  fly:air.fly,chase:()=>air.chase(),lock:()=>air.lockNearest(),get threats(){return air.threats},air}
+  tap:(x,y,coarse)=>{if(!air.filming&&(campaign.active||!air.tap(x,y,coarse))&&sensor.enabled)sensor.tap(x,y)},
+  fly:air.fly,chase:()=>air.chase(),lock:()=>{if(!campaign.active)air.lockNearest()},get threats(){return air.threats},air}
 }

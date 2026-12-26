@@ -253,7 +253,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   eye.y=Math.max(eye.y,f.surface(eye.x,eye.z)+2)
   cam.position.copy(eye);cam.quaternion.setFromRotationMatrix(level.lookAt(eye,look,upward));cam.fov=52;cam.near=.4;cam.updateProjectionMatrix();cam.updateMatrixWorld()
   const goal=o.target?o.pos.distanceTo(o.target.pos):0
-  set(el('chaseText'),over?'İsabet noktası':items[o.id].name+(goal?' · Hedefe '+near(goal):'')+(o.speed?' · '+Math.round(o.speed*3.6)+' km/sa':''))
+  const slim=innerWidth<620||innerHeight<520;set(el('chaseText'),over?'İsabet noktası':slim?items[o.id].name.split(' ')[0]+(goal?' · '+near(goal):''):items[o.id].name+(goal?' · Hedefe '+near(goal):'')+(o.speed?' · '+Math.round(o.speed*3.6)+' km/sa':''))
   return true
  }
  button.onclick=()=>chase();el('chasePlus').onclick=()=>closer(-420);el('chaseMinus').onclick=()=>closer(420)

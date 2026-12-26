@@ -474,16 +474,17 @@ body.campaign #comms{max-width:40vw}
 #lockBox.seek i{animation:seek .3s steps(2) infinite}#lockBox.go i{box-shadow:inset 0 0 0 1px #ff3b3099,0 0 14px #ff3b3088}#lockBox.side i{border-radius:50%;opacity:.8}
 @keyframes seek{50%{opacity:.35}}
 #lockBox span{position:absolute;top:calc(var(--s)/2 + 7px);left:0;transform:translateX(-50%);white-space:nowrap;font:600 12px Mono;color:var(--c);background:#0b0c0dc4;padding:2px 7px;border-radius:2px}
-#danger{position:fixed;left:50%;top:calc(118px + env(safe-area-inset-top));transform:translateX(-50%);z-index:7;display:flex;gap:11px;align-items:center;background:#140405eb;border:1px solid #ff3b30;border-radius:4px;color:#fff;padding:8px 14px 8px 9px;font:600 12px Mono;pointer-events:none;max-width:94vw;animation:danger .5s steps(2) infinite}#danger[hidden]{display:none}
+#danger{position:fixed;left:50%;top:calc(118px + env(safe-area-inset-top));transform:translateX(-50%);z-index:7;display:flex;gap:11px;align-items:center;background:#140405eb;border:1px solid #ff3b30;border-radius:4px;color:#fff;padding:8px 14px 8px 9px;font:600 12px Mono;pointer-events:none;width:max-content;max-width:94vw;animation:danger .5s steps(2) infinite}#danger[hidden]{display:none}
 @keyframes danger{50%{border-color:#ff3b3055;background:#3a0808eb}}
 #danger svg{width:52px;height:52px;flex:none;fill:#fff}#danger circle{fill:none;stroke:#ffffff70}#dangerDot{fill:#ff3b30}#danger div{display:grid;gap:1px}#danger b{color:#ff6259;font-size:13px;letter-spacing:.06em}#danger em{font-style:normal;color:#ff6259}
 #chase{position:fixed;right:max(var(--offset),env(safe-area-inset-right));top:calc(118px + env(safe-area-inset-top));z-index:4}#chase[hidden],#chaseBar[hidden]{display:none}#chase[aria-pressed=true]{background:#fff;color:#0b0c0d}
-#chaseBar{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:flex;gap:8px;align-items:center;background:#0b0c0de0;border:1px solid #ffffff50;border-radius:4px;padding:4px;font:600 12px Mono;color:#fff;white-space:nowrap;max-width:96vw}#chaseBar button{min-width:36px;min-height:34px;font-size:17px}
+#chaseBar{position:fixed;left:50%;top:calc(118px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:flex;gap:8px;align-items:center;background:#0b0c0de0;border:1px solid #ffffff50;border-radius:4px;padding:4px;font:600 12px Mono;color:#fff;white-space:nowrap;max-width:96vw}#chaseBar button{min-width:36px;min-height:34px;font-size:17px}
 body.filming #comms,body.filming #bomb,body.filming #lockBox,body.filming #story,body.filming #irView,body.filming #sensorTools,body.filming #bankGauge,body.filming #reticle,body.filming #tags{display:none!important}
 #arm.hot{background:#c3170f;border-color:#ff6259;color:#fff}
-.mate.missile path{fill:#ff3b30}.mate.missile b{color:#ff6259;font-weight:700}
-@media(max-width:620px){#danger{top:calc(196px + env(safe-area-inset-top))}#chase{top:calc(236px + env(safe-area-inset-top))}#chaseBar{top:calc(152px + env(safe-area-inset-top))}}
-@media(max-height:520px){#danger{top:52px}#chase{top:92px}#chaseBar{top:48px}}
+.mate.missile path{fill:#ff3b30}.mate.missile b{color:#ff6259;font-weight:700;top:-30px}
+body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
+@media(max-width:620px){#chase{top:calc(196px + env(safe-area-inset-top))}#chaseBar{top:calc(196px + env(safe-area-inset-top));left:12px;transform:none;max-width:calc(100vw - 158px);font-size:11px}#danger,body.filming #danger{top:calc(248px + env(safe-area-inset-top))}}
+@media(max-height:520px){#chase{top:130px;right:auto;left:max(var(--offset),env(safe-area-inset-left))}#chaseBar{top:46px}#danger,body.filming #danger{top:88px;left:auto;right:max(var(--offset),env(safe-area-inset-right));transform:none;padding:3px 9px 3px 4px;gap:7px;font-size:11px}#danger svg{width:38px;height:38px}#danger div{grid-template-columns:auto auto;column-gap:9px;justify-content:start}#danger b{font-size:11px}#danger b{order:1}#danger em{order:2}#danger #dangerName{order:3}#danger #dangerFrom{order:4}}
 #fullDialog{background:#101214;color:#f4f4f2;border:1px solid #ffffff3d;border-radius:4px;max-width:min(420px,90vw);padding:18px 20px;font-size:14px;line-height:1.5}#fullDialog ol{padding-left:20px;margin:10px 0}#fullDialog::backdrop{background:#000a}#prefFull{width:100%;margin:0 0 10px}#prefFull[hidden]{display:none}
 @media(max-width:720px){body.ios #full:not([hidden]){display:inline-flex}}
 #chat{position:fixed;right:calc(8px + env(safe-area-inset-right));top:120px;z-index:30;width:min(300px,82vw);display:flex;flex-direction:column;gap:6px;padding:8px;color:#fff;background:#000d;border:1px solid #fff6;border-radius:4px}
@@ -654,4 +655,4 @@ body.filming #comms,body.filming #bomb,body.filming #lockBox,body.filming #story
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
-<script defer src="fly.js?v=da015ad73b62"></script></body></html>
+<script defer src="fly.js?v=7eb5fd0534a4"></script></body></html>
