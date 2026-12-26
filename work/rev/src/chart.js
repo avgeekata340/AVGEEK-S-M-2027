@@ -178,7 +178,7 @@ export function chart(el,f,clear){
   for(const o of [...mates(),...threats()]){
    let e=flock.get(o.id)
    if(!e){
-    e=document.createElement('div');e.className=o.by?'mate missile':'mate'
+    e=document.createElement('div');e.className=o.by?'mate missile':o.foe?'mate foe':'mate'
     e.innerHTML='<svg width="24" height="24" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z"/></svg><b></b>'
     plan2.append(e);flock.set(o.id,e)
    }

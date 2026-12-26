@@ -101,6 +101,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   if(f.onGround||f.crash)return false
   let pick=null,least=coarse?62:42
   for(const o of rivals.pilots){
+   if(o.friend)continue
    project(o.pos);if(p.z>1)continue
    const d=Math.hypot((p.x+1)*innerWidth/2-x,(1-p.y)*innerHeight/2-y);if(d<least&&o.pos.distanceTo(f.pos)<90000){least=d;pick=o}
   }
@@ -119,7 +120,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  // The nearest opponent ahead, for the key and for a fire button pressed without a target.
  function nearest(){
   let pick=null,score=-1;head.set(0,0,-1).applyQuaternion(f.att)
-  for(const o of airborne()){if(!o.armed)continue;r.subVectors(o.pos,f.pos);const d=r.length(),c=r.dot(head)/d;if(c<.35||d>90000)continue;const k=c+1-d/90000;if(k>score){score=k;pick=o}}
+  for(const o of airborne()){if(!o.armed||o.friend)continue;r.subVectors(o.pos,f.pos);const d=r.length(),c=r.dot(head)/d;if(c<.35||d>90000)continue;const k=c+1-d/90000;if(k>score){score=k;pick=o}}
   return pick
  }
  function state(){
@@ -168,19 +169,20 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  }
  function fire(id,pos,vel){
   const s=state(),t=lock.target,m=launch(id,pos,vel,t)
-  m.victim=t.id?t:null;m.o=body(id);m.lastDt=0;mine.push(m)
+  m.victim=t.id?t:null;m.aim=t.id||0;m.o=body(id);m.lastDt=0;mine.push(m)
   if(rivals.armed)rivals.report('shot',[id,pos.x,pos.y,pos.z,vel.x,vel.y,vel.z,m.victim?m.victim.id:0])
   if(m.air)notify(items[id].name+' · '+t.name+' · '+near(s.range))
   return m
  }
  function incoming(id,at,vel,who,meta){
-  const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:PLANE[meta.kind]||'',toMe:who===f,seen:false,noticed:0,said:{}});foreign.push(m)
+  const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:PLANE[meta.kind]||'',toMe:who===f,bot:meta.bot,aim:meta.aim,seen:false,noticed:0,said:{}});foreign.push(m)
   // The report took a moment to get here; let the missile make up for it.
   for(let i=0;i<30;i++)guide(m,.02,()=>-1e9)
  }
  const gone={}
- function blast(id,from){
-  const i=foreign.findIndex(m=>m.from===from&&m.id===id);if(i<0)return
+ function blast(id,from,at){
+  let i=-1,least=1e12;for(const [n,m] of foreign.entries())if(m.from===from&&m.id===id&&!m.over){const d=at?m.pos.distanceToSquared(at):0;if(d<least){least=d;i=n}}
+  if(i<0)return
   gone[from+'/'+id]={lured:foreign[i].lured,at:f.time};scene.remove(foreign[i].o);foreign.splice(i,1)
  }
  // Why a missile that reached this aircraft did no harm, or null if it did.
@@ -202,7 +204,9 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   return any
  }
  // The pilot I fired at got away with a decoy.
- function lured(kind,target,from){for(const m of mine)if(m.victim?.id===from&&infrared(m.id)===(kind==='flare')&&!m.lured){m.lured=true;m.target=target;notify('Füze '+(kind==='flare'?'flare’e':'chaff’a')+' gitti')}}
+ function lured(kind,target,from){
+  for(const m of foreign)if(m.bot&&m.aim===from&&infrared(m.id)===(kind==='flare')){m.lured=true;m.target=target}
+  for(const m of mine)if(m.victim?.id===from&&infrared(m.id)===(kind==='flare')&&!m.lured){m.lured=true;m.target=target;notify('Füze '+(kind==='flare'?'flare’e':'chaff’a')+' gitti')}}
  const waiting=[]
  function finish(m,result){
   const hit=result==='hit'&&!m.lured
@@ -268,7 +272,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
    let result=null;m.lastDt=dt
    for(let k=0;k<n&&!result;k++)result=guide(m,h,f.surface)
    place(m)
-   if(result){if(own)finish(m,result);else{m.over=result==='hit'?3:.2;m.o.visible=false}} // the shooter's report settles it
+   if(result){if(own)finish(m,result);else if(m.bot)rivals.speak({id:m.from,name:m.name},'blast',[m.id,m.pos.x,m.pos.y,m.pos.z,result==='hit'&&!m.lured?m.aim:0]);else{m.over=result==='hit'?3:.2;m.o.visible=false}} // the shooter's report settles it
   }
   for(let i=waiting.length-1;i>=0;i--)if((waiting[i].left-=dt)<=0){notify(waiting[i].name+' füzeden kurtuldu');waiting.splice(i,1)}
   smoke.update(dt,light)
@@ -278,5 +282,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  return {fly,update,tap,state,fire,incoming,blast,verdict,decoy,lured,down,reset,chase,closer,orbit(dx,dy){az-=dx*.006;tilt=clamp(tilt+dy*.005,-.3,1.5)},
   lockNearest(){const o=nearest();if(o)onPilot(o);else notify('Önünde hedef yok');return !!o},
   get target(){return lock},get ground(){return lock?.ground&&lock.t>=1?lock.target.pos:null},get filming(){return !!view},set extra(fn){extra=fn},
-  get threats(){return foreign.filter(m=>m.toMe&&m.seen&&!m.lured&&!m.over).map(m=>({id:m,pos:m.pos,vel:m.vel,name:items[m.id].name,plane:m.plane,by:m.name}))},get own(){return mine}}
+  get threats(){return foreign.filter(m=>m.toMe&&m.seen&&!m.lured&&!m.over).map(m=>({id:m,pos:m.pos,vel:m.vel,name:items[m.id].name,plane:m.plane,by:m.name}))},get own(){return mine},
+  // Missiles on their way to one pilot, for those the computer flies.
+  to:id=>[...mine,...foreign].filter(m=>m.aim===id&&m.done===undefined&&!m.over&&!m.lured)}
 }

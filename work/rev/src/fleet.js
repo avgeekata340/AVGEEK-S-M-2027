@@ -1,7 +1,9 @@
 import {solo,phantom,raptor} from './aircraft.js'
 import {bay} from './bay.js'
 import {release} from './models.js'
+import {recalled} from './savas.js'
 export function hangar(el,launch){
+ const straight=recalled() // Story Mode has just changed the aircraft: go on without stopping here
  const fleet=[solo,phantom,raptor],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
  let index=0,view=null
  try{index=Math.max(0,fleet.findIndex(p=>p.file===localStorage.getItem(storage)))}catch{}
@@ -17,7 +19,7 @@ export function hangar(el,launch){
   state.classList.toggle('off',x===2&&used)
  }
  const fail=e=>{console.error(e);report(-1)}
- try{view=bay(el('bayView'),report)}catch(e){fail(e)}
+ if(!straight)try{view=bay(el('bayView'),report)}catch(e){fail(e)}
  function render(){
   const p=fleet[index]
   delete screen.dataset.ready
@@ -56,5 +58,5 @@ export function hangar(el,launch){
   launch(p)
  }
  for(const id of ['mapHome','home','exit'])el(id).onclick=e=>{e.preventDefault();location.reload()}
- render();el('bayFly').focus({preventScroll:true,focusVisible:false})
+ render();if(straight)el('bayFly').onclick();else el('bayFly').focus({preventScroll:true,focusVisible:false})
 }

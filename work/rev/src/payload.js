@@ -1,5 +1,4 @@
 import {inDropZone,releaseIn,fallTime} from './drop-zone.js'
-import {requirement} from './episodes.js'
 import {gimbal} from './gimbal.js'
 import * as T from 'three'
 import {V,group,rod,box,mesh,mat,flat,paint,batch,blob,clamp,rng} from './geo.js'
@@ -29,11 +28,11 @@ function model(type){
 
 // The Raptor's published fit: everything inside, tanks under the wings.
 const RAPTOR=['AIM-120B AMRAAM','AIM-120C AMRAAM','AIM-9M Sidewinder','AIM-9X Sidewinder','GBU-32 JDAM','GBU-39 SDB','CBU-103','CBU-105']
-export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campaign,rivals,{audio,cam}){
+export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rivals,{audio,cam}){
  // Weapons against other players work only while both sides have them switched on.
- const hot=()=>campaign.active||rivals.armed,mute=()=>rivals.active&&!rivals.armed
+ const hot=()=>rivals.armed,mute=()=>rivals.active&&!rivals.armed
  let hotness='',load='',cool=-9
- let assignment=null,deploy=null,missileMenu=false
+ let missileMenu=false
  const sensor=gimbal(root,f,el)
  const templates={},rack=group(root),mounts=slots.map(n=>{
   const a=Math.abs(n),y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
@@ -112,7 +111,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   if(kind==='cm'){if(meta.worked)air.lured(id,at,vel);return}
   if(kind==='down'){air.down(id);return}
   if(!items[id])return
-  if(kind==='blast'){if(meta.from)air.blast(id,meta.from);impact({end:at,id,time:f.time,duration:0});return}
+  if(kind==='blast'){if(meta.from)air.blast(id,meta.from,at);impact({end:at,id,time:f.time,duration:0});return}
   if(who&&['air','dart'].includes(items[id].type)){air.incoming(id,at,vel,who,meta);return}
   const o=new T.Group(),type=items[id].type
   if(id===gun)mesh(o,new T.SphereGeometry(.36,8,6),flat(0xffcc66))
@@ -151,8 +150,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  function reset(restore=false){
   sel=-1;missileMenu=false
   if(restore&&valid(f.plan,true))plan=f.plan.slice()
-  f.plan=(campaign.active?campaign.load:rivals.armed&&plan.every(i=>i<0)?fighter():plan).slice()
-  if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=6}
+  f.plan=(rivals.plan||(rivals.armed&&plan.every(i=>i<0)?fighter():plan)).slice()
+  if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=rivals.match?20:6}
   sensor.reset();active=null;air.reset();cool=-9;fall.clear();for(const fx of effects)fx.explosion.visible=false
   panel.hidden=true;training.visible=!!f.training
 
@@ -161,20 +160,21 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   setRack()
  }
  function atApron(){return f.onGround&&f.speed<.6&&apron.some(p=>Math.hypot(p.x-f.pos.x,p.z-f.pos.z)<130)}
- function open(inFlight,m=null,cb=null){
-  assignment=m;deploy=cb
+ // In a match the scenario decides the load: landing anywhere on a runway brings it back.
+ const service=()=>rivals.match?f.onGround&&f.speed<.6&&!f.crash&&f.load?.some((v,i)=>v!==f.plan[i]):atApron()
+ function open(inFlight){
   locked=inFlight
+  if(rivals.match){reset();notify('İkmal tamamlandı');return}
   if(locked&&!atApron()){notify('İkmal için apronda dur');return}
-  clear();draft=(m?m.plan:plan).slice();slot=0
-  el('practice').hidden=!!m||locked;el('equip').textContent=m?'Göreve başla':locked?'İkmal et':'Yükü kaydet'
+  clear();draft=plan.slice();slot=0
+  el('practice').hidden=locked;el('equip').textContent=locked?'İkmal et':'Yükü kaydet'
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
  const visible=(o,i)=>f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
  const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
-  const {total,balance,kg,error:limit}=inspect(draft)
-  const error=limit||(assignment?requirement(assignment,draft):'')
+  const {total,balance,kg,error}=inspect(draft)
   el('stations').innerHTML=draft.map((id,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'"><small>'+(i===3?'MERKEZ':(i<3?'SOL ':'SAĞ ')+Math.abs(slots[i]))+'</small>'+(items[id]?items[id].name+'<small>'+items[id].kg+' kg</small>':'＋')+'</button>').join('')
   el('balance').textContent=kg+' kg · '+total+' / 14   ·   Denge '+(balance>0?'+':'')+balance+' / ±5'
   el('limit').textContent=error||'Dengeli'
@@ -187,7 +187,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
    const label=next.error==='Denge bozuldu'?'Denge bozulur':next.error||'Dengeli'
-   const detail=o.type==='air'&&!assignment&&!rivals.armed?'Pasif':o.cost+' puan'
+   const detail=o.type==='air'&&!rivals.armed?'Pasif':o.cost+' puan'
    return '<button data-store="'+i+'"><small>'+o.category+'</small>'+o.name+'<em>'+o.kg+' kg · '+detail+'</em><em class="'+(next.error?'warn':'ok')+'">'+label+' ('+(next.balance>0?'+':'')+next.balance+')</em></button>'
   }).join('')||'Eşleşme bulunamadı'
  }
@@ -201,11 +201,10 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=assignment?assignment.plan.slice():rivals.armed?fighter():f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=rivals.armed?fighter():f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){
-  if(assignment){dialog.close();deploy(draft);return}
   plan=draft.slice();dialog.close()
   el('chooseLoad').textContent='Yük · '+plan.filter(i=>i>=0).length
   if(locked){reset();checkpoint(f);notify('İkmal tamamlandı')}
@@ -218,21 +217,19 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  const isBomb=id=>['drop','glide'].includes(items[id]?.type)
  bomb.onclick=()=>{
   sensor.toggle(!sensor.enabled)
-  if(campaign.active&&sensor.enabled&&!arm.hidden)menu(false)
   armList()
  }
  function armList(){
   const ids=[...new Set(f.load.filter(i=>items[i]?.usable||hot()&&items[i]?.type==='air'))]
-  if(!campaign.active)ids.push(gun)
-  if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids.length===1&&!campaign.active?ids[0]:-1
+  ids.push(gun)
+  if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids.length===1||rivals.match?ids[0]:-1
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length
   const choices=ids.filter(i=>!missileMenu||['air','dart'].includes(items[i].type))
   el('ammoTitle').textContent=missileMenu?'FÜZELER':'YÜK SEÇİMİ'
   el('ammoList').innerHTML=choices.map(i=>'<button data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+items[i].name+' × '+count(i)+'</button>').join('')||(missileMenu?'Füze kalmadı':'Kullanılabilir yük yok')
-  el('focusEnemy').hidden=!campaign.active
   el('missiles').hidden=mute()||f.onGround||!f.plan.some(id=>items[id]?.type==='dart'||hot()&&items[id]?.type==='air')
   arm.textContent=load=sel===-1?'Yük seç':(sel===gun?'Top':items[sel].name.split(' ')[0])+' · '+count(sel)
-  arm.hidden=mute()||campaign.active&&!ids.length
+  arm.hidden=mute()
   el('ordnance').hidden=arm.hidden
   arm.disabled=!!active&&items[sel]?.type!=='air'||sel!==-1&&!count(sel)
   refreshLamp()
@@ -244,23 +241,19 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  const lamp=el('readyLamp')
  function inLimits(){return Math.abs(f.roll)<=1.2}
  function destination(){
-  if(campaign.active)return campaign.point
   if(sensor.enabled)return sensor.anchor
   return air.ground||(sensor.locked?sensor.anchor:null)
  }
  function canDrop(){
   if(!isBomb(sel)||!f.load?.includes(sel)||active||f.onGround||dialog.open||!inLimits())return false
-  if(campaign.active&&campaign.allowed(sel))return false
   const target=destination()
   if(!target)return Math.abs(f.roll)<=1
-  if(campaign.active&&sensor.enabled&&Math.hypot(target.x-sensor.anchor.x,target.z-sensor.anchor.z)>24)return false
   return inDropZone(f,target,items[sel].type==='glide')
  }
  function refreshLamp(){
-  const ready=isBomb(sel)?canDrop():!!(campaign.active&&sel>=0&&f.load.includes(sel)&&
-   !campaign.allowed(sel)&&!active&&!f.onGround&&!dialog.open&&inLimits())
+  const ready=isBomb(sel)&&canDrop()
   // Missiles between players, and air-to-ground ones on a chosen point: the button says what is missing.
-  if(!campaign.active&&['air','dart'].includes(items[sel]?.type)&&f.load?.includes(sel)&&(items[sel].type==='air'||air.target)){
+  if(['air','dart'].includes(items[sel]?.type)&&f.load?.includes(sel)&&(items[sel].type==='air'||air.target)){
    const s=air.state(),go=!!s?.locked&&s.inRange;lamp.classList.toggle('ok',go);arm.disabled=false;arm.classList.toggle('hot',go)
    const text=load+(!s?' · Hedefe dokun':!s.locked?' · Kilitleniyor':go?' · ATEŞ':s.close?' · Çok yakın':' · Menzil dışı')
    if(arm.textContent!==text)arm.textContent=text
@@ -296,9 +289,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   if(mute()){notify('Silahlar kapalı · Çok oyunculu menüsünden açılır');return}
   if(sel===-1){menu(false);return}
   if(isBomb(sel)&&!canDrop())return
-  if(campaign.active&&campaign.allowed(sel)){notify(campaign.allowed(sel));return}
-  if(!campaign.active&&(items[sel].type==='air'||items[sel].type==='dart'&&air.target)){guided();return}
-  const victim=rivals.armed&&!campaign.active&&!isBomb(sel)?rivals.target(sel):null
+  if(items[sel].type==='air'||items[sel].type==='dart'&&air.target){guided();return}
+  const victim=rivals.armed&&!isBomb(sel)?rivals.target(sel):null
   if(!victim&&!inLimits()){notify('Kanatları düzleştir');return}
   const id=sel,i=f.load.indexOf(id)
   const start=V(0,1.8,-4).applyQuaternion(f.att).add(f.pos)
@@ -312,13 +304,13 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
    if(f.raptor)openBay(id)
   }
-  const airtime=isBomb(id)&&!campaign.active?fallTime(start.y-f.surface(start.x,start.z)):0
+  const airtime=isBomb(id)?fallTime(start.y-f.surface(start.x,start.z)):0
   const end=start.clone().addScaledVector(f.vel,airtime||1.1);end.y=f.surface(end.x,end.z)+.6
   // Freeze the visual endpoint on release, even if the camera moves.
   if(isBomb(id)){
    const target=destination()
    if(target){end.copy(target);end.y+=.6}
-  }else if(campaign.active)end.copy(campaign.point)
+  }
   if(victim)end.copy(victim.pos)
   active={start,end,victim,time:f.time,id,duration:id===gun?.54:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:airtime||2.15,att:f.att.clone()}
   if(id!==gun&&!isBomb(id))fall.add(spark())
@@ -331,32 +323,31 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  function update(cam,dt=0){
   const ground=!!f.onGround
   el('missiles').hidden=mute()||ground||!f.plan?.some(id=>items[id]?.type==='dart'||hot()&&items[id]?.type==='air')
-  el('ordnance').hidden=mute()||ground||campaign.active&&!f.load.some(id=>items[id]?.usable||items[id]?.type==='air')
+  el('ordnance').hidden=mute()||ground
 
   arm.hidden=el('ordnance').hidden||sel===-1
   if(ground)panel.hidden=true
-  el('refill').hidden=campaign.active||!atApron()||f.training
+  el('refill').hidden=!service()||f.training
   const shot=active
   if(shot){
    const {start,end,time,duration,att}=shot
    const t=f.time-time,u=clamp(t/duration)
    if(shot.victim&&!shot.hit)end.copy(shot.victim.pos)
-   if(campaign.active&&!shot.hit&&!isBomb(shot.id))end.copy(campaign.point)
    fall.position.lerpVectors(start,end,u);fall.position.y=start.y+(end.y-start.y)*u*u
    if(shot.victim)point(fall,start,end)
    else{fall.quaternion.copy(att);fall.rotateX(-u*1.23)}
    if(!shot.hit){if(seen.shot!==shot){seen.shot=shot;last.copy(start);seen.done=undefined}seen.id=shot.id;seen.pos.copy(fall.position);if(dt)seen.vel.subVectors(fall.position,last).divideScalar(dt);last.copy(fall.position);seen.target=isBomb(shot.id)?{pos:end}:null}
    if(t>=duration&&!shot.hit){
     seen.done=f.time;seen.pos.copy(end)
-    shot.hit=true;fall.visible=false;impact(shot);if(campaign.active)campaign.impact()
-    else if(rivals.armed)rivals.report('blast',[shot.id,end.x,end.y,end.z,shot.victim?shot.victim.id:0])
+    shot.hit=true;fall.visible=false;impact(shot)
+    if(rivals.armed)rivals.report('blast',[shot.id,end.x,end.y,end.z,shot.victim?shot.victim.id:0])
    }
    if(t>=duration+2){active=null;fall.clear();armList()}
   }
   const now=[rivals.active,rivals.armed].join()
   if(now!==hotness){
    hotness=now
-   if(rivals.armed&&!campaign.active&&!f.training&&f.load?.every(i=>i<0)&&plan.every(i=>i<0)){f.plan=fighter();f.load=f.plan.slice();setRack();notify('Hava-hava füzeleri takıldı')}
+   if(rivals.armed&&!rivals.match&&!f.training&&f.load?.every(i=>i<0)&&plan.every(i=>i<0)){f.plan=fighter();f.load=f.plan.slice();setRack();notify('Hava-hava füzeleri takıldı')}
    armList()
   }
   for(const s of [...foreign]){
@@ -373,8 +364,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   refreshLamp()
   return visible
  }
- return {decoy,set onCallout(fn){callout=fn},get thermal(){return sensor.thermal},prepare:(m,cb)=>open(false,m,cb),focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
+ return {decoy,set onCallout(fn){callout=fn},get thermal(){return sensor.thermal},focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
   get grip(){return sensor.enabled||air.filming},orbit:(x,y)=>(air.filming?air:sensor).orbit(x,y),closer:d=>(air.filming?air:sensor).closer(d),
-  tap:(x,y,coarse)=>{if(!air.filming&&(campaign.active||!air.tap(x,y,coarse))&&sensor.enabled)sensor.tap(x,y)},
-  fly:air.fly,chase:()=>air.chase(),lock:()=>{if(!campaign.active)air.lockNearest()},get threats(){return air.threats},air}
+  tap:(x,y,coarse)=>{if(!air.filming&&!air.tap(x,y,coarse)&&sensor.enabled)sensor.tap(x,y)},
+  fly:air.fly,chase:()=>air.chase(),lock:()=>air.lockNearest(),get threats(){return air.threats},air}
 }

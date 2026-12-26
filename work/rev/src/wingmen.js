@@ -27,7 +27,7 @@ export function wingmen(scene,studio,touch){
    o={id:p.id,pos:V(),att:new T.Quaternion(),vel:V(),error:V(),root:group(scene),time:0,phase:5,crash:'',smoke:false,fresh:true}
    o.root.visible=false;pilots.set(p.id,o)
   }
-  o.name=p.name;o.armed=!!p.armed;o.heard=performance.now()
+  o.name=p.name;o.armed=!!p.armed;o.rank=p.r??-1;if(p.x)o.left=p.x;o.heard=performance.now()
   const s=p.s;if(o.last&&s[0]===o.last[0])return
   const at=arrival-p.age
   want.set(s[1],s[2],s[3])
@@ -37,7 +37,8 @@ export function wingmen(scene,studio,touch){
   o.gear=s[11];o.burner=s[13];o.smoke=!!(s[14]&1);o.stopped=!!(s[14]&16);o.lights=!!(s[14]&4);o.ground=!!(s[14]&8)
   // Keep the picture where it was and let the difference fade out.
   want.addScaledVector(o.vel,o.stopped?0:clamp((performance.now()-at)/1000,0,2.5))
-  if(jump){o.pos.copy(want);o.att.copy(o.turn);o.error.set(0,0,0);o.fresh=false}else o.error.subVectors(o.pos,want)
+  if(p.live)Object.assign(o,{fresh:false}),o.pos.copy(want),o.att.copy(o.turn),o.error.set(0,0,0) // flown by this very game
+  else if(jump){o.pos.copy(want);o.att.copy(o.turn);o.error.set(0,0,0);o.fresh=false}else o.error.subVectors(o.pos,want)
  }
  const strip=o=>{if(o.frame){scene.remove(o.frame.root);o.frame=null}}
  function lamps(o,p){

@@ -1,7 +1,7 @@
 import {multiplayer} from './multiplayer.js'
 import {countermeasures} from './tedbir.js'
 import {items} from './stores.js'
-import {campaign} from './campaign.js'
+import {savas} from './savas.js'
 import {payload} from './payload.js'
 import {displaySmoke} from './smoke.js'
 import {radio} from './radio.js'
@@ -74,36 +74,32 @@ async function init(profile){
  }
  addEventListener('pagehide',()=>{if(running)saveFree(f)})
  const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
- el('showMap').onclick=()=>storyMode.active?el('leave').click():navigation.open(false,true)
- function liveMap(){if(f.training||storyMode.active)return;comms.pause();audio.quiet();navigation.open(true)}
+ el('showMap').onclick=()=>war.active?war.quit():navigation.open(false,true)
+ function liveMap(){if(f.training||war.out)return;comms.pause();audio.quiet();navigation.open(true)}
  el('mapLive').onclick=liveMap
  el('mapDialog').addEventListener('close',()=>{
   if(!running&&!panel.hidden){
    el('launchMode').querySelector('[data-start="'+(f.mode==='apron'?'apron':'runway')+'"]').click()
    field.value=f.departure;dest.value=f.hasRoute?f.target.key:'';navigation.sync()}
-  if(running&&!storyMode.active)comms.resume()
+  if(running)comms.resume()
   last=0
  })
  const notify=s=>{notice=s;until=f.time+2.25}
  // Only the mobile fast preset adapts resolution after sustained frame pressure.
- const storyMode=campaign(scene,f,el,audio,prefs,notify,(m,cb)=>stores.prepare(m,cb),()=>{
-  el('mapDialog').close('launch');start(true,false)
- },()=>{stop(true);panel.hidden=true},()=>{
-  storyMode.clear();stores.camera(false);el('flightui').hidden=true;panel.hidden=true;paused=false
-  navigation.open();resume.hidden=!lastFlight(f.raptor?'raptor':f.phantom)
- })
- function saveFree(f){if(!storyMode.active)checkpoint(f)}
- const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training&&!storyMode.active,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open,allowed:()=>!storyMode.active})
+ function saveFree(f){if(!war.active)checkpoint(f)}
+ const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open})
+ const war=savas({scene,cam,f,el,multi,notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
+  launch:()=>{if(running)saveFree(f);start(true,false)},
+  leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f.raptor?'raptor':f.phantom)}})
  navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
  const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
  multi.guard(shield)
  stores=payload(scene,ac.root,f,el,notify,clear,()=>{
   el('mapDialog').close('launch');start(true,true)
- },saveFree,storyMode,multi,{audio,cam})
+ },saveFree,multi,{audio,cam})
  stores.onCallout=k=>comms.call(k)
- storyMode.connect(stores);el("openCareer").disabled=f.raptor
- if(f.raptor)el("openCareer").title="F-22 için Story Mode henüz yok"
+ war.arm(stores.air);el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
  if(touch)quality.value='fast'
@@ -145,10 +141,10 @@ async function init(profile){
  function clear(){release();fingers.clear();hold=false;keys.clear()}
  function start(fresh,range=f.training){
   if(fresh){
-   if(!storyMode.active&&!range&&!field.value&&!dest.value)return
+   if(!war.active&&!range&&!field.value&&!dest.value)return
    mode=field.value?el('launchMode').value:'landing'
    f.surface=range?()=>0:t.ground
-   if(storyMode.active){mode='landing';f.reset(mode,'LTAG-05')}else if(range){
+   if(war.active){mode='runway';war.place()}else if(range){
     mode='landing';f.reset(mode,'LTAG-05')
     f.training=true;f.hasRoute=false;f.pos.set(0,490,0);f.vel.set(0,0,-146)
     f.frame.identity();f.aoa=.055;f.orient();f.agl=490;f.gearDown=false;f.gear=0;f.power=f.spool=.43
@@ -156,21 +152,19 @@ async function init(profile){
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
    shield.reset();stores.reset()
-   f.departure=field.value
+   f.departure=war.active?'':field.value
    trail.reset();comms.reset(f)
-   if(storyMode.active)storyMode.begin()
    navigation.reset();view(0);until=0;acc=0;multi.begin()
   }
   savedAt=f.time-5;updateRamp();clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
   try{audio.start()}catch{set('audio','Ses yok')}
-  if(!storyMode.active)comms.resume()
+  comms.resume()
  }
  function stop(end=false){
   if(!running)return
   if(el('mapDialog').open)el('mapDialog').close()
   if(!end)saveFree(f)
-  if(storyMode.active)storyMode.silence()
   running=false;paused=!end;clear();comms.pause();audio.quiet();ui(false)
   panel.hidden=false;el('flightui').hidden=true
   set('title',end?f.crash||'İniş tamamlandı':'Uçuş duraklatıldı')
@@ -182,9 +176,9 @@ async function init(profile){
   for(const [key,val] of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=val;d.append(key,b);data.append(d)}
   if(average)set('fps',Math.round(average)+' FPS')
   else set('fps',canvas.width+' × '+canvas.height)
-  if(!storyMode.active)set('location',f.training?'Eğitim sahası':f.origin.label)
+  set('showMapText',war.active?'Savaştan çık':'Harita');set('location',f.training?'Eğitim sahası':f.origin.label)
   el('start').hidden=end
-  el('reset').hidden=false
+  el('reset').hidden=war.active
   el('scroll').scrollTop=0
  }
  let shown='',cruise=false,strain=false,hello=false
@@ -215,7 +209,7 @@ async function init(profile){
   smoke:()=>{f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
   chute:()=>notify(f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
-  map:liveMap,target:liveMap,restart:()=>start(true),pause:()=>stop()
+  map:liveMap,target:liveMap,restart:()=>{if(!war.active)start(true)},pause:()=>stop()
  }
  buttons.forEach((b,i)=>{b.onclick=actions['view'+i]=()=>view(i)})
  for(const id of ['gear','speed','chute','smoke','flare','chaff','pause','hide','audio'])el(id).onclick=actions[id]
@@ -255,11 +249,12 @@ async function init(profile){
  el('throttle').oninput=e=>{f.autoTaxi=false;f.power=Number(e.target.value)/100}
  addEventListener('keydown',e=>{
   if(e.target.id==='chatText')return
-  if(el('multi').open||el('loadout').open||el('career').open||el('debrief').open)return
+  if(el('multi').open||el('loadout').open||el('savas').open)return
   if(el('keyDialog').open||el('prefDialog').open)return
   if(el('mapDialog').open){if(running&&['map','target'].includes(action(e.code))&&!e.repeat)el('mapDialog').close();return}
   if(!running){if(e.code==='Escape'&&paused&&!e.repeat)start(false);return}
   if(e.metaKey||e.altKey||e.ctrlKey)return
+  if(war.out){if(['ArrowRight','ArrowLeft','Space'].includes(e.code)&&!e.repeat)war.tap();return}
   const id=action(e.code)
   if(!id){if(e.code==='Enter'&&!e.repeat){e.preventDefault();multi.chat.open()}return}
   e.preventDefault();keys.add(e.code);if(!e.repeat)actions[id]?.()
@@ -287,7 +282,7 @@ async function init(profile){
  let tap=null,pinching=false
  canvas.onpointerdown=e=>{
   if(!running||fingers.size>=2)return
-  pinching=stores.grip&&fingers.size>0
+  pinching=(war.out||stores.grip)&&fingers.size>0
   tap=fingers.size?null:e
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,e)
@@ -300,15 +295,15 @@ async function init(profile){
   if(pinching&&fingers.size===1)return
   if(fingers.size===2){
    const other=[...fingers.values()].find(p=>p.pointerId!==e.pointerId)
-   ;(stores.grip?stores:cams).closer(1000*Math.log(distance(prev,other)/distance(e,other)))
-  }else (stores.grip?stores:cams).orbit(e.clientX-prev.clientX,e.clientY-prev.clientY)
+   ;(war.out?war:stores.grip?stores:cams).closer(1000*Math.log(distance(prev,other)/distance(e,other)))
+  }else (war.out?war:stores.grip?stores:cams).orbit(e.clientX-prev.clientX,e.clientY-prev.clientY)
   fingers.set(e.pointerId,e)
  }
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  if(e.type==='pointerup'&&tap?.pointerId===e.pointerId&&fingers.has(e.pointerId))stores.tap(e.clientX,e.clientY,e.pointerType==='touch')
+  if(e.type==='pointerup'&&tap?.pointerId===e.pointerId&&fingers.has(e.pointerId)&&!war.out)stores.tap(e.clientX,e.clientY,e.pointerType==='touch')
   tap=null;fingers.delete(e.pointerId)
  }
- canvas.onwheel=e=>{if(running)(stores.grip?stores:cams).closer(e.deltaY)}
+ canvas.onwheel=e=>{if(running)(war.out?war:stores.grip?stores:cams).closer(e.deltaY)}
  function readings(){
   set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
   set('clock',clock());el('clock').hidden=day.held
@@ -338,39 +333,36 @@ async function init(profile){
   }
   last=now
   // The clock also runs while the live map is open; only a pause stops it.
-  day.held=f.training||storyMode.active
+  day.held=f.training
   if(running&&!day.held){advance(dt);if(el('mapDialog').open)navigation.hours()}
-  multi.update(dt);if(running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   const flying=running&&!el('mapDialog').open&&!el('loadout').open
+  if(flying)war.update(dt)
+  multi.update(dt);if(war.active?flying:running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   if(flying){
    const p=clamp(y+key('up')-key('down'),-1,1)
    const u={gas:key('more')-key('less'),brake:hold||key('brake'),
     roll:clamp(x+key('right')-key('left'),-1,1)*(f.onGround||f.gear>.45?.48:.72)*prefs.sensitivity,
     pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL'),pull:p}
-   // Story assist trims unattended flight while reading the mission display.
-   if(storyMode.active){
-    if(!u.roll)u.roll=clamp(-f.roll*.85-f.rollRate*.1-f.loadBalance*.003,-.42,.42)
-    if(!u.pitch)u.pitch=clamp(-f.vel.y*.006+(1050-f.pos.y)*.00025,-.15,.15)
-   }
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
-   updateRamp();readings();if(storyMode.active)storyMode.tick();else if(!f.training){navigation.tick();comms.tick(f)}trail.update(f)
+   updateRamp();readings();if(!f.training){navigation.tick();if(!war.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height);mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
+   const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height);ac.root.visible=!war.out;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   const special=stores.update(cam,flying?dt:0);multi.names();if(storyMode.active)storyMode.draw(cam);panel3D(f,cams.mode===1&&!special);env(f,f.time,cam)
+   const special=stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();panel3D(f,cams.mode===1&&!special);env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    r.render(scene,cam)
    dirty=false
    if(!running||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)
-   if(running&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
+   if(running&&war.active)war.tick()
+   else if(running&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
   }
   requestAnimationFrame(tick)
  }
@@ -387,7 +379,7 @@ async function init(profile){
   }
  }
  size();addEventListener('resize',size);view(3);tick(0)
- el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;resume.hidden=!lastFlight(f.raptor?'raptor':f.phantom);set('planStart','Uçuşa başla  →');navigation.sync()
+ el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;resume.hidden=!lastFlight(f.raptor?'raptor':f.phantom);set('planStart','Uçuşa başla  →');navigation.sync();war.ready()
 }
 hangar(el,profile=>init(profile).catch(e=>{
  el('mapDialog').close();console.error(e);set('msg','Sahne yüklenemedi. WebGL 2 destekli güncel bir tarayıcıda tekrar dene.')
