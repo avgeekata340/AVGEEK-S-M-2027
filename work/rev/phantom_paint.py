@@ -14,9 +14,11 @@ SIZE=4096
 RECTS={
  'body':((0,0,4096,1024),(-9.72,8.78),(1,0)),
  'nacelle':((0,1024,2304,1024),(-4.05,4.74),(1,0)),
- 'stab':((2304,1024,1792,1024),(5.75,8.72),(3.1,.02)),
+ 'stab':((2304,1024,1792,1024),(5.35,8.9),(3.3,.02)),
  'wing':((0,2048,2048,1400),(-3.5,4.22),(6,.9)),
  'finR':((2048,2048,2048,1016),(8.70,2.20),(5.2,2.5)),
+ 'under':((0,3450,1040,646),(-3.5,4.22),(6,.9)),
+ 'sign':((1040,3450,1008,646),(-3.56,-1.9),(-.055,.17)),
  'finL':((2048,3072,2048,1016),(2.20,8.70),(5.2,2.5)),
 }
 GUTTER=10
@@ -44,25 +46,69 @@ def place(name,a,c):
  px=x+g+(w-2*g)*(a-a0)/(a1-a0);py=y+g+(h-2*g)*(c-c0)/(c1-c0)
  return px/SIZE,1-py/SIZE
 
-DARK=(.102,.132,.165);RED=(.795,.046,.114);IVORY=(.966,.969,.967);FIN=(.166,.196,.236)
-def livery(x,y):
- """National colours across the curved spine and both wings."""
- r=np.hypot(x-3,y);t=np.arctan2(y,x-3)
- flag=(x>-4.55+np.clip(abs(y)-1,0,6)*.84)&(x<5.2)&(abs(y)<3.58+.21*np.sin(5*x)+.1*np.sin(17*x)+.29*np.sin(2*x))
- moon=(np.hypot(x+.65,y)<2.77)&(np.hypot(x-.09,y)>2.22)
- q=(t+pi/5)%(2*pi/5)-pi/5
- star=r<.406/np.cos(q+np.sign(q)*pi/5)
- out=np.empty(x.shape+(3,),np.float32);out[:]=DARK
- out[flag]=RED;out[moon|star]=IVORY
- dist=np.hypot(x-2.81,abs(y)-5.11)
- out[dist<.162]=(.9,.06,.07);out[dist<.121]=1;out[dist<.071]=(.9,.06,.07)
- return out
+# sRGB paint tones, matched to photographs of the aircraft.
+DARK=(.118,.117,.126);RED=(.80,.066,.112);IVORY=(.93,.93,.915);FIN=(.161,.157,.173);METAL=(.50,.475,.435);GREY=(.55,.56,.55)
+def torn(x,z,amp=.035,seed=5):
+ """Brushed, ragged paint edge: fractal shift of the sample position."""
+ r=np.random.default_rng(seed);dx=np.zeros_like(x);dz=np.zeros_like(x)
+ for f,a in ((3.1,1),(7.3,.6),(17,.36),(41,.17)):
+  for _ in range(3):
+   t=r.uniform(0,2*pi);p,q=r.uniform(0,6,2);w=f*(x*np.cos(t)+z*np.sin(t))
+   dx+=a*np.sin(w+p+1.4*np.sin(w*.53+q));dz+=a*np.sin(w*1.13+q+1.7*np.cos(w*.61+p))
+ return x+amp*dx,z+amp*dz
+def region(outline,x,z,scale=220,pad=8):
+ """Smooth coverage of a polygon given in metres."""
+ from PIL import Image,ImageDraw
+ o=np.array(outline,float);lo=o.min(0)-pad/scale;size=np.ceil((o.max(0)-lo)*scale+2*pad).astype(int)
+ im=Image.new('L',tuple(size));ImageDraw.Draw(im).polygon([tuple(p) for p in (o-lo)*scale],fill=255);m=np.asarray(im)>127
+ i=np.clip(((x-lo[0])*scale).astype(int),0,size[0]-1);j=np.clip(((z-lo[1])*scale).astype(int),0,size[1]-1)
+ inside=(x>lo[0])&(z>lo[1])&(x<lo[0]+(size[0]-1)/scale)&(z<lo[1]+(size[1]-1)/scale)
+ return m[j,i]&inside
+# Red area in side view. The rear edge has five claws, the front one is ragged.
+SIDE=[(-3.86,3.6),(-3.82,2.80),(-3.55,2.70),(-3.18,2.71),(-2.82,2.56),(-2.84,2.42),(-2.62,2.34),(-2.60,2.18),(-2.42,2.13),(-2.36,1.98),(-2.42,1.90),(-2.24,1.72),(-2.26,1.2),
+ (3.94,1.2),(3.94,1.69),(4.16,1.84),(4.36,1.96),(4.60,2.13),(4.72,2.33),(4.95,2.52),(5.18,2.70),(5.42,2.74),(5.60,2.86),(5.64,3.6)]
+# Black claws reaching forward: tip, foot, width.
+CLAWS=[((3.42,2.50),(4.74,2.14),.23),((4.18,2.52),(4.86,2.27),.21),((4.56,2.67),(5.12,2.49),.17),((3.88,2.06),(4.62,1.93),.20),((3.70,1.86),(4.30,1.74),.22),((4.98,2.77),(5.36,2.64),.10)]
+def claws(x,z):
+ hit=np.zeros(x.shape,bool)
+ for (a,b),(c,d),w in CLAWS:
+  L=float(np.hypot(c-a,d-b));u,v=(c-a)/L,(d-b)/L
+  t=((x-a)*u+(z-b)*v)/L;off=(z-b)*u-(x-a)*v+.05*np.sin(pi*np.clip(t,0,1))
+  hit|=(t>0)&(t<1.05)&(np.abs(off)<w*.5*np.clip(t,0,1)**.75)
+ return hit
+# Red area in plan view, one wing.
+WING=[(-3.7,0),(-3.7,2.7),(-1.9,2.62),(-1.42,2.72),(-1.02,3.16),(-1.06,2.80),(-.72,2.92),(-.38,3.06),(-.02,3.58),(-.10,3.0),(.24,3.02),(.62,3.40),(.56,2.92),(.98,2.96),(1.36,3.12),(1.78,3.64),(1.62,3.02),(2.0,3.06),(2.44,3.36),(2.36,2.90),(2.78,2.92),(3.16,3.10),(3.58,3.44),(3.46,2.94),(3.9,2.96),(4.5,3.12),(4.5,0)]
+def ensign(x,y):
+ """White crescent and star of the flag, seen from above."""
+ moon=(np.hypot(x-.55,y)<2.7)&(np.hypot(x-1.52,y)>2.12)&(x<2.48)
+ r=np.hypot(x-1.80,y);t=np.arctan2(y,1.80-x);q=(t+pi/5)%(2*pi/5)-pi/5
+ # Straight edges between the points and the inner corners.
+ R,n=1.5,1.5*.382;a=abs(q);star=r*(n*np.sin(pi/5)*np.cos(a)+(R-n*np.cos(pi/5))*np.sin(a))<R*n*np.sin(pi/5)
+ return moon|star
+def livery(x,y,z,low=1.56):
+ """Fuselage and nacelles. Returns colour and bare metal mask."""
+ X,Z=torn(x,z);out=np.empty(x.shape+(3,),np.float32);out[:]=DARK
+ red=region(SIDE,X,Z)&~claws(X,Z)&(z>np.where(x>3.7,low,1.56));out[red]=RED;out[red&ensign(x,y)]=IVORY
+ t=np.clip((x-2.4)/2.8,0,1)[...,None];out=np.where(red[...,None],out,np.float32(DARK)*(1-t)+np.float32(FIN)*t).astype(np.float32)
+ metal=(x>6.86)|((x>4.72)&(z<2.215+(x-4.75)*.115))
+ return out,metal
+def roundel(out,x,y,cx,cy):
+ d=np.hypot(x-cx,y-cy)
+ for r,c in ((.285,RED),(.19,IVORY),(.095,RED)):out[d<r]=c
+def planform(x,y):
+ X,Y=torn(x,y,.03,9);out=np.empty(x.shape+(3,),np.float32);out[:]=DARK
+ red=region(WING,X,Y);out[red]=RED;out[red&ensign(x,y)]=IVORY;roundel(out,x,y,2.5,4.72);return out
+def belly(x,y):
+ """Lower surface: black inboard, light grey folding panel."""
+ X,Y=torn(x,y,.012,3);out=np.empty(x.shape+(3,),np.float32);out[:]=DARK;out[Y>3.92]=GREY;roundel(out,x,y,2.5,4.72);return out
 
 def build(out):
  from PIL import Image,ImageDraw,ImageFilter
  import phantom_art
- rand=np.random.default_rng(77)
+ here=Path(__file__).resolve().parent/'texture';rand=np.random.default_rng(77)
  atlas=Image.new('RGB',(SIZE,SIZE),tuple(round(v*255) for v in DARK))
+ # Occlusion (unused), roughness, metalness at half size.
+ finishmap=Image.new('RGB',(SIZE//2,SIZE//2),(255,106,59))
  S=2
  def grids(name):
   (x,y,w,h),(a0,a1),(c0,c1)=RECTS[name];g=GUTTER
@@ -101,10 +147,16 @@ def build(out):
    for i in range(10):
     t=i*pi/5;px=x+(X-6)*np.cos(t);py=y+(Y-6)*np.sin(t);s.e.ellipse((px-1.3,py-1.3,px+1.3,py+1.3),fill=170)
  def cloud(shape,cell,stretch=1):
-  h,w=shape;n=rand.normal(0,1,(max(2,h//cell),max(2,w//(cell*stretch)))).astype('f')
+  h,w=shape;n=rand.normal(0,1,(max(2,h//cell),max(2,w//(int(cell*stretch))))).astype('f')
   return np.asarray(Image.fromarray(n).resize((w,h),Image.BICUBIC))
- def finish(name,colour,lines=None):
+ def finish(name,colour,lines=None,metal=None,plates=None):
   shape=colour.shape[:2]
+  if metal is not None:
+   # Heat-stained bare alloy: broad blotches, soot streaks, individual sheets.
+   heat=1+.055*cloud(shape,190)+.03*cloud(shape,60,.5)+.02*cloud(shape,10,5)
+   if plates is not None:heat=heat*plates
+   tint=np.asarray(METAL,np.float32)*np.clip(heat,.45,1.4)[...,None]
+   colour=np.where(metal[...,None],tint,colour)
   tone=1+.012*cloud(shape,180)+.008*cloud(shape,46)+.012*cloud(shape,9,34)+.006*rand.normal(0,1,shape).astype('f')
   if lines:
    seam=np.asarray(lines.seam,'f')/255;grime=np.asarray(lines.seam.filter(ImageFilter.GaussianBlur(11)),'f')/255
@@ -115,11 +167,17 @@ def build(out):
   (x,y,w,h)=RECTS[name][0]
   im=Image.fromarray((np.clip(colour,0,1)*255+.5).astype('uint8')).resize((w,h),Image.LANCZOS)
   atlas.paste(im,(x,y))
- def lathe(name,rows,offset=0,s=1.):
+  if metal is not None:
+   m=metal.astype('f');rough=.415+m*(.0+.05*cloud(shape,60)+.03*cloud(shape,14));q=np.stack([np.ones_like(m),np.clip(rough,.25,.7),.23+.55*m],2)
+   finishmap.paste(Image.fromarray((q*255+.5).astype('uint8')).resize((w//2,h//2),Image.LANCZOS),(x//2,y//2))
+ def lathe(name,rows,offset=0,s=1.,low=1.56):
   a,c=grids(name);r=dense(rows)
-  w=np.interp(a[0],r[:,0],r[:,2]).astype('f')
-  cs=np.cos(2*pi*c);y=offset+w[None]*np.sign(cs)*np.abs(cs)**s
-  return livery(a,y)
+  Z,w,h=(np.interp(a[0],r[:,0],r[:,i]).astype('f')[None] for i in (1,2,3))
+  bend=lambda q:np.sign(q)*np.abs(q)**s
+  colour,metal=livery(a,offset+w*bend(np.cos(2*pi*c)),Z+h*bend(np.sin(2*pi*c)),low)
+  # Neighbouring sheets age differently
+  rnd=np.random.default_rng(4);tone=rnd.uniform(.9,1.07,(80,16)).astype('f');i=np.clip(((a-4.6)/.29).astype(int),0,79);j=((c%1)*16).astype(int)
+  return colour,metal,tone[i,j]
  # Fuselage
  L=Lines('body',5)
  ring=lambda x,a=0,b=1,**k:L.line(*[(x,a+(b-a)*i/8) for i in range(9)],**k)
@@ -138,7 +196,11 @@ def build(out):
   L.port(x+.36,.25,.13,.022)
  for x in (5.45,6.45,7.35):
   for c in (.07,.43):L.hatch(x,c-.03,x+.45,c+.03)
- finish('body',lathe('body',HULL,s=.94),L)
+ for i in range(13):
+  x=4.89+.29*i
+  if x<8.6:ring(x,.5,1)
+ for c in (.5625,.6875,.8125,.9375):L.line((4.9,c),(8.6,c))
+ colour,metal,plates=lathe('body',HULL,s=.94,low=2.3);finish('body',colour,L,metal,plates)
  # Engine nacelles (both sides share one symmetric unwrap)
  L=Lines('nacelle',5)
  for x in (-3.0,-2.05,-1.1,-.1,.95,1.95,2.9,3.7,4.4):L.line(*[(x,i/8) for i in range(9)])
@@ -146,7 +208,17 @@ def build(out):
  for x in (-1.85,.1,2.1):
   L.hatch(x,.085,x+.7,.135);L.hatch(x+.05,.365,x+.6,.415);L.hatch(x,.63,x+.75,.72);L.port(x+.4,.81,.17,.03)
  for x in (-2.75,1.2,3.1):L.hatch(x,.955,x+.46,.99)
- finish('nacelle',lathe('nacelle',NACELLE,1.09,.72),L)
+ colour,metal,plates=lathe('nacelle',NACELLE,1.09,.72);finish('nacelle',colour,L,metal,plates)
+ # Starboard forward nacelle has its own area for the signature.
+ L=Lines('sign',4)
+ for x in (-3.0,-2.05):L.line(*[(x,-.055+.225*i/8) for i in range(9)])
+ for c in (-.04,.06,.16):L.line((-3.5,c),(-1.9,c))
+ colour,metal,plates=lathe('sign',NACELLE,1.09,.72)
+ mark=Image.open(here/'f4_sign.png').transpose(Image.FLIP_LEFT_RIGHT);u0,v0=L.at(-3.52,.115);u1,v1=L.at(-2.33,-.026)
+ mark=mark.transpose(Image.FLIP_LEFT_RIGHT) if False else mark
+ sheet=Image.new('L',(L.w,L.h));mark=mark.resize((int(abs(u1-u0)),int(abs(v1-v0))),Image.LANCZOS)
+ sheet.paste(mark.transpose(Image.FLIP_TOP_BOTTOM) if v0>v1 else mark,(int(min(u0,u1)),int(min(v0,v1))))
+ t=np.asarray(sheet,'f')[...,None]/255;finish('sign',colour*(1-t)+np.float32(IVORY)*t,L)
  # Wing planform
  a,c=grids('wing');L=Lines('wing',4)
  fwd=lambda s:1.11*s-3.89
@@ -158,16 +230,23 @@ def build(out):
  for s in (1.9,4.6):L.line((hinge(s),s),(4.2,s))
  for x,y in ((.87,3.45),(1.86,4.73),(2.0,3.4),(1.0,2.4),(-.5,2.4),(1.9,2.95)):L.port(x,y,.13,.13)
  for x,s in ((.35,2.82),(1.45,1.86),(-.8,1.86),(1.3,4.45)):L.hatch(x,s,x+.55,s+.24)
- finish('wing',livery(a,c),L)
+ finish('wing',planform(a,c),L)
+ a,c=grids('under');L=Lines('under',4)
+ L.line((-.25,3.86),(4.2,3.86),width=6);L.line((hinge(1.2),1.2),(hinge(5.8),5.8),width=5);L.line((fwd(1.6),1.6),(fwd(5.62),5.62))
+ for s in (2.2,2.67,3.25,4.35,4.85,5.35):L.line((fwd(s),s),(hinge(s),s))
+ for q in (.36,.68):L.line(*[(fwd(s)+(hinge(s)-fwd(s))*q,s) for s in (1.2,3.86,5.62)])
+ finish('under',belly(a,c),L)
  # Stabilator
  a,c=grids('stab');L=Lines('stab',4)
- lead=lambda s:5.86+(s-.12)*.662
- L.line((lead(.1)+.3,.1),(lead(2.9)+.2,2.9));L.line((7.35,.1),(8.1,2.9))
- L.line((8.12,.1),(8.36,2.9))
- for s in (.55,1.05,1.55,2.05,2.5):L.line((lead(s)+.26,s),(8.62,s))
- for x,s in ((6.75,.68),(7.4,1.2),(7.75,1.7)):L.hatch(x,s,x+.36,s+.18)
- base=np.empty(a.shape+(3,),np.float32);base[:]=(.118,.148,.18)
- finish('stab',base,L)
+ lead=lambda s:5.5+(s-.12)*.667
+ L.line((lead(.1)+.34,.1),(lead(3.1)+.2,3.1));L.line((7.2,.1),(8.2,3.1))
+ L.line((8.16,.1),(8.46,3.1))
+ for s in (.55,1.05,1.55,2.05,2.55):L.line((lead(s)+.3,s),(8.7,s))
+ for x,s in ((6.6,.68),(7.3,1.2),(7.75,1.7)):L.hatch(x,s,x+.36,s+.18)
+ base=np.empty(a.shape+(3,),np.float32);base[:]=(.155,.153,.162)
+ edge=a<lead(c)+.075;bare=edge|(c<.42)
+ base[edge]=(.62,.61,.58)
+ finish('stab',base,L,bare)
  # Vertical tail, one drawing per side
  for name in ('finR','finL'):
   a,c=grids(name);base=np.empty(a.shape+(3,),np.float32);base[:]=FIN
@@ -178,11 +257,15 @@ def build(out):
   for z in (3.0,3.5,4.0,4.5):L.line((7.75+.058*(z-2.62),z),(8.6,z),shade=150)
   L.line((le(2.99)+.35,2.99),(le(4.9)+.24,4.9),shade=170)
   L.line((6.9,4.95),(8.6,4.95))
+  if name=='finR':
+   # Portrait and motto were extracted from a photograph of the real fin.
+   base=np.asarray(Image.open(here/'f4_tail_right.png').convert('RGB').resize((base.shape[1],base.shape[0]),Image.LANCZOS),'f')/255
+   finish(name,base,L);continue
   im=Image.fromarray((base*255).astype('uint8'))
   art=phantom_art.draw(name=='finR',im.size,L.at)
   col=np.asarray(im,'f')/255;al=np.asarray(art.getchannel('A'),'f')[...,None]/255
   finish(name,col*(1-al)+np.asarray(art.convert('RGB'),'f')/255*al,L)
- atlas.save(out,optimize=True)
+ atlas.save(out,optimize=True);finishmap.save(Path(out).with_name('f4_finish.png'),optimize=True)
  return atlas
 if __name__=='__main__':
  here=Path(__file__).resolve().parent

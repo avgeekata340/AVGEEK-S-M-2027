@@ -394,7 +394,10 @@ body.campaign #comms{max-width:40vw}
 #bankGauge svg{display:block;width:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 1px #000)}
 #arm:disabled{opacity:.48}
 #garage{position:fixed;inset:0;z-index:1000;background:#0c0c0c;isolation:isolate;--pad:4.25vw;font:clamp(10px,1vw,16px) Mono;color:white}
-#garage header svg,#garage #tag svg{stroke:none}#bayImage,#garage:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+#garage header svg,#garage #tag svg{stroke:none}#bayView,#garage:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+#bayView{opacity:0;transition:opacity .45s;touch-action:none;cursor:grab;outline:0}#bayView.held{cursor:grabbing}#garage.live #bayView{opacity:1}
+#bayState{position:absolute;left:50%;top:13.5vh;transform:translateX(-50%);white-space:nowrap;letter-spacing:.14em;font-size:.86em;color:#dcdcdc;pointer-events:none;transition:opacity .6s;text-shadow:0 0 8px #000,0 0 3px #000}#garage:not(.live) #bayState{top:50%}#bayState.off{opacity:0}
+#garage header,#garage footer{pointer-events:none}#garage footer button{pointer-events:auto}
 #garage:before{content:"";z-index:-1;pointer-events:none;background:linear-gradient(#060607d9,transparent 27%,transparent 57%,#050506eb 98%),radial-gradient(ellipse at center,transparent 39%,#0007)}
 #garage header,#garage footer{position:absolute;left:var(--pad);right:var(--pad);display:flex;align-items:center}
 #garage header{top:5vh;letter-spacing:.11em;gap:.9em}
@@ -418,14 +421,14 @@ body.campaign #comms{max-width:40vw}
 #garage #bayFly svg{width:1.94em;height:auto}
 #garage button:hover{background:#fff;color:#111}
 #garage #bayFly:hover{background:#dedede}
-@media(max-aspect-ratio:1.36){#bayImage{object-fit:contain}#garage:before{background:linear-gradient(#0c0c0c 6%,transparent 32%,transparent 67%,#0c0c0c 94%)}}
-@media(orientation:portrait){#garage footer{flex-direction:column;align-items:stretch;gap:4vh}#garage #bayFly{width:100%}#garage h1{font-size:9vw}#garage header span{display:none}#bayImage{height:56%;top:12%;object-fit:contain}#garage:before{background:linear-gradient(#0c0c0c 16%,transparent 31%,transparent 56%,#0c0c0c 72%)}#bayPrev,#bayNext{top:59%}}
+@media(max-aspect-ratio:1.36){#garage:before{background:linear-gradient(#0c0c0c 6%,transparent 32%,transparent 67%,#0c0c0c 94%)}}
+@media(orientation:portrait){#garage footer{flex-direction:column;align-items:stretch;gap:4vh}#garage #bayFly{width:100%}#garage h1{font-size:9vw}#garage header span{display:none}#bayState{font-size:2.7vw;top:11vh}#garage:before{background:linear-gradient(#0c0c0c 16%,transparent 31%,transparent 56%,#0c0c0c 72%)}#bayPrev,#bayNext{top:59%}}
 @media(max-width:720px){.mapBar:has(#openCareer:not([hidden])) #mapHome:not([hidden]){display:flex;font-size:0}.mapBar #mapHome:after{content:"←";font-size:18px}}
 @media(max-width:920px){.mapBar:has(#trial:not([hidden])) #photos,.mapBar:has(#trial:not([hidden])) #mapTitle{display:none}}
 @media(max-width:510px){.mapBar:has(#trial:not([hidden])){height:auto;flex-wrap:wrap;justify-content:center}.mapBar:has(#trial:not([hidden])) #openCareer{margin:0}}
 </style></head>
 <body><section id="garage" aria-label="Uçak seçimi">
-<img id="bayImage" alt="Bakım hangarında seçili uçak" draggable="false">
+<canvas id="bayView" role="img" aria-label="Hangarda seçili uçağın 3B görünümü. Sürükleyerek döndür, tekerlek veya iki parmakla yakınlaş."></canvas><div id="bayState" role="status"></div>
 <header><svg viewBox="0 0 64 38" fill="currentColor" aria-hidden="true"><path d="M0 4h25l7 13 7-13h25l-5 6H44L32 34 20 10H5zm9 10h10l3 6h-8zm46 0H45l-3 6h8z"/></svg><strong>AVGEEK</strong><span>SIM 2027</span><aside>HANGAR　 <b id="bayIndex">01</b> / 02<div><i id="bayLine"></i></div></aside></header>
 <button id="bayPrev" aria-label="Önceki uçak"><svg viewBox="0 0 24 24"><path d="M16 3l-9 9 9 9"/></svg></button>
 <button id="bayNext" aria-label="Sonraki uçak"><svg viewBox="0 0 24 24"><path d="M8 3l9 9-9 9"/></svg></button>
@@ -547,4 +550,4 @@ body.campaign #comms{max-width:40vw}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
-<script defer src="fly.js?v=7fbc46e92c4a"></script></body></html>
+<script defer src="fly.js?v=33a8c1f3e720"></script></body></html>

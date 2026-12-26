@@ -150,3 +150,7 @@ https://www.targeta.co.uk/eskisehir_2024_50th.htm
 https://www.targeta.co.uk/pages/244_3269w10.htm
 https://www.targeta.co.uk/pages/244_3287w10.htm
 Fotoğraflar referans olarak incelendi. Oyundaki kuyruk çizimleri Blender geometrisidir.
+
+V17 / 77-0303 boya ve hangar
+Kullanıcının kendi çektiği uçak fotoğrafları. Sağ kuyruktaki portre, K. Atatürk imzası ve 50. YIL yazısı bu fotoğraflardan çıkarıldı.
+Kuyruk yazısının harfleri Barlow Condensed ile dizildi. Hangar, mühimmat ve araba modelleri bu proje için oluşturuldu.

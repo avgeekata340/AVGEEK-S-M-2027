@@ -1,4 +1,11 @@
-# AvGeek Sim 2027 · Çukurova V15
+# AvGeek Sim 2027 · Çukurova V17
+
+## V17 · Canlı hangar ve yenilenen Phantom
+
+- **Hangar gerçek zamanlı 3B.** Uçağı sürükleyerek döndür. Tekerlek veya iki parmakla işaret ettiğin yere yakınlaş. Çift tıkla başlangıç açısına dön. Klavyede sağ ve sol oklar uçağı değiştirir, yukarı ve aşağı oklar yakınlaşıp uzaklaşır.
+- **Mühimmat uçağın çevresinde**, her parça kendi arabasında durur. F-16 çevresinde AIM-120, AIM-9, AGM-88, AGM-65, GBU-12, GBU-38, Mk-82 ve yakıt deposu vardır. Phantom çevresinde AIM-7, AIM-9, AGM-65, GBU-12, Mk-82 ve yakıt deposu vardır. Phantom'un altında üç siyah depo asılıdır, dıştaki ikisinde 50. YIL yazar. Hangar düzeni görseldir, uçuştaki Yük menüsünü değiştirmez.
+- **Phantom boyası fotoğraftan.** Sağ kuyruktaki Atatürk portresi, “K. Atatürk” imzası ve 50. YIL yazısı gerçek uçağın fotoğraflarından çıkarıldı. Boya, 4096 piksellik tek dokuda metre ölçüsüyle yerleşir. Sol kuyruktaki panter hâlâ çizimdir.
+- Dikey kuyruğun ön ve arka kenarları pürüzsüz profilden oluşur. Yatay kuyruklar büyüdü. Art yakıcı alevi yatay kuyrukların altından geçer.
 
 ## V15 · Dış kanopi
 
@@ -10,15 +17,15 @@ Sağ kuyrukta stilize Atatürk portresi ve “İstikbal Göklerdedir”, sol kuy
 
 ## V13 · İki uçaklı hangar
 
-Hangarda oklara dokun, klavyenin yön tuşlarını kullan veya görseli yatay kaydır. **Uç** ile haritaya geç. Uçak seçimin ve Serbest Uçuş kayıtların bu tarayıcıda tutulur. İki uçağın kayıtları ayrıdır. Story Mode'da pilot hesabın ve görev ilerlemen ortaktır.
+Hangarda oklara dokun veya klavyenin sağ ve sol ok tuşlarını kullan. **Uç** ile haritaya geç. Uçak seçimin ve Serbest Uçuş kayıtların bu tarayıcıda tutulur. İki uçağın kayıtları ayrıdır. Story Mode'da pilot hesabın ve görev ilerlemen ortaktır.
 
 - **F-16C SOLOTÜRK** 88-0021 ve **F-4E Phantom II** 77-0303 seçilebilir. Haritada veya duraklatma menüsünde **Hangar** ile geri dön.
 - **Test uçuşu** Phantom ile İncirlik 05 yaklaşmasını başlatır. Başka bir meydan için haritadan kalkış ya da varış seç.
 - **Apron + taksi** seçilince ekrandaki başlatma sırasının son adımı park frenini bırakır. Phantom durduğunda **Park freni** düğmesi tekrar görünür. **Fren** veya boşluk tekerlek frenini, **Hava freni** veya B hava frenini çalıştırır. Yerde hareket halindeyken ve gaz düşükken **Paraşüt** veya P fren paraşütünü açar. Bir daha basarsan ayrılır.
 - **Yük seç** menüsünde iki uçağın ayrı katalogları vardır. Phantom kataloğu farklı dönem ve varyantların adlarını oyun içinde bir araya getirir. Kütle, denge ve uyumluluk kurgu oyun değerleridir. Gerçek bir uçağın kullanım kılavuzu değildir.
-- Blender hangar renderları sabittir. Uçuş sırasında seçilen uçak gerçek zamanlı 3B çizilir. F-4E özgün bir görsel yorumdur. Kokpit, çift motor sesi ve uçuş davranışı oyun için uyarlanmıştır. Telsiz 77-0303 için kayıtlı rakam kliplerini birleştirir.
+- Hangar ve uçuş gerçek zamanlı 3B çizilir. F-4E özgün bir görsel yorumdur. Kokpit, çift motor sesi ve uçuş davranışı oyun için uyarlanmıştır. Telsiz 77-0303 için kayıtlı rakam kliplerini birleştirir.
 
-Model kaynağı `work/rev/F4E.blend`. Blender 4.3 ile yeniden üretmek için depo kökünde `blender -b -P work/rev/phantom.py` çalıştır. Hangar için `blender -b -P work/rev/garage.py -- phantom` ve `blender -b -P work/rev/garage.py -- jet` kullan. Ardından `work` dizininde `npm test`, `npm run build` ve `npm run offline` çalıştır.
+Model kaynağı `work/rev/F4E.blend`. Boya için `python3 work/rev/phantom_paint.py` (numpy, Pillow), model için `blender -b -P work/rev/phantom.py` çalıştır. Mühimmat `work/rev/arsenal.py`, hangar ve zemin ışığı `work/rev/hangar.py` ile üretilir. Sıra budur, Blender 4.3 gerekir. Ardından `work` dizininde `npm test`, `npm run build` ve `npm run offline` çalıştır.
 
 ## V12 · Kamera göstergesi
 

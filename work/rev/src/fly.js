@@ -5,6 +5,7 @@ import {radio} from './radio.js'
 import {checkpoint,lastFlight,restore,departure} from './departure.js'
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js'
 import {hangar} from './fleet.js'
+import {model} from './models.js'
 import {phantomFrame} from './phantom.js'
 import {cockpit} from './cockpit.js'
 import {preferences} from './preferences.js'
@@ -40,9 +41,7 @@ async function init(profile){
  navigation.open()
  const [t,studio,{scene:jet},mobileData]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
-  new GLTFLoader().loadAsync(asset(profile.file+'.glb')+(globalThis.packedFlight?'':profile.phantom?'?v=17-1':'?v=blender-e147039a'),e=>{
-  if(e.total)el('bar').value=e.loaded/e.total*85
- }),
+  model(profile.file,x=>{el('bar').value=x*85}).then(data=>new GLTFLoader().parseAsync(data,'')),
   touch&&!f.phantom?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))

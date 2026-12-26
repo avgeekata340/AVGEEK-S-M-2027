@@ -1,34 +1,53 @@
 import {solo,phantom} from './aircraft.js'
-import {asset} from './world.js'
+import {bay} from './bay.js'
+import {release} from './models.js'
 export function hangar(el,launch){
- const fleet=[solo,phantom],screen=el('garage'),storage='avgeek.aircraft'
- let index=0
+ const fleet=[solo,phantom],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
+ let index=0,view=null
  try{index=Number(localStorage.getItem(storage)==='phantom')}catch{}
+ const hint=(matchMedia('(pointer:coarse)').matches?'SÜRÜKLE: DÖNDÜR　·　İKİ PARMAK: YAKINLAŞ':'SÜRÜKLE: DÖNDÜR　·　TEKERLEK: YAKINLAŞ')
+ // 0…1 loading, 2 on screen, 3 the player has turned the aircraft, −1 failure
+ let used=false
+ function report(x){
+  if(x===3){if(!used){used=true;state.classList.add('off')}return}
+  screen.classList.toggle('live',x===2)
+  if(x<0)state.textContent='3B GÖRÜNÜM AÇILAMADI'
+  else if(x<2)state.textContent='UÇAK HAZIRLANIYOR　%'+Math.round(x*100)
+  else{state.textContent=hint;screen.dataset.ready=fleet[index].file}
+  state.classList.toggle('off',x===2&&used)
+ }
+ const fail=e=>{console.error(e);report(-1)}
+ try{view=bay(el('bayView'),report)}catch(e){fail(e)}
  function render(){
   const p=fleet[index]
-  el('bayImage').src=asset('bay-'+p.file+'.jpg')+(p.phantom&&!globalThis.packedFlight?'?v=15':'')
+  delete screen.dataset.ready
   el('modelName').textContent=p.name
   el('variant').textContent=p.variant
   el('serial').textContent=p.registration
   el('bayIndex').textContent='0'+(index+1)
   el('bayLine').style.transform='translateX('+index*100+'%)'
   try{localStorage.setItem(storage,p.file)}catch{}
+  view?.show(p).catch(fail)
  }
  function swap(){index=1-index;render()}
  el('bayPrev').onclick=el('bayNext').onclick=swap
- let x=0
- screen.onpointerdown=e=>{x=e.clientX}
- screen.onpointerup=e=>{if(Math.abs(e.clientX-x)>65&&e.target.tagName==='IMG')swap()}
- screen.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){swap();e.preventDefault()}}
+ screen.onkeydown=e=>{
+  const zoom={ArrowUp:.82,'+':.82,'=':.82,ArrowDown:1.22,'-':1.22}[e.key]
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){swap();e.preventDefault()}
+  else if(zoom&&view){view.zoom(zoom);e.preventDefault()}
+ }
  el('bayFly').onclick=()=>{
   if(screen.hidden)return
-  const p=fleet[index]
+  const p=fleet[index],photo=view?.picture()
+  view?.close();view=null;release(fleet[1-index].file);release('hangar');release('arsenal')
   screen.hidden=true
   el('load').hidden=false
-  el('load').style.backgroundImage='linear-gradient(#0006,#000d),url("'+el('bayImage').src+'")'
+  if(photo){
+   el('load').style.backgroundImage='linear-gradient(#0006,#000d),url("'+photo+'")'
+   document.querySelector('#fleet img').src=photo
+  }
   document.querySelector('#load strong').textContent=p.name
   document.querySelector('#fleet b').textContent=p.name
-  document.querySelector('#fleet img').src=el('bayImage').src
   document.querySelector('#fleet small').textContent=p.registration
   document.querySelector('.loadTop small').textContent=p.registration+'　 /　 '+p.name
   el('sim').setAttribute('aria-label',p.name+' uçuş simülasyonu')

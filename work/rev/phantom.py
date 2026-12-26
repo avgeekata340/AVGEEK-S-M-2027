@@ -13,11 +13,15 @@ def mat(n,c,metal=.25,rough=.38):
  bs.inputs['Base Color'].default_value=(*c,1);bs.inputs['Metallic'].default_value=metal;bs.inputs['Roughness'].default_value=rough
  a.use_backface_culling=False
  return a
-black=mat('Antrasit',(.012,.018,.027));ink=mat('Carbon',(.003,.004,.006),0,.7);red=mat('Al',(.55,.007,.016))
+black=mat('Antrasit',(.0125,.0125,.0145));ink=mat('Carbon',(.003,.004,.006),0,.7);red=mat('Al',(.55,.007,.016))
 white=mat('Ay',(.84,.86,.84));steel=mat('Titanium',(.24,.26,.28),.82);rim=mat('Rim',(.48,.49,.49),.7);glass=mat('Tint',(.112,.185,.217),.32,.105);gold=mat('Amber',(.95,.45,.045))
 # Paint comes from phantom_paint.py. Rebuild the atlas there before this script.
 im=b.data.images.load(str(Path(__file__).resolve().with_name('texture')/'f4_atlas.png'));im.name='1974-2024';im.pack()
 skin=mat('Bayrak',(.5,.5,.5),.23,.415);nodes=skin.node_tree.nodes;tex=nodes.new('ShaderNodeTexImage');tex.image=im;skin.node_tree.links.new(tex.outputs[0],nodes['Principled BSDF'].inputs[0])
+gl=b.data.images.load(str(Path(__file__).resolve().with_name('texture')/'f4_finish.png'));gl.name='Finish';gl.colorspace_settings.name='Non-Color';gl.pack()
+fx=nodes.new('ShaderNodeTexImage');fx.image=gl;sep=nodes.new('ShaderNodeSeparateColor');links=skin.node_tree.links;links.new(fx.outputs[0],sep.inputs[0])
+links.new(sep.outputs['Green'],nodes['Principled BSDF'].inputs['Roughness']);links.new(sep.outputs['Blue'],nodes['Principled BSDF'].inputs['Metallic'])
+petal=mat('Petal',(.225,.212,.165),.72,.4);lamp=mat('Lamba',(.78,.8,.78),.1,.12);scarlet=mat('Kırmızı',(.60,.006,.012),.2,.415)
 parts={}
 def mesh(n,v,f,a,smooth=False,uvs=None,area='nacelle'):
  me=b.data.meshes.new(n);me.from_pydata(v,[],f);me.update()
@@ -55,12 +59,16 @@ def loft(n,a,rows,offset=0,s=1,k=48,area='body'):
    u,w=turn(i),turn(i+1)
    if offset<0 and i==k//2:u,w=1,turn(i+1)
    x0,x1=rows[l//k][0],rows[l//k+1][0]
+   if offset>0 and area=='nacelle' and x1<-1.9:
+    p,q=(u-1,w-1) if u>.5 else (u,w)
+    if p>=-.055 and q<=.17:uvs.append([place('sign',x0,p),place('sign',x0,q),place('sign',x1,q),place('sign',x1,p)]);continue
    uvs.append([place(area,x0,u),place(area,x0,w),place(area,x1,w),place(area,x1,u)])
  uvs+=[[place(area,rows[0][0],.02)]*k,[place(area,rows[-1][0],.02)]*k]
  mesh(n,v,faces+[list(reversed(range(k))),list(range(j,j+k))],a,True,uvs)
 def plate(n,a,v,d):
  k=len(v);mesh(n,v+[Vector(p)+Vector(d) for p in v],[list(range(k)),list(reversed(range(k,k*2)))]+[(i,i+k,(i+1)%k+k,(i+1)%k) for i in range(k)],a)
-fin=mat('Kuyruk',(.027,.035,.049),.17,.47)
+paint=mat('Kömür',(.0128,.0126,.0146),.23,.415)
+fin=mat('Kuyruk',(.0222,.0212,.0255),.17,.47)
 B='Body'
 loft(B,skin,HULL,s=.94,k=96)
 loft(B,black,[(-8.63,1.57,.08,.08),(-8.41,1.52,.23,.16),(-7.54,1.46,.31,.212),(-6,1.52,.25,.119)])
@@ -88,7 +96,7 @@ for j in [2,4,5,7,8]:
  # Thin arched hoops instead of solid elliptical bulkheads.
  rows=[(x-.047,z,w+.022,h+.024),(x+.047,z,w+.022,h+.024),(x+.047,z,w-.012,h-.018),(x-.047,z,w-.012,h-.018)]
  pts=[arch(row,i*pi/32) for row in rows for i in range(33)]
- mesh(B,pts,[(j*33+i,j*33+i+1,(j+1)%4*33+i+1,(j+1)%4*33+i) for j in range(4) for i in range(32)],black,True)
+ mesh(B,pts,[(j*33+i,j*33+i+1,(j+1)%4*33+i+1,(j+1)%4*33+i) for j in range(4) for i in range(32)],scarlet if j>6 else black,True)
 # Exterior-only cockpit inserts. Reuse the opaque materials to keep draw calls low.
 for x,z in [(-5.53,2.71),(-3.95,2.84)]:
  def pad(offset,span,rise,width,height,material):
@@ -112,7 +120,7 @@ for k in [-1,1]:
   def bend(v):return m.copysign(abs(v)**.49,v)
   return [(x-slope*bend(sin(i*pi/24)),k*1.09+w*bend(cos(i*pi/24)),2.06+h*bend(sin(i*pi/24))) for i in range(48)]
  hood=[lip(-3.55,.442,.657,0),lip(-3.98,.437,.64,.184),lip(-3.996,.403,.609,.184),lip(-3.91,.389,.584,.168),lip(-3.566,.321,.492,0)]
- for j,a in enumerate([skin,black,steel,ink]):
+ for j,a in enumerate([paint,black,steel,ink]):
   mesh(B,hood[j]+hood[j+1],[(i,i+48,(i+1)%48+48,(i+1)%48) for i in range(48)],a,True)
  mesh(B,hood[-1],[list(range(47,-1,-1))],ink)
  plate(B,red,[(-4.56,k*.918,2.78),(-3.73,k*.913,2.78),(-3.46,k*.92,1.35),(-4.086,k*.925,1.35)],(0,k*.055,0))
@@ -128,11 +136,11 @@ for k in [-1,1]:
     pts.append((x,.83*k+q*cos(t),1.945-slope*(x-4.7)+q*sin(t)))
   faces=[(l*K+i,l*K+(i+1)%K,l*K+K+(i+1)%K,l*K+K+i) for l in range(len(profile)-1) for i in range(K)]
   mesh(B,pts,faces,a,True)
- turned(steel,[(4.45,.56),(4.60,.600),(4.68,.618),(4.70,.612)])
+ turned(petal,[(4.45,.56),(4.60,.600),(4.68,.618),(4.70,.612)])
  turned(fin,[(4.70,.612),(4.715,.594),(4.80,.590),(4.815,.606)])
  turned(rim,[(4.815,.606),(4.93,.600),(4.945,.582)])
  turned(fin,[(4.945,.582),(4.99,.580),(5.0,.592)])
- turned(steel,[(5.0,.592),(5.04,.594),(5.12,.590),(5.24,.578),(5.36,.560),(5.48,.536),(5.6,.508),(5.62,.502)],ridge=.021)
+ turned(petal,[(5.0,.592),(5.04,.594),(5.12,.590),(5.24,.578),(5.36,.560),(5.48,.536),(5.6,.508),(5.62,.502)],ridge=.021)
  turned(rim,[(5.62,.502),(5.632,.493),(5.624,.482)])
  turned(fin,[(5.624,.482),(5.46,.497),(5.26,.503),(5.06,.492)],ridge=.03)
  def nozzle(x,r,t):return (x,.83*k+r*cos(t),1.945-slope*(x-4.7)+r*sin(t))
@@ -142,7 +150,7 @@ for k in [-1,1]:
  for j in range(12):tube(B,steel,nozzle(5.09,.06,j*pi/6),nozzle(5.09,.485,j*pi/6),.007,k=5)
  def wing(rows,n=B,a=skin,area='wing'):
   # Shared spanwise vertices and a rounded leading edge, with a sharp trailing seam.
-  verts=[];faces=[];N=56
+  verts=[];faces=[];uvs=[];N=56
   for j,(u,x,X,z,h) in enumerate(rows):
    for i in range(N):
     angle=i*2*pi/N
@@ -153,14 +161,18 @@ for k in [-1,1]:
     for i in range(N):
      p=(j-1)*N+i;q=(j-1)*N+(i+1)%N
      faces.append([p,q,q+N,p+N][::k])
+     # sin(angle)<0 is the lower surface
+     spot='under' if area=='wing' and i>=N//2 else area
+     uvs.append([place(spot,verts[n][0],abs(verts[n][1])) for n in faces[-1]])
+  uvs+=[[place(area,rows[0][1]+1,abs(rows[0][0]))]*N,[place(area,rows[-1][1]+.2,abs(rows[-1][0]))]*N]
   faces.extend([list(range(N))[::-k],list(range(len(verts)-N,len(verts)))[::k]])
-  ob=mesh(n,verts,faces,a,True,area=area)
+  ob=mesh(n,verts,faces,a,True,uvs,area)
   for e in ob.data.edges:
    if all(i%N==N//2 for i in e.vertices):e.use_edge_sharp=True
  wing([(1,-3.36,3.94,1.59,.277),(1.65,-2.65,3.96,1.596,.209),(2.7,-1.52,4.01,1.61,.174),(3.78,-.33,4.1,1.653,.122),(3.86,-.24,4.11,1.66,.12),(4.06,-.15,4.08,1.7,.105),(5.56,1.58,3.926,2.05,.071),(5.68,1.72,3.91,2.08,.063),(5.77,1.84,3.874,2.103,.054),(5.83,1.98,3.795,2.119,.04),(5.86,2.14,3.64,2.127,.024),(5.875,2.42,3.33,2.13,.009)])
  # Root on the side of the tail boom, 23 degrees of anhedral outboard.
  low=lambda y:2.79-.4245*y
- wing([(y,x,X,low(y),h) for y,x,X,h in [(.12,5.86,8.57,.083),(1.4,6.72,8.6,.062),(2.72,7.58,8.63,.036),(2.82,7.66,8.628,.032),(2.9,7.76,8.61,.025),(2.95,7.88,8.57,.016),(2.97,8.02,8.5,.007)]],'Tail'+str(k),skin,'stab')
+ wing([(y,x,X,low(y),h) for y,x,X,h in [(.12,5.5,8.68,.088),(1.45,6.39,8.73,.066),(2.94,7.38,8.78,.038),(3.05,7.47,8.778,.033),(3.13,7.58,8.76,.026),(3.18,7.71,8.72,.017),(3.2,7.86,8.65,.007)]],'Tail'+str(k),skin,'stab')
  tube(B,red if k<0 else white,(2.2,k*5.85,2.14),(2.55,k*5.85,2.14),.034)
  plate('Brake'+str(k),red,[(1.3,k*1.96,1.45),(1.3,k*2.84,1.51),(2.15,k*2.81,1.53),(2.1,k*2,1.46)],(0,0,-.043))
  # canopy sills, wing access doors and navigation strips
@@ -175,14 +187,14 @@ for k in [-1,1]:
  for x in [-6.48,-4.98]:tube(B,gold,(x,k*.672,2.36),(x+.23,k*.702,2.38),.015)
 # Vertical tail: symmetric aerofoil sections, rounded leading edge and tip,
 # sharp rudder trailing edge. Each face samples its own drawing.
-def edge(z,data=np.array([(2.5,2.2),(2.62,2.42),(2.74,2.67),(2.86,2.93),(2.99,3.2),(3.3,3.8),(4,5.15),(4.6,6.31),(4.82,6.735),(4.92,6.94),(4.99,7.115),(5.04,7.28),(5.075,7.45),(5.098,7.64),(5.11,7.84),(5.115,8.02)])):
+def edge(z,data=np.array([(2.5,2.2),(2.62,2.42),(2.74,2.67),(2.86,2.93),(2.99,3.2),(3.3,3.8),(4,5.15),(4.6,6.31),(4.82,6.735),(4.92,6.935),(4.99,7.09),(5.04,7.22),(5.075,7.35),(5.1,7.5),(5.116,7.68),(5.12,7.86)])):
  return float(np.interp(z,data[:,0],data[:,1]))
-levels=[2.5,2.62,2.74,2.86,2.99,3.15,3.3,3.55,3.8,4,4.2,4.4,4.6,4.72,4.82,4.92,4.99,5.04,5.075,5.098,5.11,5.115]
+levels=[2.5,2.62,2.74,2.86,2.99,3.15,3.3,3.55,3.8,4,4.2,4.4,4.6,4.72,4.82,4.92,4.99,5.04,5.075,5.1,5.116,5.12]
 N=64;verts=[];faces=[];uvs=[]
 def foil(t):return 5*(.2969*m.sqrt(t)-.126*t-.3516*t*t+.2843*t**3-.1036*t**4)
 def wide(z):
  body=float(np.interp(z,[2.5,2.99,4.92],[.105,.099,.058]))
- return body*m.sqrt(max(.004,1-((z-4.92)/.196)**2)) if z>4.92 else body
+ return body*m.sqrt(max(.004,1-((z-4.92)/.201)**2)) if z>4.92 else body
 for j,z in enumerate(levels):
  x0,x1=edge(z),8.575-.1*max(0,(z-5.04)/.075)**2
  for i in range(N):
@@ -196,11 +208,16 @@ top=list(range(len(verts)-N,len(verts)));faces.append(top);uvs.append([place('fi
 o=mesh(B,verts,faces,skin,True,uvs)
 for e in o.data.edges:
  if all(i%N==N//2 for i in e.vertices):e.use_edge_sharp=True
-# Fin cap fairing, pitot boom and drag chute housing
-loft(B,fin,[(7.36,5.05,.004,.004),(7.46,5.05,.036,.036),(7.75,5.05,.055,.055),(8.45,5.05,.058,.058),(8.62,5.05,.043,.043),(8.66,5.05,.004,.004)],k=28)
+# Fin tip: slim cap fairing, the fatter antenna bullet below it, and the
+# fuel vent mast under the rudder.
+loft(B,fin,[(7.3,5.075,.004,.004),(7.42,5.078,.034,.03),(7.7,5.07,.05,.045),(8.4,5.035,.052,.05),(8.66,5.015,.046,.046),(8.72,5.01,.03,.03),(8.735,5.008,.004,.004)],k=32)
+loft(B,fin,[(7.95,4.845,.006,.006),(8.02,4.845,.062,.07),(8.15,4.843,.1,.112),(8.33,4.84,.118,.128),(8.5,4.836,.108,.116),(8.62,4.832,.074,.08),(8.68,4.83,.046,.05),(8.70,4.83,.036,.038),(8.72,4.83,.044,.046),(8.75,4.83,.044,.046),(8.785,4.83,.026,.028),(8.795,4.83,.004,.004)],k=36)
+loft(B,fin,[(8.02,2.70,.03,.03),(8.35,2.735,.043,.05),(8.72,2.775,.045,.05),(8.86,2.79,.05,.054),(8.99,2.803,.075,.085),(9.03,2.807,.08,.092)],k=32)
+tube(B,ink,(9.031,0,2.807),(9.036,0,2.8075),.068,k=28)
+loft(B,fin,[(2.98,3.0,.045,.05),(3.02,3.0,.052,.06),(3.5,3.02,.055,.075),(3.95,3.05,.03,.04)],k=24);tube(B,ink,(2.976,0,3.0),(2.984,0,3.0),.036,k=20)
+for k in (-1,1):loft(B,lamp,[(7.12,4.64,.004,.004),(7.14,4.64,.03,.03),(7.24,4.64,.034,.032),(7.3,4.64,.004,.004)],offset=k*.075,k=16)
 tube(B,steel,(4.42,0,3.83),(4.8,0,3.83),.008,.013,16);tube(B,fin,(4.79,0,3.83),(5.06,0,3.83),.017,.032,20)
-tube(B,rim,(8.6,0,2.525),(8.84,0,2.515),.165,.118,40)
-tube(B,ink,(8.835,0,2.515),(8.85,0,2.515),.1,k=32)
+loft(B,black,[(8.52,2.525,.249,.187),(8.60,2.525,.244,.182),(8.74,2.52,.19,.145),(8.84,2.515,.11,.088),(8.89,2.513,.02,.02)],k=48)
 for i in [-1,0,1]:
  n='Gear'+str(i);x,y,z=(1.04,2.31*i,.394) if i else (-5.38,0,.286)
  tube(n,rim,(x,y,z),(x+.187,y*.92,1.65),.073,.103)
