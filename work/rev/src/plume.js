@@ -158,11 +158,24 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false,violet=false
  proxy.renderOrder=4
  joint.add(proxy)
  const burner=new T.Mesh(new T.CircleGeometry(.435,64),new T.ShaderMaterial({
-  transparent:true,depthWrite:false,toneMapped:false,uniforms,
+  defines:tight?{DEEP:1}:{},transparent:true,depthWrite:false,toneMapped:false,uniforms,
   vertexShader:`varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec2 v;uniform float uTime,uStage;
    void main(){
     float r=length(v),a=atan(v.y,v.x);
+    #ifdef DEEP
+     // Looking up the pipe: a white-hot middle, dark flame-holder rings and
+     // spokes in front of it, and flame licking around the wall.
+     float lick=.5+.5*sin(a*7.+uTime*19.)*sin(a*11.-uTime*31.);
+     float heatD=exp(-2.1*r*r)*(.93+.07*sin(uTime*53.))+.16*lick*smoothstep(.35,.9,r);
+     float bars=0.;for(int i=1;i<4;i++)bars=max(bars,1.-smoothstep(.012,.034,abs(r-.25*float(i))));
+     bars=max(bars,(1.-smoothstep(.010,.028,abs(sin(a*6.))*r/6.))*smoothstep(.2,.3,r)*step(r,.76));
+     vec3 fire=mix(vec3(.36,.05,.015),vec3(1.,.36,.08),smoothstep(.05,.45,heatD));
+     fire=mix(fire,vec3(1.,.86,.56),smoothstep(.45,.95,heatD));
+     fire*=1.-.42*bars;
+     gl_FragColor=vec4(fire,(1.-smoothstep(.93,1.,r))*smoothstep(0.,.37,uStage));
+     return;
+    #endif
     float ribs=pow(abs(cos(11.*a)),8.);
     float flick=.046*sin(uTime*46.+a*13.)+.03*cos(r*41.-uTime*32.);
     float ring=.09*cos(r*44.)+.21*ribs+.69*(1.-r*r)+flick;
@@ -170,7 +183,7 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false,violet=false
     gl_FragColor=vec4(heat,(1.-smoothstep(.88,1.,r))*smoothstep(0.,.37,uStage)*.98);
    }`
  }))
- burner.position.x=-.134;burner.rotation.y=Math.PI/2;burner.renderOrder=3
+ burner.position.x=-.134;if(tight)burner.scale.setScalar(1.1);burner.rotation.y=Math.PI/2;burner.renderOrder=3
  // The round flame holder belongs to round nozzles only.
  if(!violet)joint.add(burner)
  const p=new T.Vector3(),eyeAt=new T.Vector3()

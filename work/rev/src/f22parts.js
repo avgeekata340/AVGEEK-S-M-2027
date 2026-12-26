@@ -4,7 +4,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const at=d=>d-9.9
-export function fittings(jet,{F,controls,white,dark,chrome,coat,drape,skinTop}){
+export function fittings(jet,{F,controls,white,dark,chrome,coat,skinTop}){
  const tally={},add=(kind,n=1)=>tally[kind]=(tally[kind]||0)+n
  const slime=new T.MeshStandardMaterial({color:0xaeb39c,emissive:0x6d7a3e,emissiveIntensity:.08,metalness:.2,roughness:.45});slime.name='Formation'
  const edging=new T.MeshStandardMaterial({color:0x3b3f45,metalness:.15,roughness:.76})
@@ -66,8 +66,6 @@ export function fittings(jet,{F,controls,white,dark,chrome,coat,drape,skinTop}){
    const o=new T.Mesh(new T.CylinderGeometry(.004,.007,.22,6).rotateX(Math.PI/2),wick);o.position.set(s*(x-2.35),0,d-16+.08);pivot.add(o);add('statik deşarj çubuğu')
   }
  })
- // gun muzzle door in the right wing root
- put(drape([[1.52,8.6],[1.72,8.6],[1.76,9.3],[1.54,9.3]],.01),grey);add('top ağzı kapağı')
  // refuelling receptacle lamps and door edge
  for(const s of [-1,1]){put(new T.SphereGeometry(.03,8,6).scale(1,.4,1),clear,s*.24,skinTop(.24,9.5)+.004,at(9.5));add('yakıt ikmal lambası')}
  // beacons, tail light, blade antennas

@@ -101,10 +101,10 @@ export function liner(){
     float metal=(.62+.38*rib)*(1.-.45*joint)*(1.-.5*dot_)*(.72+.5*soot);
     vec3 cold=vec3(.115,.11,.105)*metal*(1.-.72*deep);
     float flick=.94+.06*sin(uTime*43.+at.x*9.)+.12*(texture(uNoise,vec3(at.x*5.,uTime*9.,at.z*4.)/8.).r-.5);
-    vec3 heat=mix(vec3(.17,.075,.33),vec3(.56,.24,.52),smoothstep(.05,.6,deep));
+    vec3 heat=mix(vec3(.10,.05,.17),vec3(.56,.24,.52),smoothstep(.05,.6,deep));
     heat=mix(heat,vec3(.98,.56,.42),smoothstep(.55,.95,deep));
     heat=mix(heat,vec3(1.,.9,.8),smoothstep(.9,1.,deep)*.8);
-    heat*=(.72+.26*metal+.16*dot_*deep)*flick;
+    heat*=(.80+.17*metal+.10*dot_*deep)*(.86+.28*soot)*flick;
     gl_FragColor=vec4(mix(cold,heat,smoothstep(0.,.5,uBurn)),1.);
    }`})
  m.name='Liner'

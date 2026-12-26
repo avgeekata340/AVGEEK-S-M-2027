@@ -212,12 +212,14 @@ export function raptor(){
  }
  // Under the glass the body is cut down to the sill, so nothing shows through.
  const sill=spline([[2.6,.05,2.9],[2.95,.27,2.87],[3.4,.43,2.86],[3.9,.53,2.87],[4.5,.59,2.89],[5.1,.58,2.94],[5.7,.53,2.99],[6.4,.43,3.04],[7.1,.3,3.1],[7.7,.15,3.13]],8)
- const upper=fine.map(r=>{
-  let half=crown(r)
-  if(r[0]>2.6&&r[0]<7.7){
-   const i=Math.max(1,sill.findIndex(q=>q[0]>=r[0])),a=sill[i-1],b=sill[i],k=(r[0]-a[0])/(b[0]-a[0]),wide=a[1]+(b[1]-a[1])*k,base=a[2]+(b[2]-a[2])*k
-   half=half.map(([x,y])=>[x,x<wide+.03?Math.min(y,base-.02):y])
-  }
+ const height=(line,x)=>{const i=line.findIndex(p=>p[0]>=x),j=i<0?line.length-1:Math.max(1,i),[p,q]=[line[j-1],line[j]];return p[1]+(q[1]-p[1])*clamp((x-p[0])/(q[0]-p[0]||1))}
+ const upper=spline(F,12).map(r=>{
+  // Two extra creases run just outside the glass, so the sill is cut cleanly.
+  const line=crown(r),under=r[0]>2.6&&r[0]<7.7
+  let edge=.05,floor=null
+  if(under){const i=Math.max(1,sill.findIndex(q=>q[0]>=r[0])),a=sill[i-1],b=sill[i],k=(r[0]-a[0])/(b[0]-a[0]);edge=a[1]+(b[1]-a[1])*k+.03;floor=a[2]+(b[2]-a[2])*k-.02}
+  const low=x=>floor===null?height(line,x):Math.min(floor,height(line,x))
+  const half=[[0,low(0)],[edge*.5,low(edge*.5)],[edge,low(edge)],[edge+.012,height(line,edge+.012)],...line.slice(1).map(([x,y])=>x<edge+.012?[edge+.012,height(line,edge+.012)]:[x,y])]
   return [...half.slice(1).reverse().map(([x,y])=>[-x,y,at(r[0])]),...half.map(([x,y])=>[x,y,at(r[0])])]
  })
  const lower=fine.map(r=>{
@@ -271,7 +273,9 @@ export function raptor(){
   const rim=[]
  for(const s of [-1,1])rim.push(sheet(fairC.map(([d,w,y])=>[[s*(w+.045),y-.03,at(d)],[s*w*.985,y+.035,at(d)]]),s>0))
  rim.push(sheet([-.045,-.02,.005,.03].map(k=>{const bow=glassAt(5.7+k);return Array.from({length:61},(_,i)=>{const a=Math.PI*(1-i/60),q=Math.cos(a);return [(bow[1]+.016)*Math.sign(q)*Math.abs(q)**.8,bow[2]+(bow[3]+.016)*Math.abs(Math.sin(a))**.92,at(bow[0])]})})))
- mesh(merged(rim),dark)
+ // The frame wins over the glass at any distance.
+ const frame=dark.clone();frame.polygonOffset=true;frame.polygonOffsetFactor=-3;frame.polygonOffsetUnits=-14
+ mesh(merged(rim),frame)
 
  // Wings with their trailing-edge flaperons, 3 degrees of anhedral.
  const controls={slats:[],flaperons:[],stabs:[],rudders:[]}
@@ -342,15 +346,23 @@ export function raptor(){
   // heat-stained titanium: grey at the root, bronze and a blue bloom at the lip
   const g=c.createLinearGradient(0,0,0,H);for(const [at_,tone] of [[0,'#74767a'],[.36,'#6d6e6e'],[.58,'#776d60'],[.74,'#5c5b68'],[.9,'#55565a'],[1,'#434346']])g.addColorStop(at_,tone)
   c.fillStyle=g;c.fillRect(0,0,W,H)
-  const noise=rng(52);for(let i=0;i<900;i++){const x=noise()*W,y=noise()*H,l=10+noise()*70;c.fillStyle=noise()<.5?'rgba(200,200,196,.04)':'rgba(20,19,19,.05)';c.fillRect(x,y,1+noise()*3,l)}
-  for(const x of [.2,.36,.64,.8]){c.fillStyle='rgba(22,22,20,.45)';c.fillRect(x*W,0,2,H);c.fillStyle='rgba(215,212,196,.25)';c.fillRect(x*W+2,0,1.5,H)}
-  for(const y of [.18,.5]){c.fillStyle='rgba(22,22,20,.5)';c.fillRect(0,y*H,W,2);for(let x=8;x<W;x+=15){c.beginPath();c.arc(x,y*H+9,2.4,0,7);c.fill()}}
-  c.strokeStyle='rgba(20,20,18,.6)';c.lineWidth=3;c.beginPath();for(let i=0;i<=8;i++)c.lineTo(i*W/8,H*(.7+(i%2?.05:0)));c.stroke()
+  const noise=rng(52)
+  // cloudy heat staining, then fine brushing across the flow
+  for(let i=0;i<90;i++){const x=noise()*W,y=noise()*H,r=18+noise()*70,g=c.createRadialGradient(x,y,0,x,y,r),t=noise()<.5?'205,204,200':'24,24,30';g.addColorStop(0,'rgba('+t+',.10)');g.addColorStop(1,'rgba('+t+',0)');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
+  for(let i=0;i<500;i++){c.fillStyle=noise()<.5?'rgba(215,215,212,.05)':'rgba(18,18,20,.06)';c.fillRect(noise()*W,noise()*H,20+noise()*80,1)}
+  // staggered heat tiles with a fastener at every corner
+  const rows=[.16,.31,.46,.61],line=(...p)=>{c.beginPath();p.forEach(([x,y])=>c.lineTo(x,y));c.stroke()}
+  c.strokeStyle='rgba(20,20,23,.55)';c.lineWidth=1.6
+  rows.forEach((y,n)=>{
+   line([0,y*H],[W,y*H]);const next=(rows[n+1]??.74)*H
+   for(let x=n%2?W/8:W/4;x<W;x+=W/4){line([x,y*H],[x,next]);c.fillStyle='rgba(18,18,20,.6)';for(const [i,j] of [[-6,7],[6,7]]){c.beginPath();c.arc(x+i,y*H+j,1.7,0,7);c.fill()}}
+  })
+  c.lineWidth=2.4;c.beginPath();for(let i=0;i<=8;i++)c.lineTo(i*W/8,H*(.74+(i%2?.045:0)));c.stroke()
  })
  const petal=new T.MeshStandardMaterial({map:scorched,bumpMap:scorched,bumpScale:.8,metalness:.4,roughness:.62,side:T.DoubleSide});petal.name='Petal'
- const flankMetal=new T.MeshStandardMaterial({color:0x4a4c45,metalness:.4,roughness:.62,side:T.DoubleSide})
+ const flankMetal=new T.MeshStandardMaterial({color:0x44464a,metalness:.4,roughness:.62,side:T.DoubleSide})
  const planar=(g,uv)=>{const p=g.attributes.position,out=new Float32Array(p.count*2);for(let i=0;i<p.count;i++)out.set(uv(p.getX(i),p.getZ(i)),i*2);g.setAttribute('uv',new T.BufferAttribute(out,2));return g}
- const groove=new T.MeshStandardMaterial({color:0x3f413e,metalness:.5,roughness:.6,side:T.DoubleSide})
+ const groove=new T.MeshStandardMaterial({color:0x3c3d40,metalness:.5,roughness:.6,side:T.DoubleSide})
  const fire=liner(),duct=fire.material
  const shade=(g,level)=>{const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)c.fill(level(p,i),i*3,i*3+3);g.setAttribute('color',new T.BufferAttribute(c,3));return g}
  const HINGE=16.65,TIP=17.78
@@ -411,7 +423,7 @@ export function raptor(){
   for(const {g,pair,k,x,w,y0} of walls){
    const pos=g.attributes.position
    pair.forEach(({pivot,up},row)=>R.slice(0,2).forEach(([d,a,,i],n)=>{
-    const c=Math.cos(pivot.rotation.x),q=Math.sin(pivot.rotation.x),y=up*(i+.004),z=d-HINGE
+    const turn=n?pivot.rotation.x:0,c=Math.cos(turn),q=Math.sin(turn),y=up*(i+.004)+(n?0:up*.1),z=n?d-HINGE:-.24
     pos.setXYZ(row*2+n,x+k*a*w*.985,y0+up*.13+y*c-z*q,at(HINGE)+y*q+z*c)
    }))
    // the pointed rear edge of the side wall
@@ -427,11 +439,8 @@ export function raptor(){
   const line=A.map((p,n)=>[p[0]+(B[n][0]-p[0])*k,p[1]+(B[n][1]-p[1])*k]),past=line.findIndex(p=>p[0]>=X),j=past<0?line.length-1:Math.max(1,past),[p,q]=[line[j-1],line[j]]
   return p[1]+(q[1]-p[1])*clamp((X-p[0])/(q[0]-p[0]||1))
  }
- // A four-cornered patch [x,d] laid on that skin.
- const drape=(c,lift=.008,n=14)=>sheet(Array.from({length:n+1},(_,j)=>Array.from({length:n+1},(_,i)=>{
-  const u=i/n,v=j/n,mix=k=>(c[0][k]*(1-u)+c[1][k]*u)*(1-v)+(c[3][k]*(1-u)+c[2][k]*u)*v,x=mix(0),d=mix(1);return [x,skinTop(x,d)+lift,at(d)]})),true)
  decals(jet,F)
- const fitted=fittings(jet,{F,controls,white,dark,chrome,coat,drape,skinTop})
+ const fitted=fittings(jet,{F,controls,white,dark,chrome,coat,skinTop})
 
  // Weapon bays: the long belly bay and a shallow one outside each intake.
  const bays=[],loads=new T.Group();jet.add(loads)
@@ -453,9 +462,11 @@ export function raptor(){
     const g=materialIndex?part:skin(part);g.translate(-s*.93,-1.38,-at(10.5));mesh(g,materialIndex?edge:coat,door)
    }
   }
+  // One door carries the seal over the joint between the two.
+  if(s<0){const seal=mesh(new T.BoxGeometry(.09,.008,4.3),dark,door);seal.position.set(.93,.012,0)}
   const lining=new T.Mesh(toothed(.8,4.1,.012),inner);lining.position.set(-s*.06,.02,0);door.add(lining)
   bays.push({door,open:s*1.72})
-  const flank=hinged(s*1.93,2.14,8.36)
+  const flank=hinged(s*1.93,2.14,8.36);let mouthRows
   {
    const ray=new T.Raycaster(),from=new T.Vector3(),way=new T.Vector3(-s,0,0),rows=[]
    for(let i=0;i<=12;i++){
@@ -467,15 +478,17 @@ export function raptor(){
     }
     rows.push(row)
    }
+   mouthRows=rows
    const cover=skin(sheet(rows,s>0));cover.translate(-s*1.93,-2.14,-at(8.36));const plate=mesh(cover,lidded,flank)
    const back=new T.Mesh(cover,inner);back.scale.set(.985,.97,.985);back.position.x=-s*.012;flank.add(back);plate.castShadow=false
   }
   bays.push({door:flank,open:s*1.5,side:true})
   for(const d of [7.9,9.1]){const arm=mesh(new T.BoxGeometry(.2,.05,.09),inner);arm.position.set(s*1.5,1.88,at(d))}
  // side bay: a shallow recess in the cheek, closed all round
-  const a=at(7.1),b=at(9.62),tray=[[s*1.8,2.15],[s*1.4,2.15],[s*1.4,1.62],[s*1.66,1.62]]
-  for(let k=0;k<3;k++)roof.push(facet([[...tray[k],a],[...tray[k+1],a],[...tray[k+1],b],[...tray[k],b]]))
-  for(const z of [a,b])roof.push(facet(tray.map(([x,y])=>[x,y,z])))
+  const x0=s*1.4,skinAt=(i,j)=>[mouthRows[i][j][0]-s*.022,mouthRows[i][j][1]],last=mouthRows.length-1,a=mouthRows[0][0][2],b=mouthRows[last][0][2]
+  roof.push(facet([[x0,2.15,a],[x0,1.62,a],[x0,1.62,b],[x0,2.15,b]]))
+  for(const [j,y] of [[0,2.15],[5,1.62]])roof.push(sheet(mouthRows.map((r,i)=>[[x0,y,r[0][2]],[skinAt(i,j)[0],y,r[0][2]]])))
+  for(const i of [0,last])roof.push(facet([[x0,2.15],[x0,1.62],...[5,4,3,2,1,0].map(j=>skinAt(i,j))].map(([x,y])=>[x,y,i?b:a])))
  }
  // Main bay: a real well inside the belly, so everything hangs within the body.
  {
@@ -487,7 +500,7 @@ export function raptor(){
  }
  mesh(merged(roof),inner)
  // Dark seals behind the door joints, so the white bay never shines through.
- mesh(merged([[-.95,.95,8.28,8.5],[-.95,.95,12.5,12.72],[-.95,-.84,8.3,12.7],[.84,.95,8.3,12.7],[-.05,.05,8.3,12.7]].map(([a,b,c,d])=>facet([[a,1.425,at(c)],[b,1.425,at(c)],[b,1.425,at(d)],[a,1.425,at(d)]]))),dark)
+ mesh(merged([[-.95,.95,8.28,8.5],[-.95,.95,12.5,12.72],[-.95,-.885,8.3,12.7],[.885,.95,8.3,12.7]].map(([a,b,c,d])=>facet([[a,1.425,at(c)],[b,1.425,at(c)],[b,1.425,at(d)],[a,1.425,at(d)]]))),dark)
 
  // Undercarriage.
  const red=new T.LineBasicMaterial({color:0x8d2c25}),groove2=new T.MeshStandardMaterial({color:0x36383b,roughness:.85}),hose=new T.MeshStandardMaterial({color:0x1d1e20,roughness:.7})
@@ -595,8 +608,6 @@ export function raptor(){
  // Small fittings: air-data ports, cannon door, refuelling receptacle, lamps.
  const bits=[]
  for(const s of [-1,1])bits.push(new T.ConeGeometry(.03,.3,8).rotateX(-Math.PI/2).translate(s*.62,2.33,at(2.2)))
- // Cooling outlet and refuelling receptacle follow the skin they lie on.
- bits.push(drape([[1.1,7.62],[1.3,7.62],[1.34,8.3],[1.14,8.3]]),drape([[-.25,8.7],[.25,8.7],[.25,9.35],[-.25,9.35]]))
  mesh(merged(bits),dark)
  // External tanks on the inner pylons, only when carried.
  const tanks=[-1,1].map(s=>{
