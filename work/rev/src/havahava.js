@@ -150,7 +150,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   // the box itself
   project(t.pos);let x=(p.x+1)/2*innerWidth,y=(1-p.y)/2*innerHeight;const back=p.z>1
   if(back){x=innerWidth-x;y=innerHeight*.9}
-  const side=back||x<30||y<60||x>innerWidth-30||y>innerHeight-40;x=clamp(x,30,innerWidth-30);y=clamp(y,60,innerHeight-40)
+  const side=back||x<30||y<60||x>innerWidth-30||y>innerHeight-40;x=clamp(x,30,innerWidth-30);y=clamp(y,side?Math.min(240,innerHeight*.42):60,innerHeight-40)
   box.hidden=false;box.className=(solid?'on':'seek')+(solid&&s.inRange?' go':'')+(side?' side':'')+(lock.ground?' land':'')
   const size=(solid?46:46+70*(1-lock.t));box.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';box.style.setProperty('--s',size.toFixed(0)+'px')
   set(note,(lock.ground&&!t.id?'':t.name+' · ')+near(d)+(!solid?lock.out>0?' · Burnunu hedefe çevir':' · Kilitleniyor':!s.env?' · KİLİT':s.inRange?' · MENZİLDE':s.close?' · ÇOK YAKIN':' · Menzil '+near(s.env.max)))
