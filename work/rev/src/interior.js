@@ -105,11 +105,6 @@ export function interior(cabin,shell,{graphite,rubber,edge,key,metal},profile){
  rod(throttle,red,[.108,.29,0],[.129,.29,0],.016)
  for(let i=0;i<7;i++)ring(throttle,edge,-.074+i*.019,.26,0,.07-i*.001,.003,'x',18)
  box(throttle,guard,.075,.194,.031,.051,.017,.06)
- if(profile.raptor){
-  // the second engine's throttle lever
-  box(throttle,edge,-.134,.132,0,.054,.25,.078)
-  rod(throttle,rubber,[-.207,.26,0],[-.093,.26,0],.064,.073,24)
- }
  if(profile.phantom){
   box(shell,graphite,0,-.852,-.56,.222,.27,.323)
   for(const s of [-1,1]){

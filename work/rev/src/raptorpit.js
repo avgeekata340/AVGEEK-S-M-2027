@@ -2,7 +2,6 @@
 // display with a smaller one either side and one between the knees, side stick
 // on the right, twin throttles on the left and no bow across the forward view.
 import * as T from 'three'
-import {interior} from './interior.js'
 import {instruments as symbols} from './hud.js'
 import {group,box,mat,flat,rod,pipe,batch,paint,mesh,clamp,pi,rad} from './geo.js'
 import {direction} from './airports.js'
@@ -37,13 +36,6 @@ export function raptorPit(camera,profile){
  for(const s of [-1,1]){
   const sill=box(shell,rubber,s*.93,-.66,-1.06,.62,.5,.16);sill.rotation.z=-s*.6
   const rail=box(shell,graphite,s*1.1,-.58,-.93,.8,.06,.15);rail.rotation.z=-s*.55
-  // switch panels outboard of the displays
-  const wing=box(shell,graphite,s*.57,-.47,-.985,.15,.28,.06);wing.rotation.y=-s*.3
-  for(let j=0;j<4;j++)for(let i=0;i<2;i++){
-   const x=s*(.535+.05*i),y=-.37-.06*j
-   rod(shell,metal,[x,y,-.952],[x,y,-.94],.008,.007,10)
-   rod(shell,key,[x,y,-.94],[x,y+((i+j)%2?.01:-.01),-.928],.0035,.003,8)
-  }
  }
 
  // Screens: a canvas each, set in a bezel ringed with buttons.
@@ -59,10 +51,10 @@ export function raptorPit(camera,profile){
   face(g,0,0,.001,w,h,flat(0xffffff,{map:tex,toneMapped:false}))
   return tex
  }
- const tsd=screen(0,-.462,-.97,.25,.25,512,512,0,true)
- const left=screen(-.318,-.418,-.965,.178,.178,384,384,.2,true)
- const right=screen(.318,-.418,-.965,.178,.178,384,384,-.2,true)
- const low=screen(0,-.735,-.955,.17,.155,384,352,0,false)
+ const tsd=screen(0,-.482,-.97,.285,.285,512,512,0,true)
+ const left=screen(-.355,-.448,-.965,.215,.215,384,384,.22,true)
+ const right=screen(.355,-.448,-.965,.215,.215,384,384,-.22,true)
+ const low=screen(0,-.76,-.955,.19,.17,384,352,0,true)
  const ufdL=screen(-.215,-.258,-.962,.118,.082,320,224,.1,false)
  const ufdR=screen(.215,-.258,-.962,.118,.082,320,224,-.1,false)
 
@@ -81,7 +73,32 @@ export function raptorPit(camera,profile){
  const gearLamp=[-.535,-.505,-.475].map(x=>box(cabin,flat(0x6fe06a),x,-.59,-.93,.017,.012,.006))
  const brakeLamp=box(cabin,flat(0xffb739),.5,-.235,-.945,.034,.012,.006)
 
- const controls=interior(cabin,shell,{graphite,rubber,edge,key,metal},profile)
+ // Glass cockpit: no dials, knobs or toggle rows. Flat consoles carry lit
+ // push keys, with the side stick on the right and two throttles on the left.
+ const lamps=[0x9fe8a8,0x7fd4e0,0xe9e6d8].map(c=>flat(c,{toneMapped:false})),cap=mat(0x2b3035,.2,.55)
+ for(const s of [-1,1]){
+  box(shell,graphite,s*.55,-.82,-.55,.3,.06,.86)
+  box(shell,edge,s*.4,-.787,-.55,.008,.012,.86)
+  for(let j=0;j<7;j++)for(let i=0;i<3;i++){
+   const x=s*(.47+.055*i),z=-.9+.052*j
+   if(s>0&&j>3||s<0&&j>1&&j<5&&i<2)continue
+   box(shell,cap,x,-.785,z,.04,.012,.038);box(shell,lamps[(i+j)%3],x,-.778,z,.018,.001,.004)
+  }
+ }
+ const stick=group(cabin,.5,-.775,-.5)
+ box(stick,cap,0,.012,0,.11,.025,.13);rod(stick,metal,[0,.02,0],[0,.075,-.008],.018,.015,14)
+ rod(stick,rubber,[0,.07,-.008],[0,.175,-.03],.028,.024,18);box(stick,rubber,0,.19,-.034,.052,.038,.058)
+ box(stick,key,-.02,.214,-.04,.014,.012,.016);box(stick,flat(0xb42318),.014,.212,-.028,.012,.008,.012);box(stick,key,.002,.13,-.062,.016,.04,.01)
+ const throttle=group(cabin,-.5,-.775,-.56)
+ for(const s of [-1,1]){
+  box(shell,rubber,-.5+s*.033,-.788,-.56,.012,.008,.26)
+  rod(throttle,metal,[s*.033,0,0],[s*.033,.07,0],.01,.01,12)
+  box(throttle,rubber,s*.033,.098,0,.054,.062,.085);box(throttle,key,s*.033,.133,-.012,.022,.012,.028)
+ }
+ const controls=f=>{
+  stick.rotation.x=clamp(f.stick||0,-1,1)*.18;stick.rotation.z=-clamp(f.bank||0,-1,1)*.18
+  throttle.position.z=-.5-.13*clamp(f.power||0)
+ }
  // The HUD image occupies a fixed angular area on the glass, even at 3.4x.
  const mobile=matchMedia('(pointer:coarse)').matches
  const res=mobile?512:896,layer=paint(res,res,()=>{})

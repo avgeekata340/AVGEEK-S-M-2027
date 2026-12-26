@@ -49,28 +49,28 @@ export function countermeasures(scene,body,f,profile,{notify,say,share,dropped})
  refill();f.flareAt=f.chaffAt=-99
  function spawn(kind,pos,vel){
   if(kind==='flare'){
-   const spark=fire.add(pos,vel,{life:3.4,drag:.42,fall:9.8,from:3.4,to:1.6,rgb:[1,.62,.22],alpha:1,puff:0})
+   const spark=fire.add(pos,vel,{life:3.8,drag:.075,fall:4.6,from:3.4,to:1.6,rgb:[1,.62,.22],alpha:1,puff:0})
    spark.trail=()=>{
     w.set((Math.random()-.5)*2,(Math.random()-.5)*2,(Math.random()-.5)*2)
-    haze.add(spark.pos,w,{life:1.8,drag:1,fall:-.6,from:.8,to:4.2,rgb:[.86,.86,.88],alpha:.3,trail:null})
+    haze.add(spark.pos,w,{life:1.8,drag:1,fall:-.6,from:.9,to:4.6,rgb:[.9,.9,.92],alpha:.46,trail:null})
    }
    // a wide soft halo travels with the burning pellet
-   fire.add(pos,vel,{life:3,drag:.42,fall:9.8,from:8,to:4,rgb:[1,.42,.1],alpha:.3,trail:null})
+   fire.add(pos,vel,{life:3.4,drag:.075,fall:4.6,from:8,to:4,rgb:[1,.42,.1],alpha:.3,trail:null})
    return spark
   }
   let head=null
   for(let i=0;i<46;i++){
    w.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(26).add(vel)
-   const p=haze.add(pos,w,{life:1.3+Math.random()*1.4,drag:.75,fall:1.5,from:.28,to:.5,rgb:[1,1,1],alpha:1,glint:true,trail:null});head??=p
+   const p=haze.add(pos,w,{life:1.3+Math.random()*1.4,drag:.09,fall:1.5,from:.28,to:.5,rgb:[1,1,1],alpha:1,glint:true,trail:null});head??=p
   }
-  w.copy(vel).multiplyScalar(.96);haze.add(pos,w,{life:2,drag:.75,fall:1,from:1.5,to:9,rgb:[.82,.84,.86],alpha:.34,glint:false,trail:null})
+  w.copy(vel).multiplyScalar(.96);haze.add(pos,w,{life:2,drag:.09,fall:1,from:1.5,to:9,rgb:[.82,.84,.86],alpha:.34,glint:false,trail:null})
   return head
  }
  // Ejected down and outward from the belly, one side after the other.
  function eject(kind,side){
   body.updateMatrixWorld()
   const pos=new T.Vector3(side*1.25,profile.phantom?1.5:1.6,2.4).applyMatrix4(body.matrixWorld)
-  v.set(side*(kind==='flare'?17:9),kind==='flare'?-20:-11,7).applyQuaternion(body.quaternion)
+  v.set(side*(kind==='flare'?11:6),kind==='flare'?-5:-3,3).applyQuaternion(body.quaternion)
   const vel=f.vel.clone().add(v)
   return {pos,vel,spark:spawn(kind,pos,vel)}
  }
@@ -88,7 +88,7 @@ export function countermeasures(scene,body,f,profile,{notify,say,share,dropped})
   // another pilot's salvo, as reported over the network
   remote(kind,pos,vel){
    let head=null
-   for(const side of [-1,1]){w.set(side*14,-16,0);const s=spawn(kind,pos,vel.clone().add(w));head??=s}
+   for(const side of [-1,1]){w.set(side*11,-5,0);const s=spawn(kind,pos,vel.clone().add(w));head??=s}
    return head
   },
   // Is a missile of this kind fooled right now?
