@@ -4,6 +4,7 @@ import {exhausts} from './plume.js'
 import {canisters} from './smoke.js'
 
 import {brakingChute} from './braking-chute.js'
+import {phantom as hollows} from './golgeler.js'
 // The model's wheels are drawn this far above its datum (see phantom.py).
 const LIFT=.2
 export function phantomFrame(scene,jet,studio,profile,mobileData,canopy){
@@ -16,6 +17,8 @@ export function phantomFrame(scene,jet,studio,profile,mobileData,canopy){
   if(m.name==="Tint"){m.transparent=true;m.depthWrite=false;m.side=T.FrontSide;o.castShadow=false}
   materials.add(m);m.envMap=studio
   if(m.map)m.map.anisotropy=8
+  // Joints, fasteners and slack sheet metal are stored beside the gloss.
+  if(m.name==='Bayrak'&&m.roughnessMap){m.roughnessMap.anisotropy=8;m.bumpMap=m.roughnessMap;m.bumpScale=1.4;if(!m.aoMap){m.aoMap=new T.TextureLoader().load(hollows);m.aoMap.flipY=false}}
   // The same soft skylight the F-16 paint receives, so dark panels keep their shape.
   if(m.name==='Bayrak'&&!m.userData.sky){
    m.userData.sky=true

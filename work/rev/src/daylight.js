@@ -35,6 +35,7 @@ const direct=colour([-.02,0xff6a2a],[.06,0xff9a52],[.17,0xffd9ae],[.27,0xffebd4]
 const haze=colour([-.26,0x151c2e],[-.13,0x232c44],[-.03,0x83716f],[.05,0xd9ab8a],[.16,0xd9d2cd],[.27,0xd5e0e7],[1,0xcfdfec])
 const skyward=colour([-.2,0x7e97cf],[-.02,0xa9a6c4],[.2,0xe7edf4],[1,0xe7edf4])
 export function atmosphere(scene,r,tex,prefs){
+ const coarse=globalThis.matchMedia?.('(pointer:coarse)').matches
  const u={dome:{value:tex.sky},tm:{value:0},sun:{value:day.sun.clone()},moon:{value:V(0,1,0)},turn:{value:0},angle:{value:0},night:day.uniforms.night,day:{value:1},dusk:{value:0},fogged:{value:new T.Color()},wide:{value:1}}
  const sky=new T.Mesh(new T.SphereGeometry(92000,56,32),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms:u,
@@ -122,7 +123,13 @@ export function atmosphere(scene,r,tex,prefs){
   skyward(e,fill.color);fill.groundColor.set(0xbda897).lerp(black,.6*night);fill.intensity=mix(.5,.67,light)
   scene.environmentIntensity=mix(.055,.655,light)
   const c=day.uniforms.shadeDir.value.set(-lamp.x,-lamp.z).divideScalar(Math.max(.2,lamp.y)),n=c.length();if(n>1.9)c.multiplyScalar(1.9/n)
-  key.shadow.needsUpdate=r.shadowMap.enabled&&f.agl<48;sky.position.copy(cam.position)
+  // These two carry their own shadows aloft as well: fins on wings, intakes on flanks.
+  const own=(f.raptor||f.phantom)&&prefs.level>2,size=own&&prefs.level>3?(coarse?2048:3072):1024
+  if(key.shadow.mapSize.x!==size){key.shadow.mapSize.setScalar(size);key.shadow.map?.dispose();key.shadow.map=null}
+  // Aloft only the aircraft itself casts, so the map can close in on it.
+  const reach=own&&f.agl>48?10.4:13,view=key.shadow.camera
+  if(view.right!==reach){Object.assign(view,{left:-reach,right:reach,top:reach,bottom:-reach});view.updateProjectionMatrix()}
+  key.shadow.needsUpdate=r.shadowMap.enabled&&(f.agl<48||own&&prefs.seen!==false);sky.position.copy(cam.position)
   scene.fog.density=.000082/(prefs.range*(1+Math.max(0,cam.position.y)*.00019))*mix(.8,1,light);u.tm.value=t
   key.target.position.copy(f.pos);key.position.copy(f.pos).addScaledVector(lamp,74)
  }

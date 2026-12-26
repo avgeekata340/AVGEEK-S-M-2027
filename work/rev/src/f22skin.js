@@ -13,8 +13,8 @@ function draw(){
  const grey=v=>'rgb('+v+','+v+','+v+')'
  // gloss values are lifted: the whole coating is matte, patches differ only a little
  const matte=v=>grey(Math.round(158+v*.3))
- const fine=matchMedia('(pointer:coarse)').matches?1:2
- const sheets=[fine,fine/2,fine].map(k=>{const el=document.createElement('canvas');el.width=W*k;el.height=H*k;const c=el.getContext('2d');c.scale(k,k);return {el,c}})
+ const fine=matchMedia('(pointer:coarse)').matches?1.5:3.5,thin=fine>2?.5:.8
+ const sheets=[fine,fine/3,fine].map(k=>{const el=document.createElement('canvas');el.width=W*k;el.height=H*k;const c=el.getContext('2d');c.scale(k,k);return {el,c}})
  const [color,gloss,relief]=sheets.map(s=>s.c)
  const rand=rng(2209)
  const count={},tick=k=>count[k]=(count[k]||0)+1
@@ -38,22 +38,22 @@ function draw(){
  // A raised strip of edge treatment, outlined by its joint.
  function band(pts,view=top){
   const p=pts.map(view);tick('kenar bandı')
-  area(color,p,'#5f6266');stroke(color,p,'rgba(52,56,62,.55)',1.2,true)
-  area(gloss,p,matte(138));area(relief,p,grey(140));stroke(relief,p,grey(92),1.4,true)
+  area(color,p,'#5a5d61');stroke(color,p,'rgba(40,43,48,.5)',1.2*thin,true)
+  area(gloss,p,matte(138));area(relief,p,grey(140));stroke(relief,p,grey(92),1.4*thin,true)
  }
  function seam(pts,view=top,w=1.2){
   const p=pts.map(view)
-  stroke(color,p,'rgba(18,20,24,.6)',w);stroke(relief,p,grey(58),w*1.5);stroke(gloss,p,matte(168),w*1.8)
+  stroke(color,p,'rgba(24,26,30,.07)',w*3);stroke(color,p,'rgba(16,18,22,.66)',w*thin);stroke(relief,p,grey(52),w*thin*1.5);stroke(gloss,p,matte(168),w*1.8)
  }
  // Fasteners along a joint.
  function rivets(pts,step=.14,view=top){
   tick('perçin sırası')
   for(let i=1;i<pts.length;i++){
-   const [a,b]=[view(pts[i-1]),view(pts[i])],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.floor(len/(step*52)))
+   const [a,b]=[view(pts[i-1]),view(pts[i])],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.floor(len/(step*52*(thin<.6?.62:1))))
    for(let k=0;k<=n;k++){
     const x=a[0]+(b[0]-a[0])*k/n,y=a[1]+(b[1]-a[1])*k/n
-    color.fillStyle='rgba(20,22,26,.5)';color.fillRect(x-.7,y-.7,1.4,1.4)
-    relief.fillStyle=grey(170);relief.beginPath();relief.arc(x,y,1.1,0,7);relief.fill()
+    color.fillStyle='rgba(20,22,26,.42)';color.beginPath();color.arc(x,y,.85*thin,0,7);color.fill()
+    relief.fillStyle=grey(100);relief.beginPath();relief.arc(x,y,1.1*thin,0,7);relief.fill()
    }
   }
  }
@@ -67,7 +67,7 @@ function draw(){
   if(tone){area(color,pts.map(view),tone);area(gloss,pts.map(view),matte(92))}
   seam([...pts,pts[0]],view,1)
   for(const p of [[l+w*.12,a+h*.2],[r-w*.12,a+h*.2],[l+w*.12,b-h*.2],[r-w*.12,b-h*.2]]){
-   const [px,py]=view(p);color.fillStyle='rgba(44,48,54,.65)';color.beginPath();color.arc(px,py,1.3,0,7);color.fill();relief.fillStyle=grey(72);relief.beginPath();relief.arc(px,py,1.6,0,7);relief.fill()
+   const [px,py]=view(p);color.fillStyle='rgba(34,37,42,.6)';color.beginPath();color.arc(px,py,1.3*thin,0,7);color.fill();relief.fillStyle=grey(72);relief.beginPath();relief.arc(px,py,1.6*thin,0,7);relief.fill()
   }
  }
  // Louvred outlet or mesh grille.
@@ -84,14 +84,14 @@ function draw(){
  function cap(x,d,radius,view=top){
   tick('yuvarlak kapak')
   const [px,py]=view([x,d])
-  color.fillStyle='#484b4f';color.beginPath();color.arc(px,py,radius,0,7);color.fill();color.strokeStyle='rgba(30,33,38,.75)';color.lineWidth=1;color.stroke()
+  color.fillStyle='#484b4f';color.beginPath();color.arc(px,py,radius,0,7);color.fill();color.strokeStyle='rgba(30,33,38,.75)';color.lineWidth=1.2*thin;color.stroke()
   color.beginPath();color.moveTo(px-radius*.6,py);color.lineTo(px+radius*.6,py);color.stroke()
-  relief.fillStyle=grey(100);relief.beginPath();relief.arc(px,py,radius,0,7);relief.fill();relief.strokeStyle=grey(50);relief.lineWidth=1.2;relief.stroke()
+  relief.fillStyle=grey(100);relief.beginPath();relief.arc(px,py,radius,0,7);relief.fill();relief.strokeStyle=grey(50);relief.lineWidth=1.4*thin;relief.stroke()
   gloss.fillStyle=matte(80);gloss.beginPath();gloss.arc(px,py,radius,0,7);gloss.fill()
  }
  function note(text,x,d,size=8,turn=0,view=top,tone='rgba(172,178,186,.82)'){
   tick('uyarı yazısı')
-  const [px,py]=view([x,d]);color.save();color.translate(px,py);color.rotate(turn);color.fillStyle=tone;color.font='700 '+(size*.74)+'px Arial';color.textAlign='center';color.textBaseline='middle';color.fillText(text,0,0);color.restore()
+  const [px,py]=view([x,d]);color.save();color.translate(px,py);color.rotate(turn);color.fillStyle=tone;color.font='700 '+(size*(thin<.6?.5:.66))+'px Arial';color.textAlign='center';color.textBaseline='middle';color.fillText(text,0,0);color.restore()
  }
  // Air and fluid staining carried aft from an outlet.
  function streak(x,d,length,width=.07,alpha=.2){
@@ -114,7 +114,7 @@ function draw(){
   patch(M(s,[[.32,10.2],[1.22,11.3],[1.5,13.4],[.98,14.7],[.34,13]]),'#4c4f53',80)
   patch(M(s,[[1.72,14.6],[2.3,15.2],[2.25,17],[1.76,16.4]]),'#4e5155',100)
   patch(M(s,[[2.75,15.35],[3.85,16.35],[3.8,16.95],[3.05,18.0],[2.75,17.5]]),'#494c50',88)
-  patch(M(s,[[.5,13.9],[1.45,14.5],[1.45,16.4],[.45,16.4]]),'#494a4a',150)
+  patch(M(s,[[.5,13.9],[1.45,14.5],[1.45,16.4],[.45,16.4]]),'#4b4d50',130)
   // chine, leading edge, tip, trailing edge, stabilator frames
   band(M(s,[[0,0],[.34,.7],[.8,3],[1.1,5.9],[1.3,7],[2,8.2],[1.82,8.35],[1.14,7.15],[.94,5.9],[.68,3.05],[.26,.85]]))
   band(M(s,[[2.05,7.85],[6.45,11.9],[6.8,12.25],[6.8,12.65],[6.4,12.45],[5.55,11.7],[5.35,11.8],[2.05,8.75]]))
@@ -153,7 +153,6 @@ function draw(){
   hatch(s*1.75,11.3,.3,.9,true)
   hatch(s*1.8,13.3,.34,.5)
   hatch(s*.16,11,.14,.36)
-  hatch(s*.16,13.6,.14,.5,true)
   cap(s*1.45,10.6,3.4);cap(s*1.6,12.9,2.6);cap(s*.72,9.6,2.6);cap(s*.3,14.7,2.2)
   streak(s*.86,13.8,2.2,.3,.16);streak(s*1.16,8.9,1.5,.22,.13);streak(s*1.02,12.55,1.6,.2,.1)
   note('NO STEP',s*5,13.62,8);note('NO STEP',s*3.6,14.62,8);note('NO STEP',s*3.3,18.25,7,-s*.7);note('NO STEP',s*3.7,11.05,8,s*.73)
@@ -170,7 +169,7 @@ function draw(){
  // single ones: gun door on the right, APU outlet on the left
  hatch(1.78,8.75,.26,.8,true,'#484b4f');note('GUN',1.78,9.3,6);streak(1.78,9.15,1.4,.18,.24)
  vent(-1.85,10.7,.3,.4,6);streak(-1.85,10.9,1.8,.26,.28);note('APU EXHAUST',-1.85,10.38,5)
- hatch(0,11.6,.34,.55,true);hatch(0,13.1,.3,.9,true);vent(0,14.3,.2,.34,5);cap(0,8.35,2.4)
+ hatch(0,11.6,.34,.55,true);vent(0,14.3,.2,.34,5);cap(0,8.35,2.4)
  // nose: air-data and antenna plates
  sides(s=>{hatch(s*.3,1.9,.16,.34);hatch(s*.45,4.1,.2,.55,true);cap(s*.18,1.2,1.6);cap(s*.5,2.9,1.8)})
  hatch(0,1.35,.26,.5,true)
@@ -198,10 +197,10 @@ function draw(){
  patch([[6.3,1.55],[8.6,1.55],[9.9,2.15],[7.4,2.2]],'#4d5054',90,flank)
  patch([[10.4,1.5],[13.6,1.7],[12.6,2.3],[10.9,2.2]],'#4f5256',100,flank)
  patch([[2.4,2.0],[5.4,1.75],[5.9,2.45],[3.4,2.55]],'#505256',104,flank)
- for(const d of [3.1,5.4,7.6,10.4,13.2]){seam([[d,1.4],[d+.5,2.3],[d,3.1]],flank);rivets([[d+.08,1.4],[d+.58,2.3],[d+.08,3.1]],.15,flank)}
+ for(const d of [3.1,5.4,7.6,10.4,13.2]){seam(d>12?[[d,1.4],[d+.42,2.2]]:[[d,1.4],[d+.5,2.3],[d,3.1]],flank);rivets(d>12?[[d+.08,1.4],[d+.5,2.2]]:[[d+.08,1.4],[d+.58,2.3],[d+.08,3.1]],.15,flank)}
  for(const line of [[[1.2,2.3],[5.8,2.3]],[[7,1.75],[13.8,1.75]],[[9.2,2.05],[15.4,2.05]],[[11.4,2.4],[16.6,2.3]]])seam(line,flank)
  for(const [d,y,w,h,t] of [[2.0,2.55,.5,.22,0],[4.0,1.95,.7,.3,1],[6.6,1.75,.6,.26,1],[8.0,2.0,.5,.28,0],[9.7,1.65,.8,.24,1],[11.2,1.9,.55,.3,0],[12.3,1.6,.7,.2,1],[14.0,1.95,.6,.26,1],[15.3,1.85,.5,.22,0],[10.4,2.25,.4,.2,0]])hatch(d,y,w,h,!!t,undefined,flank)
- for(const [d,y] of [[2.9,1.9],[5.0,2.6],[8.9,1.6],[10.9,1.55],[13.1,2.2],[14.7,2.25],[16.1,2.15]])cap(d,y,2,flank)
+ for(const [d,y] of [[2.9,1.9],[8.9,1.6],[10.9,1.55],[13.1,2.2],[14.7,2.25],[16.1,2.15]])cap(d,y,2,flank)
  vent(9.0,2.3,.55,.16,4,flank);vent(13.5,2.25,.42,.14,3,flank)
  // formation of the side insignia
  {const [cx,cy]=flank([8.55,2.0]);star(cx,cy,10)}
@@ -226,7 +225,6 @@ function draw(){
   // shoulder strip, hump strip and the frames between them
   strip(M(s,[[1.46,8.5],[1.5,11],[1.46,14],[1.4,16.5],[1.58,16.5],[1.66,14],[1.7,11],[1.66,8.7]]))
   strip(M(s,[[.6,8.2],[.6,11],[.62,15.4],[.7,15.4],[.68,11],[.68,8.4]]),top,.2)
-  strip(M(s,[[1.1,5.95],[1.3,7.1],[1.42,7.1],[1.9,5.95]]))
   hatch(s*1.04,9.9,.34,.5);hatch(s*.36,9.3,.26,.5);hatch(s*1.04,12.3,.36,.6,true);hatch(s*.36,11.5,.26,.6);hatch(s*1.04,14.6,.36,.55);hatch(s*1.5,7.7,.28,.42)
   cap(s*.86,11.4,2);cap(s*1.22,13.5,2);cap(s*.36,13.2,2)
   note('NO STEP',s*1.04,10.35,6);note('NO STEP',s*1.04,13.05,6)
@@ -236,7 +234,7 @@ function draw(){
  strip([[-.6,7.9],[0,7.72],[.6,7.9],[.6,8.06],[0,7.9],[-.6,8.06]])
  // Flanks: a pale strip under the chine and corner-fastened panels.
  strip([[1.6,2.2],[4.6,2.16],[9.6,2.08],[15.6,2.02],[15.6,1.93],[9.6,1.98],[4.6,2.06],[1.6,2.12]],flank,.16)
- for(const [d,y,w,h] of [[3.5,1.88,.5,.24],[4.9,2.42,.46,.2],[6.2,1.8,.44,.24],[10.7,1.76,.46,.2],[13.4,1.76,.5,.2]])hatch(d,y,w,h,false,undefined,flank)
+ for(const [d,y,w,h] of [[3.5,1.88,.5,.24],[6.2,1.8,.44,.24],[10.7,1.76,.46,.2],[13.4,1.76,.5,.2]])hatch(d,y,w,h,false,undefined,flank)
  // Belly: kept in the empty corner of the sheet ahead of the right wing.
  const below=([x,d])=>top([5+x*.55,d*.42+.1])
  area(color,[[-2.3,-.1],[2.3,-.1],[2.3,17],[-2.3,17]].map(below),'#505357')
@@ -245,5 +243,18 @@ function draw(){
   for(const [x,d,w,h] of [[.45,4.6,.4,.7],[.45,6.6,.4,.7],[1.5,9.2,.34,.7],[1.5,11,.34,.7],[.5,13.6,.42,.7],[1.5,14.2,.34,.6],[.5,15.3,.42,.7]])hatch(s*x,d,w,h,false,undefined,below)
  }
  for(const d of [3.4,5.5,7.6,13,14.6])strip([[-1.05,d],[1.05,d],[1.05,d+.16],[-1.05,d+.16]],below,.22)
+ // Age: sheets that differ by a hair, hand marks where crews walk, and fine
+ // dirt drawn along the airflow (down the sheet above, across it below).
+ for(let i=0;i<150;i++){
+  const w=14+rand()*46,h=18+rand()*60,x=rand()*W,y=rand()*TOP,up=rand()<.5
+  color.fillStyle=up?'rgba(128,132,138,.045)':'rgba(24,26,30,.055)';color.fillRect(x,y,w,h);gloss.fillStyle=up?'rgba(120,120,120,.10)':'rgba(230,230,230,.08)';gloss.fillRect(x,y,w,h)
+ }
+ for(let i=0;i<2600;i++){
+  const side=rand()<.25,x=rand()*W,y=side?TOP+rand()*SIDE:rand()*TOP,len=10+rand()*rand()*70,up=rand()<.42
+  const g=side?color.createLinearGradient(x,0,x+len,0):color.createLinearGradient(0,y,0,y+len),t=up?'150,154,160':'16,17,20'
+  g.addColorStop(0,'rgba('+t+','+(.05+rand()*.10)+')');g.addColorStop(1,'rgba('+t+',0)');color.fillStyle=g
+  const w=.3+rand()*1.1;side?color.fillRect(x,y,len,w):color.fillRect(x,y,w,len)
+ }
+ for(let i=0;i<900;i++){const x=rand()*W,y=rand()*H;color.fillStyle=rand()<.35?'rgba(170,174,180,.20)':'rgba(18,20,24,.22)';color.beginPath();color.arc(x,y,.25+rand()*.45,0,7);color.fill()}
  return {map,roughnessMap,bumpMap,count}
 }

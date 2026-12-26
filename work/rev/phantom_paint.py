@@ -117,8 +117,8 @@ def build(out):
  from PIL import Image,ImageDraw,ImageFilter
  here=Path(__file__).resolve().parent/'texture';rand=np.random.default_rng(77)
  atlas=Image.new('RGB',(SIZE,SIZE),tuple(round(v*255) for v in DARK))
- # Occlusion (unused), roughness, metalness at half size.
- finishmap=Image.new('RGB',(SIZE//2,SIZE//2),(255,106,59))
+ # Relief (joints, fasteners, slack sheet metal), roughness, metalness.
+ finishmap=Image.new('RGB',(SIZE,SIZE),(128,106,59))
  S=2
  def grids(name):
   (x,y,w,h),(a0,a1),(c0,c1)=RECTS[name];g=GUTTER
@@ -131,62 +131,92 @@ def build(out):
    (x,y,w,h),(s.a0,s.a1),(s.c0,s.c1)=RECTS[name]
    s.w,s.h=w*S,h*S;s.g=GUTTER*S;s.m=metres
    s.seam=Image.new('L',(s.w,s.h));s.rivet=Image.new('L',(s.w,s.h))
-   s.d=ImageDraw.Draw(s.seam);s.e=ImageDraw.Draw(s.rivet)
+   s.stain=Image.new('L',(s.w,s.h));s.d=ImageDraw.Draw(s.seam);s.e=ImageDraw.Draw(s.rivet);s.f=ImageDraw.Draw(s.stain)
   def at(s,a,c):
    return s.g+(s.w-2*s.g)*(a-s.a0)/(s.a1-s.a0),s.g+(s.h-2*s.g)*(c-s.c0)/(s.c1-s.c0)
   def line(s,*pts,width=3,rivets=True,shade=235):
    q=[s.at(*p) for p in pts];s.d.line(q,fill=shade,width=width,joint='curve')
    if not rivets:return
    for (x0,y0),(x1,y1) in zip(q,q[1:]):
-    L=float(np.hypot(x1-x0,y1-y0));n=int(L/17)
+    L=float(np.hypot(x1-x0,y1-y0));n=int(L/21)
     if not n:continue
-    nx,ny=-(y1-y0)/L*6.5,(x1-x0)/L*6.5
+    nx,ny=-(y1-y0)/L*9,(x1-x0)/L*9
     for i in range(n):
      t=(i+.5)/n
      for k in (-1,1):
-      X=x0+(x1-x0)*t+k*nx;Y=y0+(y1-y0)*t+k*ny;s.e.ellipse((X-1.25,Y-1.25,X+1.25,Y+1.25),fill=150)
+      X=x0+(x1-x0)*t+k*nx;Y=y0+(y1-y0)*t+k*ny;s.e.ellipse((X-2,Y-2,X+2,Y+2),fill=215)
+  def rib(s,*pts):
+   """A frame or stringer under the skin: one row of fasteners, no joint."""
+   q=[s.at(*p) for p in pts]
+   for (x0,y0),(x1,y1) in zip(q,q[1:]):
+    n=int(np.hypot(x1-x0,y1-y0)/24)
+    for i in range(n):
+     t=(i+.5)/n;X=x0+(x1-x0)*t;Y=y0+(y1-y0)*t;s.e.ellipse((X-1.8,Y-1.8,X+1.8,Y+1.8),fill=165)
   def hatch(s,a,c,A,C,r=12):
    x0,y0=s.at(a,c);x1,y1=s.at(A,C)
    s.d.rounded_rectangle((min(x0,x1),min(y0,y1),max(x0,x1),max(y0,y1)),r,outline=225,width=3)
    for i in range(int(abs(x1-x0)//22)):
     for y in (min(y0,y1)+7,max(y0,y1)-7):
-     x=min(x0,x1)+13+i*22;s.e.ellipse((x-1.3,y-1.3,x+1.3,y+1.3),fill=170)
+     x=min(x0,x1)+13+i*22;s.e.ellipse((x-2.2,y-2.2,x+2.2,y+2.2),fill=235)
+  def streaks(s,a,c,A,C,n=5,reach=1.):
+   """Oil and dirt drawn aft from the rear edge of a panel."""
+   x0,y0=s.at(a,c);x1,y1=s.at(A,C)
+   for _ in range(n):
+    y=rand.uniform(min(y0,y1),max(y0,y1));L=rand.uniform(.25,1)*reach*(s.w/(s.a1-s.a0));w=rand.uniform(2,8);top=int(rand.uniform(60,170))
+    for i in range(24):
+     t=i/24;s.f.rectangle((max(x0,x1)+L*t,y-w*(1-t)/2,max(x0,x1)+L*(t+1/24),y+w*(1-t)/2),fill=int(top*(1-t)**1.6))
   def port(s,a,c,ra,rc):
    x,y=s.at(a,c);X=abs(s.at(a+ra,c)[0]-x);Y=abs(s.at(a,c+rc)[1]-y)
    s.d.ellipse((x-X,y-Y,x+X,y+Y),outline=225,width=3)
    for i in range(10):
-    t=i*pi/5;px=x+(X-6)*np.cos(t);py=y+(Y-6)*np.sin(t);s.e.ellipse((px-1.3,py-1.3,px+1.3,py+1.3),fill=170)
+    t=i*pi/5;px=x+(X-6)*np.cos(t);py=y+(Y-6)*np.sin(t);s.e.ellipse((px-2.2,py-2.2,px+2.2,py+2.2),fill=235)
  def cloud(shape,cell,stretch=1):
   h,w=shape;n=rand.normal(0,1,(max(2,h//cell),max(2,w//(int(cell*stretch))))).astype('f')
   return np.asarray(Image.fromarray(n).resize((w,h),Image.BICUBIC))
  def finish(name,colour,lines=None,metal=None,plates=None):
   shape=colour.shape[:2]
+  painted=1 if metal is None else 1-metal.astype('f')
+  # Every sheet between two joints has weathered in its own way.
+  sheets=np.zeros(shape,'f');sheen=np.zeros(shape,'f')
+  if lines:
+   from scipy import ndimage
+   small=np.asarray(lines.seam.resize((lines.w//4,lines.h//4),Image.BOX))>28
+   tag,count=ndimage.label(~small);pick=rand.normal(0,1,(2,count+1)).clip(-1.7,1.7).astype('f');pick[:,0]=0
+   for slot,k in ((sheets,0),(sheen,1)):
+    slot[:]=np.asarray(Image.fromarray(ndimage.gaussian_filter(pick[k][tag],.8)).resize((shape[1],shape[0]),Image.BILINEAR))
   if metal is not None:
    # Heat-stained bare alloy: broad blotches, soot streaks, individual sheets.
    heat=1+.035*cloud(shape,260)+.01*cloud(shape,70,.5)+.014*cloud(shape,8,9)
    if plates is not None:heat=heat*plates
    tint=np.asarray((.60,.59,.565) if name=='stab' else METAL,np.float32)*np.clip(heat,.45,1.4)[...,None]
    colour=np.where(metal[...,None],tint,colour)
-  tone=1+.012*cloud(shape,180)+.008*cloud(shape,46)+.012*cloud(shape,9,34)+.006*rand.normal(0,1,shape).astype('f')
+  tone=1+painted*(.028*sheets+.022*cloud(shape,420,2))+.012*cloud(shape,180)+.008*cloud(shape,46)+.012*cloud(shape,9,34)+.006*rand.normal(0,1,shape).astype('f')
   if lines:
    seam=np.asarray(lines.seam,'f')/255;grime=np.asarray(lines.seam.filter(ImageFilter.GaussianBlur(11)),'f')/255
    light=np.roll(seam,(-3,0),(0,1))*(1-seam)
-   tone=tone*(1-.52*seam)*(1-.34*grime)*(1-.21*np.asarray(lines.rivet,'f')/255)
+   stain=np.asarray(lines.stain.filter(ImageFilter.GaussianBlur(4)),'f')/255
+   tone=tone*(1-.52*seam)*(1-.34*grime)*(1-.30*np.asarray(lines.rivet,'f')/255)*(1-.55*stain)
    colour=colour*tone[...,None]+.05*light[...,None]+.03*np.asarray(lines.rivet,'f')[...,None]/255
   else:colour=colour*tone[...,None]
   (x,y,w,h)=RECTS[name][0]
   im=Image.fromarray((np.clip(colour,0,1)*255+.5).astype('uint8')).resize((w,h),Image.LANCZOS)
   atlas.paste(im,(x,y))
-  if metal is not None:
-   m=metal.astype('f');rough=.415+m*(.02*cloud(shape,90)+.015*cloud(shape,10,7));q=np.stack([np.ones_like(m),np.clip(rough,.25,.7),.23+.55*m],2)
-   finishmap.paste(Image.fromarray((q*255+.5).astype('uint8')).resize((w//2,h//2),Image.LANCZOS),(x//2,y//2))
+  m=np.zeros(shape,'f') if metal is None else metal.astype('f')
+  rough=.40+(1-m)*(.045*sheen+.03*cloud(shape,300,2)+.02*cloud(shape,60,3))+m*(.02*cloud(shape,90)+.015*cloud(shape,10,7))
+  height=.5+.035*cloud(shape,150)+.010*cloud(shape,60)
+  if lines:
+   soft=np.asarray(lines.seam.filter(ImageFilter.GaussianBlur(1.2)),'f')/255
+   height=height-.34*soft-.05*grime+.16*np.asarray(lines.rivet.filter(ImageFilter.GaussianBlur(.7)),'f')/255
+   rough=rough+.16*grime+.12*seam+.10*stain
+  q=np.stack([np.clip(height,0,1),np.clip(rough,.25,.8),.23+.55*m],2)
+  finishmap.paste(Image.fromarray((q*255+.5).astype('uint8')).resize((w,h),Image.LANCZOS),(x,y))
  def lathe(name,rows,offset=0,s=1.,low=1.56):
   a,c=grids(name);r=dense(rows)
   Z,w,h=(np.interp(a[0],r[:,0],r[:,i]).astype('f')[None] for i in (1,2,3))
   bend=lambda q:np.sign(q)*np.abs(q)**s
   colour,metal=livery(a,offset+w*bend(np.cos(2*pi*c)),Z+h*bend(np.sin(2*pi*c)),low)
   # Neighbouring sheets age differently
-  rnd=np.random.default_rng(4);tone=rnd.uniform(.9,1.07,(80,16)).astype('f');i=np.clip(((a-4.6)/.29).astype(int),0,79);j=((c%1)*16).astype(int)
+  rnd=np.random.default_rng(4);tone=rnd.uniform(.955,1.04,(80,16)).astype('f');i=np.clip(((a-4.6)/.29).astype(int),0,79);j=((c%1)*16).astype(int)
   return colour,metal,tone[i,j]
  # Fuselage
  L=Lines('body',5)
@@ -198,6 +228,10 @@ def build(out):
  for c in (.2,.3):L.line((-1.18,c),(3.94,c))
  for c in (.62,.75,.88):L.line((-8.08,c),(3.94,c))
  for c in (.56,.94):L.line((3.94,c),(8.02,c))
+ for x in (-7.5,-6.55,-5.6,-4.7,-3.75,-1.8,-.52,.78,2.06,3.32,4.57,5.7,6.66,7.57):L.rib(*[(x,i/8) for i in range(9)])
+ for c in (.09,.25,.41,.69,.81):L.rib((-8.0,c) if c>.5 else (-2.42,c),(3.94,c))
+ L.line((-4.95,.62),(-4.95,.75));L.line((-6.6,.75),(-6.6,.88));L.line((-.52,.365),(-.52,.465));L.line((2.06,.035),(2.06,.135));L.line((3.32,.365),(3.32,.465))
+ for x,c in ((-6.55,.055),(-6.55,.425),(-4.75,.13),(-4.75,.35),(-2.2,.06),(-2.2,.42),(4.3,.06),(4.3,.42)):L.hatch(x,c,x+.3,c+.024)
  for x in (-7.75,-5.95,-4.05):
   for c in (.085,.415):L.hatch(x,c-.018,x+.62,c+.018)
   for c in (.68,.82):L.hatch(x,c-.03,x+.8,c+.03)
@@ -210,14 +244,18 @@ def build(out):
   x=4.89+.29*i
   if x<8.6:ring(x,.5,1)
  for c in (.5625,.6875,.8125,.9375):L.line((4.9,c),(8.6,c))
+ for x,c,C in ((-3.43,.067,.103),(-3.43,.397,.433),(-.18,.153,.177),(-.18,.323,.347),(2.42,.153,.177),(2.42,.323,.347),(5.9,.04,.1),(5.9,.4,.46),(-5.15,.65,.71),(-3.25,.79,.85)):L.streaks(x-.1,c,x,C,6,1.3)
  colour,metal,plates=lathe('body',HULL,s=.94,low=2.3);finish('body',colour,L,metal,plates)
  # Engine nacelles (both sides share one symmetric unwrap)
  L=Lines('nacelle',5)
  for x in (-3.0,-2.05,-1.1,-.1,.95,1.95,2.9,3.7,4.4):L.line(*[(x,i/8) for i in range(9)])
  for c in (.06,.16,.44,.56,.9):L.line((-3.0,c),(4.4,c))
+ for x in (-2.52,-1.58,-.6,.42,1.45,2.42,3.3,4.05):L.rib(*[(x,i/8) for i in range(9)])
+ for c in (.11,.27,.35,.5,.62,.8):L.rib((-3.0,c),(4.4,c))
  for x in (-1.85,.1,2.1):
   L.hatch(x,.085,x+.7,.135);L.hatch(x+.05,.365,x+.6,.415);L.hatch(x,.63,x+.75,.72);L.port(x+.4,.81,.17,.03)
  for x in (-2.75,1.2,3.1):L.hatch(x,.955,x+.46,.99)
+ for x,c,C in ((-1.15,.085,.135),(.8,.085,.135),(2.8,.085,.135),(-1.1,.63,.72),(.85,.63,.72),(2.85,.63,.72),(.8,.365,.415)):L.streaks(x-.1,c,x,C,6,1.1)
  colour,metal,plates=lathe('nacelle',NACELLE,1.09,.72);finish('nacelle',colour,L,metal,plates)
  # Starboard forward nacelle has its own area for the signature.
  L=Lines('sign',4)
@@ -238,13 +276,17 @@ def build(out):
  for q in (.36,.68):L.line(*[(fwd(s)+(hinge(s)-fwd(s))*q,s) for s in (1.2,3.86,5.62)])
  for s in (1.75,2.2,3.25,4.35,4.85,5.35):L.line((fwd(s),s),(hinge(s),s))
  for s in (1.9,4.6):L.line((hinge(s),s),(4.2,s))
+ for s in (1.45,1.98,2.45,2.95,3.55,4.1,4.6,5.1):L.rib((fwd(s),s),(hinge(s),s))
+ for q in (.18,.52,.84):L.rib(*[(fwd(s)+(hinge(s)-fwd(s))*q,s) for s in (1.2,3.86,5.62)])
  for x,y in ((.87,3.45),(1.86,4.73),(2.0,3.4),(1.0,2.4),(-.5,2.4),(1.9,2.95)):L.port(x,y,.13,.13)
  for x,s in ((.35,2.82),(1.45,1.86),(-.8,1.86),(1.3,4.45)):L.hatch(x,s,x+.55,s+.24)
+ for s in (1.3,1.7,2.3,2.9,3.4,4.2,4.8,5.3):L.streaks(hinge(s)-.1,s-.12,hinge(s),s+.12,4,.8)
  finish('wing',planform(a,c),L)
  a,c=grids('under');L=Lines('under',4)
  L.line((-.25,3.86),(4.2,3.86),width=6);L.line((hinge(1.2),1.2),(hinge(5.8),5.8),width=5);L.line((fwd(1.6),1.6),(fwd(5.62),5.62))
  for s in (2.2,2.67,3.25,4.35,4.85,5.35):L.line((fwd(s),s),(hinge(s),s))
  for q in (.36,.68):L.line(*[(fwd(s)+(hinge(s)-fwd(s))*q,s) for s in (1.2,3.86,5.62)])
+ for s in (1.3,1.9,2.6,3.3,4.2,4.9):L.streaks(hinge(s)-.1,s-.12,hinge(s),s+.12,4,.8)
  finish('under',belly(a,c),L)
  # Stabilator
  a,c=grids('stab');L=Lines('stab',4)
@@ -271,7 +313,7 @@ def build(out):
   art='f4_tail_right.png' if name=='finR' else 'f4_tail_left.png'
   base=np.asarray(Image.open(here/art).convert('RGB').resize((base.shape[1],base.shape[0]),Image.LANCZOS),'f')/255
   finish(name,base,L)
- atlas.save(out,optimize=True);finishmap.save(Path(out).with_name('f4_finish.png'),optimize=True)
+ atlas.save(out);finishmap.save(Path(out).with_name('f4_finish.png'))
  return atlas
 if __name__=='__main__':
  here=Path(__file__).resolve().parent

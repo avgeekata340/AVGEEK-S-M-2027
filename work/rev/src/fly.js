@@ -355,7 +355,7 @@ async function init(profile){
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   const special=stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();panel3D(f,cams.mode===1&&!special);env(f,f.time,cam)
+   const special=stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    r.render(scene,cam)
    dirty=false

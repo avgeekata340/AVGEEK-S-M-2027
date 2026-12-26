@@ -24,7 +24,7 @@ export function fittings(jet,{F,controls,white,dark,chrome,coat,skinTop}){
  // body section at a station
  const row=d=>{const i=Math.max(1,F.findIndex(r=>r[0]>=d)),a=F[i-1],b=F[i],k=(d-a[0])/(b[0]-a[0]);return a.map((v,n)=>v+(b[n]-v)*k)}
  // on the upper flank between shoulder (t=0) and chine (t=1)
- const flank=(s,d,t,off=.012)=>{const r=row(d);return new T.Vector3(s*(r[3]+(r[1]-r[3])*t+off),r[4]+(r[2]+.015-r[4])*t+off,at(d))}
+ const flank=(s,d,t,off=.012)=>{const r=row(d),x=r[3]+(r[1]-r[3])*t;return new T.Vector3(s*(x+off*.6),skinTop(x,d)+off*.4,at(d))}
  const strip=(a,b,w,h,m)=>{
   const dir=b.clone().sub(a),g=box(w,h,dir.length())
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),dir.normalize()))
@@ -32,7 +32,7 @@ export function fittings(jet,{F,controls,white,dark,chrome,coat,skinTop}){
  }
  for(const s of [-1,1]){
   // formation strips: nose, boom, wing tip and fin
-  strip(flank(s,3.3,.55),flank(s,4.35,.55),.045,.012,slime);add('formasyon ışığı')
+  for(let i=0;i<4;i++)strip(flank(s,3.3+i*.27,.8,.008),flank(s,3.57+i*.27,.8,.008),.012,.045,slime);add('formasyon ışığı')
   put(box(.012,.04,.62),slime,s*6.826,2.27-(6.82-2.1)*.056,at(12.75));add('formasyon ışığı')
   const lean=28*Math.PI/180,fin=(u,d)=>new T.Vector3(s*(1.72+u*Math.sin(lean)+(.085-.011*u)*Math.cos(lean)),2.42+u*Math.cos(lean)-(.085-.011*u)*Math.sin(lean),at(d))
   {

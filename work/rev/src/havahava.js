@@ -9,16 +9,25 @@ import {store} from './f22.js'
 // max: published longest range in km · cone: degrees off the nose the seeker can hold ·
 // mach: top speed · g: hardest turn · fool: how often a well-timed decoy works.
 const SPEC=[
- [/AIM-9L/,{max:18,cone:28,mach:2.5,g:30,burn:5,fool:.78}],[/AIM-9M/,{max:18,cone:30,mach:2.5,g:32,burn:5,fool:.62}],
- [/AIM-9X/,{max:35,cone:80,mach:2.6,g:50,burn:5,fool:.42}],[/BOZDOĞAN/,{max:25,cone:75,mach:2.7,g:48,burn:5,fool:.42}],
- [/AIM-4 /,{max:10,cone:24,mach:2.4,g:20,burn:3,fool:.85}],[/AIM-7/,{max:70,cone:50,mach:3,g:25,burn:9,fool:.72}],
- [/AIM-120B/,{max:75,cone:60,mach:3.4,g:34,burn:8,fool:.54}],[/AIM-120C/,{max:105,cone:60,mach:3.6,g:38,burn:9,fool:.44}],
- [/GÖKDOĞAN/,{max:65,cone:60,mach:3.4,g:36,burn:8,fool:.46}],
+ [/AIM-9L/,{max:18,cone:28,mach:2.5,g:30,burn:5,fool:.5}],[/AIM-9M/,{max:18,cone:30,mach:2.5,g:32,burn:5,fool:.36}],
+ [/AIM-9X/,{max:35,cone:80,mach:2.6,g:50,burn:5,fool:.22}],[/BOZDOĞAN/,{max:25,cone:75,mach:2.7,g:48,burn:5,fool:.22}],
+ [/AIM-4 /,{max:10,cone:24,mach:2.4,g:20,burn:3,fool:.6}],[/AIM-7/,{max:70,cone:50,mach:3,g:25,burn:9,fool:.45}],
+ [/AIM-120B/,{max:75,cone:60,mach:3.4,g:34,burn:8,fool:.3}],[/AIM-120C/,{max:105,cone:60,mach:3.6,g:38,burn:9,fool:.22}],
+ [/GÖKDOĞAN/,{max:65,cone:60,mach:3.4,g:36,burn:8,fool:.24}],
  [/AGM-65/,{max:25,mach:.95}],[/AGM-88E/,{max:110,mach:2}],[/AGM-88/,{max:148,mach:2.4}],[/AGM-154/,{max:130,mach:.8}],[/SLAM/,{max:270,mach:.8}],[/AGM-84/,{max:124,mach:.85}],
  [/JASSM-ER/,{max:925,mach:.8}],[/JASSM/,{max:370,mach:.8}],[/SOM/,{max:250,mach:.85}],[/MALD/,{max:900,mach:.9}],
  [/AGM-12/,{max:19,mach:1.7}],[/AGM-45/,{max:40,mach:2}],[/AGM-78/,{max:90,mach:2.4}],[/AGM-142/,{max:78,mach:.85}]
 ]
-export const specOf=id=>SPEC.find(([r])=>r.test((items[id]?.name||'')+' '))?.[1]||{max:20,cone:30,mach:2,g:25,burn:5,fool:.6}
+export const specOf=id=>SPEC.find(([r])=>r.test((items[id]?.name||'')+' '))?.[1]||{max:20,cone:30,mach:2,g:25,burn:5,fool:.35}
+// Chance that a salvo draws this missile off. The first one, let go in time and
+// in a hard turn, is worth most: a seeker that has seen one is harder to fool again.
+export function lureChance(m,left,nz){
+ const timing=left<1?.4:left<5?1:left<7?.75:.3,effort=clamp((Math.abs(nz)-2)/4.5),before=m.salvos||0
+ m.salvos=before+1
+ return clamp(m.spec.fool*timing*(.6+.4*effort)*.45**before,0,.7)
+}
+// Chance that a hard break alone defeats a missile that has already arrived.
+export const breakChance=g=>Math.max(.03,.2-.0032*g)
 const infrared=id=>items[id]?.type==='air'&&!radarGuided(items[id].name)
 const thin=y=>.36+.64*clamp(y/11500)
 // How far a shot carries right now: thin air and a closing target stretch it,
@@ -36,8 +45,8 @@ export function launch(id,pos,vel,target){
  return {id,spec,air,pos:pos.clone(),vel:vel.clone(),target,age:0,past:0,near:1e9,start:vel.length(),top:Math.max(air?vel.length()+260:0,spec.mach*(air?305:300)),
   reach:air?spec.max*1000*thin((pos.y+target.pos.y)/2)/1.05:1e9}
 }
-export function guide(m,dt,ground){
- const s=m.spec,t=m.target;m.age+=dt
+export function guide(m,dt,ground,t=m.target){
+ const s=m.spec;m.age+=dt
  r.subVectors(t.pos,m.pos);const range=r.length()||1;before.copy(r)
  let speed=m.vel.length()
  if(m.age<.32)m.vel.y-=9.8*dt
@@ -190,7 +199,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  function verdict(from,id){
   const g=gone[from+'/'+id]
   if(g?.lured)return 'Füze '+(infrared(id)?'flare’e':'chaff’a')+' gitti, kurtuldun'
-  if(f.time-hard<1.6&&Math.random()<.42-.006*(specOf(id).g||30))return 'Sert manevra · Füze ıskaladı'
+  if(f.time-hard<1.6&&Math.random()<breakChance(specOf(id).g||30))return 'Sert manevra · Füze ıskaladı'
   return null
  }
  // A salvo has just left this aircraft. Good timing and a hard turn make it work.
@@ -198,8 +207,8 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   let any=false
   for(const m of foreign){
    if(!m.toMe||m.lured||!m.air||infrared(m.id)!==(kind==='flare'))continue
-   const left=m.pos.distanceTo(f.pos)/Math.max(200,m.vel.length()),timing=left<1?.55:left<7?1:.4,effort=clamp((Math.abs(f.nz)-2)/4.5)
-   if(Math.random()<clamp(m.spec.fool*timing*(.75+.65*effort),0,.95)){m.lured=any=true;m.target=target;say('w.clear')}
+   const left=m.pos.distanceTo(f.pos)/Math.max(200,m.vel.length())
+   if(Math.random()<lureChance(m,left,f.nz)){m.lured=any=true;m.target=target;say('w.clear')}
   }
   return any
  }
@@ -263,6 +272,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  button.onclick=()=>chase();el('chasePlus').onclick=()=>closer(-420);el('chaseMinus').onclick=()=>closer(420)
  const closer=d=>zoom=clamp(zoom*Math.exp(d*.001),.3,22)
  // --- per frame -------------------------------------------------------------------
+ const ghost={pos:V(),vel:V()}
  function fly(dt,light=1){
   const n=Math.max(1,Math.ceil(dt/.017)),h=dt/n
   for(const [list,own] of [[mine,true],[foreign,false]])for(let i=list.length-1;i>=0;i--){
@@ -270,7 +280,9 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
    if(m.done!==undefined){if(f.time-m.done>4){scene.remove(m.o);list.splice(i,1)}continue}
    if(m.over){m.over-=dt;if(m.over<=0){scene.remove(m.o);list.splice(i,1)}continue}
    let result=null;m.lastDt=dt
-   for(let k=0;k<n&&!result;k++)result=guide(m,h,f.surface)
+   // On a slow device a frame holds many steps: the target moves through them too.
+   ghost.vel.copy(m.target.vel)
+   for(let k=0;k<n&&!result;k++){ghost.pos.copy(m.target.pos).addScaledVector(ghost.vel,-h*(n-k));result=guide(m,h,f.surface,ghost)}
    place(m)
    if(result){if(own)finish(m,result);else if(m.bot)rivals.speak({id:m.from,name:m.name},'blast',[m.id,m.pos.x,m.pos.y,m.pos.z,result==='hit'&&!m.lured?m.aim:0]);else{m.over=result==='hit'?3:.2;m.o.visible=false}} // the shooter's report settles it
   }

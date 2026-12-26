@@ -4,13 +4,13 @@
 import * as T from 'three'
 import {V,clamp,approach,mix,up} from './geo.js'
 import {items,gun} from './stores.js'
-import {envelope,specOf} from './havahava.js'
+import {envelope,specOf,lureChance} from './havahava.js'
 import {radarGuided} from './tedbir.js'
 import {byKey,worldPoint} from './airports.js'
 const G=9.80665,M=11200,S=27.87
 export function skillOf(rank){
  const k=clamp(rank/8),m=(a,b)=>mix(a,b,k)
- return {react:m(3.2,.35),aware:m(.5,1),g:m(4.6,8.8),lock:m(7.5,1.8),pause:m(26,8),reach:m(.42,.72),decoy:m(.3,1.05),tries:Math.round(m(1,4)),dodge:m(.02,.3),
+ return {react:m(3.2,.35),aware:m(.5,1),g:m(4.6,8.8),lock:m(7.5,1.8),pause:m(26,8),reach:m(.42,.72),decoy:m(.3,1.05),tries:Math.round(m(1,4)),dodge:m(.01,.1),
   gun:m(.12,.62),mercy:m(26,8),salvo:rank>4?2:1,crank:rank>2,height:m(1500,6200)}
 }
 // Everybody starts on the runway, two abreast; index counts from the front.
@@ -98,7 +98,7 @@ export function bots({surface,emit,foes,threats,flying,now}){
   dir.normalize()
   if(left<6.5&&time-b.decoyAt>1.7&&(m.tries||0)<b.skill.tries){
    b.decoyAt=time;m.tries=(m.tries||0)+1
-   const worked=Math.random()<clamp(m.spec.fool*(left<1?.55:1)*(.75+.65*clamp((b.nz-2)/4.5))*b.skill.decoy,0,.92)
+   const worked=Math.random()<lureChance(m,left,b.nz)*b.skill.decoy
    p.copy(b.vel).multiplyScalar(.96);emit(b,'cm',[(heat?0:1)+(worked?2:0),b.pos.x,b.pos.y,b.pos.z,p.x,p.y-5,p.z])
   }
  }
