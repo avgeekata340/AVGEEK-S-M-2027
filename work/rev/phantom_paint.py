@@ -22,7 +22,7 @@ RECTS={
  'finL':((2048,3072,2048,1016),(2.20,8.70),(5.2,2.5)),
 }
 GUTTER=10
-HULL=[(-9.66,1.98,.014,.014),(-9.35,2,.235,.21),(-8.8,2.04,.422,.372),(-8,2.1,.57,.508),(-7,2.14,.636,.61),(-5.8,2.16,.694,.73),(-4,2.17,.812,.847),(-2.57,2.19,.91,1.01),(-1.9,2.18,1.01,.995),(0,2.14,1.28,.914),(2.5,2.1,1.18,.88),(3.9,2.2,1.0,.72),(4.6,2.37,.82,.52),(5.2,2.52,.62,.36),(6,2.555,.475,.312),(7,2.56,.39,.28),(8,2.545,.31,.236),(8.5,2.53,.245,.182),(8.68,2.525,.17,.125),(8.74,2.52,.03,.05)]
+HULL=[(-9.66,1.98,.014,.014),(-9.35,2,.235,.21),(-8.8,2.02,.418,.362),(-8,2.06,.56,.49),(-7,2.05,.63,.58),(-5.8,2.09,.694,.715),(-4,2.14,.812,.835),(-2.57,2.19,.91,1.01),(-1.9,2.18,1.01,.995),(0,2.14,1.28,.914),(2.5,2.1,1.18,.88),(3.9,2.2,1.0,.72),(4.6,2.37,.82,.52),(5.2,2.52,.62,.36),(6,2.555,.475,.312),(7,2.56,.39,.28),(8,2.545,.31,.236),(8.5,2.53,.245,.182),(8.68,2.525,.17,.125),(8.74,2.52,.03,.05)]
 NACELLE=[(-3.55,2.06,.442,.657),(-3.21,2.08,.475,.699),(-2.41,2.09,.56,.795),(-.65,1.987,.75,.87),(1.55,1.97,.748,.87),(3.3,1.99,.69,.77),(4.1,1.965,.638,.69),(4.7,1.945,.592,.604)]
 
 def dense(rows):
@@ -65,7 +65,7 @@ def region(outline,x,z,scale=220,pad=8):
  inside=(x>lo[0])&(z>lo[1])&(x<lo[0]+(size[0]-1)/scale)&(z<lo[1]+(size[1]-1)/scale)
  return m[j,i]&inside
 # Red area in side view. The rear edge has five claws, the front one is ragged.
-SIDE=[(-3.86,3.6),(-3.82,2.80),(-3.55,2.70),(-3.18,2.71),(-2.82,2.56),(-2.84,2.42),(-2.62,2.34),(-2.60,2.18),(-2.42,2.13),(-2.36,1.98),(-2.42,1.90),(-2.24,1.72),(-2.26,1.2),
+SIDE=[(-3.42,3.6),(-3.40,2.80),(-3.26,2.72),(-3.12,2.71),(-2.82,2.56),(-2.84,2.42),(-2.62,2.34),(-2.60,2.18),(-2.42,2.13),(-2.36,1.98),(-2.42,1.90),(-2.24,1.72),(-2.26,1.2),
  (3.94,1.2),(3.94,1.69),(4.16,1.84),(4.36,1.96),(4.60,2.13),(4.72,2.33),(4.95,2.52),(5.18,2.70),(5.42,2.74),(5.60,2.86),(5.64,3.6)]
 # Black claws reaching forward: tip, foot, width.
 CLAWS=[((3.42,2.50),(4.74,2.14),.23),((4.18,2.52),(4.86,2.27),.21),((4.56,2.67),(5.12,2.49),.17),((3.88,2.06),(4.62,1.93),.20),((3.70,1.86),(4.30,1.74),.22),((4.98,2.77),(5.36,2.64),.10)]
@@ -80,10 +80,10 @@ def claws(x,z):
 WING=[(-3.7,0),(-3.7,2.7),(-1.9,2.62),(-1.42,2.72),(-1.02,3.16),(-1.06,2.80),(-.72,2.92),(-.38,3.06),(-.02,3.58),(-.10,3.0),(.24,3.02),(.62,3.40),(.56,2.92),(.98,2.96),(1.36,3.12),(1.78,3.64),(1.62,3.02),(2.0,3.06),(2.44,3.36),(2.36,2.90),(2.78,2.92),(3.16,3.10),(3.58,3.44),(3.46,2.94),(3.9,2.96),(4.5,3.12),(4.5,0)]
 def ensign(x,y):
  """White crescent and star of the flag, seen from above."""
- moon=(np.hypot(x-.55,y)<2.7)&(np.hypot(x-1.52,y)>2.12)&(x<2.48)
- r=np.hypot(x-1.80,y);t=np.arctan2(y,1.80-x);q=(t+pi/5)%(2*pi/5)-pi/5
+ moon=(np.hypot(x-.55,y)<2.55)&(np.hypot(x-1.39,y)>2.19)&(x<1.99)
+ r=np.hypot(x-3.18,y);t=np.arctan2(y,3.18-x);q=(t+pi/5)%(2*pi/5)-pi/5
  # Straight edges between the points and the inner corners.
- R,n=1.5,1.5*.382;a=abs(q);star=r*(n*np.sin(pi/5)*np.cos(a)+(R-n*np.cos(pi/5))*np.sin(a))<R*n*np.sin(pi/5)
+ R,n=1.08,1.08*.382;a=abs(q);star=r*(n*np.sin(pi/5)*np.cos(a)+(R-n*np.cos(pi/5))*np.sin(a))<R*n*np.sin(pi/5)
  return moon|star
 def livery(x,y,z,low=1.56):
  """Fuselage and nacelles. Returns colour and bare metal mask."""
@@ -104,7 +104,6 @@ def belly(x,y):
 
 def build(out):
  from PIL import Image,ImageDraw,ImageFilter
- import phantom_art
  here=Path(__file__).resolve().parent/'texture';rand=np.random.default_rng(77)
  atlas=Image.new('RGB',(SIZE,SIZE),tuple(round(v*255) for v in DARK))
  # Occlusion (unused), roughness, metalness at half size.
@@ -153,9 +152,9 @@ def build(out):
   shape=colour.shape[:2]
   if metal is not None:
    # Heat-stained bare alloy: broad blotches, soot streaks, individual sheets.
-   heat=1+.055*cloud(shape,190)+.03*cloud(shape,60,.5)+.02*cloud(shape,10,5)
+   heat=1+.035*cloud(shape,260)+.01*cloud(shape,70,.5)+.014*cloud(shape,8,9)
    if plates is not None:heat=heat*plates
-   tint=np.asarray(METAL,np.float32)*np.clip(heat,.45,1.4)[...,None]
+   tint=np.asarray((.60,.59,.565) if name=='stab' else METAL,np.float32)*np.clip(heat,.45,1.4)[...,None]
    colour=np.where(metal[...,None],tint,colour)
   tone=1+.012*cloud(shape,180)+.008*cloud(shape,46)+.012*cloud(shape,9,34)+.006*rand.normal(0,1,shape).astype('f')
   if lines:
@@ -168,7 +167,7 @@ def build(out):
   im=Image.fromarray((np.clip(colour,0,1)*255+.5).astype('uint8')).resize((w,h),Image.LANCZOS)
   atlas.paste(im,(x,y))
   if metal is not None:
-   m=metal.astype('f');rough=.415+m*(.0+.05*cloud(shape,60)+.03*cloud(shape,14));q=np.stack([np.ones_like(m),np.clip(rough,.25,.7),.23+.55*m],2)
+   m=metal.astype('f');rough=.415+m*(.02*cloud(shape,90)+.015*cloud(shape,10,7));q=np.stack([np.ones_like(m),np.clip(rough,.25,.7),.23+.55*m],2)
    finishmap.paste(Image.fromarray((q*255+.5).astype('uint8')).resize((w//2,h//2),Image.LANCZOS),(x//2,y//2))
  def lathe(name,rows,offset=0,s=1.,low=1.56):
   a,c=grids(name);r=dense(rows)
@@ -244,7 +243,7 @@ def build(out):
  for s in (.55,1.05,1.55,2.05,2.55):L.line((lead(s)+.3,s),(8.7,s))
  for x,s in ((6.6,.68),(7.3,1.2),(7.75,1.7)):L.hatch(x,s,x+.36,s+.18)
  base=np.empty(a.shape+(3,),np.float32);base[:]=(.155,.153,.162)
- edge=a<lead(c)+.075;bare=edge|(c<.42)
+ edge=a<lead(c)+.075;bare=edge|(c<1.52)
  base[edge]=(.62,.61,.58)
  finish('stab',base,L,bare)
  # Vertical tail, one drawing per side
@@ -257,14 +256,10 @@ def build(out):
   for z in (3.0,3.5,4.0,4.5):L.line((7.75+.058*(z-2.62),z),(8.6,z),shade=150)
   L.line((le(2.99)+.35,2.99),(le(4.9)+.24,4.9),shade=170)
   L.line((6.9,4.95),(8.6,4.95))
-  if name=='finR':
-   # Portrait and motto were extracted from a photograph of the real fin.
-   base=np.asarray(Image.open(here/'f4_tail_right.png').convert('RGB').resize((base.shape[1],base.shape[0]),Image.LANCZOS),'f')/255
-   finish(name,base,L);continue
-  im=Image.fromarray((base*255).astype('uint8'))
-  art=phantom_art.draw(name=='finR',im.size,L.at)
-  col=np.asarray(im,'f')/255;al=np.asarray(art.getchannel('A'),'f')[...,None]/255
-  finish(name,col*(1-al)+np.asarray(art.convert('RGB'),'f')/255*al,L)
+  # Artwork was extracted from photographs of the real fin, side by side.
+  art='f4_tail_right.png' if name=='finR' else 'f4_tail_left.png'
+  base=np.asarray(Image.open(here/art).convert('RGB').resize((base.shape[1],base.shape[0]),Image.LANCZOS),'f')/255
+  finish(name,base,L)
  atlas.save(out,optimize=True);finishmap.save(Path(out).with_name('f4_finish.png'),optimize=True)
  return atlas
 if __name__=='__main__':

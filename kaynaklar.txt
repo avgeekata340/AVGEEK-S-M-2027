@@ -153,4 +153,6 @@ Fotoğraflar referans olarak incelendi. Oyundaki kuyruk çizimleri Blender geome
 
 V17 / 77-0303 boya ve hangar
 Kullanıcının kendi çektiği uçak fotoğrafları. Sağ kuyruktaki portre, K. Atatürk imzası ve 50. YIL yazısı bu fotoğraflardan çıkarıldı.
-Kuyruk yazısının harfleri Barlow Condensed ile dizildi. Hangar, mühimmat ve araba modelleri bu proje için oluşturuldu.
+Sol kuyruktaki panter ve yazılar, yan görünüş oranları: Philip Stevens, Targeta, Eskişehir 2024 https://www.targeta.co.uk/eskisehir_2024_50th.htm
+Ay yıldız ve kanat boyasının üstten yerleşimi: Horizon https://www.horizon.mt/2024/11/18/f-4e-phantom-ii-50-years-of-service-in-turkey/
+Sağ kuyruk yazısının harfleri Barlow Condensed ile dizildi. Hangar, mühimmat ve araba modelleri bu proje için oluşturuldu.

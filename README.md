@@ -4,8 +4,8 @@
 
 - **Hangar gerçek zamanlı 3B.** Uçağı sürükleyerek döndür. Tekerlek veya iki parmakla işaret ettiğin yere yakınlaş. Çift tıkla başlangıç açısına dön. Klavyede sağ ve sol oklar uçağı değiştirir, yukarı ve aşağı oklar yakınlaşıp uzaklaşır.
 - **Mühimmat uçağın çevresinde**, her parça kendi arabasında durur. F-16 çevresinde AIM-120, AIM-9, AGM-88, AGM-65, GBU-12, GBU-38, Mk-82 ve yakıt deposu vardır. Phantom çevresinde AIM-7, AIM-9, AGM-65, GBU-12, Mk-82 ve yakıt deposu vardır. Phantom'un altında üç siyah depo asılıdır, dıştaki ikisinde 50. YIL yazar. Hangar düzeni görseldir, uçuştaki Yük menüsünü değiştirmez.
-- **Phantom boyası fotoğraftan.** Sağ kuyruktaki Atatürk portresi, “K. Atatürk” imzası ve 50. YIL yazısı gerçek uçağın fotoğraflarından çıkarıldı. Boya, 4096 piksellik tek dokuda metre ölçüsüyle yerleşir. Sol kuyruktaki panter hâlâ çizimdir.
-- Dikey kuyruğun ön ve arka kenarları pürüzsüz profilden oluşur. Yatay kuyruklar büyüdü. Art yakıcı alevi yatay kuyrukların altından geçer.
+- **Phantom boyası fotoğraftan.** Sağ kuyruktaki Atatürk portresi, “K. Atatürk” imzası ve 50. YIL yazısı ile sol kuyruktaki panter gerçek uçağın fotoğraflarından çıkarıldı. Boya, 4096 piksellik tek dokuda metre ölçüsüyle yerleşir. 
+- Dikey kuyruk, kanopi ve hava alığı gerçek F-4E fotoğraflarına göre yeniden orantılandı. Dikey kuyruğun ön ve arka kenarları pürüzsüz profilden oluşur. Yatay kuyruklar büyüdü. Art yakıcı alevi yatay kuyrukların altından geçer.
 
 ## V15 · Dış kanopi
 
