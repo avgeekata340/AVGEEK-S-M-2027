@@ -2,9 +2,12 @@ import {strict as assert} from 'node:assert'
 import {Flight,kts} from './src/flight.js'
 import {routes,airports,worldPoint,nearestStrip,stripAt,direction,localPoint,finalDistance} from './src/airports.js'
 import {elevations} from './src/land.js'
+import {heights} from './src/region.js'
 import {readFileSync} from 'node:fs'
-const ground=elevations(new Uint16Array(readFileSync(new URL('../../konya/ground.bin',import.meta.url)).buffer)),dt=1/120
-assert.equal(new Set(routes.map(r=>r.key)).size,8)
+import {gunzipSync} from 'node:zlib'
+const file=n=>readFileSync(new URL('../../konya/'+n,import.meta.url)),plain=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)
+const ground=elevations(new Uint16Array(plain(file('ground.bin'))),heights(plain(gunzipSync(file('relief.bin'))))),dt=1/120
+assert.equal(new Set(routes.map(r=>r.key)).size,14)
 for(const [i,j,expected] of [[0,1,13.1],[0,2,33.8],[1,2,21.2]]){
  const a=airports[i].arp,b=airports[j].arp
  assert(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)/1000-expected)<.15)

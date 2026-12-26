@@ -1,12 +1,12 @@
-import {fields} from './countryside.js'
-import {roads} from './roads.js'
 import * as T from 'three'
 import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,paint,blob,glow,rng,poly,batch} from './geo.js'
 import {landscape} from './province.js'
 import {base} from './base.js'
 import {facilities,indicators} from './golova.js'
 import {airports} from './airports.js'
-import {numbers,pavement} from './fieldpaint.js'
+import {terrain} from './terrain.js'
+import {packCore} from './coverage.js'
+import {heights,cells,unpack} from './region.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {elevations} from './land.js'
 const suns=-.91,sun=V(Math.sin(suns),.272,-Math.cos(suns)).normalize()
@@ -26,16 +26,18 @@ export async function textures(r){
   if(!response.ok)throw Error(name)
   return response.arrayBuffer()
  }
- tasks.push(loader.loadAsync(asset('land.png')).then(m=>{
-  m.anisotropy=small?1:2;t.biomes=m
- }),data('ground.bin').then(buf=>t.ground=elevations(new Uint16Array(buf))),
- data('town.bin').then(buf=>t.town=new Int32Array(buf)))
+ const open=name=>fetch(asset(name)).then(unpack)
+ tasks.push(loader.loadAsync(asset('land.png')).then(m=>{t.near=packCore(m.image);m.dispose()}),
+ Promise.all([data('ground.bin'),open('relief.bin')]).then(([buf,far])=>t.ground=elevations(new Uint16Array(buf),heights(far))),
+ data('town.bin').then(buf=>t.town=new Int32Array(buf)),
+ open('cover.bin').then(buf=>t.cover=new Uint8Array(buf)),
+ ...['homes','ways','mosques'].map(name=>open(name+'.bin').then(buf=>t[name]=cells(buf))))
  const [hdr]=await Promise.all([new HDRLoader().loadAsync(asset('sky.hdr')),...tasks])
  t.env=hdr
  return t
 }
 function atmosphere(scene,r,tex,prefs){
- const sky=new T.Mesh(new T.SphereGeometry(58000,56,32),new T.ShaderMaterial({
+ const sky=new T.Mesh(new T.SphereGeometry(92000,56,32),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms:{dome:{value:tex.sky},tm:{value:0},sun:{value:sun},h:{value:0},angle:{value:suns}},
   vertexShader:`varying vec3 dir;
   void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -84,153 +86,6 @@ function atmosphere(scene,r,tex,prefs){
  }
 }
 
-function terrain(scene,t){
- const mobile=matchMedia('(pointer:coarse)').matches
- const lanes=pavement(t),marks=numbers('05'),coastMarks=numbers('03')
- const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
- matl.onBeforeCompile=s=>{
-  for(const [k,v] of Object.entries({biomes:t.biomes,lanes,northSigns:marks,coastMarks,baseShadows:t.atlas[0],townShadows:t.atlas[1],terminalShadow:t.atlas[2],pave:t.aerial_asphalt_01,grit:t.asphalt_02,rock:t.cracked_concrete_02}))s.uniforms[k]={value:v}
-  s.vertexShader='varying float heightM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;')
-  s.fragmentShader=`varying float heightM;
-  uniform sampler2D lanes,biomes,northSigns,coastMarks,terminalShadow,baseShadows,townShadows,pave,grit,rock;
-  float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
-  float hashPad(vec2 x){return fract(52.982*fract(dot(x,vec2(.06711056,.00583715))));}
-  `+s.fragmentShader.replace('#include <map_fragment>',`
-  vec2 xy=vMapUv;
-  float x=xy.x,y=xy.y,X=abs(x),Y=min(y,3200.-y);
-  float range=length(vViewPosition);
-  vec2 df=fwidth(xy);
-  float nearGround=1.-smoothstep(175.,1480.,range);
-  vec3 grass=texture2D(map,xy*.088).rgb;
-  float gritFine=texture2D(grit,xy*.266).g;
-  vec3 broad=texture2D(map,xy*.00475).rgb;
-  float flake=texture2D(rock,xy*.079).g;
-  float mottle=texture2D(rock,xy*.0067).r;
-  vec3 hay=vec3(.266,.197,.091)*(.18+3.1*grass.g+3.15*broad.r+2.2*mottle);
-  hay=mix(hay,hay*vec3(.29,.64,.27),smoothstep(.1,.29,grass.g*.3+broad.g*.6+mottle*.38));
-  ${fields}
-  // The same centres and true axes as the contact and steering code.
-  int fieldId=-1;
-  vec2 airport=vec2(99999.);
-  float halfLength=0.,halfWidth=22.5;
-  ${airports.map((a,i)=>`{
-    vec2 delta=xy-vec2(${a.x.toFixed(4)},${(-a.z).toFixed(4)});
-    vec2 uv=mat2(${(-a.dz).toFixed(9)},${a.dx.toFixed(9)},${(-a.dx).toFixed(9)},${(-a.dz).toFixed(9)})*delta;
-    if(abs(uv.x)<867.&&abs(uv.y)<${(a.length/2+985).toFixed(2)}){airport=uv;fieldId=${i};halfLength=${(a.length/2).toFixed(1)};halfWidth=${(a.width/2).toFixed(1)};}
-  }`).join('\n')}
-  float blend=0.,shadow=1.;
-  if(fieldId>=0){
-  float northing=airport.y;
-  bool north=true,west=fieldId==2&&airport.x<0.;
-  xy=airport;
-  x=airport.x;
-  if(fieldId==2){x+=west?105.:-105.;halfWidth=west?22.5:30.;}
-  X=abs(x);y=northing+halfLength;Y=halfLength-abs(northing);
-  float verge=max(abs(airport.x)-690.,abs(northing)-halfLength-130.);
-  ground=mix(ground,hay*vec3(.82,1.01,.83)*(.86+.044*sin(northing*.163)+.74*detail),1.-smoothstep(-30.,163.,verge));
-  float rwy=max(X-halfWidth-5.2,-Y-58.);
-  float main=max(X-halfWidth,-Y);
-  vec2 localUV=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
-  vec3 markings=texture2D(lanes,vec2((localUV.x+float(fieldId))/3.,localUV.y)).rgb;
-  markings*=1.-step(.5,max(abs(localUV.x-.5),abs(localUV.y-.5)));
-  float apron=.5-markings.r;
-  float asphalt=min(rwy,apron*3.);
-  blend=1.-smoothstep(-.13,.37+.62*seed,asphalt);
-  ground*=1.-.36*exp(-max(0.,asphalt)*.61);
-  if(blend>0.){
-  vec3 grain=texture2D(pave,xy*.124).rgb;
-  float longrun=texture2D(grit,vec2(x*.15,y*.007)).r;
-  float fine=texture2D(pave,xy*1.8).r;
-  float rub=texture2D(grit,vec2(x*1.83,y*.0113)).g;
-  float mf=texture2D(pave,vec2(x*.769,y*.0039)).g;
-  float rut=texture2D(grit,vec2(x*.79,y*.0034)).g;
-    float chip=texture2D(pave,xy*.017).r;
-    vec3 asphaltCol=grain*vec3(.755,.697,.633)*(.29+1.37*gritFine+1.6*chip+1.35*longrun+.67*fine);
-    vec2 span=vec2(4.55,6.);
-    vec2 cells=(xy+vec2(2.275,0.))/span;
-    vec2 gap=abs(fract(cells+.5)-.5)*span;
-    float seam=min(gap.x,gap.y);
-    float joint=max(dash(gap.x,.012,df.x),dash(gap.y,.012,df.y));
-    float variation=mix(hashPad(floor(cells)),.5,smoothstep(1.,5.,max(df.x,df.y)));
-    asphaltCol*=.93+.14*variation;
-    if(apron<.1&&main>0.)asphaltCol=mix(asphaltCol,vec3(flake)*1.33,.61);
-    if(rwy<0.&&main>0.&&apron>0.)asphaltCol*=.56;
-    float hz=clamp(df.y,.0001,50.);
-    float hx=clamp(df.x,.0001,12.);
-    float white=0.,yellow=0.,red=0.;
-    if(main<.1){
-      white=dash(X-halfWidth+.32,.23,hx);
-      if(Y>(north?117.:80.))white=max(white,dash(x,.45,hx)*dash(mod(y+10.,60.)-30.,15.,hz));
-      if(Y<46.&&X<halfWidth-.6&&X>.57)white=max(white,dash(Y-22.,15.,hz)*dash(mod(X,3.52)-1.98,.935,hx));
-      if(north&&Y>=48.&&Y<=110.&&X<12.){
-        float slot=(west?0.:1.)+(northing>0.?2.:0.);
-        float u=x*sign(-northing)/24.+.5;
-        vec2 glyph=vec2((slot+u)*.25,(Y-48.)/62.);
-        white=max(white,fieldId==2?texture2D(coastMarks,glyph).a:texture2D(northSigns,glyph).a);
-      }
-      white=max(white,dash(Y-321.,22.5,hz)*dash(X-11.5,3.,hx));
-      if(Y<920.&&Y>120.&&abs(Y-300.)>55.){
-       float placard=dash(mod(Y+75.,150.)-75.,11.7,hz);
-       if(X>8.2&&X<(Y<250.?15.55:Y<648.?13.05:10.55))white=max(white,placard*dash(mod(X-8.2,2.5)-1.15,.87,hx));
-      }
-      float edge=1.-smoothstep(2.,6.7,X);
-      float groove=1.-smoothstep(.25,2.64,abs(X-1.8));
-      float zone=.25+.75*smoothstep(60.,380.,Y)*(1.-smoothstep(580.,1290.,Y));
-      float rubber=clamp((groove*.69+edge*.5)*(.36+zone*.68)*(.88-mf*2.8+rub*.9-rut*.9),0.,.77);
-      asphaltCol*=1.-rubber;
-      asphaltCol*=.92+.52*longrun;
-      white*=1.-rubber*.73;
-    }
-    if(main>0.){
-      yellow=mix(smoothstep(.45,.80,markings.g),markings.g,smoothstep(30.,140.,range));
-      red=smoothstep(.29,.74,markings.b);
-    }
-    vec3 paint=vec3(.64,.626,.568)*(.63+.92*flake+gritFine*1.2+fine*.83);
-    asphaltCol=mix(asphaltCol,paint,white*.93);
-    asphaltCol=mix(asphaltCol,vec3(.92,.555,.065),yellow*.91);
-    asphaltCol=mix(asphaltCol,vec3(.55,.048,.023),red*.91);
-    asphaltCol*=1.-joint*.49*nearGround*(1.-smoothstep(.55,3.7,max(df.x,df.y)));
-    ground=mix(ground,asphaltCol,blend);
-  }
-  vec2 st=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
-  if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)shadow=fieldId==0?texture2D(baseShadows,st).r:fieldId==1?texture2D(townShadows,st).r:texture2D(terminalShadow,st).r;
-  ground*=.4+.6*shadow;
-  }
-  #ifdef LAMBERT
-    // Approximate the cool sky contribution of the desktop environment map.
-    // Vary reflectance slowly at grazing angles, preserving tyre and joint contrast.
-    float graze=1.-clamp(abs(vViewPosition.y)/max(range,.1),0.,1.);
-    float skyWeight=blend*(.64+.36*graze*graze)*(.38+.62*shadow);
-    diffuseColor.rgb=ground*vec3(1.22,1.37,1.61)+vec3(.061,.077,.112)*skyWeight;
-  #else
-    diffuseColor.rgb=ground;
-  #endif
-  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-  roughnessFactor=mix(mix(.98,.74+gritFine*.57,blend),.36+.35*gritFine,wet);`)
- }
- const N=mobile?34:76,step=10000/N,tiles=[]
- for(let i=0;i<12;i++)for(let j=0;j<10;j++){
-  const X=(i-6)*10000,Z=(j-5)*10000
-  const geo=grid(N,N,(u,v)=>{
-   const x=X+10000*v,z=Z+10000*u
-   return [x,t.ground(x,z),z]
-  },true,([x,y,z])=>[x,-z])
-  const o=mesh(scene,geo,matl);o.castShadow=false
-  tiles.push({X:X+5000,Z:Z+5000,o})
- }
- t.meshHeight=(x,z)=>{
-  const X=Math.floor(x/step)*step,Z=Math.floor(z/step)*step,a=(x-X)/step,b=(z-Z)/step
-  const h=t.ground
-  return a+b<=1?h(X,Z)*(1-a-b)+h(X+step,Z)*a+h(X,Z+step)*b:
-    h(X+step,Z+step)*(a+b-1)+h(X+step,Z)*(1-b)+h(X,Z+step)*(1-a)
- }
- const updateRoads=roads(scene,t)
- return (cam,prefs)=>{
-  updateRoads(cam,prefs)
-  const d=7450+Math.max(17500,24300*prefs.range+cam.position.y*4)
-  for(const {X,Z,o} of tiles)o.visible=Math.hypot(cam.position.x-X,cam.position.z-Z)<d
- }
-}
 export function world(scene,r,t,prefs={range:1}){
  const sky=atmosphere(scene,r,t,prefs)
  const outdoor=new T.Group()
@@ -242,18 +97,20 @@ export function world(scene,r,t,prefs={range:1}){
   const root=group(scene,a.x,a.h,a.z)
   root.rotation.y=-a.heading*rad
   let buildings,spin=()=>{}
-  if(!i){
-   const apron=group(root,0,0,1524)
-   spin=base(apron,t);buildings=t.built
-  }else buildings=i===2?group(root,-699,0,-635):group(root,515,0,-965)
+  const shaded=[]
+  if(a.code==='LTAG'||a.code==='LTAN'){
+   const apron=group(root,-a.pair,0,1524)
+   spin=base(apron,t);buildings=t.built;shaded.push(t.built)
+  }
+  if(a.code!=='LTAG'){buildings=group(root,...{LTDB:[-699,0,-635],LTAF:[515,0,-965],LTFG:[330,0,-450],LTAN:[620,0,-300]}[a.code]);shaded.push(buildings)}
   const animate=facilities(root,a,buildings)
-  t.atlas.push(groundShadows(r,buildings,root,a))
+  t.atlas.push(groundShadows(r,shaded,root,a))
   return (time,cam)=>{
    animate(time,cam)
    if(root.visible)spin(time)
   }
  })
- const turf=terrain(scene,t),outside=landscape(scene,t,prefs)
+ const turf=terrain(scene,r,t,prefs),outside=landscape(scene,t,prefs)
  const root=group(scene),tex=blob('#ffffff')
  function shade(x,z,w,d,opacity){
   let o=mesh(root,new T.PlaneGeometry(w,d),flat(0x07090f,{map:tex,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),x,.009,z)
@@ -262,16 +119,19 @@ export function world(scene,r,t,prefs={range:1}){
  shade(0,0,8,18,.6)
  const wheels=[[-1.26,1.215],[1.26,1.215],[0,-2.727]].map(([x,z])=>shade(x,z,1.33,1.44,.9))
  for(const o of [...scene.children])if(!before.has(o))outdoor.add(o)
- return (f,t,cam)=>{
+ const step=(f,t,cam)=>{
   sky(f,t,cam);outdoor.visible=!f.training
-  if(f.training)return
+  if(f.training){scene.position.set(0,0,0);return}
+  turf.update(cam,t)
   papi(cam);for(const animate of sites)animate(t,cam)
-  outside(t,f,cam);turf(cam,prefs)
+  outside(t,f,cam)
   root.visible=f.agl<4
   root.position.copy(f.pos);root.position.y-=f.agl;root.rotation.y=-f.heading*rad
   root.children[0].material.opacity=.59*clamp(1-f.agl*.27)
   for(let w of wheels)w.material.opacity=.96*clamp(1-f.agl*2)
  }
+ step.prime=turf.prime
+ return step
 }
 
 // Orthographic shadow atlas in runway coordinates. The base is static.
@@ -285,8 +145,8 @@ function groundShadows(r,built,root,a){
     gl_Position=vec4(st*2.-1.,0.,1.);
  }`,fragmentShader:'void main(){gl_FragColor=vec4(0.,0.,0.,1.);}'})
  const scene=new T.Scene();scene.background=new T.Color(0xffffff)
- built.updateWorldMatrix(true,true)
- built.traverse(m=>{
+ root.updateWorldMatrix(true,true)
+ for(const part of built)part.traverse(m=>{
   if(!m.isMesh)return
   const p=new T.Mesh(m.geometry,stamp)
   p.frustumCulled=false;p.matrixAutoUpdate=false;p.matrix.copy(root.matrixWorld).invert().multiply(m.matrixWorld);scene.add(p)

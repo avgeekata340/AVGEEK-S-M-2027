@@ -1,6 +1,6 @@
 import {taxiRoute,groundControls} from './taxi.js'
 import {Quaternion} from 'three'
-import {byKey,stripAt,worldPoint,region,onFinal,finalHeight} from './airports.js'
+import {byKey,stripAt,worldPoint,onFinal,finalHeight} from './airports.js'
 import {V,clamp,mix,rad,approach,up} from './geo.js'
 const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
 export const kts=1.943844,feet=3.28084
@@ -26,12 +26,15 @@ export class Flight {
   this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
   const start=this.taxi?this.taxi.path[0]:final?onFinal(r):worldPoint(r,0,-r.length/2+65)
   const y0=r.h+(final?finalHeight:0)
-  Object.assign(this,{pos:V(start.x,y0,start.z),vel:final?V(77*r.dx,-4.05,77*r.dz):V(),
+  // Thin air on the plateau: same indicated speed, so a faster true speed and more throttle.
+  const air=h=>Math.max(.12,1-(h+130)*.00002256)**4.256,thin=air(r.h)/air(40),fast=1/Math.sqrt(thin)
+  const trim=.8*(((1250+75060*(.179/.8)**1.36)/thin**.77-1250)/75060)**(1/1.36)
+  Object.assign(this,{pos:V(start.x,y0,start.z),vel:final?V(77*fast*r.dx,-4.05*fast,77*fast*r.dz):V(),
    frame:facing,att:new Quaternion(),aoa:0,nz:1,rollRate:0,stick:0,bank:0,yaw:0,
-   gear:1,gearDown:true,power:final?.179:0,spool:final?.179:0,burner:0,speedbrake:false,brake:0,
-   heading:0,speed:final?77.1:0,ias:final?77:0,thrust:0,time:0,onGround:!final,
+   gear:1,gearDown:true,power:final?trim:0,spool:final?trim:0,burner:0,speedbrake:false,brake:0,
+   heading:0,speed:final?77.1*fast:0,ias:final?77:0,thrust:0,time:0,onGround:!final,
    hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,noseSpin:0,
-   crash:'',vertical:final?-4.05:0,pitch:0,roll:0,mach:0,agl:final?y0-this.surface(start.x,start.z):0,contactId:0})
+   crash:'',vertical:final?-4.05*fast:0,pitch:0,roll:0,mach:0,agl:final?y0-this.surface(start.x,start.z):0,contactId:0})
   if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.193;this.flap=20}
   this.orient()
  }
@@ -127,7 +130,6 @@ export class Flight {
   this.pos.addScaledVector(this.vel,dt)
   this.travel+=v*dt
   if(this.contactId)this.runout=this.travel-this.travelAtTouch
-  if(this.pos.x<region.west||this.pos.x>region.east||this.pos.z<region.north||this.pos.z>region.south)this.crash='Harita sınırına ulaştın'
   if(this.pos.y>17800)this.crash='İrtifa sınırına ulaştın' 
   this.speed=this.vel.length()
   const terrain=this.surface(this.pos.x,this.pos.z)

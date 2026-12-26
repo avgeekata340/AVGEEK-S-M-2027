@@ -2,18 +2,20 @@ import {airports,localPoint,worldPoint,stripAt} from './airports.js'
 import {clamp,rad,up} from './geo.js'
 
 // Taxi lines, in the airport's cross / along reference frame.
+// lane, stand and along. LTAN has a military lane west and a civil lane east.
+export const ramp=r=>r.code==='LTAN'?(r.side<0?[-258,-436,-1000]:[258,452,300]):
+ {LTAG:[236,362,45],LTAF:[205,383,956],LTFG:[118,212,450]}[r.code]
 // LTDB uses the opposite strip for backtracking in this single-aircraft game.
 export function taxiRoute(r){
  const a=airports.find(v=>v.code===r.code),dir=r.sign
- const entry=-dir*(r.length/2-(r.code==='LTDB'?32:52))
+ const entry=-dir*(r.length/2-(r.code==='LTDB'?32:52)),axis=r.code==='LTDB'?0:r.offset
  let knots
  if(a.code==='LTDB'){
   const y=dir===1?123:1097,lane=-r.offset
   knots=[[-552,y],[-445,y],[lane,y],[lane,entry],[r.offset,entry],[r.offset,entry+dir*85]]
  }else{
-  const lane=a.code==='LTAG'?236:205,stand=a.code==='LTAG'?362:383
-  const y=a.code==='LTAG'?45:956
-  knots=[[stand,y],[lane,y],[lane,entry],[0,entry],[0,entry+dir*85]]
+  const [lane,stand,y]=ramp(r)
+  knots=[[stand,y],[lane,y],[lane,entry],[axis,entry],[axis,entry+dir*85]]
  }
  const path=[]
  const append=([x,y])=>path.push(worldPoint(a,x,y))

@@ -1,0 +1,472 @@
+import * as T from 'three'
+import {group,mesh,mat,flat,box,rod,bulb,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
+import {airports,worldPoint} from './airports.js'
+import {fieldMargin} from './land.js'
+import {cell,origin,west,north} from './region.js'
+import lines from './chartlines.json'
+import lanes from './lanes.json'
+import groves from './groves.json'
+import schools from './schools.json'
+// Houses, mosques, greenhouses, roads and trees of one 5 km cell. Cells are
+// built ahead of the aircraft in small steps and released behind it.
+const widths=[17,14,11,8,6.5,6,4.6,4.5],rail=6,dirt=7
+const hash=(i,j)=>(Math.imul(i+9001,73856093)^Math.imul(j+9001,19349663))>>>0
+const near=(x,z,m)=>airports.some(a=>Math.abs(x-a.x)<4300&&Math.abs(z-a.z)<4300&&fieldMargin(x,z,a)<m)
+export const campuses=schools.filter(([x,z],i)=>Math.abs(x)<60000&&Math.abs(z)<50000&&!near(x,z,-125)&&!schools.slice(0,i).some(([u,v])=>Math.hypot(x-u,z-v)<130))
+function adana(t){
+ const homes=new Map(),ways=new Map(),woods=new Map(),yards=new Map(),taken=new Map()
+ const id=(x,z)=>Math.floor((z-north)/cell)*78+Math.floor((x-west)/cell),put=(m,x,z,v)=>{const k=id(x,z);let a=m.get(k);if(!a)m.set(k,a=[]);a.push(v)}
+ const block=(x,z)=>Math.floor(x/130)*1000+Math.floor(z/130)
+ for(const [x,z] of campuses)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)taken.set(block(x+130*i,z+130*j),(taken.get(block(x+130*i,z+130*j))||[]).concat([[x,z]]))
+ for(let i=0;i<t.town.length;i+=3){
+  const x=t.town[i],z=t.town[i+1]
+  if(Math.abs(x)>=60000||Math.abs(z)>=50000||taken.get(block(x,z))?.some(([u,v])=>Math.abs(x-u)<62&&Math.abs(z-v)<60)||Math.hypot(x-11880,z+2250)<120)continue
+  put(homes,x,z,[x,z,t.town[i+2]===2])
+  if(i%12===0&&(i%24===0||((x-11156)**2+(z+1815)**2>8300**2&&x>-41000)))put(yards,x+11,z+9,[x+11,z+9])
+ }
+ for(const [x,z] of groves)if(Math.abs(x)<60000&&Math.abs(z)<50000)put(woods,x,z,[x,z])
+ for(const [k,type] of ['motorway','trunk','primary','secondary','rural','avenue','','lane'].entries()){
+  if(!type)continue
+  for(const path of (lines[type]||lanes[type]).split('M').slice(1)){
+   const p=path.trim().split(/\s+/).map(v=>v.split(',').map(Number))
+   let run=null,last=NaN
+   for(let i=1;i<p.length;i++){
+    const [a,b]=p[i-1],[c,d]=p[i],n=Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/2500))
+    for(let j=0;j<n;j++){
+     const q=[a+(c-a)*j/n,b+(d-b)*j/n],e=[a+(c-a)*(j+1)/n,b+(d-b)*(j+1)/n],x=(q[0]+e[0])/2,z=(q[1]+e[1])/2
+     if(Math.abs(x)>=60000||Math.abs(z)>=50000){last=NaN;continue}
+     const w=id(x,z)
+     if(w!==last){run=[k,[q]];put(ways,x,z,run);last=w}
+     run[1].push(e)
+    }
+   }
+  }
+ }
+ return {homes,ways,woods,yards}
+}
+function facadeMap(){
+ const rand=rng(34819)
+ const m=paint(384,256,(c,w,h)=>{
+  c.fillStyle='#dbd7c9';c.fillRect(0,0,w,h)
+  for(let j=0;j<3000;j++){c.fillStyle='rgba(65,47,36,.08)';c.fillRect(rand()*w,rand()*h,3,2)}
+  c.fillStyle='#8a857c';c.fillRect(0,3,w,6)
+  for(let i=0;i<2;i++){
+   let x=24+i*191;c.fillStyle='#9a9289';c.fillRect(x+4,58,140,118)
+   c.fillStyle='#58534c';c.fillRect(x,49,136,113)
+   c.fillStyle='#e2e4db';c.fillRect(x+6,54,128,109)
+   for(let k=0;k<2;k++){
+    let g=c.createLinearGradient(0,62,0,160);g.addColorStop(0,'#22282a');g.addColorStop(.35,'#516571');g.addColorStop(1,k?'#7e8383':'#39444b')
+    c.fillStyle=g;c.fillRect(x+11+k*61,60,56,96)
+    c.fillStyle='#dddacc42';c.fillRect(x+11+k*61,60,9,96)
+   }
+   c.fillStyle='#f0eadd';c.fillRect(x-4,161,146,7)
+  }
+ })
+ m.wrapS=m.wrapT=T.RepeatWrapping;return m
+}
+// Unit footprint, wall top at 0, ridge along x at 1.
+function hip(){
+ const p=[[-.5,0,-.5],[.5,0,-.5],[.5,0,.5],[-.5,0,.5],[-.24,1,0],[.24,1,0]],f=[[0,4,1],[1,4,5],[1,5,2],[2,5,3],[3,5,4],[3,4,0]]
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(f.flat().flatMap(i=>p[i]),3));g.computeVertexNormals();return g
+}
+// Four joined tunnels: ridges run along x, gutters between them.
+function vault(){
+ const pos=[],uv=[],spans=4,n=4,quad=(a,b,c,d,v)=>{pos.push(...a,...b,...c,...a,...c,...d);uv.push(0,v,1,v,1,v,0,v,1,v,0,v)}
+ const ring=[[.5,0,.1]]
+ for(let k=0;k<spans;k++)for(let i=0;i<=n;i++){const a=pi*i/n;if(k&&!i)continue;ring.push([.5-(k+(1-Math.cos(a))/2)/spans,.6+.4*Math.sin(a),.35+.6*Math.sin(a)])}
+ ring.push([-.5,0,.1])
+ for(let i=0;i<ring.length-1;i++){const [z,y,v]=ring[i],[Z,Y]=ring[i+1];quad([-.5,y,z],[.5,y,z],[.5,Y,Z],[-.5,Y,Z],v)
+  if(!i||i===ring.length-2)continue
+  for(const s of [-.5,.5]){const p=[[s,0,z],[s,y,z],[s,Y,Z],[s,0,Z]];if(s>0)p.reverse();quad(...p,.2)}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g
+}
+function mosque(){
+ // One metre is one unit for a 20 m hall. Instances scale the whole building.
+ const g=group(new T.Group()),stone=mat(0xe3dccb,.02,.82),lead=mat(0x5d6f74,.35,.58)
+ box(g,stone,0,2.6,0,20,7.2,20);box(g,stone,0,7.4,0,15,2.6,15);rod(g,stone,[0,8.6,0],[0,10.4,0],7.1,7.1,12)
+ bulb(g,lead,0,10.3,0,7,6,7)
+ for(const x of [-7.6,7.6])for(const z of [-7.6,7.6])bulb(g,lead,x,6,z,2.4,2.2,2.4)
+ box(g,stone,0,1.7,12.6,18,5.4,5.4);for(const x of [-6,0,6])bulb(g,lead,x,4.4,12.6,2.6,2,2.4)
+ rod(g,stone,[11.4,-1,9],[11.4,6,9],1.5,1.4,8);rod(g,stone,[11.4,6,9],[11.4,31,9],1.02,.86,8)
+ for(const y of [20,27])rod(g,stone,[11.4,y,9],[11.4,y+1,9],1,1.75,8)
+ rod(g,lead,[11.4,31,9],[11.4,38,9],1.1,.05,8)
+ // Coarse domes are enough for thousands of instances.
+ g.traverse(o=>{if(o.geometry?.type==='SphereGeometry')o.geometry=new T.SphereGeometry(1,12,6,0,tau,0,pi/2)})
+ return batch(g,false).children.map(o=>[o.geometry,o.material])
+}
+export function settlements(scene,t,prefs){
+ const mobile=matchMedia('(pointer:coarse)').matches,town=adana(t),active=new Map(),queue=[]
+ delete t.town
+ const walls=mat(0xffffff,.03,.86,{map:facadeMap()}),roofs=mat(0xffffff,.04,.9),tile=mat(0xffffff,.03,.88),gear=mat(0x958b79,.17,.71)
+ // Windows keep their size. Repeats follow the real width and floor height.
+ walls.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   float breadth=length(instanceMatrix[abs(normal.x)>.5?2:0].xyz);
+   vMapUv=uv*vec2(max(1.,floor(breadth/6.4+.5)),max(1.,floor((length(instanceMatrix[1].xyz)-2.)/3.15+.5)));`)
+ }
+ const plastic=mat(0xffffff,.02,.42),shade=flat(0x161410,{transparent:true,opacity:.36,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3})
+ const cube=new T.BoxGeometry(),gable=hip(),arch=vault(),sheet=new T.PlaneGeometry().rotateX(-pi/2),shrine=mosque()
+ const glaze=[0xeadac6,0xd3c9ab,0xf1e8d7,0xd1a581,0xbfc1bc,0xced4ce,0xe8d3a6,0xf4f1ea].map(c=>new T.Color(c)),slab=[0xeee4d6,0xb16f57,0xafafa5,0xbbac97,0xc9c9c9].map(c=>new T.Color(c)),clay=[0x9c4a34,0xa85a3e,0x8c4030,0xb06c4e,0x7d4a3a].map(c=>new T.Color(c)),metal=[0xb9c2c6,0x8fa3ad,0xc7c3b8,0x9fb0a4,0xd2d4d2].map(c=>new T.Color(c))
+ const earth=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+ const soils=[0x987950,0xb49f78,0x8f884d,0xada07b,0x7a8145].map(c=>new T.Color(c))
+ const asphalt=new T.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,map:t.aerial_asphalt_01})
+ asphalt.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+    float u=abs(vMapUv.x);
+    vec3 base=texture2D(map,vMapUv*vec2(.63,.087)).rgb;
+    float aa=fwidth(u);
+    float border=1.-smoothstep(.015,.029+aa,abs(u-.84));
+    float divider=(1.-smoothstep(.011,.022+aa,u))*step(.64,fract(vMapUv.y*.099));
+    diffuseColor.rgb=mix(vec3(.094,.094,.088)+base*.24,vec3(.248,.227,.19),smoothstep(.91,1.,u));
+    diffuseColor.rgb+=vec3(.43)*(divider+border)*(1.-smoothstep(.02,.32,aa));`)
+ }
+ const plain=(color,k)=>new T.MeshLambertMaterial({color,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:k})
+ const paving=[asphalt,plain(0x787574,-5),plain(0x6a5d50,-5),plain(0xb59c76,-4)]
+ const canopy=foliage(),leafShade=flat(0x171507,{map:blob('#ffffff',18),transparent:true,opacity:.57,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),leaf=new T.PlaneGeometry(1,1)
+ // Hoops every few metres, and gutters darker than the film.
+ plastic.onBeforeCompile=s=>{
+  s.vertexShader='varying vec2 film;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n film=vec2(position.x*length(instanceMatrix[0].xyz)/3.,uv.y);')
+  s.fragmentShader='varying vec2 film;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n float aa=fwidth(film.x);diffuseColor.rgb*=.62+.38*smoothstep(.1,.8,film.y);diffuseColor.rgb*=1.-.3*(1.-smoothstep(.05,.09+aa,abs(fract(film.x)-.5)))*(1.-smoothstep(.2,.7,aa));')
+ }
+ plastic.defines={...plastic.defines,USE_UV:''}
+ const film=[0xd8ddd6,0xc6d2cc,0xe2e2d8,0xb7c8c0,0xcfd2c2].map(c=>new T.Color(c))
+ // Column-major transform for a footprint turned about the vertical axis.
+ function set(a,i,x,y,z,w,h,d,c,s){
+  i*=16;a[i]=w*c;a[i+2]=w*s;a[i+5]=h;a[i+8]=-d*s;a[i+10]=d*c;a[i+12]=x;a[i+13]=y;a[i+14]=z;a[i+15]=1
+ }
+ function layer(root,geo,material,n,colors){
+  const m=new T.InstancedMesh(geo,material,n)
+  if(colors)m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3)
+  m.frustumCulled=true;m.boundingSphere=root.userData.sphere;root.add(m);return m
+ }
+ function* build(z){
+  const {i,j}=z,o=origin(i,j),ox=(i+.5)*cell,oz=(j+.5)*cell,rand=rng(hash(i,j)),root=z.root=group(scene,ox,0,oz)
+  z.main=[];root.visible=false
+  root.userData.sphere=new T.Sphere(new T.Vector3(0,t.meshHeight(ox,oz),0),cell*.71+900)
+  if(!o)return
+  // Local offset of a surveyed point, mirrored where the land repeats.
+  const X=x=>(x-o.X)*o.fx,Z=v=>(v-o.Z)*o.fz,open=(x,v)=>!near(x+ox,v+oz,-60)
+  const lots=[],rows=[],metres=cell/65536
+  if(o.core){
+   for(const [x,v,factory] of town.homes.get(o.id)||[]){
+    const metro=Math.min(Math.hypot(x-11156,v+1815),Math.hypot(x+50768,v-19104),Math.hypot(x+27144,v-5939)*2),urban=metro<6900
+    const w=(factory?26:urban?15:9)+rand()*9,h=factory?9+rand()*6:urban?6+Math.floor(rand()**2*14)*3.15:4+rand()*5
+    lots.push([X(x),Z(v),w,w*(.63+rand()*.41),h,factory?2:0,0])
+   }
+  }
+  const b=t.homes(o.id)
+  if(b?.byteLength){
+   const n=b.byteLength/8,px=new Uint16Array(b,0,n),pz=new Uint16Array(b,2*n,n),w=new Uint8Array(b,4*n,n),d=new Uint8Array(b,5*n,n),f=new Uint8Array(b,6*n,n),a=new Uint8Array(b,7*n,n)
+   const keep=mobile&&n>2600?2600/n:1
+   for(let k=0;k<n;k++){
+    if(k*keep%1+keep<1-1e-9&&k>800)continue
+    const kind=f[k]>>5,floors=f[k]&31
+    lots.push([(px[k]*metres-2500)*o.fx,(pz[k]*metres-2500)*o.fz,Math.max(6,w[k]),Math.max(5.5,d[k]),kind===3?3.6:kind===2?6.5+rand()*4:floors*3.15+.6,kind,a[k]/252*pi*o.fx*o.fz])
+   }
+  }
+  yield
+  const list=lots.filter(l=>open(l[0],l[1])),houses=list.filter(l=>l[5]!==3),glass=list.filter(l=>l[5]===3)
+  for(const l of list)l.push(t.meshHeight(l[0]+ox,l[1]+oz),Math.cos(l[6]),Math.sin(l[6]))
+  yield
+  if(houses.length){
+   const pitched=houses.filter(l=>l[4]<8.5&&l[2]<26&&l[5]===0),level=houses.filter(l=>!(l[4]<8.5&&l[2]<26&&l[5]===0)),tall=level.filter(l=>l[5]!==2)
+   const W=layer(root,cube,walls,houses.length,true),A=W.instanceMatrix.array
+   for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries()){set(A,k,x,y+h*.5-1,v,w,h+2,d,c,s);glaze[Math.floor(rand()*8)].toArray(W.instanceColor.array,k*3)}
+   z.wall=W
+   if(level.length){
+    const R=layer(root,cube,roofs,level.length,true),a=R.instanceMatrix.array
+    for(const [k,[x,v,w,d,h,q,,y,c,s]] of level.entries()){set(a,k,x,y+h+.42,v,w+1.1,.92,d+1.1,c,s);(q===2?metal:slab)[Math.floor(rand()*5)].toArray(R.instanceColor.array,k*3)}
+    z.roof=R
+   }
+   if(pitched.length){
+    const R=layer(root,gable,tile,pitched.length,true),a=R.instanceMatrix.array
+    for(const [k,[x,v,w,d,h,,,y,c,s]] of pitched.entries()){
+     const turn=d>w;set(a,k,x,y+h-.05,v,(turn?d:w)+1.3,1.3+Math.min(w,d)*.17,(turn?w:d)+1.3,turn?-s:c,turn?c:s);clay[Math.floor(rand()*5)].toArray(R.instanceColor.array,k*3)
+    }
+    z.pitch=R
+   }
+   if(tall.length){
+    const G=layer(root,cube,gear,tall.length),a=G.instanceMatrix.array
+    for(const [k,[x,v,w,d,h,,,y,c,s]] of tall.entries())set(a,k,x+w*.13*c,y+h+1.92,v+w*.13*s,w*.34,2.8,d*.32,c,s)
+    z.gear=G
+   }
+   yield
+   const S=layer(root,sheet,shade,houses.length),a=S.instanceMatrix.array
+   for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries())set(a,k,x+h*.43,y+.19,v+h*.27,w+1.16*h,1,d+h*.76,c,s)
+   z.shade=S
+   // A short driveway and an irregular garden fit each rural home.
+   const pts=[],col=[],idx=[]
+   for(const [x,v,w,d,h] of houses){
+    if(w>=18||h>=9||pts.length>60000)continue
+    const n=pts.length/3,c=soils[Math.floor(rand()*5)],ext=4+rand()*8
+    for(const [p,q] of [[-1,-.7],[-.69,-1],[1,-.83],[1.1,.82],[.43,1.3],[-.31,1.12],[-1,.8]]){
+     const e=x+p*(w*.53+ext*rand()+1),k=v+q*(d*.62+ext*rand()+2),g=.8+.32*rand()
+     pts.push(e,t.meshHeight(e+ox,k+oz)+.12,k);col.push(c.r*g,c.g*g,c.b*g)
+    }
+    for(let q=1;q<6;q++)idx.push(n,n+q+1,n+q)
+   }
+   if(pts.length){
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals()
+    z.yards=new T.Mesh(g,earth);root.add(z.yards)
+   }
+  }
+  if(glass.length){
+   const G=layer(root,arch,plastic,glass.length,true),a=G.instanceMatrix.array
+   for(const [k,[x,v,w,d,h,,,y,c,s]] of glass.entries()){const turn=d>w;set(a,k,x,y-.3,v,turn?d:w,h+1.4,turn?w:d,turn?-s:c,turn?c:s);film[Math.floor(rand()*5)].toArray(G.instanceColor.array,k*3)}
+   z.glass=G
+  }
+  const m=t.mosques(o.id)
+  if(m?.byteLength){
+   const v=new DataView(m),n=m.byteLength/6,rows=[]
+   for(let k=0;k<n;k++){
+    const x=(v.getUint16(k*6,true)*metres-2500)*o.fx,q=(v.getUint16(k*6+2,true)*metres-2500)*o.fz,s=clamp(v.getUint8(k*6+4)/24,.55,1.9)
+    if(open(x,q)&&Math.hypot(x+ox-11880,q+oz+2250)>150)rows.push([x,q,s])
+   }
+   // Halls face the qibla, a little east of south.
+   if(rows.length)z.mosque=shrine.map(([g,material])=>{
+    const M=layer(root,g,material,rows.length),a=M.instanceMatrix.array
+    for(const [k,[x,q,s]] of rows.entries())set(a,k,x,t.meshHeight(x+ox,q+oz),q,s,.55*s+.45,s,Math.cos(-.32),Math.sin(-.32))
+    return M
+   })
+  }
+  yield
+  // Roads. Cut at every ground triangle so that ribbons follow the slope.
+  const strips=[]
+  if(o.core)for(const [k,p] of town.ways.get(o.id)||[])strips.push([k,p.map(([x,v])=>[X(x),Z(v)])])
+  else{
+   const b=new Uint8Array(t.ways(o.id)||0),v=new DataView(b.buffer)
+   for(let q=0;q<b.length;){
+    const k=b[q],n=b[q+1],p=[];q+=2
+    for(let e=0;e<n;e++,q+=4)p.push([(v.getUint16(q,true)*cell/65535-2500)*o.fx,(v.getUint16(q+2,true)*cell/65535-2500)*o.fz])
+    strips.push([k,p])
+   }
+  }
+  const buffers=paving.map(()=>({p:[],uv:[],idx:[]})),step=t.step;let work=0
+  for(const [k,p] of strips){
+   if(k<4&&p.length>1)z.main.push(p.map(([x,v])=>[x+ox,v+oz]))
+   const out=buffers[k<5?0:k===5?1:k===rail?2:3],half=widths[k]/2
+   if(mobile&&k===5&&strips.length>900&&work%2){work++;continue}
+   for(let e=1;e<p.length;e++){
+    const ax=p[e-1][0]+ox,az=p[e-1][1]+oz,dx=p[e][0]+ox-ax,dz=p[e][1]+oz-az,d=Math.hypot(dx,dz)
+    if(d<.5)continue
+    const cuts=[0,1]
+    for(const [s,f] of [[ax,dx],[az,dz],[ax+az,dx+dz]]){
+     if(Math.abs(f)<.01)continue
+     const lo=Math.min(s,s+f)/step,hi=Math.max(s,s+f)/step
+     for(let q=Math.ceil(lo);q<=hi;q++)cuts.push((q*step-s)/f)
+    }
+    cuts.sort((a,b)=>a-b)
+    let from=0
+    for(const to of cuts){
+     if((to-from)*d<7&&to<1||to<=from)continue
+     const mx=ax+dx*(from+to)/2,mz=az+dz*(from+to)/2
+     if(!near(mx,mz,-210)){
+      const n=out.p.length/3
+      for(const [u,extra] of [[from,-.6],[to,.6]])for(const s of [-1,1]){
+       const x=ax+dx*u+dx/d*extra-s*dz/d*half,v=az+dz*u+dz/d*extra+s*dx/d*half
+       out.p.push(x-ox,t.meshHeight(x,v)+(k<5?.42:.34),v-oz);out.uv.push(s,u*d+extra)
+      }
+      out.idx.push(n,n+1,n+2,n+1,n+3,n+2)
+     }
+     from=to
+    }
+    if(++work%700===0)yield
+   }
+  }
+  z.roads=buffers.map((a,k)=>{
+   if(!a.idx.length)return null
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.idx);g.computeVertexNormals()
+   const m=new T.Mesh(g,paving[k]);root.add(m);return m
+  })
+  yield
+  // Trees: mapped groves in Adana, elsewhere drawn from the woodland cover.
+  const trees=[],tree=(x,v,h,pine=false)=>{if(Math.abs(x)<2600&&Math.abs(v)<2600&&!near(x+ox,v+oz,-90))trees.push([x,v,h,pine])}
+  if(o.core){
+   for(const [x,v] of town.yards.get(o.id)||[])tree(X(x),Z(v),5+rand()*8)
+   for(const [x,v] of town.woods.get(o.id)||[]){const a=rand()*pi;for(let k=0;k<14;k++)tree(X(x)+7*k*Math.cos(a)+rand()*21,Z(v)+7*k*Math.sin(a)+rand()*17,5+rand()*14)}
+  }else{
+   for(let k=0;k<houses.length&&trees.length<900;k+=3)if(houses[k][2]<20)tree(houses[k][0]+houses[k][2]*.6+5,houses[k][1]+7,4+rand()*7)
+  }
+  const wood=o.core?(mobile?120:340):mobile?420:1700
+  for(let k=0;k<wood;k++){
+   const x=(rand()-.5)*cell,v=(rand()-.5)*cell,c=t.cover[Math.floor((o.Z+v*o.fz-north)/60)*6500+Math.floor((o.X+x*o.fx-west)/60)],w=c>>2&3
+   if((c>>4&3)>1||(c&3)>1||rand()>[.015,.17,.5,.86][w])continue
+   const y=t.meshHeight(x+ox,v+oz),pine=y>650||w===3
+   if(y>2300)continue
+   for(let q=0;q<(w===3?3:1);q++)tree(x+(rand()-.5)*46*q,v+(rand()-.5)*46*q,w===1?2.5+rand()*4:6+rand()*11,pine)
+  }
+  if(trees.length){
+   const C=layer(root,leaf,canopy,trees.length,true),a=C.instanceMatrix.array,S=layer(root,leaf,leafShade,trees.length),q=S.instanceMatrix.array,c=Math.cos(.59),s=Math.sin(.59)
+   for(const [k,[x,v,h,pine]] of trees.entries()){
+    const y=t.meshHeight(x+ox,v+oz),w=h*(pine?.34+rand()*.24:.4+rand()*.55),n=rand()
+    set(a,k,x,y+h*.475,v,w,h,1,1,0)
+    if(pine)C.instanceColor.setXYZ(k,.05+n*.075,.115+n*.1,.042+n*.045);else C.instanceColor.setXYZ(k,.062+n*.184,.139+n*.19,.036+n*.061)
+    const e=k*16,W=h*2.96,D=w*1.75
+    q[e]=W*c;q[e+2]=W*s;q[e+4]=D*s;q[e+6]=-D*c;q[e+9]=1;q[e+12]=x+h*.8;q[e+13]=y+.23;q[e+14]=v+h*.53;q[e+15]=1
+   }
+   z.trees=C;z.leafShade=S
+  }
+ }
+ function release(z){
+  scene.remove(z.root)
+  z.root?.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh)o.geometry.dispose()})
+ }
+ const reach=()=>mobile||prefs.fast?2400+17500*.54*prefs.range+3600:Math.min(29000,2000+17500*prefs.range+3600)
+ function plan(p,d){
+  const ci=Math.floor(p.x/cell),cj=Math.floor(p.z/cell),n=Math.ceil(d/cell)+1
+  queue.length=0
+  for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){
+   const q=Math.hypot((i+.5)*cell-p.x,(j+.5)*cell-p.z),id=i+':'+j
+   if(q>d)continue
+   let z=active.get(id)
+   if(!z){z={i,j,x:(i+.5)*cell,z:(j+.5)*cell,main:[]};active.set(id,z);z.job=build(z)}
+   if(z.job)queue.push([q,z])
+  }
+  queue.sort((a,b)=>a[0]-b[0])
+  for(const [id,z] of active)if(Math.hypot(z.x-p.x,z.z-p.z)>d+7500){release(z);active.delete(id)}
+ }
+ function run(z){if(z.job?.next().done)z.job=null;return !z.job}
+ let next=null
+ function prime(p){
+  plan(p,Math.min(15000,reach()))
+  for(const [,z] of queue)while(!run(z));
+  next=null
+ }
+ const margins=verges(scene,t,mobile,leaf),drive=traffic(scene,t,active)
+ function update(cam,time){
+  const p=cam.position
+  if(!next||Math.hypot(p.x-next.x,p.z-next.z)>700){next=p.clone();plan(p,reach())}
+  const until=performance.now()+(mobile?3.5:5)
+  while(queue.length&&performance.now()<until)if(run(queue[0][1]))queue.shift()
+  const scale=(prefs.fast?.54:1)*prefs.range*Math.min(2.5,35/cam.fov),r=2200+Math.min(2,42/cam.fov)*(prefs.fast?4300:8200)*prefs.range,road=6200+(prefs.fast?8200:17700)*prefs.range
+  for(const z of active.values()){
+   const flat=Math.hypot(p.x-z.x,p.z-z.z),y=p.y-z.root?.userData.sphere?.center.y,d=Math.hypot(flat,y)
+   if(!z.root||z.job){if(z.root)z.root.visible=false;continue}
+   z.root.visible=flat<Math.max(road,2000+17500*scale)
+   const on=(m,limit)=>{if(m)m.visible=d<limit}
+   on(z.wall,3400+17500*scale);on(z.roof,3500+9300*scale);on(z.pitch,3500+9300*scale);on(z.gear,3300+2850*scale);on(z.shade,3200+8900*scale)
+   on(z.yards,3900+5800*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
+   on(z.trees,r+1800);on(z.leafShade,Math.min(r,prefs.fast?3150:6700)+1500)
+   if(z.roads)z.roads.forEach((m,k)=>{if(m)m.visible=flat<(k?Math.min(road,9900):road)})
+   // Largest footprints come first, so distant districts draw a prefix.
+   if(z.wall)z.wall.count=d>11000&&z.wall.instanceMatrix.count>900?Math.ceil(z.wall.instanceMatrix.count*.55):z.wall.instanceMatrix.count
+  }
+  margins(p);drive(time,cam)
+ }
+ return {prime,update,get size(){return active.size}}
+}
+function foliage(){
+ const rand=rng(38271)
+ const atlas=paint(256,256,c=>{
+  c.fillStyle='#62533c';c.fillRect(121,103,14,151)
+  for(let i=0;i<1560;i++){
+   const a=i*2.4,r=Math.sqrt(rand())*(.92+.11*Math.sin(a*7))
+   const x=128+106*r*Math.sin(a),y=102+86*r*Math.cos(a),v=Math.floor(62+122*(1-y/200)+rand()*65)
+   c.fillStyle='rgb('+v+','+v+','+v+')'
+   c.beginPath();c.arc(x,y,2+rand()*12,0,tau);c.fill()
+  }
+ })
+ const canopy=flat(0xffffff,{map:atlas,alphaTest:.37})
+ canopy.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
+   vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
+   mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+   gl_Position=projectionMatrix*mvPosition;`)
+ }
+ return canopy
+}
+// Blade clusters beside each runway and the tree rows around each field.
+function verges(scene,t,mobile,shape){
+ const rand=rng(9137),d=new T.Object3D()
+ const grass=paint(128,64,c=>{
+  for(let i=0;i<175;i++){
+   const x=rand()*128,h=rand()**2*61
+   c.fillStyle=rand()>.5?'#a4a063':'#68733c';c.beginPath();c.moveTo(x,64);c.lineTo(x-5+rand()*10,62-h);c.lineTo(x+2,64);c.fill()
+  }
+ })
+ const verge=flat(0xffffff,{map:grass,alphaTest:.35,side:T.DoubleSide}),canopy=foliage()
+ const list=airports.map(a=>{
+  const root=group(scene,a.x,a.h,a.z)
+  for(const side of a.pair?[-1,1]:[0]){
+   const count=mobile?1800:4300,m=new T.InstancedMesh(shape,verge,count);let n=0
+   for(let i=0;i<count;i++){
+    const lateral=side*a.pair+(i%2?1:-1)*((side===1&&a.code==='LTDB'?30:22.5)+6.1+rand()**2*34),p=worldPoint(a,lateral,(rand()-.5)*a.length)
+    if(t.paved(p))continue
+    const h=.085+rand()*.23
+    d.position.set(p.x-a.x,h*.4,p.z-a.z);d.rotation.set(0,rand()*pi,0);d.scale.set(.5+rand()*1.48,h,1);d.updateMatrix();m.setMatrixAt(n++,d.matrix)
+   }
+   m.count=n;m.userData.low=true;m.frustumCulled=false;root.add(m)
+  }
+  const rows=new T.InstancedMesh(shape,canopy,1160),c=new T.Color();let n=0
+  for(let i=0;i<290;i++){
+   const side=i%2?1:-1,along=(rand()-.5)*(a.length+1300),cross=a.clear[0]-107+rand()*Math.min(425,a.clear[2]*.5)
+   for(let k=0;k<4;k++){
+    const p=worldPoint(a,side*(cross+rand()*8),along+k*10),h=5+rand()*10,s=rand()
+    d.position.set(p.x-a.x,t.meshHeight(p.x,p.z)-a.h+h*.475,p.z-a.z);d.rotation.set(0,0,0);d.scale.set(h*(.4+rand()*.55),h,1);d.updateMatrix()
+    rows.setMatrixAt(n,d.matrix);rows.setColorAt(n++,c.setRGB(.062+s*.184,.139+s*.19,.036+s*.061))
+   }
+  }
+  rows.frustumCulled=false;root.add(rows)
+  return {a,root}
+ })
+ return p=>{
+  for(const {a,root} of list){
+   const q=(p.x-a.x)**2+(p.z-a.z)**2
+   root.visible=q<11000**2
+   for(const m of root.children)if(m.userData.low)m.visible=p.y-a.h<175&&q<3300**2
+  }
+ }
+}
+// Vehicles follow whichever main roads are loaded near the camera.
+function traffic(scene,t,active){
+ const white=mat(0xe8e6dc),rubber=mat(0x191a1b),wind=mat(0x31404d,.53,.25),grey=mat(0x9a9d98,.55,.39),rand=rng(5813)
+ const palettes=[0x762e24,0x223744,0x868885,0xd9d8cd,0xd3c799].map(c=>mat(c)),vehicles=[]
+ for(let j=0;j<6;j++){
+  const car=group(scene),truck=j===0,paint=palettes[j%5]
+  box(car,paint,0,.78,0,truck?2.48:1.84,.78,truck?10.2:4.61)
+  if(truck){
+   box(car,white,0,2.43,1.17,2.48,2.62,7.72);box(car,paint,0,1.94,-4,2.45,1.99,2.01)
+   box(car,wind,0,2.35,-4,2.49,.73,2.08)
+   for(let s of [-1,1])for(let i=0;i<8;i++)box(car,grey,s*1.25,2.42,-2.58+i*1.05,.05,2.55,.042)
+  }else{
+   box(car,wind,0,1.37,.25,1.68,.6,2.56)
+   box(car,paint,0,1.69,.28,1.7,.12,2.31)
+   box(car,paint,0,1.41,.51,1.71,.62,.11)
+  }
+  for(let k of [-1,1]){
+   for(let z of truck?[-3.8,2.67,3.88]:[-1.58,1.58]){
+    let x=truck?1.25:.92
+    rod(car,rubber,[(x-.23)*k,.39,z],[(x+.08)*k,.39,z],.405,.405,12)
+   }
+   box(car,white,k*.64,.78,truck?-5.13:-2.31,.36,.18,.059)
+  }
+  batch(car,false)
+  for(let k=0;k<12;k++){const v=k?car.clone():car;if(k)scene.add(v);v.visible=false;vehicles.push({v,line:null,s:0,speed:truck?20:25+rand()*9,wait:rand()*2})}
+ }
+ let last=0
+ function assign(o,p){
+  const zones=[...active.values()].filter(z=>z.main.length&&Math.hypot(z.x-p.x,z.z-p.z)<7600)
+  if(!zones.length)return
+  const line=zones[Math.floor(rand()*zones.length)].main,pick=line[Math.floor(rand()*line.length)],pts=[]
+  let s=0
+  for(const [i,q] of pick.entries()){if(i)s+=Math.hypot(q[0]-pick[i-1][0],q[1]-pick[i-1][1]);pts.push([...q,s])}
+  if(s<250)return
+  o.line=pts;o.length=s;o.dir=rand()>.5?1:-1;o.s=rand()*s;o.k=1
+ }
+ return (time,cam)=>{
+  const dt=clamp(time-last,0,.5);last=time
+  const p=cam.position,limit=Math.min(7000,38000/cam.fov)
+  for(const o of vehicles){
+   if(!o.line){o.v.visible=false;o.wait-=dt+.01;if(o.wait<0){assign(o,p);o.wait=.4+rand()}continue}
+   o.s+=o.speed*o.dir*dt
+   if(o.s<=0||o.s>=o.length){o.line=null;continue}
+   let k=1;while(k<o.line.length-1&&o.line[k][2]<o.s)k++
+   const a=o.line[k-1],b=o.line[k],l=b[2]-a[2]||1,u=(o.s-a[2])/l,dx=(b[0]-a[0])/l*o.dir,dz=(b[1]-a[1])/l*o.dir
+   const x=a[0]+(b[0]-a[0])*u-dz*3.1,z=a[1]+(b[1]-a[1])*u+dx*3.1,d=Math.hypot(p.x-x,p.z-z,p.y-(o.v.position.y||0))
+   if(Math.hypot(p.x-x,p.z-z)>9500){o.line=null;continue}
+   o.v.visible=d<limit&&!near(x,z,-190)
+   if(!o.v.visible)continue
+   o.v.position.set(x,t.meshHeight(x,z)+.44,z);o.v.rotation.y=Math.atan2(-dx,-dz)
+  }
+ }
+}

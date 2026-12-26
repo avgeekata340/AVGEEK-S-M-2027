@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {V,pi,group,mesh,mat,flat,box,rod,bulb,grid,paint,blob,glow,rng,batch,ring} from './geo.js'
 import {strips,routes,localPoint,worldPoint} from './airports.js'
+import {ramp} from './taxi.js'
 const steel=mat(0x525c66,.53,.4),silver=mat(0xbec3be,.43,.46),roof=mat(0xdddcd2,.37,.55)
 const stone=mat(0xb9afa2,.03,.83),charcoal=mat(0x2b3035,.15,.67),glass=mat(0x214054,.56,.16)
 const stripe=mat(0xbd4329,.11,.53),amber=mat(0xeaa632),tyre=mat(0x1c1b1a,.04,.98)
@@ -141,7 +142,7 @@ function airLights(root,airport){
   for(let z=-r.length/2;z<=r.length/2;z+=30){
    for(let k of [-1,1]){
     push(x+k*(r.width/2+.5),.29,z,Math.abs(z)>r.length/2-450?0xffbd68:0xfff2db)
-    if(!r.side&&(z+r.length/2)%60===0)push((r.code==="LTAG"?236:205)+k*13,.22,z,0x2f70ff)
+    if(r.code!=='LTDB'&&(z+r.length/2)%60===0)push(ramp(r)[0]+k*13,.22,z,0x2f70ff)
    }
    push(x,.09,z,0xfff5d5)
   }
@@ -195,10 +196,10 @@ export function indicators(scene){
 export function facilities(root,a,buildings){
  if(a.code==='LTDB'){
   terminal(buildings);control(buildings);service(group(buildings,-82,0,375))
- }else if(a.code==='LTAF'){
-  // The older city field has a low, linear terminal, a shorter apron and its own tower.
-  const town=group(buildings)
-  for(let i=-2;i<=2;i++){
+ }else if(a.code!=='LTAG'){
+  // Low, linear regional terminals with a short apron and their own tower.
+  const town=group(buildings),[half,name]={LTAF:[2,''],LTFG:[1,'GAZİPAŞA ALANYA HAVALİMANI'],LTAN:[2,'KONYA HAVALİMANI']}[a.code]
+  for(let i=-half;i<=half;i++){
    const h=i===0?13:9
    box(town,stone,0,h/2,i*58,68,h,57.8)
    box(town,roof,0,h+.6,i*58,82,1.2,58)
@@ -209,15 +210,27 @@ export function facilities(root,a,buildings){
     for(let j=-2;j<=2;j++)rod(town,roof,[s*43,0,i*58+12*j],[s*43,4,i*58+12*j],.25)
    }
   }
-  const tower=group(town);tower.scale.setScalar(.77);control(tower)
-  const depot=group(town);service(depot)
+  if(name){
+   // Raised name board on the roof, readable from the runway side.
+   const sign=paint(1024,96,c=>{
+    c.fillStyle='#12232b';c.fillRect(0,0,1024,96);c.fillStyle='#f5f4ed';c.textAlign='center';c.font='bold 66px sans-serif';c.fillText(name,512,72,980)
+   }),face=mat(0xffffff,.1,.52,{map:sign})
+   for(const side of [-1,1]){const board=mesh(town,new T.PlaneGeometry(54,5.1),face,side*34.6,16.3,0);board.rotation.y=side*pi/2}
+   box(town,charcoal,0,16.3,0,68.8,5.5,54.4)
+  }
+  const tower=group(town,0,0,a.code==='LTFG'?214:0);tower.scale.setScalar(a.code==='LTFG'?.62:.77);control(tower)
+  if(a.code==='LTFG'){
+   // Two aircraft stands' worth of vehicles and a small fire station.
+   box(town,stone,-14,4,150,34,8,26);box(town,stripe,-31.2,3,150,.4,5,22);box(town,roof,-14,8.4,150,36,.8,28)
+   for(let i=0;i<26;i++){const m=[steel,roof,stone,stripe,silver,charcoal][i%6];box(town,m,62+(i%2)*7,.74,(i>>1)*2.8-90,4.4,.9,1.9);box(town,glass,62+(i%2)*7,1.35,(i>>1)*2.8-90,2.6,.5,1.7)}
+  }else{const depot=group(town);service(depot)}
  }
  if(a.code!=='LTAG')batch(buildings,false)
  airLights(root,a)
- const sock=group(root,439,8.1,1130)
- rod(root,silver,[439,0,1130],[439,8.1,1130],.122,.054)
+ const [sx,sz]=a.code==='LTFG'?[-150,700]:[439,1130],sock=group(root,sx,8.1,sz)
+ rod(root,silver,[sx,0,sz],[sx,8.1,sz],.122,.054)
  for(let i=0;i<5;i++)rod(sock,i%2?roof:stripe,[.76*i,-.1*i,0],[.76*(i+1),-.1*(i+1),0],.59-i*.079,.51-i*.079)
- const beacon=glow(root,buildings.position.x,a.code==="LTAF"?43:56,buildings.position.z+(a.code==="LTAF"?-276:-359),0xff3623,6,blob('#ffffff'))
+ const beacon=glow(root,buildings.position.x,{LTAF:43,LTAN:43,LTFG:35}[a.code]||56,buildings.position.z+({LTAF:-276,LTAN:-276,LTFG:-9}[a.code]||-359),0xff3623,6,blob('#ffffff'))
 
  return (time,cam)=>{
   const dist=cam.position.distanceTo(root.position)

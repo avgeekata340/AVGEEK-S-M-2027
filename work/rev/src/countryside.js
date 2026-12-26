@@ -1,17 +1,28 @@
-// land.png only stores settlement, vegetation and surface-water coverage.
+// Coverage only stores settlement, vegetation, water and dry ground.
 // All crop colours, irrigation strips, gravel and block edges are procedural.
 export const fields=`
-  vec3 land=texture2D(biomes,xy/vec2(120960.,101760.)+.5).rgb;
-  float wet=smoothstep(.21,.61,land.b);
+    // World position for patterns that must not move with the render origin.
+  vec2 wide=xy+anchor;
+  float plainHome=smoothstep(0.,2600.,min(60000.-abs(wide.x),50000.-abs(wide.y)));
+  // Streams narrower than a cover cell keep a thin core outside the 30 m data.
+  float sea=1.-smoothstep(1.5,5.,heightM);
+  float wet=smoothstep(mix(.42,.21,max(sea,plainHome)),mix(.72,.61,max(sea,plainHome)),land.b);
+  // Uneven country at field, hillside and shrub scale, without tiling.
+  float wideN=.5,fineN=.5,shrub=.5;
+  if(plainHome<1.){
+   wideN=patches(wide/1370.)*.6+patches(wide/410.)*.4;
+   fineN=patches(wide/118.)*.6+patches(wide/37.)*.4;
+   shrub=mix(patches(wide/9.),.5,smoothstep(3.,10.,max(df.x,df.y)));
+  }
   float detail=texture2D(grit,xy*.009).r;
   float seed=hashPad(floor(xy*.3));
   float footprint=max(df.x,df.y);
-  vec2 warp=vec2(sin(xy.y*.00105),cos(xy.x*.00131));
-  vec2 sector=floor((xy+warp*187.)/4130.);
+  vec2 warp=vec2(sin(wide.y*.00105),cos(wide.x*.00131));
+  vec2 sector=floor((wide+warp*187.)/4130.);
   float code=hashPad(sector+317.);
   float theta=.21+floor(code*6.)*.19;
   vec2 axis=vec2(cos(theta),sin(theta));
-  vec2 local=mat2(axis,vec2(-axis.y,axis.x))*xy;
+  vec2 local=mat2(axis,vec2(-axis.y,axis.x))*wide;
   local+=warp*(49.+code*105.);
   float row=floor(local.y/517.);
   float size=126.+hashPad(vec2(row,code))*347.;
@@ -29,7 +40,7 @@ export const fields=`
   float border=min(space.x,space.y);
   float furrow=dash(border,2.4,footprint);
   float track=dash(border-4.7,1.45,footprint);
-  float slope=smoothstep(125.,520.,heightM);
+  float slope=smoothstep(125.,520.,heightM)*plainHome;
   float woodland=max(smoothstep(.14,.77,land.g),slope*.69);
   float till=mix(local.x,local.y,step(.45,crop));
   float bands=.5+.5*sin(till*(.44+crop*.41));
@@ -45,7 +56,22 @@ export const fields=`
   float hedge=dash(border-1.8,3.+broad.r*9.,footprint);
   farm=mix(farm,vec3(.038,.067,.02)*(.5+detail*2.),hedge*smoothstep(.44,.8,crop));
   vec3 forest=vec3(.043,.081,.027)*(.39+2.2*broad.r+1.4*mottle+1.2*detail);
+  // Maquis and red pine are duller than the irrigated plain.
+  forest=mix(forest,vec3(.066,.083,.034)*(.36+2.*broad.r+1.3*mottle+1.1*detail+.8*(fineN-.5)+.5*(shrub-.5)),1.-plainHome);
+  // Steppe and stubble of the plateau, then limestone where it is steep or high.
+  float upland=smoothstep(650.,1050.,heightM)*(1.-plainHome);
+  float parched=clamp(land.a+upland*(.4+.9*(wideN-.5)),0.,1.)*(1.-plainHome)*(1.-wet);
+  float rugged=smoothstep(.012,.07,1.-steep)*(1.-plainHome);
+  vec3 steppe=mix(vec3(.225,.185,.092),vec3(.345,.288,.165),smoothstep(.25,.75,wideN*.6+fineN*.4))*(.62+1.*detail+1.*mottle+.4*grass.g+.24*(shrub-.5));
+  farm=mix(farm,steppe,smoothstep(.12,.8,parched)*(.6+.32*crop));
+  // Terraced slopes turn to rough grazing with scattered scrub.
+  vec3 scrub=mix(vec3(.205,.178,.088),vec3(.098,.112,.046),smoothstep(.42,.6,fineN*.6+shrub*.25+wideN*.15))*(.6+1.*detail+1.2*mottle+.4*grass.g);
+  farm=mix(farm,scrub,rugged);
+  forest=mix(forest,vec3(.105,.112,.05)*(.42+1.7*broad.r+.9*mottle+detail),(1.-smoothstep(.35,.8,land.g))*(1.-plainHome));
   vec3 ground=mix(farm,forest,woodland);
+  float stone=(smoothstep(.045,.105,1.-steep+.07*(wideN-.5)+.09*(fineN-.5))*(1.-.45*woodland)+smoothstep(1650.,2350.,heightM+900.*(wideN-.5)+500.*(fineN-.5))*.85*smoothstep(.004,.03,1.-steep))*(1.-plainHome*.6);
+  vec3 cliff=mix(vec3(.185,.158,.112),vec3(.40,.365,.295),smoothstep(.25,.75,fineN*.6+shrub*.4))*(.64+1.4*detail+1.2*mottle);
+  ground=mix(ground,cliff,clamp(stone,0.,.94));
   // Vary grass and compacted earth across the settlement. Roads and
   // individual courtyards are separate geometry laid on this surface.
   float soil=texture2D(rock,xy*.00213+warp*.012).r;
@@ -54,9 +80,20 @@ export const fields=`
     smoothstep(.06,.35,soil+broad.g*.29));
   village*=.66+detail*.7+grass.g*.49+variation*.52;
   vec3 urban=mix(village,vec3(.191,.168,.141)*(.78+detail*.74),smoothstep(.635,.824,land.r));
+  if(plainHome<1.){
+   // Gardens, dusty lots and paving in irregular patches with soft edges.
+   float use=fineN*.62+wideN*.23+shrub*.15;
+   vec3 garden=mix(vec3(.082,.118,.034),vec3(.178,.176,.072),smoothstep(.3,.7,shrub*.5+wideN*.5))*(.7+broad.g*1.8+detail*1.);
+   vec3 dust=vec3(.318,.238,.142)*(.62+detail*1.4+mottle*1.2);
+   vec3 paved=vec3(.272,.222,.168)*(.66+detail*1.2+flake*1.);
+   vec3 plot=mix(mix(garden,dust,smoothstep(.4,.52,use)),paved,.75*smoothstep(.55,.66,use)*smoothstep(.5,.9,land.r));
+   urban=mix(plot,urban,plainHome);
+  }
   ground=mix(ground,urban,cover);
   ground*=.92+nearGround*(.95*grass.g+flake*.51);
-  ground=mix(ground,vec3(.06,.107,.039),.74*smoothstep(.05,.29,land.b));
-  vec3 water=mix(vec3(.028,.125,.133),vec3(.012,.073,.098),land.b);
-  ground=mix(ground,water*(.87+gritFine*.59+.04*sin(y*.34+detail*23.)),wet);
+  ground=mix(ground,mix(vec3(.06,.107,.039),vec3(.47,.41,.29)*(.75+.5*detail),smoothstep(.35,.75,land.a)*sea),.74*smoothstep(.05,.29,land.b));
+  vec3 water=mix(vec3(.028,.125,.133),vec3(.012,.066,.105),land.b);
+  water=mix(water,vec3(.022,.245,.262),smoothstep(.1,.95,land.a)*.86*sea);
+  water*=.9+.34*(texture2D(rock,xy*.00031+flow*.00006).r-.25);
+  ground=mix(ground,water*(.87+gritFine*.59+.04*sin(y*.34+detail*23.)*nearGround),wet);
 `

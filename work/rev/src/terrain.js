@@ -1,0 +1,253 @@
+import * as T from 'three'
+import {fields} from './countryside.js'
+import {clusters,clusterAt} from './airports.js'
+import {numbers,pavement} from './fieldpaint.js'
+import {coverage} from './coverage.js'
+import {settlements} from './settle.js'
+import {rad} from './geo.js'
+const size=10000
+export function terrain(scene,r,t,prefs){
+ const mobile=matchMedia('(pointer:coarse)').matches
+ const lanes=pavement(t),cover=coverage(r,t,mobile)
+ const signs=[['05','03'],['08','01']].map(([one,two])=>[numbers(one),numbers(two,true)])
+ const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true
+ const u={anchor:{value:new T.Vector2()},eye:{value:new T.Vector2()},flow:{value:0},
+  fieldPos:{value:[0,1,2].map(()=>new T.Vector4())},fieldDim:{value:[0,1,2].map(()=>new T.Vector4())},
+  biomes:{value:cover.fine.map},biomesFar:{value:cover.far.map},shiftFine:{value:new T.Vector2()},shiftFar:{value:new T.Vector2()},
+  lanes:{value:null},northSigns:{value:null},coastMarks:{value:null},shade0:{value:white},shade1:{value:white},shade2:{value:white},
+  pave:{value:t.aerial_asphalt_01},grit:{value:t.asphalt_02},rock:{value:t.cracked_concrete_02}}
+ const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
+ matl.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,u)
+  s.vertexShader='varying float heightM,steep;varying vec2 plan;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
+  s.fragmentShader=`varying float heightM,steep;varying vec2 plan;
+  uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow;uniform vec4 fieldPos[3],fieldDim[3];
+  uniform sampler2D lanes,biomes,biomesFar,northSigns,coastMarks,shade0,shade1,shade2,pave,grit,rock;
+  float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
+  float speck(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+  float patches(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y);}
+  float hashPad(vec2 x){return fract(52.982*fract(dot(x,vec2(.06711056,.00583715))));}
+  `+s.fragmentShader.replace('#include <map_fragment>',`
+  vec2 xy=plan;
+  float x=xy.x,y=xy.y,X=abs(x),Y=0.;
+  float range=length(vViewPosition);
+  vec2 df=fwidth(xy);
+  float nearGround=1.-smoothstep(175.,1480.,range);
+  vec3 grass=texture2D(map,xy*.088).rgb;
+  float gritFine=texture2D(grit,xy*.266).g;
+  vec3 broad=texture2D(map,xy*.00475).rgb;
+  float flake=texture2D(rock,xy*.079).g;
+  float mottle=texture2D(rock,xy*.0067).r;
+  vec3 hay=vec3(.266,.197,.091)*(.18+3.1*grass.g+3.15*broad.r+2.2*mottle);
+  hay=mix(hay,hay*vec3(.29,.64,.27),smoothstep(.1,.29,grass.g*.3+broad.g*.6+mottle*.38));
+  vec4 land=mix(texture2D(biomes,xy/${cover.fine.win.toFixed(1)}+shiftFine),texture2D(biomesFar,xy/${cover.far.win.toFixed(1)}+shiftFar),smoothstep(46000.,55000.,length(xy-eye)));
+  ${fields}
+  // The same centres and true axes as the contact and steering code.
+  int fieldId=-1;
+  vec2 airport=vec2(99999.);
+  vec4 dim=vec4(0.);
+  for(int i=0;i<3;i++){
+    vec4 f=fieldPos[i];
+    vec2 delta=xy-f.xy;
+    vec2 uv=vec2(-f.w*delta.x-f.z*delta.y,f.z*delta.x-f.w*delta.y);
+    if(abs(uv.x)<867.&&abs(uv.y)<fieldDim[i].x+985.){airport=uv;fieldId=i;dim=fieldDim[i];}
+  }
+  float blend=0.,shadow=1.;
+  if(fieldId>=0){
+  float northing=airport.y,halfLength=dim.x,halfWidth=22.5;
+  bool pair=dim.y>0.,west=pair&&airport.x<0.;
+  xy=airport;
+  x=airport.x;
+  if(pair){x+=west?dim.y:-dim.y;halfWidth=west?22.5:dim.z;}
+  X=abs(x);y=northing+halfLength;Y=halfLength-abs(northing);
+  float verge=max(abs(airport.x)-dim.w,abs(northing)-halfLength-130.);
+  ground=mix(ground,hay*vec3(.82,1.01,.83)*(.86+.044*sin(northing*.163)+.74*detail),1.-smoothstep(-30.,163.,verge));
+  wet*=smoothstep(-30.,163.,verge);
+  float rwy=max(X-halfWidth-5.2,-Y-58.);
+  float main=max(X-halfWidth,-Y);
+  vec2 localUV=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
+  vec3 markings=texture2D(lanes,vec2((localUV.x+float(fieldId))/3.,localUV.y)).rgb;
+  markings*=1.-step(.5,max(abs(localUV.x-.5),abs(localUV.y-.5)));
+  float apron=.5-markings.r;
+  float asphalt=min(rwy,apron*3.);
+  blend=1.-smoothstep(-.13,.37+.62*seed,asphalt);
+  ground*=1.-.36*exp(-max(0.,asphalt)*.61);
+  if(blend>0.){
+  vec3 grain=texture2D(pave,xy*.124).rgb;
+  float longrun=texture2D(grit,vec2(x*.15,y*.007)).r;
+  float fine=texture2D(pave,xy*1.8).r;
+  float rub=texture2D(grit,vec2(x*1.83,y*.0113)).g;
+  float mf=texture2D(pave,vec2(x*.769,y*.0039)).g;
+  float rut=texture2D(grit,vec2(x*.79,y*.0034)).g;
+    float chip=texture2D(pave,xy*.017).r;
+    vec3 asphaltCol=grain*vec3(.755,.697,.633)*(.29+1.37*gritFine+1.6*chip+1.35*longrun+.67*fine);
+    vec2 span=vec2(4.55,6.);
+    vec2 cells=(xy+vec2(2.275,0.))/span;
+    vec2 gap=abs(fract(cells+.5)-.5)*span;
+    float seam=min(gap.x,gap.y);
+    float joint=max(dash(gap.x,.012,df.x),dash(gap.y,.012,df.y));
+    float variation=mix(hashPad(floor(cells)),.5,smoothstep(1.,5.,max(df.x,df.y)));
+    asphaltCol*=.93+.14*variation;
+    if(apron<.1&&main>0.)asphaltCol=mix(asphaltCol,vec3(flake)*1.33,.61);
+    if(rwy<0.&&main>0.&&apron>0.)asphaltCol*=.56;
+    float hz=clamp(df.y,.0001,50.);
+    float hx=clamp(df.x,.0001,12.);
+    float white=0.,yellow=0.,red=0.;
+    if(main<.1){
+      white=dash(X-halfWidth+.32,.23,hx);
+      if(Y>117.)white=max(white,dash(x,.45,hx)*dash(mod(y+10.,60.)-30.,15.,hz));
+      if(Y<46.&&X<halfWidth-.6&&X>.57)white=max(white,dash(Y-22.,15.,hz)*dash(mod(X,3.52)-1.98,.935,hx));
+      if(Y>=48.&&Y<=110.&&X<12.){
+        float slot=(west?0.:1.)+(northing>0.?2.:0.);
+        float u=x*sign(-northing)/24.+.5;
+        vec2 glyph=vec2((slot+u)*.25,(Y-48.)/62.);
+        white=max(white,pair?texture2D(coastMarks,glyph).a:texture2D(northSigns,glyph).a);
+      }
+      white=max(white,dash(Y-321.,22.5,hz)*dash(X-11.5,3.,hx));
+      if(Y<920.&&Y>120.&&abs(Y-300.)>55.){
+       float placard=dash(mod(Y+75.,150.)-75.,11.7,hz);
+       if(X>8.2&&X<(Y<250.?15.55:Y<648.?13.05:10.55))white=max(white,placard*dash(mod(X-8.2,2.5)-1.15,.87,hx));
+      }
+      float edge=1.-smoothstep(2.,6.7,X);
+      float groove=1.-smoothstep(.25,2.64,abs(X-1.8));
+      float zone=.25+.75*smoothstep(60.,380.,Y)*(1.-smoothstep(580.,1290.,Y));
+      float rubber=clamp((groove*.69+edge*.5)*(.36+zone*.68)*(.88-mf*2.8+rub*.9-rut*.9),0.,.77);
+      asphaltCol*=1.-rubber;
+      asphaltCol*=.92+.52*longrun;
+      white*=1.-rubber*.73;
+    }
+    if(main>0.){
+      yellow=mix(smoothstep(.45,.80,markings.g),markings.g,smoothstep(30.,140.,range));
+      red=smoothstep(.29,.74,markings.b);
+    }
+    vec3 paint=vec3(.64,.626,.568)*(.63+.92*flake+gritFine*1.2+fine*.83);
+    asphaltCol=mix(asphaltCol,paint,white*.93);
+    asphaltCol=mix(asphaltCol,vec3(.92,.555,.065),yellow*.91);
+    asphaltCol=mix(asphaltCol,vec3(.55,.048,.023),red*.91);
+    asphaltCol*=1.-joint*.49*nearGround*(1.-smoothstep(.55,3.7,max(df.x,df.y)));
+    ground=mix(ground,asphaltCol,blend);wet*=1.-blend;
+  }
+  vec2 st=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
+  if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)shadow=fieldId==0?texture2D(shade0,st).r:fieldId==1?texture2D(shade1,st).r:texture2D(shade2,st).r;
+  ground*=.4+.6*shadow;
+  }
+  #ifdef LAMBERT
+    // Approximate the cool sky contribution of the desktop environment map.
+    // Vary reflectance slowly at grazing angles, preserving tyre and joint contrast.
+    float graze=1.-clamp(abs(vViewPosition.y)/max(range,.1),0.,1.);
+    float skyWeight=max(blend*(.64+.36*graze*graze)*(.38+.62*shadow),wet*(.3+1.1*graze*graze*graze));
+    diffuseColor.rgb=ground*vec3(1.22,1.37,1.61)+vec3(.061,.077,.112)*skyWeight;
+  #else
+    diffuseColor.rgb=ground;
+  #endif
+  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(mix(.98,.74+gritFine*.57,blend),.27+.22*gritFine+.2*smoothstep(4000.,30000.,range),wet);`)
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  if(wet>.3){
+   // Two wind trains. The slopes fade out before they become subpixel noise.
+   vec2 a=texture2D(map,plan*.0061+flow*vec2(.0042,.0021)).rg-vec2(.153,.15),b=texture2D(map,plan.yx*.0227-flow*vec2(.0093,.0052)).rg-vec2(.153,.15);
+   vec2 w=(a*.85*(1.-smoothstep(5000.,22000.,range))+b*.62*(1.-smoothstep(500.,3800.,range)))*wet;
+   normal=normalize(normal+(viewMatrix*vec4(w.x,0.,w.y,0.)).xyz);
+  }`)
+ }
+ const N=mobile?34:76,step=size/N,far=mobile?2:4,h=t.ground,tiles=new Map(),caches=new Map()
+ // Shared height rows for the mesh, the roads and everything that stands on it.
+ function lattice(i,j){
+  const id=i+':'+j
+  let a=caches.get(id)
+  if(a){caches.delete(id);caches.set(id,a);return a}
+  a=new Float32Array((N+1)*(N+1))
+  for(let v=0,k=0;v<=N;v++)for(let u=0;u<=N;u++)a[k++]=h(i*size+u*step,j*size+v*step)
+  caches.set(id,a)
+  if(caches.size>260)caches.delete(caches.keys().next().value)
+  return a
+ }
+ let li=NaN,lj=NaN,la=null
+ t.step=step
+ t.meshHeight=(x,z)=>{
+  const i=Math.floor(x/size),j=Math.floor(z/size)
+  if(i!==li||j!==lj){li=i;lj=j;la=lattice(i,j)}
+  const u=(x-i*size)/step,v=(z-j*size)/step,U=Math.min(N-1,Math.floor(u)),W=Math.min(N-1,Math.floor(v)),a=u-U,b=v-W,k=W*(N+1)+U
+  return a+b<=1?la[k]*(1-a-b)+la[k+1]*a+la[k+N+1]*b:la[k+N+2]*(a+b-1)+la[k+1]*(1-b)+la[k+N+1]*(1-a)
+ }
+ const indexes=new Map()
+ function shape(n){
+  if(indexes.has(n))return indexes.get(n)
+  const m=n+3,idx=[]
+  for(let j=0;j<m-1;j++)for(let i=0;i<m-1;i++){
+   const corner=(i===0||i===m-2)&&(j===0||j===m-2)
+   if(corner)continue
+   const a=j*m+i;idx.push(a,a+m,a+1,a+m,a+m+1,a+1)
+  }
+  const o=new T.BufferAttribute(new Uint16Array(idx),1);indexes.set(n,o);return o
+ }
+ // One extra ring folds down as a skirt and hides the change of detail.
+ function tile(i,j,k){
+  const n=N/k,m=n+3,s=step*k,g=new T.BufferGeometry(),pos=new Float32Array(m*m*3),nor=new Float32Array(m*m*3),uv=new Float32Array(m*m*2)
+  const a=lattice(i,j),at=(u,v)=>u>=0&&v>=0&&u<=n&&v<=n?a[v*k*(N+1)+u*k]:h(i*size+u*s,j*size+v*s)
+  let low=1e9,high=-1e9
+  for(let y=0,q=0;y<m;y++)for(let x=0;x<m;x++,q++){
+   const u=Math.max(0,Math.min(n,x-1)),v=Math.max(0,Math.min(n,y-1)),skirt=x!==u+1||y!==v+1,e=at(u,v)
+   pos[q*3]=u*s-size/2;pos[q*3+1]=e-(skirt?18+s*.35:0);pos[q*3+2]=v*s-size/2
+   const p=at(u-1,v)-at(u+1,v),w=at(u,v-1)-at(u,v+1),l=1/Math.hypot(p,2*s,w)
+   nor[q*3]=p*l;nor[q*3+1]=2*s*l;nor[q*3+2]=w*l
+   low=Math.min(low,e);high=Math.max(high,e)
+  }
+  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setAttribute('uv',new T.BufferAttribute(uv,2))
+  g.setIndex(shape(n))
+  g.boundingSphere=new T.Sphere(new T.Vector3(0,(low+high)/2,0),Math.hypot(size*.72,(high-low)/2+400))
+  const o=new T.Mesh(g,matl);o.position.set((i+.5)*size,0,(j+.5)*size);o.receiveShadow=true;o.matrixAutoUpdate=false;o.updateMatrix()
+  scene.add(o);return o
+ }
+ const reach=cam=>7450+Math.max(17500,Math.min(72000,24300*prefs.range+cam.position.y*4))
+ function tiling(p,d,budget){
+  const ci=Math.floor(p.x/size),cj=Math.floor(p.z/size),n=Math.ceil(d/size)+1,jobs=[]
+  for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){
+   const q=Math.hypot((i+.5)*size-p.x,(j+.5)*size-p.z)
+   if(q>=d)continue
+   const id=i+':'+j,old=tiles.get(id),k=q<(old?.k===1?31000:27000)?1:far
+   if(!old||old.k!==k)jobs.push([q+(old?20000:0),i,j,k,id])
+  }
+  jobs.sort((a,b)=>a[0]-b[0])
+  for(const [,i,j,k,id] of jobs.slice(0,budget)){
+   const old=tiles.get(id)
+   if(old){scene.remove(old.o);old.o.geometry.dispose()}
+   tiles.set(id,{i,j,k,o:tile(i,j,k)})
+  }
+  for(const [id,a] of tiles){
+   const q=Math.hypot((a.i+.5)*size-p.x,(a.j+.5)*size-p.z)
+   a.o.visible=q<d
+   if(q>d+14000){scene.remove(a.o);a.o.geometry.dispose();tiles.delete(id)}
+  }
+ }
+ let group=-1
+ // Textures repeat over whole 100 km steps, so changing the anchor is seamless.
+ const hold=new T.Vector2()
+ function place(p){
+  const ax=Math.abs(p.x-hold.x)>56000?Math.round(p.x/1e5)*1e5:hold.x,az=Math.abs(p.z-hold.y)>56000?Math.round(p.z/1e5)*1e5:hold.y
+  const next=clusterAt(p),moved=ax!==hold.x||az!==hold.y
+  hold.set(ax,az)
+  scene.position.set(-ax,0,-az);u.anchor.value.set(ax,-az);u.eye.value.set(p.x-ax,az-p.z)
+  const part=v=>v-Math.floor(v)
+  u.shiftFine.value.set(part(ax/cover.fine.win),part(-az/cover.fine.win));u.shiftFar.value.set(part(ax/cover.far.win),part(-az/cover.far.win))
+  if(next!==group){
+   for(const map of [lanes[1-next],...signs[1-next]])map.dispose()
+   group=next;u.lanes.value=lanes[next];[u.northSigns.value,u.coastMarks.value]=signs[next]
+  }else if(!moved)return
+  clusters[group].forEach((a,i)=>{
+   u.fieldPos.value[i].set(a.x-ax,az-a.z,a.dx,a.dz)
+   u.fieldDim.value[i].set(a.length/2,a.pair,a.code==='LTDB'?30:22.5,Math.min(690,a.clear[0]-240))
+   u['shade'+i].value=t.atlas[(group?3:0)+i]
+  })
+  for(let i=clusters[group].length;i<3;i++)u.fieldPos.value[i].set(9e6,9e6,0,1)
+ }
+ const towns=settlements(scene,t,prefs)
+ // Everything within sight, before a flight starts at another airport.
+ function prime(p){
+  place(p);cover.update(p,1e4);tiling(p,7450+Math.max(17500,24300*prefs.range),1e4);towns.prime(p)
+ }
+ return {prime,update(cam,time){
+  u.flow.value=time%4000
+  place(cam.position);cover.update(cam.position);tiling(cam.position,reach(cam),2);towns.update(cam,time)
+ }}
+}

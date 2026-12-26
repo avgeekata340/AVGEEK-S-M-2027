@@ -17,7 +17,7 @@ export function gimbal(root,f,el){
   bulb(ball,flat(0x76ddfe),x-.02,.025,-.35,.013)
  }
  carrier.visible=false
- const anchor=V(),origin=V(),up=V(),axis=V(),basis=new T.Matrix4(),inverse=new T.Quaternion()
+ const eyePoint=V(),anchor=V(),origin=V(),up=V(),axis=V(),basis=new T.Matrix4(),inverse=new T.Quaternion()
  const wings=el('bankWings')
  const button=el('bomb'),hud=el('irView'),tools=el('sensorTools')
  // Only the viewpoint rides the aircraft. Transport the image orientation
@@ -76,7 +76,7 @@ export function gimbal(root,f,el){
  // Recenter on a tapped pixel or pan using the last rendered view.
  function pan(x,y){
   if(!enabled||!previous)return
-  axis.set(x,y,.5).unproject(previous).sub(previous.position).normalize()
+  axis.set(x,y,.5).unproject(previous).sub(eyePoint.setFromMatrixPosition(previous.matrixWorld)).normalize()
   if(axis.y>-.025)return
   let height=anchor.y
   for(let i=0;i<5;i++){

@@ -29,7 +29,7 @@ async function init(profile){
  const prefs=preferences(el,touch)
  r.shadowMap.enabled=prefs.shadow;r.shadowMap.type=T.PCFSoftShadowMap
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.02
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,70000)
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,98000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
  f.phantom=!!profile.phantom
@@ -60,7 +60,7 @@ async function init(profile){
  resume.onclick=()=>{
   const save=lastFlight(f.phantom)
   if(!save)return
-  restore(f,save);f.surface=f.training?()=>0:t.ground;stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
+  restore(f,save);f.surface=f.training?()=>0:t.ground;if(!f.training)env.prime(f.pos);stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
   field.value=f.departure||'';dest.value=f.hasRoute?f.target.key:''
   el('launchMode').querySelector('[data-start="'+(mode==='apron'?'apron':'runway')+'"]').click()
   el('mapDialog').close();navigation.reset();view(0);acc=0;until=0;start(false)
@@ -138,6 +138,7 @@ async function init(profile){
     f.training=true;f.hasRoute=false;f.pos.set(0,490,0);f.vel.set(0,0,-146)
     f.frame.identity();f.aoa=.055;f.orient();f.agl=490;f.gearDown=false;f.gear=0;f.power=f.spool=.43
    }else f.reset(mode,field.value||dest.value,dest.value||null)
+   if(!f.training)env.prime(f.pos)
    stores.reset()
    f.departure=field.value
    trail.reset();comms.reset(f)
