@@ -13,6 +13,8 @@ async function suite(base){
   return {status:res.status,data:await res.json(),cookie:res.headers.get('set-cookie')?.split(';')[0],raw:res.headers.get('set-cookie')}
  }
  const pass=randomBytes(12).toString('hex'),names=['Taha','Işık_1','Göktürk']
+ // The very first visitors arrive together, before any table exists.
+ await Promise.all(Array.from({length:8},(_,i)=>call('register',{name:'ilk_'+i,pass}).then(r=>assert.equal(r.status,200))))
  const [a,b,c]=await Promise.all(names.map(name=>call('register',{name,pass})))
  for(const r of [a,b,c]){assert.equal(r.status,200);assert.match(r.raw,/HttpOnly; SameSite=Lax/);assert.ok(!JSON.stringify(r.data).includes('secret'))}
  assert.equal((await call('register',{name:'TAHA',pass})).status,409)
@@ -77,7 +79,7 @@ try{const [d]=await once(node.stdout,'data');console.log('Node /Game/: hesap, gr
 // A shared-hosting layout: public_html/Game with the database outside the public folder.
 const box=mkdtempSync(join(tmpdir(),'avgeek-'))
 mkdirSync(box+'/public_html/Game',{recursive:true});cpSync(root+'api',box+'/public_html/Game/api',{recursive:true})
-const php=spawn('php',['-S','127.0.0.1:3177','-t',box+'/public_html'],{env:{...process.env,PHP_CLI_SERVER_WORKERS:'4'},stdio:'ignore',detached:true})
+const php=spawn('php',['-S','127.0.0.1:3177','-t',box+'/public_html'],{env:{...process.env,PHP_CLI_SERVER_WORKERS:'8'},stdio:'ignore',detached:true})
 try{
  await wait('http://127.0.0.1:3177/Game/api/oyun.php')
  const ms=await suite('http://127.0.0.1:3177/Game/')

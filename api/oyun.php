@@ -16,6 +16,8 @@ function send($data, int $code = 200) {
 }
 function now(): int { return (int) round(microtime(true) * 1000); }
 
+// Two first visitors may create the folder at the same moment.
+function folder(string $dir): bool { if (@is_dir($dir) || @mkdir($dir, 0700, true)) return true; clearstatcache(); return @is_dir($dir); }
 // Keep the database outside the public folder whenever the host allows it.
 function store(): string {
  $root = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\');
@@ -23,16 +25,19 @@ function store(): string {
  if (getenv('AVGEEK_VERI')) $places[] = getenv('AVGEEK_VERI');
  if ($root !== '' && dirname($root) !== $root) $places[] = dirname($root) . '/avgeek-veri';
  foreach ($places as $dir) {
-  if ((@is_dir($dir) || @mkdir($dir, 0700, true)) && @is_writable($dir)) return $dir . '/oyun.sqlite';
+  if (folder($dir) && @is_writable($dir)) return $dir . '/oyun.sqlite';
  }
  // Inside the public folder the file name itself is a secret, next to the .htaccess rule.
  $dir = __DIR__ . '/veri';
- if (!is_dir($dir) && !@mkdir($dir, 0700, true)) refuse(500, 'Sunucuda api/veri klasörüne yazma izni gerekli.');
+ if (!folder($dir)) refuse(500, 'Sunucuda api/veri klasörüne yazma izni gerekli.');
  $key = $dir . '/ad.php';
  if (!is_file($key)) {
   @file_put_contents($dir . '/.htaccess', "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
-  $h = @fopen($key, 'x');
-  if ($h) { fwrite($h, "<?php return '" . bin2hex(random_bytes(16)) . "';\n"); fclose($h); }
+  $h = @fopen($key, 'c+');
+  if ($h && flock($h, LOCK_EX)) {
+   if (fgets($h) === false) { fwrite($h, "<?php return '" . bin2hex(random_bytes(16)) . "';\n"); fflush($h); }
+   flock($h, LOCK_UN); fclose($h);
+  }
  }
  $name = @include $key;
  if (!is_string($name)) refuse(500, 'Sunucuda api/veri klasörüne yazma izni gerekli.');
@@ -47,14 +52,18 @@ function connect(): PDO {
   $db = new PDO($set['dsn'], $set['user'] ?? null, $set['pass'] ?? null, $opt);
  } else {
   if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) refuse(500, 'Hostingde SQLite kapalı. api/ayar.php ile MySQL bilgisi gir.');
-  $db = new PDO('sqlite:' . store(), null, null, $opt);
+  $file = store();
+  $db = new PDO('sqlite:' . $file, null, null, $opt);
   $db->exec('PRAGMA busy_timeout=4000');
-  $db->exec('PRAGMA journal_mode=WAL');
   $db->exec('PRAGMA synchronous=NORMAL');
  }
  $my = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
  try { $db->query('SELECT 1 FROM ag_events LIMIT 1'); }
  catch (PDOException $e) {
+  // Tables are made once, by one visitor at a time.
+  $lock = $my ? null : @fopen($file . '.kilit', 'c');
+  if ($lock) flock($lock, LOCK_EX);
+  if (!$my) $db->exec('PRAGMA journal_mode=WAL');
   $id = $my ? 'BIGINT PRIMARY KEY AUTO_INCREMENT' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
   $end = $my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin' : '';
   foreach ([
@@ -65,6 +74,7 @@ function connect(): PDO {
    "ag_invites(id $id,sender BIGINT NOT NULL,target BIGINT NOT NULL,grp BIGINT NOT NULL,at BIGINT NOT NULL)",
    "ag_events(id $id,uid BIGINT NOT NULL,room BIGINT NOT NULL,kind VARCHAR(8) NOT NULL,data TEXT NOT NULL,at BIGINT NOT NULL)",
   ] as $t) $db->exec("CREATE TABLE IF NOT EXISTS $t$end");
+  if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
  }
  return $db;
 }

@@ -156,3 +156,11 @@ Kullanıcının kendi çektiği uçak fotoğrafları. Sağ kuyruktaki portre, K.
 Sol kuyruktaki panter ve yazılar, yan görünüş oranları: Philip Stevens, Targeta, Eskişehir 2024 https://www.targeta.co.uk/eskisehir_2024_50th.htm
 Ay yıldız ve kanat boyasının üstten yerleşimi: Horizon https://www.horizon.mt/2024/11/18/f-4e-phantom-ii-50-years-of-service-in-turkey/
 Sağ kuyruk yazısının harfleri Barlow Condensed ile dizildi. Hangar, mühimmat ve araba modelleri bu proje için oluşturuldu.
+
+V18 / Harita, telsiz
+Yollar, binalar, yerleşimler: OpenStreetMap katkıcıları ve Overture Maps Foundation, ODbL https://www.openstreetmap.org/copyright https://overturemaps.org/
+Arazi örtüsü: Overture land cover, ESA WorldCover verisinden https://esa-worldcover.org/
+Yükseklik: Terrain Tiles, Mapzen / AWS Open Data https://registry.opendata.aws/terrain-tiles/
+Meydan ve pist bilgileri: OurAirports, kamu malı https://ourairports.com/
+Telsiz sesleri: Piper Türkçe sesleri fahrettin ve fettah, CC0
+Bazı frekanslar oyuna özeldir.

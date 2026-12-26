@@ -1,14 +1,16 @@
 const specs=[
- ['up','Burnu kaldır','ArrowDown'],['down','Burnu indir','ArrowUp'],
- ['left','Sola yat','ArrowLeft','KeyA'],['right','Sağa yat','ArrowRight','KeyD'],
- ['rudderL','Sol yön dümeni','KeyQ'],['rudderR','Sağ yön dümeni','KeyE'],
- ['more','Gaz artır','KeyW'],['less','Gaz azalt','KeyS'],['full','Tam gaz','ShiftLeft','ShiftRight'],
+ ['up','Yukarı','KeyW'],['down','Aşağı','KeyS'],
+ ['left','Sola dönüş','KeyA','ArrowLeft'],['right','Sağa dönüş','KeyD','ArrowRight'],
+ ['rudderL','Sol ruder','KeyQ'],['rudderR','Sağ ruder','KeyE'],
+ ['more','Gaz artır','ArrowUp'],['less','Gaz azalt','ArrowDown'],['full','Tam gaz','ShiftLeft','ShiftRight'],
  ['idle','Rölanti','KeyX'],['gear','İniş takımı','KeyG'],['speed','Hava freni','KeyB'],
  ['smoke','Gösteri dumanı','KeyT'],['chute','Fren paraşütü','KeyP'],['brake','Tekerlek freni','Space'],['target','Varış haritası','KeyN'],
  ['view0','Takip','Digit1'],['view1','Kokpit','Digit2'],['view2','Spotter','Digit3'],['view3','Sinematik','Digit4'],
  ['map','Harita','KeyV'],['hide','Arayüz','KeyH'],['audio','Ses','KeyM'],['restart','Yeniden başlat','KeyR'],['pause','Duraklat','Escape']
 ]
 const defaults=()=>Object.fromEntries(specs.map(([id,,key])=>[id,key]))
+// Layout before V18. Players who never changed it move to the new one.
+const former={up:'ArrowDown',down:'ArrowUp',left:'ArrowLeft',right:'ArrowRight',more:'KeyW',less:'KeyS'}
 const label=c=>({ArrowDown:'↓',ArrowUp:'↑',ArrowLeft:'←',ArrowRight:'→',Space:'Boşluk',ShiftLeft:'Sol Shift',ShiftRight:'Sağ Shift',
  Escape:'Esc',Comma:',',Period:'.',Minus:'−',Equal:'+',Enter:'Enter',Backslash:'\\',BracketLeft:'[',BracketRight:']'})[c]||c.replace(/^(Key|Digit)/,'')
 const supported=c=>/^(Key[A-Z]|Digit[0-9]|Shift(Left|Right)|Arrow(Up|Down|Left|Right)|Numpad[0-9]|Space|Enter|Comma|Period|Equal|Minus|BracketLeft|BracketRight|Backslash)$/.test(c)
@@ -20,7 +22,7 @@ export function controls(el,clear){
   const candidate=Object.fromEntries(specs.map(([id])=>[id,saved?.[id]]))
   if(!candidate.map)candidate.map=['KeyV','KeyJ','KeyU','KeyY',...specs.map(v=>v[2])].find(k=>!Object.values(candidate).includes(k))
   if(!candidate.smoke)candidate.smoke=['KeyT','KeyL','KeyK','KeyU','KeyJ','KeyZ','KeyO','KeyF','KeyI','KeyY'].find(k=>!Object.values(candidate).includes(k))
-  if(candidate.pause==='Escape'&&specs.every(([id])=>id==='pause'||supported(candidate[id]))&&new Set(Object.values(candidate)).size===specs.length)mapping=candidate
+  if(candidate.pause==='Escape'&&specs.every(([id])=>id==='pause'||supported(candidate[id]))&&new Set(Object.values(candidate)).size===specs.length&&!Object.entries(former).every(([id,k])=>candidate[id]===k))mapping=candidate
  }catch{}
  const dialog=el('keyDialog'),list=el('bindings'),status=el('keyStatus'),buttons=new Map()
  function action(code){

@@ -13,7 +13,7 @@ html = (out/'ucus.html').read_text(encoding='utf-8')
 html = re.sub(r'<a id="photos" [^>]*>Fotoğraflar</a>', '', html)
 js = (out/'fly.js').read_text(encoding='utf-8')
 assert 'packedFlight' in js and '</script' not in js.lower()
-names = ['phantom.glb','hangar.glb','arsenal.glb','floor-jet.jpg','floor-phantom.jpg','jet.glb','sky.hdr','sky.webp','aerial_asphalt_01.webp','asphalt_02.webp','cracked_concrete_02.webp','grass_ground.webp','land.png','telsiz.wav','mobile.bin','ground.bin','town.bin','atlas.jpg']
+names = ['phantom.glb','hangar.glb','arsenal.glb','floor-jet.jpg','floor-phantom.jpg','jet.glb','sky.hdr','sky.webp','aerial_asphalt_01.webp','asphalt_02.webp','cracked_concrete_02.webp','grass_ground.webp','land.png','telsiz.bin','mobile.bin','ground.bin','town.bin','atlas.jpg','relief.bin','cover.bin','homes.bin','ways.bin','mosques.bin','bolge.webp']
 data = {name:as64(out/'konya'/name) for name in names}
 data['studio.exr']=as64(out/'studio.exr')
 loader = """<script>
@@ -39,17 +39,19 @@ html,n = re.subn(r'<script defer src="fly\.js[^"]*"></script>',lambda m:loader+'
 assert n==1 and 'src="fly.js' not in html and 'href="hangar.html"' not in html
 guide = """AVGEEK • F-16C SOLOTÜRK 88-0021 / F-4E Phantom II 77-0303
 Hangarda oklarla uçak seç. Uç ile haritayı aç.
-Çukurova • 3 meydan, 4 pist, 8 yön
+Adana, Gazipaşa Alanya ve Konya • 5 meydan
 
 ZIP dosyasını bir klasöre çıkar. AVGEEK-Ucus.html dosyasını güncel Chrome
 veya Edge ile aç. WebGL 2 ve donanım hızlandırması gerekir. Sunucu, hesap,
 kurulum veya internet gerekmez. Bu dosya Serbest Uçuş içindir.
-Story Mode için sunucu paketini veya hesap servisi açık web sürümünü kullan.
+Story Mode ve çok oyunculu için sunucu paketini veya hesap servisi açık web sürümünü kullan.
 
 İncirlik LTAG       05 / 23        3.048 × 45 m
 Şakirpaşa LTAF      05 / 23        2.750 × 45 m
 Çukurova LTDB       03L / 21R      3.500 × 45 m
                     03R / 21L      3.500 × 60 m
+Gazipaşa LTFG       08 / 26        haritada seçilir
+Konya LTAN          01 / 19        askerî ve sivil pist
 
 Haritada meydan adına dokun. Pist yönünü seç, ardından Kalkış düğmesine
 bas. İstersen başka bir pist seçip Varış ile hedef ekle.

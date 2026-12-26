@@ -97,7 +97,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  function ask(i){
   if(!i){if(invite){invite=null;box.hidden=true}return}
   if(invite?.id===i.id)return
-  invite=i;set('inviteText',i.name+' seni grubuna çağırıyor. Girer misin?')
+  invite=i;set('inviteText',i.name+' grubuna çağırıyor')
   const top=[...document.querySelectorAll('dialog[open]')].pop()||document.body
   top.append(box);box.hidden=false
  }

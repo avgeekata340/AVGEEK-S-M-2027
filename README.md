@@ -1,4 +1,22 @@
-# AvGeek Sim 2027 · Çukurova V17
+# AvGeek Sim 2027 · V18
+
+## V18 · Büyük harita, gece ve gündüz, çok oyunculu
+
+- **Harita:** Adana'dan Gazipaşa Alanya Havalimanı'na, Konya 3. Ana Jet Üssü'ne ve Konya Havalimanı'na kadar kesintisiz. Yükseklik, arazi örtüsü, yol ve binalar açık veriden işlenir, uydu fotoğrafı kullanılmaz. Güneyde deniz, diğer yönlerde arazi devam eder.
+- **Telsiz:** Kule, yaklaşma ve kontrol arasında frekans değişimi ve radar devri. Sayılar doğal okunur. Adana Yaklaşma, Konya Yaklaşma, Antalya Yaklaşma ve bazı kule frekansları oyuna özel değerlerdir. Gerçek seyrüseferde kullanılmaz.
+- **Gece ve gündüz:** 1 gerçek saniye 1 oyun dakikasıdır. Haritanın üstündeki saatten istediğin saati seç, uçarken de haritayı açıp değiştir. “Gerçek zaman” ve “Sabit saat” seçenekleri de var.
+- **Çok oyunculu:** Haritada **Çok oyunculu** düğmesi. AVGEEK Games hesabı şarttır. Herkesle veya yalnız grubunla uç. Arkadaşının nickini yaz, oyundaysa istek gider. Bomba ve füze aktif değilken kimse seni vuramaz, sen de ateş edemezsin.
+- **Klavye:** W yukarı, S aşağı, A ve D dönüş, Q ve E ruder, yukarı ok gaz artırır, aşağı ok gaz azaltır.
+
+### Hostinge yükleme (www.avgeek.com.tr/Game)
+
+1. Depodaki şu dosya ve klasörleri `Game` klasörüne yükle: `index.html`, `ucus.html`, `fly.js`, `galeri.html`, `studio.exr`, `konya/`, `inceleme/`, `apron/`, `api/`.
+2. PHP 7.2 veya üstü ve SQLite yeterlidir, ayar gerekmez. Hesaplar mümkünse web klasörünün dışındaki `avgeek-veri` klasöründe saklanır.
+3. Hostingde SQLite kapalıysa `api/ayar.ornek.php` dosyasını `api/ayar.php` adıyla kopyala ve MySQL bilgilerini yaz.
+4. Güncelleme yüklerken `avgeek-veri` klasörünü ve `api/veri` klasörünü silme. Hesaplar oradadır.
+5. Site HTTPS ile açılmalı. Node.js hosting için `node story-server.mjs` aynı adresleri sunar.
+
+Test: `node work/rev/games-test.mjs` iki sunucuyu da `/Game/` altında dener.
 
 ## V17 · Canlı hangar ve yenilenen Phantom
 
@@ -78,7 +96,7 @@ Haritayı sürükle, tekerlek veya + ve − ile yakınlaştır. Bir meydan seç 
 | LTDB Çukurova | 03L/21R | 3500 × 45 m |
 | LTDB Çukurova | 03R/21L | 3500 × 60 m |
 
-Taksi oklarını Q/E ve W/S ile takip et veya otomatik taksiyi seç. Fren ile devral. Pistte Shift ile tam gaz, 140 kt civarında aşağı ok, havalanınca G. İnişte X, P ve boşluk. V veya N haritayı açar. 1–4 kameralar, Esc duraklatma, R yeniden başlatma. Tuşlar Ayarlar menüsünde değiştirilebilir.
+Taksi oklarını Q/E ve yukarı/aşağı ok ile takip et veya otomatik taksiyi seç. Fren ile devral. Pistte Shift ile tam gaz, 140 kt civarında W, havalanınca G. İnişte X, P ve boşluk. V veya N haritayı açar. 1–4 kameralar, Esc duraklatma, R yeniden başlatma. Tuşlar Ayarlar menüsünde değiştirilebilir.
 
 Son uçuş beş simülasyon saniyesinde bir ve duraklatırken tarayıcının yerel alanına kaydedilir. Aynı tarayıcıda aynı adresten açıp Kayda dön düğmesine bas. Aynı anda bir kayıt tutulur. Özel mod, depolama kısıtları ve adres değişiklikleri kaydı etkileyebilir.
 
