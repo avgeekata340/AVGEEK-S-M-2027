@@ -150,7 +150,7 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
  }))
  burner.position.x=-.134;burner.rotation.y=Math.PI/2;burner.renderOrder=3
  joint.add(burner)
- const p=new T.Vector3()
+ const p=new T.Vector3(),eyeAt=new T.Vector3()
  proxy.onBeforeRender=(renderer,scene,camera)=>{
   localEye.setFromMatrixPosition(camera.matrixWorld)
   proxy.worldToLocal(localEye)
@@ -158,7 +158,7 @@ export function makePlume(parent,anchor,angle=0,pitch=0,tight=false){
   const w=renderer.domElement.width,h=renderer.domElement.height
   if(mobile||w<384||h<224||renderer.getRenderTarget())return
   p.set(2.45,0,0).applyMatrix4(proxy.matrixWorld)
-  if(p.distanceTo(camera.position)*camera.fov>6100)return
+  if(p.distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))*camera.fov>6100)return
   p.project(camera)
   if(p.z>1||Math.abs(p.x)>1.3||Math.abs(p.y)>1.4)return
   corner.set(Math.floor(T.MathUtils.clamp((p.x+1)*w/2-192,0,w-384)),Math.floor(T.MathUtils.clamp((p.y+1)*h/2-112,0,h-224)))

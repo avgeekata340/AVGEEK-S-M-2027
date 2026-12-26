@@ -25,7 +25,10 @@ function model(type){
  return batch(g,false)
 }
 
-export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campaign){
+export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campaign,rivals){
+ // Weapons against other players work only while both sides have them switched on.
+ const hot=()=>campaign.active||rivals.armed,mute=()=>rivals.active&&!rivals.armed
+ let hotness=''
  let assignment=null,deploy=null,missileMenu=false
  const sensor=gimbal(root,f,el)
  const templates={},rack=group(root),mounts=slots.map(n=>{
@@ -95,6 +98,20 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   ripple.visible=age<1
   ripple.scale.setScalar(63*s*Math.sqrt(age/2));ripple.material.opacity=clamp(1-age)
  }
+ // Missile flame, and what the other players have in the air.
+ const ember=new T.SpriteMaterial({map:glow,color:0xffb46a,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending})
+ const spark=()=>{const s=new T.Sprite(ember);s.position.z=1.9;s.scale.setScalar(1.7);return s}
+ const ahead=V(0,0,-1),aim=V(),point=(o,a,b)=>o.quaternion.setFromUnitVectors(ahead,aim.subVectors(b,a).normalize())
+ const foreign=new Set()
+ rivals.show((kind,id,at,vel,who)=>{
+  if(!items[id])return
+  if(kind==='blast'){impact({end:at,id,time:f.time,duration:0});return}
+  const o=new T.Group(),type=items[id].type
+  if(id===gun)mesh(o,new T.SphereGeometry(.36,8,6),flat(0xffcc66))
+  else{templates[type]??=model(type);o.add(templates[type].clone());if(!isBomb(id))o.add(spark())}
+  const end=who?who.pos.clone():at.clone().addScaledVector(vel,1.1);if(!who)end.y=f.surface(end.x,end.z)
+  scene.add(o);foreign.add({o,start:at,end,who,time:f.time,duration:id===gun?.54:who?clamp(at.distanceTo(end)/850,1,15):2.15})
+ })
  function setRack(){
   for(const [i,m] of mounts.entries()){
    m.visible=f.load[i]>-1&&f.load[i]!==1
@@ -148,7 +165,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
    const label=next.error==='Denge bozuldu'?'Denge bozulur':next.error||'Dengeli'
-   const detail=o.type==='air'&&!assignment?'Pasif':o.cost+' puan'
+   const detail=o.type==='air'&&!assignment&&!rivals.armed?'Pasif':o.cost+' puan'
    return '<button data-store="'+i+'"><small>'+o.category+'</small>'+o.name+'<em>'+o.kg+' kg · '+detail+'</em><em class="'+(next.error?'warn':'ok')+'">'+label+' ('+(next.balance>0?'+':'')+next.balance+')</em></button>'
   }).join('')||'Eşleşme bulunamadı'
  }
@@ -183,7 +200,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   armList()
  }
  function armList(){
-  const ids=[...new Set(f.load.filter(i=>items[i]?.usable||campaign.active&&items[i]?.type==='air'))]
+  const ids=[...new Set(f.load.filter(i=>items[i]?.usable||hot()&&items[i]?.type==='air'))]
   if(!campaign.active)ids.push(gun)
   if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids.length===1&&!campaign.active?ids[0]:-1
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length
@@ -191,9 +208,9 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   el('ammoTitle').textContent=missileMenu?'FÜZELER':'YÜK SEÇİMİ'
   el('ammoList').innerHTML=choices.map(i=>'<button data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+items[i].name+' × '+count(i)+'</button>').join('')||(missileMenu?'Füze kalmadı':'Kullanılabilir yük yok')
   el('focusEnemy').hidden=!campaign.active
-  el('missiles').hidden=f.onGround||!f.plan.some(id=>items[id]?.type==='dart'||campaign.active&&items[id]?.type==='air')
+  el('missiles').hidden=mute()||f.onGround||!f.plan.some(id=>items[id]?.type==='dart'||hot()&&items[id]?.type==='air')
   arm.textContent=sel===-1?'Yük seç':(sel===gun?'Top':items[sel].name.split(' ')[0])+' · '+count(sel)
-  arm.hidden=campaign.active&&!ids.length
+  arm.hidden=mute()||campaign.active&&!ids.length
   el('ordnance').hidden=arm.hidden
   arm.disabled=!!active||sel!==-1&&!count(sel)
   refreshLamp()
@@ -225,10 +242,13 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
  }
  function fire(){
   if(f.onGround||active||dialog.open)return
+  if(mute()){notify('Silahlar kapalı · Çok oyunculu menüsünden açılır');return}
   if(sel===-1){menu(false);return}
   if(isBomb(sel)&&!canDrop())return
   if(campaign.active&&campaign.allowed(sel)){notify(campaign.allowed(sel));return}
-  if(!inLimits()){notify('Oyun sınırı · 90–2600 m · Kanatları düzleştir');return}
+  const victim=rivals.armed&&!campaign.active&&!isBomb(sel)?rivals.target(sel):null
+  if(items[sel].type==='air'&&!campaign.active&&!victim){notify('Önünde menzilde hedef yok');return}
+  if(!victim&&!inLimits()){notify('Oyun sınırı · 90–2600 m · Kanatları düzleştir');return}
   const id=sel,i=f.load.indexOf(id)
   const start=V(0,1.8,-4).applyQuaternion(f.att).add(f.pos)
   if(id===gun){
@@ -236,7 +256,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    f.rounds--
    mesh(fall,new T.SphereGeometry(.36,8,6),flat(0xffcc66))
   }else{
-   if(i<0||(!items[id].usable&&!(campaign.active&&items[id].type==='air')))return
+   if(i<0||(!items[id].usable&&!(hot()&&items[id].type==='air')))return
    start.copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
    fall.add(mounts[i].children[1].clone());f.load[i]=-1
   }
@@ -246,14 +266,17 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
    const target=destination()
    if(target){end.copy(target);end.y+=.6}
   }else if(campaign.active)end.copy(campaign.point)
-  active={start,end,time:f.time,id,duration:id===gun?.54:items[id].type==='dart'?1.56:2.15,att:f.att.clone()}
+  if(victim)end.copy(victim.pos)
+  active={start,end,victim,time:f.time,id,duration:id===gun?.54:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:2.15,att:f.att.clone()}
+  if(id!==gun&&!isBomb(id))fall.add(spark())
+  if(rivals.armed)rivals.report('shot',[id,start.x,start.y,start.z,f.vel.x,f.vel.y,f.vel.z,victim?victim.id:0])
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)
  }
  arm.onclick=fire
  function update(cam){
   const ground=!!f.onGround
-  el('missiles').hidden=ground||!f.plan?.some(id=>items[id]?.type==='dart'||campaign.active&&items[id]?.type==='air')
-  el('ordnance').hidden=ground||campaign.active&&!f.load.some(id=>items[id]?.usable||items[id]?.type==='air')
+  el('missiles').hidden=mute()||ground||!f.plan?.some(id=>items[id]?.type==='dart'||hot()&&items[id]?.type==='air')
+  el('ordnance').hidden=mute()||ground||campaign.active&&!f.load.some(id=>items[id]?.usable||items[id]?.type==='air')
 
   arm.hidden=el('ordnance').hidden||sel===-1
   if(ground)panel.hidden=true
@@ -262,13 +285,24 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,campa
   if(shot){
    const {start,end,time,duration,att}=shot
    const t=f.time-time,u=clamp(t/duration)
+   if(shot.victim&&!shot.hit)end.copy(shot.victim.pos)
    if(campaign.active&&!shot.hit&&!isBomb(shot.id))end.copy(campaign.point)
    fall.position.lerpVectors(start,end,u);fall.position.y=start.y+(end.y-start.y)*u*u
-   fall.quaternion.copy(att);fall.rotateX(-u*1.23)
+   if(shot.victim)point(fall,start,end)
+   else{fall.quaternion.copy(att);fall.rotateX(-u*1.23)}
    if(t>=duration&&!shot.hit){
     shot.hit=true;fall.visible=false;impact(shot);if(campaign.active)campaign.impact()
+    else if(rivals.armed)rivals.report('blast',[shot.id,end.x,end.y,end.z,shot.victim?shot.victim.id:0])
    }
    if(t>=duration+2){active=null;fall.clear();armList()}
+  }
+  const now=[rivals.active,rivals.armed].join();if(now!==hotness){hotness=now;armList()}
+  for(const s of [...foreign]){
+   const u=(f.time-s.time)/s.duration
+   if(u>=1||u<0){scene.remove(s.o);foreign.delete(s);continue}
+   if(s.who)s.end.copy(s.who.pos)
+   s.o.position.lerpVectors(s.start,s.end,u);if(!s.who)s.o.position.y=s.start.y+(s.end.y-s.start.y)*u*u
+   point(s.o,s.start,s.end)
   }
   for(const fx of effects)if(fx.explosion.visible)animateEffect(fx)
   const visible=sensor.update(cam)

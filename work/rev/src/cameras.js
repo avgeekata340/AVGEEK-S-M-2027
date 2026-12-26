@@ -7,6 +7,8 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
  const head=cam.userData.head=new T.Quaternion(),angles=new T.Euler(0,0,0,'YXZ')
  const [pan,down,upLimit]=profile.look.map(a=>a*rad)
  let mode=0,track=0,az=0,tilt=0,zoom=1,last=-1,spot=V(),target=V(),rel=V(0,4,22),lag=new T.Quaternion()
+ // Far from Adana the whole scene is shifted; lookAt works in world space.
+ const world=V(),aim=()=>cam.lookAt(cam.parent?world.copy(target).add(cam.parent.position):target)
  function change(i=0){
   mode=i;last=-1;az=tilt=0;zoom=1
  }
@@ -56,7 +58,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
    let trans=Math.abs(fwd.dot(spot.clone().sub(target).normalize()))
    const frame=29+f.cord*12-trans*6
    fov=clamp(2/rad*Math.atan(frame*fit/(2*range*Math.max(1,cam.aspect)))*zoom,.23,57)
-   cam.lookAt(target)
+   aim()
    cam.near=Math.max(.4,range*.008)
   }else{
    let rear=mode===0
@@ -78,7 +80,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
    cam.position.copy(target).add(rel).add(shake)
    cam.position.y=Math.max(cam.position.y,ground(cam.position.x,cam.position.z)+1.12)
    if(rear)cam.up.lerp(follow,.16)
-   cam.lookAt(target)
+   aim()
    dir.copy(cam.quaternion).invert()
    let minSlope=Math.tan((rear?30.8:29)*rad/2)
    const frameY=cam.aspect>2?.665:.765,frameX=cam.aspect<1?.87:.82

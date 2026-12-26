@@ -5,23 +5,24 @@ import {numbers,pavement} from './fieldpaint.js'
 import {coverage} from './coverage.js'
 import {settlements} from './settle.js'
 import {rad} from './geo.js'
+import {day} from './daylight.js'
 const size=10000
 export function terrain(scene,r,t,prefs){
  const mobile=matchMedia('(pointer:coarse)').matches
  const lanes=pavement(t),cover=coverage(r,t,mobile)
  const signs=[['05','03'],['08','01']].map(([one,two])=>[numbers(one),numbers(two,true)])
  const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true
- const u={anchor:{value:new T.Vector2()},eye:{value:new T.Vector2()},flow:{value:0},
+ const u={beam:{value:new T.Vector4()},aim:{value:new T.Vector4()},anchor:{value:new T.Vector2()},eye:{value:new T.Vector2()},flow:{value:0},
   fieldPos:{value:[0,1,2].map(()=>new T.Vector4())},fieldDim:{value:[0,1,2].map(()=>new T.Vector4())},
   biomes:{value:cover.fine.map},biomesFar:{value:cover.far.map},shiftFine:{value:new T.Vector2()},shiftFar:{value:new T.Vector2()},
   lanes:{value:null},northSigns:{value:null},coastMarks:{value:null},shade0:{value:white},shade1:{value:white},shade2:{value:white},
   pave:{value:t.aerial_asphalt_01},grit:{value:t.asphalt_02},rock:{value:t.cracked_concrete_02}}
  const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
  matl.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,u)
+  Object.assign(s.uniforms,u,day.uniforms)
   s.vertexShader='varying float heightM,steep;varying vec2 plan;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
   s.fragmentShader=`varying float heightM,steep;varying vec2 plan;
-  uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow;uniform vec4 fieldPos[3],fieldDim[3];
+  uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3];
   uniform sampler2D lanes,biomes,biomesFar,northSigns,coastMarks,shade0,shade1,shade2,pave,grit,rock;
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
   float speck(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -129,19 +130,30 @@ export function terrain(scene,r,t,prefs){
   }
   vec2 st=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
   if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)shadow=fieldId==0?texture2D(shade0,st).r:fieldId==1?texture2D(shade1,st).r:texture2D(shade2,st).r;
-  ground*=.4+.6*shadow;
+  ground*=mix(1.,.4+.6*shadow,daylight);
   }
   #ifdef LAMBERT
     // Approximate the cool sky contribution of the desktop environment map.
     // Vary reflectance slowly at grazing angles, preserving tyre and joint contrast.
     float graze=1.-clamp(abs(vViewPosition.y)/max(range,.1),0.,1.);
     float skyWeight=max(blend*(.64+.36*graze*graze)*(.38+.62*shadow),wet*(.3+1.1*graze*graze*graze));
-    diffuseColor.rgb=ground*vec3(1.22,1.37,1.61)+vec3(.061,.077,.112)*skyWeight;
+    diffuseColor.rgb=ground*vec3(1.22,1.37,1.61)+vec3(.061,.077,.112)*skyWeight*daylight;
   #else
     diffuseColor.rgb=ground;
   #endif
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(mix(.98,.74+gritFine*.57,blend),.27+.22*gritFine+.2*smoothstep(4000.,30000.,range),wet);`)
+  .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  if(night>.01){
+   // Distant towns shine beyond the last street lamp, and landing lights reach the runway.
+   float blocks=speck(floor(wide/90.))*.55+speck(floor(wide/310.))*.45;
+   totalEmissiveRadiance+=night*vec3(1.,.62,.27)*smoothstep(.42,.95,land.r)*(1.-wet)*(.012+.10*smoothstep(7000.,19000.,range)*smoothstep(.35,.95,blocks));
+   if(beam.w>0.){
+    vec2 v=plan-beam.xy;float along=dot(v,aim.xy),off=abs(dot(v,vec2(-aim.y,aim.x)));
+    float reach=smoothstep(4.,30.,along)*(1.-smoothstep(90.,430.,along)),spread=1.-smoothstep(.10,.34,off/max(8.,along));
+    totalEmissiveRadiance+=ground*vec3(1.,.93,.8)*beam.w*night*reach*spread*.62;
+   }
+  }`)
   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   if(wet>.3){
    // Two wind trains. The slopes fade out before they become subpixel noise.
@@ -246,7 +258,9 @@ export function terrain(scene,r,t,prefs){
  function prime(p){
   place(p);cover.update(p,1e4);tiling(p,7450+Math.max(17500,24300*prefs.range),1e4);towns.prime(p)
  }
- return {prime,update(cam,time){
+ return {prime,update(cam,time,f){
+  const on=f?.gearDown&&f.phase!==0&&f.agl<240?Math.max(0,1-f.agl/240)*f.gear:0,k=Math.hypot(f?.vel.x||0,f?.vel.z||0)
+  const a=(f?.heading||0)*rad;u.beam.value.set((f?.pos.x||0)-hold.x,hold.y-(f?.pos.z||0),0,on);u.aim.value.set(Math.sin(a),Math.cos(a),0,0)
   u.flow.value=time%4000
   place(cam.position);cover.update(cam.position);tiling(cam.position,reach(cam),2);towns.update(cam,time)
  }}

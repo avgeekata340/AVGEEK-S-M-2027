@@ -2,6 +2,7 @@ import * as T from 'three'
 import {V,pi,group,mesh,mat,flat,box,rod,bulb,grid,paint,blob,glow,rng,batch,ring} from './geo.js'
 import {strips,routes,localPoint,worldPoint} from './airports.js'
 import {ramp} from './taxi.js'
+import {day} from './daylight.js'
 const steel=mat(0x525c66,.53,.4),silver=mat(0xbec3be,.43,.46),roof=mat(0xdddcd2,.37,.55)
 const stone=mat(0xb9afa2,.03,.83),charcoal=mat(0x2b3035,.15,.67),glass=mat(0x214054,.56,.16)
 const stripe=mat(0xbd4329,.11,.53),amber=mat(0xeaa632),tyre=mat(0x1c1b1a,.04,.98)
@@ -158,9 +159,9 @@ function airLights(root,airport){
  const geom=new T.BufferGeometry()
  geom.setAttribute('position',new T.Float32BufferAttribute(points,3));geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  const lights=new T.Points(geom,new T.ShaderMaterial({
-  uniforms:{sprite:{value:blob('#ffffff',10)}},vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-  vertexShader:`varying vec3 c;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;
-    gl_PointSize=clamp(1.6+508./max(1.,-p.z),1.6,19.);c=color*(1.-smoothstep(2500.,6900.,-p.z));}`,
+  uniforms:{sprite:{value:blob('#ffffff',10)},night:day.uniforms.night},vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`varying vec3 c;uniform float night;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;
+    gl_PointSize=clamp(1.6+508./max(1.,-p.z),1.6,19.)*(1.+.7*night);c=color*(1.+.5*night)*(1.-smoothstep(2500.+7000.*night,6900.+6500.*night,-p.z));}`,
   fragmentShader:`varying vec3 c;uniform sampler2D sprite;void main(){float a=texture2D(sprite,gl_PointCoord).a;gl_FragColor=vec4(c,.56*a);}`
  }))
  root.add(lights)
@@ -235,6 +236,7 @@ export function facilities(root,a,buildings){
  return (time,cam)=>{
   const dist=cam.position.distanceTo(root.position)
   root.visible=dist<13700
+  glass.emissive.set(0xffc67a);glass.emissiveIntensity=.62*day.night
   sock.rotation.y=.38+.21*Math.sin(1.7*time);sock.rotation.z=.083*Math.sin(3.5*time)
   beacon.visible=a.code!=="LTAG";beacon.material.opacity=time%1.5<.125?.99:.09
   buildings.visible=dist<10800

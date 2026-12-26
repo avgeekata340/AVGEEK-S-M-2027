@@ -1,3 +1,4 @@
+import {multiplayer} from './multiplayer.js'
 import {campaign} from './campaign.js'
 import {payload} from './payload.js'
 import {displaySmoke} from './smoke.js'
@@ -19,6 +20,7 @@ import {engineSound} from './sound.js'
 import {Flight,kts,feet} from './flight.js'
 import {clamp} from './geo.js'
 import {controls} from './keys.js'
+import {day,advance,clock} from './daylight.js'
 const el=id=>document.getElementById(id)
 const set=(id,v)=>{const e=el(id);if(e.textContent!==String(v))e.textContent=v}
 const press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',b)}
@@ -86,9 +88,11 @@ async function init(profile){
   navigation.open();resume.hidden=!lastFlight(f.phantom)
  })
  function saveFree(f){if(!storyMode.active)checkpoint(f)}
+ const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>running&&!f.crash&&!f.training&&!storyMode.active,frozen:()=>el('mapDialog').open||el('loadout').open,allowed:()=>!storyMode.active})
+ navigation.follow(()=>multi.pilots)
  const stores=payload(scene,ac.root,f,el,notify,clear,()=>{
   el('mapDialog').close('launch');start(true,true)
- },saveFree,storyMode)
+ },saveFree,storyMode,multi)
  storyMode.connect(stores);el("openCareer").disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
@@ -99,7 +103,7 @@ async function init(profile){
   const cached=localStorage.getItem('bozkir-display')
   if(Object.hasOwn(profiles,cached))quality.value=cached
  }catch{}
- let scale=1,slow=0,quick=0
+ let scale=1,slow=0,quick=0,lit=1
  let count=0,elapsed=0,average=0
  quality.onchange=()=>{
   try{localStorage.setItem('bozkir-display',quality.value)}catch{}
@@ -114,7 +118,7 @@ async function init(profile){
   prefs.fast=quality.value==='fast'
   const ratio=scale*Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
   if(r.shadowMap.enabled!==prefs.shadow){r.shadowMap.enabled=prefs.shadow;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
-  ac.reflections(prefs.reflection)
+  ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio)
   set('fps',canvas.width+' × '+canvas.height)
   hud.hidden=true;dirty=true
@@ -143,7 +147,7 @@ async function init(profile){
    f.departure=field.value
    trail.reset();comms.reset(f)
    if(storyMode.active)storyMode.begin()
-   navigation.reset();view(0);until=0;acc=0
+   navigation.reset();view(0);until=0;acc=0;multi.begin()
   }
   savedAt=f.time-5;updateRamp();clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
@@ -203,7 +207,7 @@ async function init(profile){
  el('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>notify('Tam ekran kullanılamıyor'))}
  el('throttle').oninput=e=>{f.autoTaxi=false;f.power=Number(e.target.value)/100}
  addEventListener('keydown',e=>{
-  if(el('loadout').open||el('career').open||el('debrief').open)return
+  if(el('multi').open||el('loadout').open||el('career').open||el('debrief').open)return
   if(el('keyDialog').open||el('prefDialog').open)return
   if(el('mapDialog').open){if(running&&['map','target'].includes(action(e.code))&&!e.repeat)el('mapDialog').close();return}
   if(!running){if(e.code==='Escape'&&paused&&!e.repeat)start(false);return}
@@ -259,6 +263,7 @@ async function init(profile){
  canvas.onwheel=e=>{if(running)(stores.ir?stores:cams).closer(e.deltaY)}
  function readings(){
   set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
+  set('clock',clock());el('clock').hidden=day.held
   set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')
   const pct=Math.round(f.power*100);set('powerN',pct+'%');el('throttle').value=pct
   el('power').classList.toggle('hot',f.burner>.05);set('ab',f.burner>.05?'A/B':'GAZ')
@@ -284,6 +289,10 @@ async function init(profile){
    }
   }
   last=now
+  // The clock also runs while the live map is open; only a pause stops it.
+  day.held=f.training||storyMode.active
+  if(running&&!day.held){advance(dt);if(el('mapDialog').open)navigation.hours()}
+  multi.update(dt);if(el('mapDialog').open)navigation.pilots()
   const flying=running&&!el('mapDialog').open&&!el('loadout').open
   if(flying){
    const p=clamp(y+key('up')-key('down'),-1,1)
@@ -307,7 +316,9 @@ async function init(profile){
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   const special=stores.update(cam);if(storyMode.active)storyMode.draw(cam);panel3D(f,cams.mode===1&&!special);env(f,f.time,cam);r.render(scene,cam)
+   const special=stores.update(cam);if(storyMode.active)storyMode.draw(cam);panel3D(f,cams.mode===1&&!special);env(f,f.time,cam)
+   const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
+   r.render(scene,cam)
    dirty=false
    if(!running||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)

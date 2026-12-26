@@ -1,7 +1,7 @@
 // Node 24. Keep the account database outside the web root.
 import http from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
-import {randomBytes,scrypt,timingSafeEqual,createHash} from 'node:crypto'
+import {randomBytes,randomInt,scrypt,timingSafeEqual,createHash} from 'node:crypto'
 import {promisify} from 'node:util'
 import {createReadStream,statSync,mkdirSync} from 'node:fs'
 import {dirname,join,extname} from 'node:path'
@@ -15,17 +15,53 @@ const db=new DatabaseSync(file)
 db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS pilots(id INTEGER PRIMARY KEY,handle TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,secret BLOB NOT NULL,level INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,expires INTEGER NOT NULL);`)
+// Live pilots, groups and weapon events only matter for seconds, so they stay in memory.
+const live=new Map(),invites=new Map(),events=[]
+let serial=0
+const numbers=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e13)?a:null
+const fold=s=>s.toLocaleLowerCase('tr').replaceAll('ı','i')
+const members=(g,t)=>[...live.values()].filter(p=>g&&p.grp===g&&t-p.seen<600000)
+function sync(uid,name,input){
+ const t=Date.now(),old=live.get(uid),mode=['all','group'].includes(input.mode)?input.mode:'off'
+ const me={uid,name,seen:t,mode,grp:old&&t-old.seen<600000?old.grp:0,armed:input.armed&&mode!=='off'?1:0,state:mode==='off'?null:numbers(input.s,16)}
+ live.set(uid,me)
+ // Room 0 is the open sky, −1 nobody, anything else one group.
+ const roomOf=p=>p.mode==='all'?0:p.mode==='group'&&p.grp?p.grp:-1,room=roomOf(me)
+ const players=room<0?[]:[...live.values()].filter(p=>p!==me&&t-p.seen<8000&&roomOf(p)===room).slice(0,60).map(p=>({id:p.uid,name:p.name,armed:p.armed,age:t-p.seen,s:p.state}))
+ while(events.length&&t-events[0].at>12000)events.shift()
+ if(room>=0&&me.armed&&Array.isArray(input.e)){
+  let recent=events.filter(e=>e.from===uid&&t-e.at<10000).length
+  for(const e of input.e.slice(0,8)){
+   const kind=Array.isArray(e)?e[0]:'',size=Object.hasOwn({shot:8,blast:5,down:5},kind)?{shot:8,blast:5,down:5}[kind]:0
+   const d=size&&numbers(e[1],size)
+   if(!d||recent++>40)continue
+   // Weapons only exist between two pilots who both switched them on.
+   const at=kind==='shot'?7:kind==='blast'?4:-1
+   if(at>0&&!players.some(p=>p.id===d[at]&&p.armed&&p.s))d[at]=0
+   events.push({id:++serial,room,from:uid,name,kind,d,at:t})
+  }
+ }
+ const after=Number.isInteger(input.after)?input.after:-1
+ return {id:uid,players,last:serial,events:after<0||room<0?[]:events.filter(e=>e.id>after&&e.room===room&&e.from!==uid).slice(0,60).map(({from,name,kind,d})=>({from,name,kind,d})),
+  group:members(me.grp,t).slice(0,12).map(p=>({id:p.uid,name:p.name,on:t-p.seen<15000,fly:!!p.state&&p.mode==='group'})),
+  invites:[...invites.values()].filter(i=>i.target===uid&&t-i.at<60000).slice(0,3).map(i=>({id:i.id,name:i.name})),
+  online:[...live.values()].filter(p=>p.mode==='all'&&t-p.seen<15000).length}
+}
 const sql=s=>db.prepare(s)
 const derive=promisify(scrypt),token=()=>randomBytes(32).toString('hex')
 const digest=s=>createHash('sha256').update(s).digest('hex')
 const limits=new Map()
-setInterval(()=>{limits.clear();sql('DELETE FROM sessions WHERE expires < ?').run(Date.now())},60000).unref()
+setInterval(()=>{limits.clear();for(const [k,i] of invites)if(Date.now()-i.at>120000)invites.delete(k);for(const [k,p] of live)if(Date.now()-p.seen>600000)live.delete(k);sql('DELETE FROM sessions WHERE expires < ?').run(Date.now())},60000).unref()
 const mime={'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.json':'application/json','.wav':'audio/wav','.zip':'application/zip','.svg':'image/svg+xml','.txt':'text/plain'}
 const server=http.createServer(async(req,res)=>{
  const send=(n,o)=>{res.writeHead(n,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(o))}
  const fail=(n,error)=>send(n,{error})
  try{
-  const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
+  // The game works from the root and from a subfolder such as /Game/.
+  const url=new URL(req.url,'http://localhost'),full=decodeURIComponent(url.pathname),base=full.match(/^\/game(?=\/|$)/i)?.[0]||''
+  if(base&&full===base){res.writeHead(301,{Location:base+'/'});return res.end()}
+  let path=full.slice(base.length)
+  if(path==='/api/oyun.php')path='/api/story/'+(url.searchParams.get('op')||'')
   res.setHeader('X-Content-Type-Options','nosniff')
   if(!path.startsWith('/api/story/')){
    const rel=path==='/'?'index.html':path.slice(1)
@@ -40,40 +76,64 @@ const server=http.createServer(async(req,res)=>{
   if(req.method!=='POST'||req.headers['x-avgeek']!=='story'||req.headers['sec-fetch-site']==='cross-site')return fail(403,'İstek kabul edilmedi.')
   let raw=''
   req.setEncoding('utf8')
-  for await(const part of req){raw+=part;if(raw.length>2048)return fail(413,'İstek çok uzun.')}
+  for await(const part of req){raw+=part;if(raw.length>6000)return fail(413,'İstek çok uzun.')}
   let input
   try{input=JSON.parse(raw)}catch{return fail(400,'Geçersiz istek.')}
   const op=path.slice(11),sid=digest((req.headers.cookie||'').match(/(?:^|; *)avgstory=([0-9a-f]{64})\b/)?.[1]||'')
-  const cookie=(s,ttl)=>res.setHeader('Set-Cookie','avgstory='+s+'; Path=/api/story/; HttpOnly; SameSite=Lax; Max-Age='+ttl+(/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host)?'':'; Secure'))
-  const profile=id=>send(200,sql('SELECT name,level FROM pilots WHERE id=?').get(id))
+  const cookie=(s,ttl)=>res.setHeader('Set-Cookie','avgstory='+s+'; Path='+base+'/api/; HttpOnly; SameSite=Lax; Max-Age='+ttl+(/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host)?'':'; Secure'))
+  const profile=id=>send(200,sql('SELECT id,name,level FROM pilots WHERE id=?').get(id))
   if(op==='register'||op==='login'){
    const ip=req.socket.remoteAddress,n=(limits.get(ip)||0)+1
    limits.set(ip,n)
    if(n>30)return fail(429,'Bir dakika bekleyip tekrar dene.')
    const name=String(input.name||'').trim().normalize('NFKC'),pass=input.pass
-   if(!/^[\p{L}\d_]{3,20}$/u.test(name)||typeof pass!=='string'||pass.length<8||pass.length>128)return fail(400,'Ad 3–20 harf, rakam veya alt çizgi, şifre 8–128 karakter olmalı.')
-   const handle=name.toLocaleLowerCase('tr').replaceAll('ı','i')
+   if(!/^[\p{L}\d_]{3,20}$/u.test(name)||typeof pass!=='string'||pass.length<8||pass.length>128)return fail(400,'Nick 3–20 harf, rakam veya alt çizgi, şifre 8–128 karakter olmalı.')
+   const handle=fold(name)
    const existing=sql('SELECT * FROM pilots WHERE handle=?').get(handle)
    const salt=op==='login'&&existing?existing.salt:token()
    const key=await derive(pass,salt,64,{N:32768,r:8,p:2,maxmem:67108864})
    let uid
    if(op==='register'){
     const result=sql('INSERT OR IGNORE INTO pilots(handle,name,salt,secret) VALUES(?,?,?,?)').run(handle,name,salt,key)
-    if(!result.changes)return fail(409,'Bu kullanıcı adı alınmış.')
+    if(!result.changes)return fail(409,'Bu nick alınmış. Başka bir nick dene.')
     uid=result.lastInsertRowid
    }else{
-    if(!existing||!timingSafeEqual(key,existing.secret))return fail(401,'Kullanıcı adı veya şifre yanlış.')
+    if(!existing||!timingSafeEqual(key,existing.secret))return fail(401,'Nick veya şifre yanlış.')
     uid=existing.id
    }
    const value=token()
    sql('DELETE FROM sessions WHERE token=?').run(sid)
-   sql('INSERT INTO sessions VALUES(?,?,?)').run(digest(value),uid,Date.now()+604800000)
-   cookie(value,604800);return profile(uid)
+   sql('INSERT INTO sessions VALUES(?,?,?)').run(digest(value),uid,Date.now()+2592000000)
+   cookie(value,2592000);return profile(uid)
   }
-  if(op==='logout'){sql('DELETE FROM sessions WHERE token=?').run(sid);cookie('',0);return send(200,{})}
   const session=sql('SELECT uid FROM sessions WHERE token=? AND expires>?').get(sid,Date.now())
+  if(op==='logout'){if(session)live.delete(session.uid);sql('DELETE FROM sessions WHERE token=?').run(sid);cookie('',0);return send(200,{})}
   if(!session&&op==='me')return send(200,null)
-  if(!session)return fail(401,'Story Mode için giriş yap.')
+  if(!session)return fail(401,'AVGEEK Games hesabınla giriş yap.')
+  if(op==='sync')return send(200,sync(session.uid,sql('SELECT name FROM pilots WHERE id=?').get(session.uid).name,input))
+  if(op==='invite'){
+   const t=Date.now(),me=live.get(session.uid),to=sql('SELECT id,name FROM pilots WHERE handle=?').get(fold(String(input.name||'').trim().normalize('NFKC')))
+   if(!to)return fail(404,'Bu nickte bir oyuncu yok.')
+   if(to.id===session.uid)return fail(400,'Kendine istek atamazsın.')
+   const him=live.get(to.id)
+   if(!him||t-him.seen>15000)return fail(409,to.name+' şu an oyunda değil.')
+   if(!me)return fail(409,'Önce çok oyunculuya gir.')
+   if(me.grp&&him.grp===me.grp)return fail(409,to.name+' zaten grubunda.')
+   if(members(me.grp,t).length>=8)return fail(409,'Grup dolu. En fazla 8 kişi.')
+   if([...invites.values()].filter(i=>i.sender===session.uid&&t-i.at<60000).length>=10)return fail(429,'Çok fazla istek attın. Bir dakika bekle.')
+   me.grp||=randomInt(1,2000000000)
+   for(const [k,i] of invites)if(i.sender===session.uid&&i.target===to.id)invites.delete(k)
+   const id=++serial;invites.set(id,{id,sender:session.uid,name:me.name,target:to.id,grp:me.grp,at:t})
+   return send(200,{name:to.name})
+  }
+  if(op==='answer'){
+   const i=invites.get(input.id),me=live.get(session.uid)
+   if(!i||i.target!==session.uid||Date.now()-i.at>90000||!me)return fail(410,'İsteğin süresi dolmuş.')
+   invites.delete(i.id)
+   if(input.yes){if(members(i.grp,Date.now()).length>=8)return fail(409,'Grup dolu.');me.grp=i.grp}
+   return send(200,{})
+  }
+  if(op==='leave'){const me=live.get(session.uid);if(me)me.grp=0;return send(200,{})}
   if(op==='complete'){
    const id=input.mission
    if(!Number.isInteger(id)||id<0||id>=25)return fail(400,'Görev geçersiz.')

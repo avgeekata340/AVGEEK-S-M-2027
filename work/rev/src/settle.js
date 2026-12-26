@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {group,mesh,mat,flat,box,rod,bulb,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
+import {group,mesh,mat,flat,glow,mix,box,rod,bulb,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
 import {airports,worldPoint} from './airports.js'
 import {fieldMargin} from './land.js'
+import {day} from './daylight.js'
 import {cell,origin,west,north} from './region.js'
 import lines from './chartlines.json'
 import lanes from './lanes.json'
@@ -100,9 +101,20 @@ export function settlements(scene,t,prefs){
  const walls=mat(0xffffff,.03,.86,{map:facadeMap()}),roofs=mat(0xffffff,.04,.9),tile=mat(0xffffff,.03,.88),gear=mat(0x958b79,.17,.71)
  // Windows keep their size. Repeats follow the real width and floor height.
  walls.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,day.uniforms)
+  s.vertexShader='varying vec2 pane;varying float homeId;\n'+s.vertexShader
+  s.fragmentShader='varying vec2 pane;varying float homeId;uniform float night;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   if(night>.01){
+    vec2 w=vec2(pane.x*2.,pane.y),i=floor(w),q=fract(w);
+    float r=fract(sin(dot(i+homeId,vec2(12.9898,78.233)))*43758.5453),aa=max(fwidth(w.x),fwidth(w.y));
+    float lit=step(.60,r)*step(.17,q.x)*step(q.x,.86)*step(.36,q.y)*step(q.y,.79);
+    lit=mix(lit,.105,smoothstep(.25,.9,aa));
+    totalEmissiveRadiance+=night*lit*mix(vec3(1.,.66,.31),vec3(.85,.93,1.),step(.93,r))*(.55+.5*fract(r*31.));
+   }`)
   s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
    float breadth=length(instanceMatrix[abs(normal.x)>.5?2:0].xyz);
-   vMapUv=uv*vec2(max(1.,floor(breadth/6.4+.5)),max(1.,floor((length(instanceMatrix[1].xyz)-2.)/3.15+.5)));`)
+   vMapUv=uv*vec2(max(1.,floor(breadth/6.4+.5)),max(1.,floor((length(instanceMatrix[1].xyz)-2.)/3.15+.5)));
+   pane=vMapUv;homeId=floor(fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071)*97.)+2.*abs(normal.x)+normal.z;if(abs(normal.y)>.5)homeId=-1e5,pane=vec2(0.);`)
  }
  const plastic=mat(0xffffff,.02,.42),shade=flat(0x161410,{transparent:true,opacity:.36,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3})
  const cube=new T.BoxGeometry(),gable=hip(),arch=vault(),sheet=new T.PlaneGeometry().rotateX(-pi/2),shrine=mosque()
@@ -123,6 +135,9 @@ export function settlements(scene,t,prefs){
  const plain=(color,k)=>new T.MeshLambertMaterial({color,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:k})
  const paving=[asphalt,plain(0x787574,-5),plain(0x6a5d50,-5),plain(0xb59c76,-4)]
  const canopy=foliage(),leafShade=flat(0x171507,{map:blob('#ffffff',18),transparent:true,opacity:.57,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),leaf=new T.PlaneGeometry(1,1)
+ // The far corners of each footprint slide along the shadow direction.
+ const slant=s=>{Object.assign(s.uniforms,day.uniforms);s.vertexShader='uniform vec2 shadeDir;\n'+s.vertexShader.replace('#include <project_vertex>','vec4 foot=instanceMatrix*vec4(position.x,0.,position.z,1.);vec2 rel=(instanceMatrix*vec4(position.x,0.,position.z,0.)).xz;foot.xz+=shadeDir*instanceMatrix[1].y*step(0.,dot(rel,shadeDir));vec4 mvPosition=modelViewMatrix*foot;gl_Position=projectionMatrix*mvPosition;')}
+ shade.onBeforeCompile=slant
  // Hoops every few metres, and gutters darker than the film.
  plastic.onBeforeCompile=s=>{
   s.vertexShader='varying vec2 film;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n film=vec2(position.x*length(instanceMatrix[0].xyz)/3.,uv.y);')
@@ -130,6 +145,11 @@ export function settlements(scene,t,prefs){
  }
  plastic.defines={...plastic.defines,USE_UV:''}
  const film=[0xd8ddd6,0xc6d2cc,0xe2e2d8,0xb7c8c0,0xcfd2c2].map(c=>new T.Color(c))
+ const sodium=new T.ShaderMaterial({uniforms:{night:day.uniforms.night},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`varying vec3 c;uniform float night;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;float d=max(1.,-p.z);
+   gl_PointSize=clamp(3.+3600./d,2.7,46.);float h=fract(position.x*.173+position.z*.311);
+   c=mix(vec3(1.,.58,.22),vec3(.95,.93,.82),step(.8,h))*night*(.8+.75*exp(-d*.00035))*(1.-smoothstep(21000.,29000.,d));}`,
+  fragmentShader:`varying vec3 c;void main(){float a=1.-min(1.,length(gl_PointCoord-.5)*2.);gl_FragColor=vec4(c,a*a*.42+smoothstep(.62,.95,a));}`})
  // Column-major transform for a footprint turned about the vertical axis.
  function set(a,i,x,y,z,w,h,d,c,s){
   i*=16;a[i]=w*c;a[i+2]=w*s;a[i+5]=h;a[i+8]=-d*s;a[i+10]=d*c;a[i+12]=x;a[i+13]=y;a[i+14]=z;a[i+15]=1
@@ -192,7 +212,7 @@ export function settlements(scene,t,prefs){
    }
    yield
    const S=layer(root,sheet,shade,houses.length),a=S.instanceMatrix.array
-   for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries())set(a,k,x+h*.43,y+.19,v+h*.27,w+1.16*h,1,d+h*.76,c,s)
+   for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries())set(a,k,x,y+.19,v,w,h,d,c,s)
    z.shade=S
    // A short driveway and an irregular garden fit each rural home.
    const pts=[],col=[],idx=[]
@@ -278,6 +298,26 @@ export function settlements(scene,t,prefs){
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.idx);g.computeVertexNormals()
    const m=new T.Mesh(g,paving[k]);root.add(m);return m
   })
+  const posts=[],heads=new Set()
+  for(const [k,p] of strips){
+   if(k>5||mobile&&k===5&&posts.length>2400)continue
+   const gap=k<2?54:k<4?62:k===4?95:88;let left=gap*.5
+   for(let e=1;e<p.length;e++){
+    const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)
+    for(;left<d;left+=gap){
+     const a=x+dx*left/d-dz/d*widths[k]*.55,b=v+dz*left/d+dx/d*widths[k]*.55,id=Math.floor(a/24)*4096+Math.floor(b/24)
+     // Country roads are dark; only settled ground has lamps.
+     const c=o.core?(k<6?3:0):t.cover[clamp(Math.floor((o.Z+b*o.fz-north)/60),0,4833)*6500+clamp(Math.floor((o.X+a*o.fx-west)/60),0,6499)]&3
+     if(heads.has(id)||posts.length>21000||k>1&&c<1||near(a+ox,b+oz,-190)||o.core&&k===4&&(e+Math.round(left))%3)continue
+     heads.add(id);posts.push(a,t.meshHeight(a+ox,b+oz)+(k<3?10:7),b)
+    }
+    left-=d
+   }
+  }
+  if(posts.length){
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(posts,3));g.boundingSphere=root.userData.sphere
+   z.lamps=new T.Points(g,sodium);z.lamps.visible=false;root.add(z.lamps)
+  }
   yield
   // Trees: mapped groves in Adana, elsewhere drawn from the woodland cover.
   const trees=[],tree=(x,v,h,pine=false)=>{if(Math.abs(x)<2600&&Math.abs(v)<2600&&!near(x+ox,v+oz,-90))trees.push([x,v,h,pine])}
@@ -309,7 +349,7 @@ export function settlements(scene,t,prefs){
  }
  function release(z){
   scene.remove(z.root)
-  z.root?.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh)o.geometry.dispose()})
+  z.root?.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh||o.isPoints)o.geometry.dispose()})
  }
  const reach=()=>mobile||prefs.fast?2400+17500*.54*prefs.range+3600:Math.min(29000,2000+17500*prefs.range+3600)
  function plan(p,d){
@@ -346,11 +386,14 @@ export function settlements(scene,t,prefs){
    const on=(m,limit)=>{if(m)m.visible=d<limit}
    on(z.wall,3400+17500*scale);on(z.roof,3500+9300*scale);on(z.pitch,3500+9300*scale);on(z.gear,3300+2850*scale);on(z.shade,3200+8900*scale)
    on(z.yards,3900+5800*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
+   if(z.lamps)z.lamps.visible=day.night>.03
    on(z.trees,r+1800);on(z.leafShade,Math.min(r,prefs.fast?3150:6700)+1500)
    if(z.roads)z.roads.forEach((m,k)=>{if(m)m.visible=flat<(k?Math.min(road,9900):road)})
    // Largest footprints come first, so distant districts draw a prefix.
    if(z.wall)z.wall.count=d>11000&&z.wall.instanceMatrix.count>900?Math.ceil(z.wall.instanceMatrix.count*.55):z.wall.instanceMatrix.count
   }
+  // Unlit cut-outs follow the daylight by hand.
+  const k=day.uniforms.daylight.value;canopy.color.setRGB(k,k,mix(k*1.5,k,day.light));shade.opacity=.36*day.light;leafShade.opacity=.57*day.light
   margins(p);drive(time,cam)
  }
  return {prime,update,get size(){return active.size}}
@@ -410,6 +453,7 @@ function verges(scene,t,mobile,shape){
   return {a,root}
  })
  return p=>{
+  const k=day.uniforms.daylight.value;canopy.color.setRGB(k,k,k);verge.color.setRGB(k,k,k)
   for(const {a,root} of list){
    const q=(p.x-a.x)**2+(p.z-a.z)**2
    root.visible=q<11000**2
@@ -419,7 +463,7 @@ function verges(scene,t,mobile,shape){
 }
 // Vehicles follow whichever main roads are loaded near the camera.
 function traffic(scene,t,active){
- const white=mat(0xe8e6dc),rubber=mat(0x191a1b),wind=mat(0x31404d,.53,.25),grey=mat(0x9a9d98,.55,.39),rand=rng(5813)
+ const white=mat(0xe8e6dc),rubber=mat(0x191a1b),wind=mat(0x31404d,.53,.25),grey=mat(0x9a9d98,.55,.39),rand=rng(5813),beamMap=blob('#ffffff',10)
  const palettes=[0x762e24,0x223744,0x868885,0xd9d8cd,0xd3c799].map(c=>mat(c)),vehicles=[]
  for(let j=0;j<6;j++){
   const car=group(scene),truck=j===0,paint=palettes[j%5]
@@ -441,7 +485,8 @@ function traffic(scene,t,active){
    box(car,white,k*.64,.78,truck?-5.13:-2.31,.36,.18,.059)
   }
   batch(car,false)
-  for(let k=0;k<12;k++){const v=k?car.clone():car;if(k)scene.add(v);v.visible=false;vehicles.push({v,line:null,s:0,speed:truck?20:25+rand()*9,wait:rand()*2})}
+  const lamps=group(car);for(const k of [-1,1]){glow(lamps,k*.64,.8,truck?-5.3:-2.45,0xfff0cf,truck?1.5:1.3,beamMap);glow(lamps,k*.64,.8,truck?5.3:2.45,0xff2a18,.8,beamMap)}
+  for(let k=0;k<12;k++){const v=k?car.clone():car;if(k)scene.add(v);v.visible=false;vehicles.push({v,lamps:v.children.at(-1),line:null,s:0,speed:truck?20:25+rand()*9,wait:rand()*2})}
  }
  let last=0
  function assign(o,p){
@@ -466,6 +511,7 @@ function traffic(scene,t,active){
    if(Math.hypot(p.x-x,p.z-z)>9500){o.line=null;continue}
    o.v.visible=d<limit&&!near(x,z,-190)
    if(!o.v.visible)continue
+   o.lamps.visible=day.night>.25
    o.v.position.set(x,t.meshHeight(x,z)+.44,z);o.v.rotation.y=Math.atan2(-dx,-dz)
   }
  }

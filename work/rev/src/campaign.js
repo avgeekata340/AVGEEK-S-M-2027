@@ -1,16 +1,8 @@
 import * as T from 'three'
 import {V,group,mat,flat,rod,box,bulb,mesh,clamp} from './geo.js'
 import {items} from './stores.js'
+import {request} from './account.js'
 import {rank,missions as baseMissions,tasks} from './episodes.js'
-
-async function request(op,data={}){
- let response
- try{response=await fetch('/api/story/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Avgeek':'story'},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})}catch{}
- if(!response?.headers.get('content-type')?.includes('application/json'))throw Error('Story Mode için oyun sunucusu gerekli. Serbest Uçuş çevrimdışı da çalışır.')
- const result=await response.json()
- if(!response.ok)throw Object.assign(Error(result.error),{code:response.status})
- return result
-}
 
 export function campaign(scene,f,el,audio,prefs,notify,prepare,launch,finish,free){
  const missions=f.phantom?baseMissions.map(m=>{

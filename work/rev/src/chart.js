@@ -5,6 +5,7 @@ import towns from './towns.json'
 import lines from './chartlines.json'
 import country from './anayollar.json'
 import places2 from './yerler.json'
+import {day,clock,phaseName,setTime,presets,speeds} from './daylight.js'
 import {west,east,north,south} from './region.js'
 const airportOf=r=>airports.find(a=>a.code===r.code)
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -73,7 +74,7 @@ export function chart(el,f,clear){
  el('farther').onclick=()=>change(1/1.6)
  view.onwheel=e=>{if(e.target.closest('#pick'))return;e.preventDefault();change(e.deltaY<0?1.26:1/1.26)}
  view.onpointerdown=e=>{
-  if(e.target.closest('button,a,#pick,[data-strip]'))return
+  if(e.target.closest('button,a,#pick,#dayBar,[data-strip]'))return
   view.setPointerCapture(e.pointerId)
   pan=[e.clientX,e.clientY,...focus]
  }
@@ -103,6 +104,22 @@ export function chart(el,f,clear){
   leader.setAttribute('vector-effect','non-scaling-stroke')
   layer.append(leader);view.append(b);names.push({a,b,leader})
  }
+ // Time of day: a preset or any minute, and how fast the clock runs.
+ const hour=el('dayHour'),panel=el('dayPanel')
+ function hours(){
+  const text=clock(),name=phaseName()
+  if(el('dayClock').textContent!==text)el('dayClock').textContent=text
+  if(el('dayName').textContent!==name)el('dayName').textContent=name
+  if(document.activeElement!==hour||!hour.matches(':active'))hour.value=Math.round(day.minutes)
+  for(const b of el('dayPresets').children)b.setAttribute('aria-pressed',String(Math.abs(b.value-day.minutes)<4))
+  for(const b of el('dayFlow').children)b.setAttribute('aria-pressed',String(+b.value===day.speed))
+ }
+ const option=(box,value,text,run)=>{const b=document.createElement('button');b.type='button';b.value=value;b.textContent=text;b.onclick=()=>{run();hours()};box.append(b)}
+ for(const [m,name] of presets)option(el('dayPresets'),m,name,()=>setTime(m))
+ for(const [v,name] of speeds)option(el('dayFlow'),v,name,()=>setTime(day.minutes,v))
+ hour.oninput=()=>{setTime(+hour.value);hours()}
+ el('dayOpen').onclick=()=>{panel.hidden=!panel.hidden;el('dayOpen').setAttribute('aria-expanded',String(!panel.hidden))}
+ hours()
  function choose(a,preferred){
   choice=a;el('mapTip').hidden=true
   el('pick').hidden=false
@@ -129,6 +146,26 @@ export function chart(el,f,clear){
   mark()
   el('mapNote').textContent=a.code==='LTDB'?'İki paralel pist · 210 m eksen aralığı':a.side?(a.side<0?'Askerî taraf':'Sivil taraf')+' · rakım 1.031 m':a.code==='LTFG'?'Tek pist · deniz ve Toroslar arasında':'Tek pist · İki yön'
   names.forEach(({a,b})=>b.setAttribute('aria-pressed',String(a===choice)))
+ }
+ // Other pilots, exactly where they are.
+ const flock=new Map(),plan2=document.createElement('div');plan2.id='flock';view.append(plan2)
+ let mates=()=>[],place=null
+ function pilots(){
+  if(!dialog.open||!place)return
+  const seen=new Set()
+  for(const o of mates()){
+   let e=flock.get(o.id)
+   if(!e){
+    e=document.createElement('div');e.className='mate'
+    e.innerHTML='<svg width="24" height="24" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z"/></svg><b></b>'
+    plan2.append(e);flock.set(o.id,e)
+   }
+   seen.add(o.id);const [x,y,w,h]=place(o.pos.x,o.pos.z)
+   e.hidden=x<0||y<0||x>w||y>h;e.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)'
+   e.firstChild.style.transform='rotate('+Math.round(Math.atan2(o.vel.x,-o.vel.z)*180/Math.PI)+'deg)'
+   if(e.lastChild.textContent!==o.name)e.lastChild.textContent=o.name
+  }
+  for(const [id,e] of flock)if(!seen.has(id)){e.remove();flock.delete(id)}
  }
  function unpick(){
   choice=selected=null;el('mapTip').hidden=live||!!from.value||!!to.value;el('pick').hidden=true
@@ -202,6 +239,7 @@ export function chart(el,f,clear){
    b.classList.toggle('planned',[start,end].some(r=>r?.code===a.code&&(!a.side||r.side===a.side)))
   }
   if(!dialog.open)return
+  hours()
   const taxi=live?f.taxi:start&&mode.value==='apron'?taxiRoute(start):null
   el('taxiZoom').hidden=!taxi
   el('taxiZoom').textContent=detail?'Bölgeye dön':'Taksi rotası'
@@ -220,6 +258,7 @@ export function chart(el,f,clear){
   el('boundary').setAttribute('opacity','0')
   layer.querySelector('#wideRoads').setAttribute('opacity',wide?.75:1)
   const px=x=>(x-cx)*scale+w*.5,py=z=>(z-cz)*scale+h*.5
+  place=(x,z)=>[px(x),py(z),w,h];pilots()
   el('cartography').setAttribute('viewBox',[cx-.5*w/scale,cz-.5*h/scale,w/scale,h/scale].join(' '))
   const lineA=live||!start?a:start.threshold,lineB=end?end.threshold:null
   el('course').setAttribute('d',lineB?'M'+lineA.x+' '+lineA.z+' L'+lineB.x+' '+lineB.z:'')
@@ -230,7 +269,7 @@ export function chart(el,f,clear){
   }
   el('mapZoom').textContent=zoom>whole()*1.02?'Tüm bölge':live?'Uçağa dön':from.value&&to.value?'Rotaya dön':'Yakınlaş'
   // Each label takes the first free place around its field.
-  const taken=[[w-150,0,w,96],[0,0,62,74]]
+  const top=el('dayBar'),taken=[[w-150,0,w,96],[0,0,62,74],[top.offsetLeft-(w>640?80:4),0,top.offsetLeft+(w>640?80:190),58]]
   for(const {a,b,leader} of names){
    const offset=a.side?worldPoint(a,a.side*a.pair,0):a,x=px(offset.x),y=py(offset.z)
    b.hidden=x<0||x>w||y<0||y>h;leader.style.display=b.hidden?'none':''
@@ -292,5 +331,5 @@ export function chart(el,f,clear){
  }
  dialog.onclose=()=>{live=false;unpick();trace.setAttribute('d','');clear();sync()}
  addEventListener('resize',sync)
- return {open,sync,tick,reset(){points=[];time=last=-10;trace.setAttribute('d','')}}
+ return {open,sync,tick,hours,pilots,follow(list){mates=list},reset(){points=[];time=last=-10;trace.setAttribute('d','')}}
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {day} from './daylight.js'
 import {paint,rng,tau,V,rod,group,box,batch,mat,ring} from './geo.js'
 
 // Local jet coordinates are X aft and Z port. Fit each cartridge over
@@ -50,7 +51,7 @@ function emitter(scene,port,paintCloud,max,lifetime,small){
  data.array.fill(-200);g.setAttribute('puff',data)
  const timer={value:0}
  const material=new T.ShaderMaterial({
-  uniforms:{cloud:{value:paintCloud},clock:timer,life:{value:lifetime}},
+  uniforms:{cloud:{value:paintCloud},daylight:day.uniforms.daylight,clock:timer,life:{value:lifetime}},
   transparent:true,depthWrite:false,toneMapped:false,
   vertexShader:`attribute vec4 puff; uniform float clock,life; varying vec2 v; varying float fade,light;
   void main(){
@@ -69,11 +70,11 @@ function emitter(scene,port,paintCloud,max,lifetime,small){
    light=.889+.058*q.y+.026*m;
    gl_Position=projectionMatrix*p;
   }`,
-  fragmentShader:`uniform sampler2D cloud;varying vec2 v;varying float fade,light;
+  fragmentShader:`uniform sampler2D cloud;uniform float daylight;varying vec2 v;varying float fade,light;
    void main(){
     vec4 tex=texture2D(cloud,v);
     float a=tex.a*fade*(1.-smoothstep(.18,.5,length(v-.5)));
-    gl_FragColor=vec4(vec3(light,light+.008,light+.013),a);
+    gl_FragColor=vec4(vec3(light,light+.008,light+.013)*mix(.16,1.,daylight),a);
    }`
  })
  const obj=new T.Mesh(g,material)
