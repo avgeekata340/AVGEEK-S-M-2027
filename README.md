@@ -1,5 +1,9 @@
 # AvGeek Sim 2027 · V18
 
+## Tüm Türkiye
+
+80 havalimanı, 198 pist yönü ve her biri için Türkçe telsiz. Arazi ve orman/tarla/şehir dağılımı ülke genelindedir; Adana–Konya–Gazipaşa bölgesi eski ayrıntısıyla durur. Haritada meydana dokun veya "Havalimanı seç" listesini kullan. Veriler `work/maps/turkiye.py` ve `work/maps/meydan.py` ile üretilir (OurAirports, Overture Maps, ESA WorldCover 2021 CC BY 4.0, Terrarium). Sunucuya `konya/` klasörünün yeni dosyalarını da yükle: `tr-relief.bin`, `tr-cover.bin`, `tr-ports.bin`, `turkiye.webp`, `telsiz.bin`.
+
 ## V18 · Büyük harita, gece ve gündüz, çok oyunculu
 
 - **Harita:** Adana'dan Gazipaşa Alanya Havalimanı'na, Konya 3. Ana Jet Üssü'ne ve Konya Havalimanı'na kadar kesintisiz. Yükseklik, arazi örtüsü, yol ve binalar açık veriden işlenir, uydu fotoğrafı kullanılmaz. Güneyde deniz, diğer yönlerde arazi devam eder.

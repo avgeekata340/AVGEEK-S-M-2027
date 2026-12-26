@@ -201,6 +201,10 @@ body.min #unhide{display:block}
 #mapHome[hidden]~#photos,.mapBar:has(#mapClose:not([hidden])) #photos{display:none}
 @media(max-width:395px){.mapBar{gap:4px}#mapTitle{font-size:16px}.mapBar a,.mapBar button{font-size:10px;letter-spacing:0;padding:0 5px}}
 @media(max-width:349px){#mapTitle{font-size:14px}.mapBar a,.mapBar button{font-size:9px;padding:0 3px}}
+#portList{position:absolute;left:68px;top:12px;z-index:3;max-width:min(230px,38vw);min-height:36px;padding:0 8px;background:#0b1517f2;color:#fff;border:1px solid #78958e;border-radius:5px;font:12px Mono}
+#chart .pin.dot{width:16px;height:16px;min-height:0;padding:0;justify-content:center;border-radius:50%;background:#fff;border:2px solid #10191f;font-size:0;box-shadow:0 1px 4px #0008}
+#chart .pin.dot *,#chart .pin.dot:before{display:none}#chart .pin.dot.minor{width:11px;height:11px;background:#ffd25a}
+#chart .pin.dot[aria-pressed=true],#chart .pin.dot.planned{background:#f08a3c}
 #places{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
 #places span{position:absolute;transform:translate(-50%,-50%);font:11px Mono;color:#fcf8ecde;text-shadow:0 1px 4px #101818,0 1px 2px #121919;white-space:nowrap}
 #places .city{font:800 15px Head;letter-spacing:.14em;text-transform:uppercase;color:white}
@@ -532,14 +536,14 @@ body.campaign #comms{max-width:40vw}
 <div class="group"><button id="preferences">Ayarlar</button><button id="start" class="white">Devam et</button><button id="reset" hidden>Yeniden başlat</button></div>
 </div></section>
 <dialog id="mapDialog" aria-labelledby="mapTitle">
-<div class="mapBar"><a id="mapHome" href="#">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　390 × 290 KM</span>
+<div class="mapBar"><a id="mapHome" href="#">← HANGAR</a><h2 id="mapTitle" tabindex="-1">Çukurova</h2><span class="nameplate">UÇUŞ HARİTASI　/　TÜRKİYE</span>
 <button id="trial" hidden disabled>Test uçuşu</button><button id="openCareer" disabled>Story Mode</button><button id="openMulti" class="multiOpen">Çok oyunculu</button><a id="photos" href="galeri.html" target="_blank" rel="noopener">Fotoğraflar</a><button hidden id="resumeLast">Kayda dön</button><button id="chooseLoad" disabled>Yük seç</button><button id="mapPrefs">Ayarlar</button><button id="mapClose" hidden>Geri</button></div>
 <input type="hidden" id="field"><input type="hidden" id="destination">
 <div id="chart">
 <svg id="cartography" preserveAspectRatio="none"><g id="drawing"></g><rect id="boundary" x="-60000" y="-50000" width="120000" height="100000" fill="none" stroke="#91aca2" stroke-width="1" vector-effect="non-scaling-stroke"/><path id="tracePath" stroke="#6ddbc6" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/><path id="course" stroke="#f9ca78" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" fill="none" pointer-events="none"/><g fill="#ffd286" stroke="#252120" stroke-width="1.5" pointer-events="none"><circle id="depPoint" vector-effect="non-scaling-stroke"/><circle id="arrPoint" vector-effect="non-scaling-stroke"/></g></svg>
 <div id="plane" hidden><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 1L17 8L18 12L28 20L17 18L17 23L20 27L10 27L13 23L13 18L2 20L12 12L13 8Z" fill="#faf5de" stroke="#182328"/></svg></div>
 <div id="scaleBar"></div><div class="north">K<svg viewBox="0 0 24 30"><path d="M12 0L23 30 12 22 1 30Z" fill="#ceddd9"/><path d="M12 0L12 22 1 30Z" fill="#839e96"/></svg></div>
-<div class="region"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture</a></div><div id="mapTip">Kalkış veya varış için bir meydan seç</div><div id="magnify"><button id="closer" aria-label="Yakınlaştır">+</button><button id="farther" aria-label="Uzaklaştır">−</button></div><button hidden id="taxiZoom">Taksi rotası</button><button id="mapZoom">Tüm bölge −</button>
+<div class="region"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture</a> · <a href="https://esa-worldcover.org/" target="_blank" rel="noopener">ESA WorldCover</a> · <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a></div><div id="mapTip">Kalkış veya varış için bir meydan seç</div><div id="magnify"><button id="closer" aria-label="Yakınlaştır">+</button><button id="farther" aria-label="Uzaklaştır">−</button></div><button hidden id="taxiZoom">Taksi rotası</button><button id="mapZoom">Tüm bölge −</button>
 <div id="dayBar"><button id="dayOpen" aria-expanded="false" aria-controls="dayPanel"><b id="dayClock">18:30</b><span id="dayName">Akşamüstü</span></button>
 <div id="dayPanel" hidden><input id="dayHour" type="range" min="0" max="1439" step="5" aria-label="Saat"><div id="dayPresets"></div><div id="dayFlow" role="group" aria-label="Zaman akışı"></div></div></div>
 <section id="pick" hidden aria-label="Meydan">

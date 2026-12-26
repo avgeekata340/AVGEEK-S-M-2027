@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {V,group,mesh,mat,flat,box,bulb,rod,grid,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
 import {highway,lakeDist,noise} from './land.js'
+import {airside} from './airports.js'
 const rand=rng(34819)
 function estate(scene,t){
  const district=group(scene),north=group(scene),shadows=group(scene),northShade=group(scene)
@@ -88,7 +89,7 @@ function plant(scene,t){
   if(!urban&&x>1250&&x<1750&&z<-512&&z>-1225)return
   if(Math.abs(z+924)<9&&x>765&&x<1660)return
   const y=t.meshHeight(x,z)
-  if(y>320)return
+  if(y>320||airside(x,z,450))return
   positions.push([x,y,z,size])
  }
  for(let i=0;i<118;i++){

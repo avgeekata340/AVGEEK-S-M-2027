@@ -3,12 +3,12 @@ import {clamp,rad,up} from './geo.js'
 
 // Taxi lines, in the airport's cross / along reference frame.
 // lane, stand and along. LTAN has a military lane west and a civil lane east.
-export const ramp=r=>r.code==='LTAN'?(r.side<0?[-258,-436,-1000]:[258,452,300]):
+export const ramp=r=>r.ramp?r.ramp:r.code==='LTAN'?(r.side<0?[-258,-436,-1000]:[258,452,300]):
  {LTAG:[236,362,45],LTAF:[205,383,956],LTFG:[118,212,450]}[r.code]
 // LTDB uses the opposite strip for backtracking in this single-aircraft game.
 export function taxiRoute(r){
  const a=airports.find(v=>v.code===r.code),dir=r.sign
- const entry=-dir*(r.length/2-(r.code==='LTDB'?32:52)),axis=r.code==='LTDB'?0:r.offset
+ const entry=(r.shift||0)-dir*(r.length/2-(r.code==='LTDB'?32:52)),axis=r.code==='LTDB'?0:r.offset
  let knots
  if(a.code==='LTDB'){
   const y=dir===1?123:1097,lane=-r.offset

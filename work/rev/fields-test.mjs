@@ -3,16 +3,21 @@ import {Flight,kts} from './src/flight.js'
 import {routes,airports,worldPoint,nearestStrip,stripAt,direction,localPoint,finalDistance} from './src/airports.js'
 import {elevations} from './src/land.js'
 import {heights} from './src/region.js'
+import {countryHeights} from './src/turkey.js'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 const file=n=>readFileSync(new URL('../../konya/'+n,import.meta.url)),plain=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)
-const ground=elevations(new Uint16Array(plain(file('ground.bin'))),heights(plain(gunzipSync(file('relief.bin'))))),dt=1/120
-assert.equal(new Set(routes.map(r=>r.key)).size,14)
+const open=n=>plain(gunzipSync(file(n)))
+const ground=elevations(new Uint16Array(plain(file('ground.bin'))),heights(open('relief.bin')),countryHeights(open('tr-relief.bin'))),dt=1/120
+// The five surveyed fields; country-test.mjs covers the rest.
+const own=routes.filter(r=>!r.generic)
+assert.equal(new Set(own.map(r=>r.key)).size,14)
+assert.equal(new Set(routes.map(r=>r.key)).size,routes.length)
 for(const [i,j,expected] of [[0,1,13.1],[0,2,33.8],[1,2,21.2]]){
  const a=airports[i].arp,b=airports[j].arp
  assert(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)/1000-expected)<.15)
 }
-for(const r of routes){
+for(const r of own){
  const f=Object.assign(new Flight(ground),{phantom:process.argv.includes("--phantom")})
  f.reset('runway',r.key)
  assert.equal(stripAt(f.pos)?.id,r.id)
@@ -65,7 +70,7 @@ while(f.time<240&&!f.crash){
 console.log('İncirlik → Çukurova',Math.round(best),'m kaldı',Math.round(f.time),'sn',f.crash)
 assert(!f.crash&&best<1200&&nearestStrip(f.pos).code==='LTDB')
 const {advance}=await import('./src/taxi.js')
-for(const r of routes){
+for(const r of own){
  const f=Object.assign(new Flight(ground),{phantom:process.argv.includes("--phantom")})
  f.reset('apron',r.key)
  const p=f.pos.clone()

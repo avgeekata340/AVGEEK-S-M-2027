@@ -2,6 +2,7 @@ import * as T from 'three'
 import {V,pi,group,mesh,mat,flat,box,rod,bulb,grid,paint,blob,glow,rng,batch,ring} from './geo.js'
 import {strips,routes,localPoint,worldPoint} from './airports.js'
 import {ramp} from './taxi.js'
+import {airfield} from './airfield.js'
 import {day} from './daylight.js'
 const steel=mat(0x525c66,.53,.4),silver=mat(0xbec3be,.43,.46),roof=mat(0xdddcd2,.37,.55)
 const stone=mat(0xb9afa2,.03,.83),charcoal=mat(0x2b3035,.15,.67),glass=mat(0x214054,.56,.16)
@@ -142,13 +143,14 @@ function airLights(root,airport){
   let x=r.offset
   for(let z=-r.length/2;z<=r.length/2;z+=30){
    for(let k of [-1,1]){
-    push(x+k*(r.width/2+.5),.29,z,Math.abs(z)>r.length/2-450?0xffbd68:0xfff2db)
-    if(r.code!=='LTDB'&&(z+r.length/2)%60===0)push(ramp(r)[0]+k*13,.22,z,0x2f70ff)
+    push(x+k*(r.width/2+.5),.29,z-r.shift,Math.abs(z)>r.length/2-450?0xffbd68:0xfff2db)
+    if(r.code!=='LTDB'&&(z+r.length/2)%60===0)push(ramp(r)[0]+k*13,.22,z-r.shift,0x2f70ff)
    }
-   push(x,.09,z,0xfff5d5)
+   push(x,.09,z-r.shift,0xfff5d5)
   }
   for(let sign of [-1,1]){
-   const threshold=sign*r.length*.5
+   // Local -z is along the runway.
+   const threshold=sign*r.length*.5-r.shift
    for(let i=-11;i<=11;i++)push(x+r.width*i/22,.25,threshold,0x30ff85)
    for(let i=1;i<=24;i++){
     for(let k=-2;k<=2;k++)push(x+k*1.37,.37,threshold+sign*i*30,0xffe7b6)
@@ -194,8 +196,11 @@ export function indicators(scene){
   }
  }
 }
-export function facilities(root,a,buildings){
- if(a.code==='LTDB'){
+export function facilities(root,a,buildings,plans){
+ let mast=null
+ if(a.generic){
+  mast=airfield(buildings,a,plans,{stone,glass,roof,steel,silver})
+ }else if(a.code==='LTDB'){
   terminal(buildings);control(buildings);service(group(buildings,-82,0,375))
  }else if(a.code!=='LTAG'){
   // Low, linear regional terminals with a short apron and their own tower.
@@ -228,10 +233,10 @@ export function facilities(root,a,buildings){
  }
  if(a.code!=='LTAG')batch(buildings,false)
  airLights(root,a)
- const [sx,sz]=a.code==='LTFG'?[-150,700]:[439,1130],sock=group(root,sx,8.1,sz)
+ const [sx,sz]=a.generic?[Math.sign(a.ramp[1])*(a.pair+150),Math.min(a.length/2-300,900)]:a.code==='LTFG'?[-150,700]:[439,1130],sock=group(root,sx,8.1,sz)
  rod(root,silver,[sx,0,sz],[sx,8.1,sz],.122,.054)
  for(let i=0;i<5;i++)rod(sock,i%2?roof:stripe,[.76*i,-.1*i,0],[.76*(i+1),-.1*(i+1),0],.59-i*.079,.51-i*.079)
- const beacon=glow(root,buildings.position.x,{LTAF:43,LTAN:43,LTFG:35}[a.code]||56,buildings.position.z+({LTAF:-276,LTAN:-276,LTFG:-9}[a.code]||-359),0xff3623,6,blob('#ffffff'))
+ const beacon=glow(root,mast?mast.x:buildings.position.x,mast?mast.y:{LTAF:43,LTAN:43,LTFG:35}[a.code]||56,mast?mast.z:buildings.position.z+({LTAF:-276,LTAN:-276,LTFG:-9}[a.code]||-359),0xff3623,6,blob('#ffffff'))
 
  return (time,cam)=>{
   const dist=cam.position.distanceTo(root.position)

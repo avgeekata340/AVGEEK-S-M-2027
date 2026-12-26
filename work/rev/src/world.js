@@ -3,7 +3,9 @@ import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,
 import {landscape} from './province.js'
 import {base} from './base.js'
 import {facilities,indicators} from './golova.js'
-import {airports} from './airports.js'
+import {airports,fieldsNear} from './airports.js'
+import {countryHeights,countryCover} from './turkey.js'
+import {surveyed,west,north} from './region.js'
 import {terrain} from './terrain.js'
 import {atmosphere,day} from './daylight.js'
 import {packCore} from './coverage.js'
@@ -28,11 +30,19 @@ export async function textures(r){
  }
  const open=name=>fetch(asset(name)).then(unpack)
  tasks.push(loader.loadAsync(asset('land.png')).then(m=>{t.near=packCore(m.image);m.dispose()}),
- Promise.all([data('ground.bin'),open('relief.bin')]).then(([buf,far])=>t.ground=elevations(new Uint16Array(buf),heights(far))),
+ Promise.all([data('ground.bin'),open('relief.bin'),open('tr-relief.bin')]).then(([buf,far,country])=>t.ground=elevations(new Uint16Array(buf),heights(far),countryHeights(country))),
+ open('tr-cover.bin').then(buf=>t.country=countryCover(buf)),
+ open('tr-ports.bin').then(buf=>t.ports=JSON.parse(new TextDecoder().decode(buf))),
  data('town.bin').then(buf=>t.town=new Int32Array(buf)),
  open('cover.bin').then(buf=>t.cover=new Uint8Array(buf)),
  ...['homes','ways','mosques'].map(name=>open(name+'.bin').then(buf=>t[name]=cells(buf))))
  const [hdr]=await Promise.all([new HDRLoader().loadAsync(asset('sky.hdr')),...tasks])
+ // Cover codes of a point: town, wood, water and dry ground, two bits each.
+ t.coverAt=(x,z)=>{
+  if(surveyed(x,z))return t.cover[Math.floor((z-north)/60)*6500+Math.floor((x-west)/60)]
+  const c=t.country(x,z)
+  return Math.round(c[0]/85)|Math.round(c[1]/85)<<2|Math.round(c[2]/85)<<4|Math.round(c[3]/85)<<6
+ }
  t.env=hdr
  return t
 }
@@ -42,9 +52,11 @@ export function world(scene,r,t,prefs={range:1}){
  scene.add(outdoor)
  const before=new Set(scene.children)
  const papi=indicators(scene)
- t.atlas=[]
- const sites=airports.map((a,i)=>{
-  const root=group(scene,a.x,a.h,a.z)
+ // Fields are built when they come near: there are far too many to build at once.
+ t.atlas=new Map()
+ const sites=new Map(),grounds=group(outdoor)
+ function site(a){
+  const root=group(grounds,a.x,a.h,a.z)
   root.rotation.y=-a.heading*rad
   let buildings,spin=()=>{}
   const shaded=[]
@@ -52,15 +64,18 @@ export function world(scene,r,t,prefs={range:1}){
    const apron=group(root,-a.pair,0,1524)
    spin=base(apron,t);buildings=t.built;shaded.push(t.built)
   }
-  if(a.code!=='LTAG'){buildings=group(root,...{LTDB:[-699,0,-635],LTAF:[515,0,-965],LTFG:[330,0,-450],LTAN:[620,0,-300]}[a.code]);shaded.push(buildings)}
-  const animate=facilities(root,a,buildings)
-  const cast=groundShadows(r,shaded,root,a);t.atlas.push(cast.texture)
-  return (time,cam)=>{
+  if(a.code!=='LTAG'){buildings=group(root,...a.generic?[0,0,0]:{LTDB:[-699,0,-635],LTAF:[515,0,-965],LTFG:[330,0,-450],LTAN:[620,0,-300]}[a.code]);shaded.push(buildings)}
+  const animate=facilities(root,a,buildings,t.ports)
+  const cast=groundShadows(r,shaded,root,a);t.atlas.set(a.code,cast.texture)
+  sites.set(a.code,(time,cam)=>{
    animate(time,cam)
    if(root.visible)cast.refresh()
    if(root.visible)spin(time)
-  }
- })
+  })
+ }
+ function build(p,all){
+  for(const a of fieldsNear(p.x,p.z))if(!sites.has(a.code)&&Math.hypot(a.x-p.x,a.z-p.z)<14000){site(a);if(!all)return}
+ }
  const turf=terrain(scene,r,t,prefs),outside=landscape(scene,t,prefs)
  const root=group(scene),tex=blob('#ffffff')
  function shade(x,z,w,d,opacity){
@@ -74,14 +89,14 @@ export function world(scene,r,t,prefs={range:1}){
   sky(f,t,cam);outdoor.visible=!f.training
   if(f.training){scene.position.set(0,0,0);return}
   turf.update(cam,t,f)
-  papi(cam);for(const animate of sites)animate(t,cam)
+  build(cam.position);papi(cam);for(const animate of sites.values())animate(t,cam)
   outside(t,f,cam)
   root.visible=f.agl<4
   root.position.copy(f.pos);root.position.y-=f.agl;root.rotation.y=-f.heading*rad
   root.children[0].material.opacity=.59*clamp(1-f.agl*.27)
   for(let w of wheels)w.material.opacity=.96*clamp(1-f.agl*2)
  }
- step.prime=turf.prime
+ step.prime=p=>{build(p,true);turf.prime(p)}
  return step
 }
 

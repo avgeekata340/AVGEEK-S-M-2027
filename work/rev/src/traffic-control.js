@@ -1,9 +1,21 @@
 import {localPoint,stripAt,routes,airports} from './airports.js'
 // Units, their frequencies and who works which piece of sky.
 export const towers={LTAG:'122.1',LTAF:'121.1',LTDB:'118.4',LTFG:'119.25',LTAN:'123.6'}
-export const radars={adana:{name:'Adana Yaklaşma',f:'126.5',x:5000,z:0,r:88000},konya:{name:'Konya Yaklaşma',f:'124.4',x:-235000,z:-112000,r:78000},
+// Approach units of the rest of the country: name, frequency, centre, range.
+const at=(name,f,lat,lon,r)=>({name,f,x:(lon-35.2)*89040,z:(36.97-lat)*110970,r})
+export const radars={istanbul:at('İstanbul Yaklaşma','120.5',41.2,28.9,170000),izmir:at('İzmir Yaklaşma','119.5',38.4,27.2,150000),
+ dalaman:at('Dalaman Yaklaşma','119.225',36.9,28.6,95000),esenboga:at('Esenboğa Yaklaşma','119.1',40.1,32.9,150000),
+ samsun:at('Samsun Yaklaşma','118.175',41.1,35.9,130000),trabzon:at('Trabzon Yaklaşma','120.1',40.8,39.9,120000),
+ erzurum:at('Erzurum Yaklaşma','118.1',39.6,42.0,180000),diyarbakir:at('Diyarbakır Yaklaşma','122.1',37.9,40.5,170000),
+ gaziantep:at('Gaziantep Yaklaşma','120.1',37.2,37.6,110000),kayseri:at('Kayseri Yaklaşma','122.1',38.8,35.6,100000),adana:{name:'Adana Yaklaşma',f:'126.5',x:5000,z:0,r:88000},konya:{name:'Konya Yaklaşma',f:'124.4',x:-235000,z:-112000,r:78000},
  antalya:{name:'Antalya Yaklaşma',f:'120.2',x:-262000,z:70000,r:74000},ankara:{name:'Ankara Kontrol',f:'132.7'}}
 const home={LTAG:'adana',LTAF:'adana',LTDB:'adana',LTFG:'antalya',LTAN:'konya'}
+for(const a of airports){
+ if(!a.generic)continue
+ const f=a.twr||a.app||122.1;towers[a.code]=Number.isInteger(f)?f.toFixed(1):String(f)
+ home[a.code]=Object.keys(radars).filter(k=>radars[k].r).sort((p,q)=>Math.hypot(a.x-radars[p].x,a.z-radars[p].z)/radars[p].r-Math.hypot(a.x-radars[q].x,a.z-radars[q].z)/radars[q].r)[0]
+}
+const icao=u=>airports.find(a=>a.code===u).icao.toLowerCase()
 const winds=[50,230,30,210,80,260,10,190]
 const windFor=r=>winds.reduce((a,b)=>Math.abs(b-r.heading%360)<Math.abs(a-r.heading%360)?b:a)
 const feet=3.28084,thousand=y=>Math.max(1,Math.min(40,Math.round(y*feet/1000)))
@@ -24,12 +36,12 @@ export function controller(transmit){
   unit=departed&&!f.onGround?(f.agl<1100?f.target.code:sector(f.pos)):f.origin.code
   if(restored&&f.onGround&&f.hasFlown)state='landed'
  }
- const freq=u=>towers[u]||radars[u].f,to=u=>'to.'+(towers[u]?u.toLowerCase():u)
+ const freq=u=>towers[u]||radars[u].f,to=u=>'to.'+(towers[u]?icao(u):u)
  // A frequency change: instruction, read-back, the click of the selector.
  function handoff(next,before=[]){
   const from=unit,role=towers[from]?'k':'r';unit=next
   return [role+' id '+before.concat(to(next),'f.'+freq(next)).join(' '),
-   'p f.'+freq(next)+' '+(towers[next]?'to.'+next.toLowerCase():'radar.'+next)+' bye id.','tune '+next]
+   'p f.'+freq(next)+' '+(towers[next]?'to.'+icao(next):'radar.'+next)+' bye id.','tune '+next]
  }
  function update(f){
   const send=(stage,r,lines,clear=false)=>{
@@ -123,9 +135,9 @@ export function controller(transmit){
   if(r&&vector!==r.key&&far<62000&&far>21000&&home[r.code]===here){
    // Steer for a point 12 km out on the extended centreline.
    const x=r.threshold.x-r.dx*12000,z=r.threshold.z-r.dz*12000
-   const h=(Math.round(Math.atan2(x-f.pos.x,f.pos.z-z)*18/Math.PI)+36)%36*10||360,down=r.h>600?6:3
+   const h=(Math.round(Math.atan2(x-f.pos.x,f.pos.z-z)*18/Math.PI)+36)%36*10||360,down=[3,4,6,8,10,12,15,18].find(v=>v*1000>r.h*feet+2000)||18
    vector=r.key;told=now
-   send('vector'+calls++,r,['r id radar.'+here+' vector for.'+r.code.toLowerCase()+' h.'+h+' '+(alt*feet>down*1000+600?'down.':'up.')+down,'p h.'+h+' '+(alt*feet>down*1000+600?'down.':'up.')+down+' id.','r id runway cleared','p runway cleared id.'])
+   send('vector'+calls++,r,['r id radar.'+here+' vector for.'+r.icao.toLowerCase()+' h.'+h+' '+(alt*feet>down*1000+600?'down.':'up.')+down,'p h.'+h+' '+(alt*feet>down*1000+600?'down.':'up.')+down+' id.','r id runway cleared','p runway cleared id.'])
    return
   }
   if(now-told>150){

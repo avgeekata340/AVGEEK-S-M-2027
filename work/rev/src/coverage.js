@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {foldX,foldZ,west,north,south} from './region.js'
-import {clamp} from './geo.js'
+import {west,east,north,south} from './region.js'
+import {clamp,mix} from './geo.js'
 // Settlement, vegetation, water and dry ground around the aircraft. The texture
 // wraps, so moving on replaces only the blocks that came into range.
 const CW=6500,CH=4834,NW=4032,NH=3392
@@ -20,23 +20,31 @@ export function packCore(image){
 }
 export function coverage(r,t,mobile){
  const {cover,near}=t
- function axis(first,step,n,fold,from,size,half,shift,limit){
-  const a=new Int32Array(n),b=new Int32Array(n),k=new Int32Array(n),w=new Float32Array(n),sea=new Uint8Array(n)
+ function axis(first,step,n,from,size,half,shift,limit){
+  const a=new Int32Array(n),b=new Int32Array(n),k=new Int32Array(n),w=new Float32Array(n),v=new Float64Array(n)
   for(let i=0;i<n;i++){
-   const v=first+i*step,V=fold(v),u=(V-from)/60,c=clamp(Math.floor(u),0,size-1)
+   const V=v[i]=first+i*step,u=(V-from)/60,c=clamp(Math.floor(u),0,size-1)
    a[i]=c;b[i]=clamp(u-c>.5?c+1:c-1,0,size-1);k[i]=clamp(Math.floor((V+shift)/30),0,limit-1)
-   w[i]=clamp((half-Math.abs(V))/2400);sea[i]=fold===foldZ&&v>=south?1:0
+   w[i]=clamp((half-Math.abs(V))/2400)
   }
-  return {a,b,k,w,sea}
+  return {a,b,k,w,v}
  }
  function compose(out,x,y,n,m,res){
-  const h=axis(x+res/2,res,n,foldX,west,CW,60000,60480,NW),v=axis(-(y+res/2),-res,m,foldZ,north,CH,50000,50880,NH)
+  const h=axis(x+res/2,res,n,west,CW,60000,60480,NW),v=axis(-(y+res/2),-res,m,north,CH,50000,50880,NH)
   for(let j=0,o=0;j<m;j++){
-   const A=v.a[j]*CW,B=v.b[j]*CW,K=v.k[j]*NW
+   const A=v.a[j]*CW,B=v.b[j]*CW,K=v.k[j]*NW,Z=v.v[j],ez=Math.min(Z-north,south-Z)
    for(let i=0;i<n;i++,o+=4){
-    if(v.sea[j]){out[o]=out[o+1]=out[o+3]=0;out[o+2]=255;continue}
-    const s=9*spread[cover[A+h.a[i]]]+3*(spread[cover[A+h.b[i]]]+spread[cover[B+h.a[i]]])+spread[cover[B+h.b[i]]]
-    let R=(s&255)*5.3125,G=(s>>>8&255)*5.3125,W=(s>>>16&255)*5.3125,D=(s>>>24)*5.3125
+    const X=h.v[i],edge=Math.min(X-west,east-X,ez)
+    let R,G,W,D
+    if(edge>0){
+     const s=9*spread[cover[A+h.a[i]]]+3*(spread[cover[A+h.b[i]]]+spread[cover[B+h.a[i]]])+spread[cover[B+h.b[i]]]
+     R=(s&255)*5.3125;G=(s>>>8&255)*5.3125;W=(s>>>16&255)*5.3125;D=(s>>>24)*5.3125
+    }
+    if(edge<4000){
+     // The country grid takes over beyond the survey.
+     const c=t.country(X,Z),f=edge>0?edge/4000:0
+     if(f){R=mix(c[0],R,f);G=mix(c[1],G,f);W=mix(c[2],W,f);D=mix(c[3],D,f)}else{R=c[0];G=c[1];W=c[2];D=c[3]}
+    }
     const f=Math.min(h.w[i],v.w[j])
     if(f>0){
      const c=near[K+h.k[i]]

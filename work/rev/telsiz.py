@@ -15,12 +15,17 @@ def say(n):
  if n>=10:t+=tens[n//10]+' ';n%=10
  if n:t+=ones[n]
  return t.strip()
+fields=json.load(open('src/meydanlar.json'))
 ports=dict(ltag='İncirlik',ltaf='Şakirpaşa',ltdb='Çukurova',ltfg='Gazipaşa',ltan='Konya')
-radars=dict(adana='Adana Yaklaşma',konya='Konya Yaklaşma',antalya='Antalya Yaklaşma',ankara='Ankara Kontrol')
-runways=['05','23','03L','21R','03R','21L','08','26','01L','19R','01R','19L']
-freqs=['122.1','121.1','118.4','119.25','123.6','126.5','124.4','120.2','132.7','121.9']
+ports.update({f['icao'].lower():f['name'] for f in fields})
+radars=dict(adana='Adana Yaklaşma',konya='Konya Yaklaşma',antalya='Antalya Yaklaşma',ankara='Ankara Kontrol',
+ istanbul='İstanbul Yaklaşma',izmir='İzmir Yaklaşma',dalaman='Dalaman Yaklaşma',esenboga='Esenboğa Yaklaşma',samsun='Samsun Yaklaşma',
+ trabzon='Trabzon Yaklaşma',erzurum='Erzurum Yaklaşma',diyarbakir='Diyarbakır Yaklaşma',gaziantep='Gaziantep Yaklaşma',kayseri='Kayseri Yaklaşma')
+runways=sorted({'05','23','03L','21R','03R','21L','08','26','01L','19R','01R','19L',*(e for f in fields for r in f['runways'] for e in r['ends'])})
+freqs=sorted({'122.1','121.1','118.4','119.25','123.6','126.5','124.4','120.2','132.7','121.9','120.5','119.5','119.225','119.1','118.175','120.1','118.1',
+ *(str(f.get('twr') or f.get('app') or 122.1) for f in fields)})
 def rw(r):
- n=int(r[:2]);return ('sıfır '+ones[n] if n<10 else say(n))+dict(L=' sol',R=' sağ').get(r[2:],'')+' pisti'
+ n=int(r[:2]);return ('sıfır '+ones[n] if n<10 else say(n))+dict(L=' sol',R=' sağ',C=' orta').get(r[2:],'')+' pisti'
 def fr(f):
  a,b=f.split('.');return say(int(a))+' nokta '+say(int(b))
 p,k,r,c={},{},{},{}

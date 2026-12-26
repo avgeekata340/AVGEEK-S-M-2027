@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {fields} from './countryside.js'
-import {clusters,clusterAt} from './airports.js'
-import {numbers,pavement} from './fieldpaint.js'
+import {airports,strips} from './airports.js'
+import {pavement} from './fieldpaint.js'
 import {coverage} from './coverage.js'
 import {settlements} from './settle.js'
 import {rad} from './geo.js'
@@ -9,21 +9,21 @@ import {day} from './daylight.js'
 const size=10000
 export function terrain(scene,r,t,prefs){
  const mobile=matchMedia('(pointer:coarse)').matches
- const lanes=pavement(t),cover=coverage(r,t,mobile)
- const signs=[['05','03'],['08','01']].map(([one,two])=>[numbers(one),numbers(two,true)])
+ const paintFields=pavement(t),cover=coverage(r,t,mobile)
  const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true
  const u={beam:{value:new T.Vector4()},aim:{value:new T.Vector4()},anchor:{value:new T.Vector2()},eye:{value:new T.Vector2()},flow:{value:0},
   fieldPos:{value:[0,1,2].map(()=>new T.Vector4())},fieldDim:{value:[0,1,2].map(()=>new T.Vector4())},
+  fieldEnds:{value:[0,1,2].map(()=>new T.Vector4())},fieldWest:{value:[22.5,22.5,22.5]},
   biomes:{value:cover.fine.map},biomesFar:{value:cover.far.map},shiftFine:{value:new T.Vector2()},shiftFar:{value:new T.Vector2()},
-  lanes:{value:null},northSigns:{value:null},coastMarks:{value:null},shade0:{value:white},shade1:{value:white},shade2:{value:white},
+  lanes:{value:null},signs:{value:null},shade0:{value:white},shade1:{value:white},shade2:{value:white},
   pave:{value:t.aerial_asphalt_01},grit:{value:t.asphalt_02},rock:{value:t.cracked_concrete_02}}
  const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
  matl.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u,day.uniforms)
   s.vertexShader='varying float heightM,steep;varying vec2 plan;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
   s.fragmentShader=`varying float heightM,steep;varying vec2 plan;
-  uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3];
-  uniform sampler2D lanes,biomes,biomesFar,northSigns,coastMarks,shade0,shade1,shade2,pave,grit,rock;
+  uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3],fieldEnds[3];uniform float fieldWest[3];
+  uniform sampler2D lanes,biomes,biomesFar,signs,shade0,shade1,shade2,pave,grit,rock;
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
   float speck(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float patches(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y);}
@@ -46,22 +46,26 @@ export function terrain(scene,r,t,prefs){
   // The same centres and true axes as the contact and steering code.
   int fieldId=-1;
   vec2 airport=vec2(99999.);
-  vec4 dim=vec4(0.);
+  vec4 dim=vec4(0.),ends=vec4(0.);
+  float thin=22.5;
   for(int i=0;i<3;i++){
     vec4 f=fieldPos[i];
     vec2 delta=xy-f.xy;
     vec2 uv=vec2(-f.w*delta.x-f.z*delta.y,f.z*delta.x-f.w*delta.y);
-    if(abs(uv.x)<867.&&abs(uv.y)<fieldDim[i].x+985.){airport=uv;fieldId=i;dim=fieldDim[i];}
+    if(abs(uv.x)<max(867.,fieldDim[i].w+170.)&&abs(uv.y)<fieldDim[i].x+985.&&abs(uv.x)<abs(airport.x)){airport=uv;fieldId=i;dim=fieldDim[i];ends=fieldEnds[i];thin=fieldWest[i];}
   }
-  float blend=0.,shadow=1.;
+  float blend=0.,shadow=1.,fenced=0.;
   if(fieldId>=0){
-  float northing=airport.y,halfLength=dim.x,halfWidth=22.5;
-  bool pair=dim.y>0.,west=pair&&airport.x<0.;
+  bool pair=dim.y>0.,west=pair&&airport.x<0.,east=pair&&!west;
+  // Parallel runways need not be equally long or start side by side.
+  float halfLength=east?ends.z:ends.x,northing=airport.y-(east?ends.w:ends.y),halfWidth=east?dim.z:thin;
   xy=airport;
   x=airport.x;
-  if(pair){x+=west?dim.y:-dim.y;halfWidth=west?22.5:dim.z;}
+  if(pair)x+=west?dim.y:-dim.y;
   X=abs(x);y=northing+halfLength;Y=halfLength-abs(northing);
-  float verge=max(abs(airport.x)-dim.w,abs(northing)-halfLength-130.);
+  // Mown grass out to the fence: no crops, ponds or town lights inside.
+  float verge=max(abs(airport.x)-dim.w,abs(airport.y)-dim.x-600.);
+  fenced=1.-smoothstep(-30.,163.,verge);
   ground=mix(ground,hay*vec3(.82,1.01,.83)*(.86+.044*sin(northing*.163)+.74*detail),1.-smoothstep(-30.,163.,verge));
   wet*=smoothstep(-30.,163.,verge);
   float rwy=max(X-halfWidth-5.2,-Y-58.);
@@ -102,7 +106,7 @@ export function terrain(scene,r,t,prefs){
         float slot=(west?0.:1.)+(northing>0.?2.:0.);
         float u=x*sign(-northing)/24.+.5;
         vec2 glyph=vec2((slot+u)*.25,(Y-48.)/62.);
-        white=max(white,pair?texture2D(coastMarks,glyph).a:texture2D(northSigns,glyph).a);
+        white=max(white,texture2D(signs,vec2(glyph.x,(float(2-fieldId)+glyph.y)/3.)).a);
       }
       white=max(white,dash(Y-321.,22.5,hz)*dash(X-11.5,3.,hx));
       if(Y<920.&&Y>120.&&abs(Y-300.)>55.){
@@ -147,7 +151,7 @@ export function terrain(scene,r,t,prefs){
   if(night>.01){
    // Distant towns shine beyond the last street lamp, and landing lights reach the runway.
    float blocks=speck(floor(wide/90.))*.55+speck(floor(wide/310.))*.45;
-   totalEmissiveRadiance+=night*vec3(1.,.62,.27)*smoothstep(.42,.95,land.r)*(1.-wet)*(.012+.10*smoothstep(7000.,19000.,range)*smoothstep(.35,.95,blocks));
+   totalEmissiveRadiance+=night*vec3(1.,.62,.27)*smoothstep(.42,.95,land.r)*(1.-wet)*(1.-fenced)*(.012+.10*smoothstep(7000.,19000.,range)*smoothstep(.35,.95,blocks));
    if(beam.w>0.){
     vec2 v=plan-beam.xy;float along=dot(v,aim.xy),off=abs(dot(v,vec2(-aim.y,aim.x)));
     float reach=smoothstep(4.,30.,along)*(1.-smoothstep(90.,430.,along)),spread=1.-smoothstep(.10,.34,off/max(8.,along));
@@ -232,26 +236,34 @@ export function terrain(scene,r,t,prefs){
    if(q>d+14000){scene.remove(a.o);a.o.geometry.dispose();tiles.delete(id)}
   }
  }
- let group=-1
+ let shown=[]
  // Textures repeat over whole 100 km steps, so changing the anchor is seamless.
  const hold=new T.Vector2()
+ const off=(a,p)=>Math.hypot(a.x-p.x,a.z-p.z)
  function place(p){
   const ax=Math.abs(p.x-hold.x)>56000?Math.round(p.x/1e5)*1e5:hold.x,az=Math.abs(p.z-hold.y)>56000?Math.round(p.z/1e5)*1e5:hold.y
-  const next=clusterAt(p),moved=ax!==hold.x||az!==hold.y
+  const moved=ax!==hold.x||az!==hold.y
   hold.set(ax,az)
   scene.position.set(-ax,0,-az);u.anchor.value.set(ax,-az);u.eye.value.set(p.x-ax,az-p.z)
   const part=v=>v-Math.floor(v)
   u.shiftFine.value.set(part(ax/cover.fine.win),part(-az/cover.fine.win));u.shiftFar.value.set(part(ax/cover.far.win),part(-az/cover.far.win))
-  if(next!==group){
-   for(const map of [lanes[1-next],...signs[1-next]])map.dispose()
-   group=next;u.lanes.value=lanes[next];[u.northSigns.value,u.coastMarks.value]=signs[next]
-  }else if(!moved)return
-  clusters[group].forEach((a,i)=>{
+  // Up to three fields are painted: repaint when another comes close.
+  const want=airports.filter(a=>Math.abs(a.x-p.x)<30000&&Math.abs(a.z-p.z)<30000).sort((a,b)=>off(a,p)-off(b,p)).slice(0,3)
+  const repaint=want.some(a=>!shown.includes(a)&&(!shown.length||off(a,p)<14000))
+  if(repaint){
+   u.lanes.value?.dispose();u.signs.value?.dispose()
+   shown=want;[u.lanes.value,u.signs.value]=paintFields(shown)
+  }
+  shown.forEach((a,i)=>u['shade'+i].value=t.atlas.get(a.code)||white)
+  if(!repaint&&!moved)return
+  for(let i=0;i<3;i++){
+   const a=shown[i]
+   if(!a){u.fieldPos.value[i].set(9e6,9e6,0,1);continue}
+   const own=strips.filter(s=>s.code===a.code),w=own[0],e=own.at(-1)
    u.fieldPos.value[i].set(a.x-ax,az-a.z,a.dx,a.dz)
-   u.fieldDim.value[i].set(a.length/2,a.pair,a.code==='LTDB'?30:22.5,Math.min(690,a.clear[0]-240))
-   u['shade'+i].value=t.atlas[(group?3:0)+i]
-  })
-  for(let i=clusters[group].length;i<3;i++)u.fieldPos.value[i].set(9e6,9e6,0,1)
+   u.fieldDim.value[i].set(Math.max(...own.map(s=>s.length/2+Math.abs(s.shift))),own.length>1?Math.abs(e.offset-w.offset)/2:0,e.width/2,a.half)
+   u.fieldEnds.value[i].set(w.length/2,w.shift,e.length/2,e.shift);u.fieldWest.value[i]=w.width/2
+  }
  }
  const towns=settlements(scene,t,prefs)
  // Everything within sight, before a flight starts at another airport.

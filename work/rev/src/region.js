@@ -36,10 +36,8 @@ export function cells(buf){
  return id=>id<0?null:buf.slice(start+head[id],start+head[id+1])
 }
 // Which surveyed cell fills a world cell, and whether it is mirrored.
+export const surveyed=(x,z)=>x>west&&x<east&&z>north&&z<south
 export function origin(i,j){
- const x=(i+.5)*cell,z=(j+.5)*cell
- if(z>south)return null
- const X=foldX(x),Z=foldZ(z),e=1
- return {id:Math.floor((Z-north)/cell)*nx+Math.floor((X-west)/cell),X,Z,core:core(X,Z),
-  fx:foldX(x+e)>X?1:-1,fz:foldZ(z+e)>Z?1:-1}
+ const x=(i+.5)*cell,z=(j+.5)*cell,far=!surveyed(x,z)
+ return {id:far?-1:Math.floor((z-north)/cell)*nx+Math.floor((x-west)/cell),X:x,Z:z,core:core(x,z),far,fx:1,fz:1}
 }

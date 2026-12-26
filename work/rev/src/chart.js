@@ -6,7 +6,9 @@ import lines from './chartlines.json'
 import country from './anayollar.json'
 import places2 from './yerler.json'
 import {day,clock,phaseName,setTime,presets,speeds} from './daylight.js'
-import {west,east,north,south} from './region.js'
+import {west,east,north,south,surveyed} from './region.js'
+import {TW,TE,TN,TS} from './turkey.js'
+import provinces from './iller.json'
 const airportOf=r=>airports.find(a=>a.code===r.code)
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function chart(el,f,clear){
@@ -17,17 +19,16 @@ export function chart(el,f,clear){
  const file=name=>globalThis.packedFlight?.[name]||'konya/'+name,img=file('atlas.jpg')
  const line=(id,color,w)=>'<path d="'+lines[id]+'" fill="none" stroke="'+color+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-linecap="round"/>'
  const span=east-west,tall=south-north
- // The land beyond the survey repeats by reflection, as it does in flight.
- layer.innerHTML='<defs><image id="sheet" href="'+file('bolge.webp')+'" x="'+west+'" y="'+north+'" width="'+span+'" height="'+tall+'" preserveAspectRatio="none"/><clipPath id="strip"><rect x="'+west+'" y="'+north+'" width="'+span+'" height="150000"/></clipPath><clipPath id="inner"><rect x="-54000" y="-44000" width="108000" height="88000"/></clipPath>'+
-  '<g id="column"><use href="#sheet"/><g transform="matrix(1 0 0 -1 0 '+2*north+')"><use href="#sheet" clip-path="url(#strip)"/></g></g></defs>'+
-  '<rect x="-1200000" y="-900000" width="2400000" height="1000000" fill="#66683f"/><rect x="-1200000" y="'+(south-900)+'" width="2400000" height="900000" fill="#246b70"/><use href="#column"/><g transform="matrix(-1 0 0 1 '+2*west+' 0)"><use href="#column"/></g><g transform="matrix(-1 0 0 1 '+2*east+' 0)"><use href="#column"/></g>'+
-  '<image href="'+img+'" x="-60480" y="-50880" width="120960" height="101760" clip-path="url(#inner)"/>'+
-  '<rect x="-1200000" y="-700000" width="2400000" height="1720000" fill="#051c22" opacity=".27"/>'+
-  '<path fill-rule="evenodd" fill="#0b1214" opacity=".5" d="M-1200000 -700000H1200000V1020000H-1200000ZM'+west+' '+north+'V1020000H'+east+'V'+north+'Z"/>'+
+ // The whole country, with the finer survey over it once zoomed in.
+ layer.innerHTML='<rect x="-2000000" y="-1500000" width="4000000" height="3000000" fill="#21586e"/>'+
+  '<image href="'+file('turkiye.webp')+'" x="'+TW+'" y="'+TN+'" width="'+(TE-TW)+'" height="'+(TS-TN)+'" preserveAspectRatio="none"/>'+
+  '<g id="survey"><image href="'+file('bolge.webp')+'" x="'+west+'" y="'+north+'" width="'+span+'" height="'+tall+'" preserveAspectRatio="none"/>'+
+  '<image href="'+img+'" x="-60480" y="-50880" width="120960" height="101760"/></g>'+
+  '<rect x="-2000000" y="-1500000" width="4000000" height="3000000" fill="#051c22" opacity=".2"/>'+
   '<g id="wideRoads" fill="none" stroke-linejoin="round" stroke-linecap="round"><g vector-effect="non-scaling-stroke"><path vector-effect="non-scaling-stroke" stroke-width=".9" stroke="#ece4c0a6" d="'+country.primary+'"/><path vector-effect="non-scaling-stroke" stroke-width="1.2" stroke="#efe2b4c0" d="'+country.trunk+'"/><path vector-effect="non-scaling-stroke" stroke-width="3.6" stroke="#17201ecc" d="'+country.motorway+'"/><path vector-effect="non-scaling-stroke" stroke-width="2" stroke="#eabd73" d="'+country.motorway+'"/></g></g>'+
   line('river','#5abebf99',88)+line('secondary','#e9e5d044',38)+line('primary','#ece4c091',60)+line('trunk','#ece4c09e',64)+line('motorway','#17201ecc',165)+line('motorway','#eabd73',76)+
   strips.map(a=>{const p=worldPoint(a,0,-a.length/2),q=worldPoint(a,0,a.length/2)
-    return '<g data-strip="'+a.code+'" data-side="'+a.side+'"><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="#11191b" stroke-width="195"/><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="#fff" stroke-width="92"/><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="transparent" stroke-width="10" vector-effect="non-scaling-stroke"/></g>'
+    return '<g data-strip="'+a.icao+'" data-side="'+a.side+'"><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="#11191b" stroke-width="195"/><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="#fff" stroke-width="92"/><path d="M'+p.x+' '+p.z+' L'+q.x+' '+q.z+'" stroke="transparent" stroke-width="10" vector-effect="non-scaling-stroke"/></g>'
   }).join('')
  const taxiMap=document.createElementNS('http://www.w3.org/2000/svg','g')
  taxiMap.setAttribute('pointer-events','none')
@@ -41,8 +42,9 @@ export function chart(el,f,clear){
  const hierarchy={city:0,town:1,village:2,suburb:3,hamlet:4}
  // Places a pilot looks for on the whole-region view.
  const known=new Set(['Alanya','Anamur','Silifke','Mut','Ereğli','Beyşehir','Seydişehir','Kozan','Pozantı','Ermenek','Karapınar','Erdemli'])
+ const major=new Set(['İstanbul','Ankara','İzmir','Antalya','Adana','Konya','Bursa','Gaziantep','Kayseri','Samsun','Trabzon','Erzurum','Diyarbakır','Van','Eskişehir','Sivas','Malatya','Muğla','Edirne','Mersin'])
  const night=document.createElement('div');night.id='nightMap';el('cartography').after(night)
- const labels=towns.concat(places2).sort((a,b)=>hierarchy[a[3]]-hierarchy[b[3]])
+ const labels=provinces.filter(p=>!surveyed(p[0],p[1])).concat(towns,places2).sort((a,b)=>hierarchy[a[3]]-hierarchy[b[3]])
  const mode=el('launchMode')
  for(const b of mode.children)b.onclick=()=>{
   mode.value=b.dataset.start
@@ -52,11 +54,11 @@ export function chart(el,f,clear){
  }
  mode.value='runway'
  let focus=null,pan=null,units=1,detail=false
- const middle=[(west+east)/2,-17000]
+ const middle=[0,-228000]
  const base=()=>Math.min(view.clientWidth/56000,view.clientHeight/32000)
- // Everything from Alanya to Konya and Adana on one sheet.
- const whole=()=>Math.min(view.clientWidth/(view.clientWidth<view.clientHeight?345000:440000),view.clientHeight/205000)/base()
- const hold=()=>{focus=[Math.max(west,Math.min(east,focus[0])),Math.max(north,Math.min(south,focus[1]))]}
+ // All of Turkey on one sheet.
+ const whole=()=>Math.min(view.clientWidth/1700000,view.clientHeight/800000)/base()
+ const hold=()=>{focus=[Math.max(-840000,Math.min(840000,focus[0])),Math.max(-580000,Math.min(130000,focus[1]))]}
  function fit(points){
   const xs=points.map(p=>p.x),zs=points.map(p=>p.z),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...zs)-Math.min(...zs)
   focus=[(Math.max(...xs)+Math.min(...xs))/2,(Math.max(...zs)+Math.min(...zs))/2]
@@ -77,7 +79,7 @@ export function chart(el,f,clear){
  el('farther').onclick=()=>change(1/1.6)
  view.onwheel=e=>{if(e.target.closest('#pick'))return;e.preventDefault();change(e.deltaY<0?1.26:1/1.26)}
  view.onpointerdown=e=>{
-  if(e.target.closest('button,a,#pick,#dayBar,[data-strip]'))return
+  if(e.target.closest('button,a,select,#pick,#dayBar,[data-strip]'))return
   view.setPointerCapture(e.pointerId)
   pan=[e.clientX,e.clientY,...focus]
  }
@@ -87,7 +89,7 @@ export function chart(el,f,clear){
   sync()
  }
  view.onpointerup=view.onpointercancel=()=>pan=null
- const pins=airports.flatMap(a=>a.sides?a.sides.map((name,i)=>({...a,name,side:i?1:-1})):[a])
+ const pins=airports.filter(a=>a.code===a.icao).flatMap(a=>a.sides?a.sides.map((name,i)=>({...a,name,side:i?1:-1})):[a])
  for(const a of pins){
   const b=document.createElement('button')
   b.type='button';b.innerHTML='<strong>'+a.code+'</strong> '+a.name;b.dataset.port=a.code;if(a.side)b.dataset.side=a.side
@@ -97,7 +99,7 @@ export function chart(el,f,clear){
    strip.onclick=event=>{
     const local=new DOMPoint(event.clientX,event.clientY).matrixTransform(layer.getScreenCTM().inverse())
     const p={x:local.x,z:local.y}
-    const r=routes.filter(r=>r.code===a.code&&r.side===Number(strip.dataset.side)).sort((r,s)=>dist(p,r.threshold)-dist(p,s.threshold))[0]
+    const r=routes.filter(r=>r.icao===a.icao&&r.side===Number(strip.dataset.side)).sort((r,s)=>dist(p,r.threshold)-dist(p,s.threshold))[0]
     choose(a,r)
    }
   }
@@ -106,6 +108,13 @@ export function chart(el,f,clear){
   leader.setAttribute('fill','none');leader.setAttribute('stroke','#b8cdc5');leader.setAttribute('opacity','.6')
   leader.setAttribute('vector-effect','non-scaling-stroke')
   layer.append(leader);view.append(b);names.push({a,b,leader})
+ }
+ const list=document.createElement('select');list.id='portList';list.setAttribute('aria-label','Havalimanı ara');view.append(list)
+ list.add(new Option('Havalimanı seç…',''))
+ for(const a of airports.filter(a=>a.code===a.icao).slice().sort((a,b)=>a.name.localeCompare(b.name,'tr')))list.add(new Option(a.name+' · '+a.icao,a.code))
+ list.onchange=()=>{
+  const a=pins.find(a=>a.code===list.value);if(!a)return
+  choose(a);detail=false;focus=[a.x,a.z];zoom=Math.min(view.clientWidth/70000,view.clientHeight/55000)/base();list.value='';sync()
  }
  // Time of day: a preset or any minute, and how fast the clock runs.
  const hour=el('dayHour'),panel=el('dayPanel')
@@ -128,13 +137,13 @@ export function chart(el,f,clear){
   choice=a;el('mapTip').hidden=true
   el('pick').hidden=false
   el('portName').textContent=a.name
-  el('portCode').textContent=a.code
+  el('portCode').textContent=a.icao
   el('portSize').textContent=a.length.toLocaleString('tr-TR')+' × '+a.width+' m'
-  const ends=routes.filter(r=>r.code===a.code&&(!a.side||r.side===a.side))
+  const ends=routes.filter(r=>r.icao===a.icao&&(!a.side||r.side===a.side))
   el('pick').classList.toggle('east',false)
   selected=preferred||ends.find(r=>r.key===to.value||r.key===from.value)||ends[2]||ends[0]
   const picker=el('ends')
-  picker.replaceChildren();picker.style.gridTemplateColumns='repeat('+ends.length+',1fr)'
+  picker.replaceChildren();picker.style.gridTemplateColumns='repeat('+Math.min(4,ends.length)+',1fr)'
   for(const r of ends){
    const btn=document.createElement('button')
    btn.textContent=r.number
@@ -148,7 +157,7 @@ export function chart(el,f,clear){
    el('heading').textContent=String(Math.round(selected.heading)).padStart(3,'0')+'°'
   }
   mark()
-  el('mapNote').textContent=a.code==='LTDB'?'İki paralel pist · 210 m eksen aralığı':a.side?(a.side<0?'Askerî taraf':'Sivil taraf')+' · rakım 1.031 m':a.code==='LTFG'?'Tek pist · deniz ve Toroslar arasında':'Tek pist · İki yön'
+  el('mapNote').textContent=a.code==='LTDB'?'İki paralel pist · 210 m eksen aralığı':a.side?(a.side<0?'Askerî taraf':'Sivil taraf')+' · rakım 1.031 m':a.code==='LTFG'?'Tek pist · deniz ve Toroslar arasında':a.generic?a.role+' · rakım '+Math.round(a.h)+' m':'Tek pist · İki yön'
   names.forEach(({a,b})=>b.setAttribute('aria-pressed',String(a===choice)))
  }
  // Other pilots, exactly where they are.
@@ -240,7 +249,7 @@ export function chart(el,f,clear){
   el('mapTip').hidden=live||!!start||!!end||!!choice
   el('planStart').disabled=!(window.ready&&(start||end))
   for(const {a,b} of names){
-   b.classList.toggle('planned',[start,end].some(r=>r?.code===a.code&&(!a.side||r.side===a.side)))
+   b.classList.toggle('planned',[start,end].some(r=>r?.icao===a.icao&&(!a.side||r.side===a.side)))
   }
   if(!dialog.open)return
   hours()
@@ -274,13 +283,18 @@ export function chart(el,f,clear){
   el('mapZoom').textContent=zoom>whole()*1.02?'Tüm bölge':live?'Uçağa dön':from.value&&to.value?'Rotaya dön':'Yakınlaş'
   // Each label takes the first free place around its field.
   const top=el('dayBar'),taken=[[w-150,0,w,96],[0,0,62,74],[top.offsetLeft-(w>640?80:4),0,top.offsetLeft+(w>640?80:190),58]]
+  // Far out, a field is a dot; its name appears on the way in.
+  const dots=!detail&&scale<.0026
+  el('survey')?.setAttribute('opacity',scale>.004?1:0)
   for(const {a,b,leader} of names){
+   b.classList.toggle('dot',dots);b.classList.toggle('minor',dots&&a.kind!==undefined&&a.kind!=='civil')
    const offset=a.side?worldPoint(a,a.side*a.pair,0):a,x=px(offset.x),y=py(offset.z)
-   b.hidden=x<0||x>w||y<0||y>h;leader.style.display=b.hidden?'none':''
+   b.hidden=x<0||x>w||y<0||y>h;leader.style.display=b.hidden||dots?'none':''
    if(b.hidden)continue
+   if(dots){b.title=a.name;b.style.left=(x-b.offsetWidth/2)+'px';b.style.top=(y-b.offsetHeight/2)+'px';continue}
    const bw=b.offsetWidth,bh=b.offsetHeight
    const first={LTAF:[-.72,.9],LTDB:[-1.15,.35],LTAG:[.1,-1.35],LTFG:[-.15,-1.4],LTAN:a.side<0?[-1.12,-.75]:[.12,.35]}[a.code]
-   const spots=[first,[.12,-1.35],[-1.12,-1.35],[.12,.5],[-1.12,.5],[-.5,-1.7],[-.5,.9],[.3,-2.6],[-1.3,-2.6],[.3,1.7],[-1.3,1.7],[-.5,-3.4],[-.5,2.8],[.3,-4.3],[.3,3.4]]
+   const spots=[first||[.12,-1.35],[.12,-1.35],[-1.12,-1.35],[.12,.5],[-1.12,.5],[-.5,-1.7],[-.5,.9],[.3,-2.6],[-1.3,-2.6],[.3,1.7],[-1.3,1.7],[-.5,-3.4],[-.5,2.8],[.3,-4.3],[.3,3.4]]
    let best=null,cost=1e9
    for(const [i,[u,v]] of spots.entries()){
     const l=Math.max(4,Math.min(w-bw-4,x+u*bw)),t=Math.max(4,Math.min(h-bh-5,y+v*bh)),box=[l-4,t-4,l+bw+4,t+bh+4]
@@ -299,14 +313,17 @@ export function chart(el,f,clear){
   const bar=scale>.15?500:scale>.07?1000:scale>.012?5000:scale>.006?10000:50000
   el('scaleBar').style.width=bar*scale+'px'
   el('scaleBar').textContent=bar<1000?'500 m':bar/1000+' km'
-  const boxes=names.filter(n=>!n.b.hidden).map(({b})=>[b.offsetLeft-6,b.offsetTop-5,b.offsetLeft+b.offsetWidth+6,b.offsetTop+b.offsetHeight+5])
+  const boxes=names.filter(n=>!n.b.hidden&&!dots).map(({b})=>[b.offsetLeft-6,b.offsetTop-5,b.offsetLeft+b.offsetWidth+6,b.offsetTop+b.offsetHeight+5])
   const frag=document.createDocumentFragment()
   if(!detail&&wide){
-   const sea=document.createElement('span');sea.className='sea';sea.textContent='AKDENİZ'
-   sea.style.left=px(-40000)+'px';sea.style.top=py(82000)+'px';frag.append(sea)
+   for(const [name,x,z] of [['AKDENİZ',-260000,150000],['KARADENİZ',0,-590000],['EGE',-830000,-150000]]){
+    const sea=document.createElement('span');sea.className='sea';sea.textContent=name
+    sea.style.left=px(x)+'px';sea.style.top=py(z)+'px';frag.append(sea)
+   }
   }
   boxes.push([top.offsetLeft-6,0,top.offsetLeft+top.offsetWidth+6,54])
-  const order=wide?labels.filter(l=>l[3]==='city').concat(labels.filter(l=>l[3]!=='city'&&known.has(l[2]))):labels
+  if(dots)for(const {b} of names)if(!b.hidden)boxes.push([b.offsetLeft,b.offsetTop,b.offsetLeft+b.offsetWidth,b.offsetTop+b.offsetHeight])
+  const order=dots?labels.filter(l=>major.has(l[2])):wide?labels.filter(l=>l[3]==='city').concat(labels.filter(l=>l[3]!=='city'&&known.has(l[2]))):labels
   for(const [x,z,name,type] of order){
    const main=type==='city'||name==='Tarsus',margin=(main?6:4)*name.length+16
    let X=px(x),Y=py(z)
@@ -317,7 +334,7 @@ export function chart(el,f,clear){
    if(!spot)continue
    X+=spot[0];Y+=spot[1]
    const label=document.createElement('span')
-   label.textContent=name;label.className=main?'city':type==='town'?'town':'village'
+   label.textContent=name.replace(/ Belediyesi$/,'');label.className=main?'city':type==='town'?'town':'village'
    label.style.left=X+'px';label.style.top=Y+'px';frag.append(label)
    boxes.push([X-margin,Y-13,X+margin,Y+13])
   }

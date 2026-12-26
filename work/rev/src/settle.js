@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {group,mesh,mat,flat,glow,mix,box,rod,bulb,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
-import {airports,worldPoint} from './airports.js'
+import {airports,strips,worldPoint,fieldsNear,airside} from './airports.js'
 import {fieldMargin} from './land.js'
 import {day} from './daylight.js'
-import {cell,origin,west,north} from './region.js'
+import {cell,origin,west,north,surveyed} from './region.js'
 import lines from './chartlines.json'
 import lanes from './lanes.json'
 import groves from './groves.json'
@@ -12,7 +12,11 @@ import schools from './schools.json'
 // built ahead of the aircraft in small steps and released behind it.
 const widths=[17,14,11,8,6.5,6,4.6,4.5],rail=6,dirt=7
 const hash=(i,j)=>(Math.imul(i+9001,73856093)^Math.imul(j+9001,19349663))>>>0
-const near=(x,z,m)=>airports.some(a=>Math.abs(x-a.x)<4300&&Math.abs(z-a.z)<4300&&fieldMargin(x,z,a)<m)
+const margin=(x,z,m)=>fieldsNear(x,z).some(a=>Math.abs(x-a.x)<5200&&Math.abs(z-a.z)<5200&&fieldMargin(x,z,a)<m)
+// Nothing of the town inside the fence: houses and mosques keep a little way out.
+const near=(x,z,m)=>margin(x,z,m)||airside(x,z,m>-100?60:0)
+// No tree anywhere on or around an airport.
+const bare=(x,z)=>margin(x,z,350)||airside(x,z,450)
 export const campuses=schools.filter(([x,z],i)=>Math.abs(x)<60000&&Math.abs(z)<50000&&!near(x,z,-125)&&!schools.slice(0,i).some(([u,v])=>Math.hypot(x-u,z-v)<130))
 function adana(t){
  const homes=new Map(),ways=new Map(),woods=new Map(),yards=new Map(),taken=new Map()
@@ -174,6 +178,22 @@ export function settlements(scene,t,prefs){
     lots.push([X(x),Z(v),w,w*(.63+rand()*.41),h,factory?2:0,0])
    }
   }
+  if(o.far){
+   // Streets of houses wherever the country grid says settlement.
+   const step=36,most=mobile?1700:3800
+   for(let v=-cell/2+step/2;v<cell/2;v+=step){
+    for(let x=-cell/2+step/2;x<cell/2;x+=step){
+     if(lots.length>=most)break
+     const [town,,water]=t.country(x+ox,v+oz)
+     if(town<38||water>90||rand()>Math.min(.82,town/230))continue
+     const q=Math.floor((x+ox)/330)*7+Math.floor((v+oz)/330)*13,angle=(Math.imul(q,2654435761)>>>26)/64*pi/2
+     const urban=town>165,r=rand(),w=(urban?13:8)+rand()*9
+     const floors=urban?3+Math.floor(r*r*7):town>90?1+Math.floor(r*r*4):1+(r>.7)
+     lots.push([x+(rand()-.5)*13,v+(rand()-.5)*13,w,w*(.62+rand()*.4),floors*3.15+.6,town>110&&rand()<.025?2:0,angle+(rand()<.5?pi/2:0)])
+    }
+    yield
+   }
+  }
   const b=t.homes(o.id)
   if(b?.byteLength){
    const n=b.byteLength/8,px=new Uint16Array(b,0,n),pz=new Uint16Array(b,2*n,n),w=new Uint8Array(b,4*n,n),d=new Uint8Array(b,5*n,n),f=new Uint8Array(b,6*n,n),a=new Uint8Array(b,7*n,n)
@@ -236,8 +256,13 @@ export function settlements(scene,t,prefs){
    z.glass=G
   }
   const m=t.mosques(o.id)
-  if(m?.byteLength){
-   const v=new DataView(m),n=m.byteLength/6,rows=[]
+  if(m?.byteLength||o.far){
+   const v=new DataView(m||new ArrayBuffer(0)),n=v.byteLength/6,rows=[]
+   // One mosque for each neighbourhood where nothing is surveyed.
+   if(o.far)for(let q=-2;q<3;q++)for(let w=-2;w<3;w++){
+    const x=q*950+(rand()-.5)*500,y=w*950+(rand()-.5)*500,town=t.country(x+ox,y+oz)[0]
+    if(town>60&&rand()<town/260&&open(x,y))rows.push([x,y,.6+rand()*.55])
+   }
    for(let k=0;k<n;k++){
     const x=(v.getUint16(k*6,true)*metres-2500)*o.fx,q=(v.getUint16(k*6+2,true)*metres-2500)*o.fz,s=clamp(v.getUint8(k*6+4)/24,.55,1.9)
     if(open(x,q)&&Math.hypot(x+ox-11880,q+oz+2250)>150)rows.push([x,q,s])
@@ -307,7 +332,7 @@ export function settlements(scene,t,prefs){
     for(;left<d;left+=gap){
      const a=x+dx*left/d-dz/d*widths[k]*.55,b=v+dz*left/d+dx/d*widths[k]*.55,id=Math.floor(a/24)*4096+Math.floor(b/24)
      // Country roads are dark; only settled ground has lamps.
-     const c=o.core?(k<6?3:0):t.cover[clamp(Math.floor((o.Z+b*o.fz-north)/60),0,4833)*6500+clamp(Math.floor((o.X+a*o.fx-west)/60),0,6499)]&3
+     const c=o.core?(k<6?3:0):t.coverAt(o.X+a*o.fx,o.Z+b*o.fz)&3
      if(heads.has(id)||posts.length>21000||k>1&&c<1||near(a+ox,b+oz,-190)||o.core&&k===4&&(e+Math.round(left))%3)continue
      heads.add(id);posts.push(a,t.meshHeight(a+ox,b+oz)+(k<3?10:7),b)
     }
@@ -320,7 +345,7 @@ export function settlements(scene,t,prefs){
   }
   yield
   // Trees: mapped groves in Adana, elsewhere drawn from the woodland cover.
-  const trees=[],tree=(x,v,h,pine=false)=>{if(Math.abs(x)<2600&&Math.abs(v)<2600&&!near(x+ox,v+oz,-90))trees.push([x,v,h,pine])}
+  const trees=[],tree=(x,v,h,pine=false)=>{if(Math.abs(x)<2600&&Math.abs(v)<2600&&!bare(x+ox,v+oz))trees.push([x,v,h,pine])}
   if(o.core){
    for(const [x,v] of town.yards.get(o.id)||[])tree(X(x),Z(v),5+rand()*8)
    for(const [x,v] of town.woods.get(o.id)||[]){const a=rand()*pi;for(let k=0;k<14;k++)tree(X(x)+7*k*Math.cos(a)+rand()*21,Z(v)+7*k*Math.sin(a)+rand()*17,5+rand()*14)}
@@ -329,7 +354,7 @@ export function settlements(scene,t,prefs){
   }
   const wood=o.core?(mobile?120:340):mobile?420:1700
   for(let k=0;k<wood;k++){
-   const x=(rand()-.5)*cell,v=(rand()-.5)*cell,c=t.cover[Math.floor((o.Z+v*o.fz-north)/60)*6500+Math.floor((o.X+x*o.fx-west)/60)],w=c>>2&3
+   const x=(rand()-.5)*cell,v=(rand()-.5)*cell,c=t.coverAt(o.X+x*o.fx,o.Z+v*o.fz),w=c>>2&3
    if((c>>4&3)>1||(c&3)>1||rand()>[.015,.17,.5,.86][w])continue
    const y=t.meshHeight(x+ox,v+oz),pine=y>650||w===3
    if(y>2300)continue
@@ -428,33 +453,26 @@ function verges(scene,t,mobile,shape){
   }
  })
  const verge=flat(0xffffff,{map:grass,alphaTest:.35,side:T.DoubleSide}),canopy=foliage()
- const list=airports.map(a=>{
+ const planted=new Map()
+ function plant(a){
   const root=group(scene,a.x,a.h,a.z)
-  for(const side of a.pair?[-1,1]:[0]){
+  const own=strips.filter(s=>s.code===a.code)
+  for(const strip of own){
    const count=mobile?1800:4300,m=new T.InstancedMesh(shape,verge,count);let n=0
    for(let i=0;i<count;i++){
-    const lateral=side*a.pair+(i%2?1:-1)*((side===1&&a.code==='LTDB'?30:22.5)+6.1+rand()**2*34),p=worldPoint(a,lateral,(rand()-.5)*a.length)
+    const lateral=(i%2?1:-1)*(strip.width/2+6.1+rand()**2*34),p=worldPoint(strip,lateral,(rand()-.5)*strip.length)
     if(t.paved(p))continue
     const h=.085+rand()*.23
     d.position.set(p.x-a.x,h*.4,p.z-a.z);d.rotation.set(0,rand()*pi,0);d.scale.set(.5+rand()*1.48,h,1);d.updateMatrix();m.setMatrixAt(n++,d.matrix)
    }
    m.count=n;m.userData.low=true;m.frustumCulled=false;root.add(m)
   }
-  const rows=new T.InstancedMesh(shape,canopy,1160),c=new T.Color();let n=0
-  for(let i=0;i<290;i++){
-   const side=i%2?1:-1,along=(rand()-.5)*(a.length+1300),cross=a.clear[0]-107+rand()*Math.min(425,a.clear[2]*.5)
-   for(let k=0;k<4;k++){
-    const p=worldPoint(a,side*(cross+rand()*8),along+k*10),h=5+rand()*10,s=rand()
-    d.position.set(p.x-a.x,t.meshHeight(p.x,p.z)-a.h+h*.475,p.z-a.z);d.rotation.set(0,0,0);d.scale.set(h*(.4+rand()*.55),h,1);d.updateMatrix()
-    rows.setMatrixAt(n,d.matrix);rows.setColorAt(n++,c.setRGB(.062+s*.184,.139+s*.19,.036+s*.061))
-   }
-  }
-  rows.frustumCulled=false;root.add(rows)
-  return {a,root}
- })
+  planted.set(a.code,{a,root})
+ }
  return p=>{
   const k=day.uniforms.daylight.value;canopy.color.setRGB(k,k,k);verge.color.setRGB(k,k,k)
-  for(const {a,root} of list){
+  for(const a of fieldsNear(p.x,p.z))if(!planted.has(a.code)&&(p.x-a.x)**2+(p.z-a.z)**2<11000**2){plant(a);break}
+  for(const {a,root} of planted.values()){
    const q=(p.x-a.x)**2+(p.z-a.z)**2
    root.visible=q<11000**2
    for(const m of root.children)if(m.userData.low)m.visible=p.y-a.h<175&&q<3300**2

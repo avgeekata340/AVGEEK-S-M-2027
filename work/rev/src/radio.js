@@ -5,6 +5,7 @@ import {decode,resolve} from './voice.js'
 const RATE=11025
 // Every tower and sector has its own voice from the same two speakers.
 const pitch={LTAG:1,LTAF:1.06,LTDB:.955,LTFG:1.04,LTAN:.975,adana:1,konya:.95,antalya:1.05,ankara:.98}
+const voiceOf=u=>pitch[u]??[1,1.05,.96,1.03,.98][(u.charCodeAt(u.length-1)+u.charCodeAt(u.length-2||0))%5]
 export const unitName=u=>radars[u]?.name||airports.find(a=>a.code===u).name+' Kule'
 export const unitFrequency=u=>{const f=radars[u]?.f||towers[u];return f+'0'.repeat(3-f.split('.')[1].length)}
 export function radio(profile,engine,source,el,prefs){
@@ -87,7 +88,7 @@ export function radio(profile,engine,source,el,prefs){
   if(ctx&&bytes){
    const at=ctx.currentTime+.03
    burst(at,.05,.12)
-   const end=chain(item.keys,at+.05,item.pilot?1:pitch[tuned]||1,sources,amp)
+   const end=chain(item.keys,at+.05,item.pilot?1:voiceOf(tuned),sources,amp)
    burst(end+.02,.11,.16);length=end-ctx.currentTime+.13
   }
   remaining=length+(item.pilot?.5:.34)
