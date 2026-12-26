@@ -44,7 +44,7 @@ Adana, Gazipaşa Alanya ve Konya • 5 meydan
 ZIP dosyasını bir klasöre çıkar. AVGEEK-Ucus.html dosyasını güncel Chrome
 veya Edge ile aç. WebGL 2 ve donanım hızlandırması gerekir. Sunucu, hesap,
 kurulum veya internet gerekmez. Bu dosya Serbest Uçuş içindir.
-Story Mode ve çok oyunculu için sunucu paketini veya hesap servisi açık web sürümünü kullan.
+Story Mode takım savaşı ve çok oyunculu için hesap servisi açık web sürümünü kullan.
 
 İncirlik LTAG       05 / 23        3.048 × 45 m
 Şakirpaşa LTAF      05 / 23        2.750 × 45 m

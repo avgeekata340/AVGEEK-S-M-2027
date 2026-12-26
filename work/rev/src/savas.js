@@ -155,9 +155,10 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
    if(flag){flag=0;if(dialog.open){view='build';draw()}error('Savaş bu sırada iptal edilmiş.')}
    return
   }
+  if(w&&m.id!==w.id){match=old;over();match=m} // begun elsewhere with the same account
   const s=mySeat();if(!s)return
   if(flag===m.id&&m.status<2){flag=0;enter(m.id,s.d[0]);return}
-  if(m.status===1&&s.ready===1&&!s.gone&&!w){if(s.d[0]!==mine)enter(m.id,s.d[0]);else begin();return}
+  if(m.status===1&&s.ready===1&&!s.gone&&!w&&joined===m.id){if(s.d[0]!==mine)enter(m.id,s.d[0]);else begin();return}
   if(w&&w.id===m.id){
    for(const x of m.seats)if(x.gone&&!gone.has(x.id)){gone.set(x.id,x.killer);if(x.id<0)crew.remove(x.id)}
    if(m.host!==w.host)hosting(m.host)
@@ -169,7 +170,10 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  }
  // The invitation a friend sees, in the same corner as a group request.
  function call(m){
-  const s=mySeat();if(!m||m.status!==0||!s||s.ready||m.owner===multi.id||joined===m.id)return null
+  const s=mySeat();if(!m||flag)return null
+  // The page was closed in the middle of a fight that is still on.
+  if(m.status===1&&s?.ready===1&&!s.gone&&!w&&joined!==m.id)return {id:'d'+m.id,text:'Savaşın sürüyor · '+PLANES[s.d[0]],reply:yes=>{if(yes)enter(m.id,s.d[0]);else quit(m.id)}}
+  if(m.status!==0||!s||s.ready||m.owner===multi.id||joined===m.id)return null
   const host=m.seats.find(x=>x.uid===m.owner)?.name||''
   return {id:'s'+m.id,name:host,text:host+' seni savaşa çağırıyor · '+PLANES[s.d[0]],reply:yes=>{if(yes)enter(m.id,s.d[0]);else quit(m.id)}}
  }
@@ -260,7 +264,11 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  function tick(){
   if(!w)return
   if(f.crash&&!out)fell(multi.id,0)
-  if(ended&&performance.now()>ended)over()
+  if(ended&&performance.now()>ended){over();return}
+  // Which way to the nearest opponent, seen from the cockpit.
+  let o=null,least=1e12;if(!out)for(const x of multi.pilots)if(x.foe){const d=x.pos.distanceTo(f.pos);if(d<least){least=d;o=x}}
+  el('hudNear').hidden=!o;if(!o)return
+  const turn=Math.atan2(o.pos.x-f.pos.x,f.pos.z-o.pos.z)*180/Math.PI-f.heading;el('hudArrow').style.transform='rotate('+Math.round(turn)+'deg)';set('hudRange',(least/1000).toFixed(least<10000?1:0).replace('.',',')+' km')
  }
  // --- buttons -------------------------------------------------------------------
  el('openCareer').onclick=()=>{error('');if(view==='result')view='build';show()}
