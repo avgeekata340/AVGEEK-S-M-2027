@@ -5,14 +5,14 @@ export const radarGuided=name=>/AIM-120|AIM-7|GÖKDOĞAN/.test(name)
 export const carried=profile=>profile.phantom?{flare:60,chaff:90}:{flare:60,chaff:60}
 
 // One cloud of points is one draw call, however many sparks are in it.
-export function cloud(scene,fire,N=fire?260:700){
+export function cloud(scene,fire,N=fire?260:700,most=220){
  const at=new Float32Array(N*3),size=new Float32Array(N),tint=new Float32Array(N*4)
  const g=new T.BufferGeometry(),attr=(name,data,n)=>g.setAttribute(name,new T.BufferAttribute(data,n).setUsage(T.DynamicDrawUsage))
  attr('position',at,3);attr('size',size,1);attr('tint',tint,4)
  const uniforms={uScale:{value:500}}
  const m=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:fire?T.AdditiveBlending:T.NormalBlending,
   vertexShader:`attribute float size;attribute vec4 tint;varying vec4 v;uniform float uScale;
-   void main(){v=tint;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(size*uScale/max(.5,-mv.z),1.,220.);}`,
+   void main(){v=tint;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(size*uScale/max(.5,-mv.z),1.,${most.toFixed(1)});}`,
   fragmentShader:`varying vec4 v;void main(){float d=length(gl_PointCoord-.5)*2.;float a=v.a*(1.-smoothstep(.2,1.,d));if(a<.01)discard;
    gl_FragColor=vec4(${fire?'mix(vec3(1.),v.rgb,smoothstep(.05,.5,d))':'v.rgb'},a);}`})
  const points=new T.Points(g,m);points.frustumCulled=false;points.renderOrder=5;scene.add(points)
@@ -41,7 +41,7 @@ export function cloud(scene,fire,N=fire?260:700){
   }}
 }
 
-export function countermeasures(scene,body,f,profile,{notify,say,share,dropped}){
+export function countermeasures(scene,body,f,profile,{notify,say,share,dropped,fx}){
  const max=carried(profile),fire=cloud(scene,true),haze=cloud(scene,false),queue=[]
  const v=new T.Vector3(),w=new T.Vector3()
  const refill=()=>{f.flares=max.flare;f.chaff=max.chaff}
@@ -80,7 +80,7 @@ export function countermeasures(scene,body,f,profile,{notify,say,share,dropped})
   const n=Math.min(f[key],kind==='flare'?4:2);f[key]-=n
   f[kind+'At']=f.time
   for(let i=0;i<n;i++)queue.push({kind,at:f.time+i*.12,side:i%2?1:-1,first:i===0})
-  say('w.'+kind)
+  say('w.'+kind);fx?.pop(kind)
   return true
  }
  return {drop,

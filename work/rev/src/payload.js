@@ -5,6 +5,7 @@ import {V,group,rod,box,mesh,mat,flat,paint,batch,blob,clamp,rng} from './geo.js
 import {items,gun,slots,inspect,valid} from './stores.js'
 import {radarGuided} from './tedbir.js'
 import {airCombat} from './havahava.js'
+import {cannon} from './top.js'
 import {routes} from './airports.js'
 import {taxiRoute} from './taxi.js'
 
@@ -28,7 +29,7 @@ function model(type){
 
 // The Raptor's published fit: everything inside, tanks under the wings.
 const RAPTOR=['AIM-120B AMRAAM','AIM-120C AMRAAM','AIM-9M Sidewinder','AIM-9X Sidewinder','GBU-32 JDAM','GBU-39 SDB','CBU-103','CBU-105']
-export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rivals,{audio,cam}){
+export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rivals,{audio,cam,fx,wreck,profile,solid}){
  // Weapons against other players work only while both sides have them switched on.
  const hot=()=>rivals.armed,mute=()=>rivals.active&&!rivals.armed
  let hotness='',load='',cool=-9
@@ -70,15 +71,17 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   return {explosion,clouds,ripple}
  }
  // A lingering cloud should not extend the existing input cooldown.
- const effects=[]
+ const effects=[],still=V()
  function impact(shot){
-  let fx=effects.find(e=>!e.explosion.visible)
-  if(!fx){fx=makeEffect();effects.push(fx)}
-  fx.explosion.position.copy(shot.end)
-  fx.explosion.visible=true
-  fx.start=shot.time+shot.duration
-  fx.long=isBomb(shot.id)
-  fx.scale=items[shot.id].scale*(fx.long?4.9:1.65)
+  const big=isBomb(shot.id),air=items[shot.id].type==='air'
+  wreck.fireball(shot.end,still,big?2.6*items[shot.id].scale:air?1:1.9,!air);if(!big)return
+  let e=effects.find(e=>!e.explosion.visible)
+  if(!e){e=makeEffect();effects.push(e)}
+  e.explosion.position.copy(shot.end)
+  e.explosion.visible=true
+  e.start=shot.time+shot.duration
+  e.long=true
+  e.scale=items[shot.id].scale*4.9
  }
  function animateEffect({explosion,clouds,ripple,start,long,scale:s}){
   const age=f.time-start,a=age/(long?10:2)
@@ -109,18 +112,19 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  let callout=()=>{}
  rivals.show((kind,id,at,vel,who,meta={})=>{
   if(kind==='cm'){if(meta.worked)air.lured(id,at,vel);return}
-  if(kind==='down'){air.down(id);return}
+  if(kind==='down'){air.down(id);if(meta.body)wreck.down(meta.body,meta);else if(at)wreck.fireball(at,still,1.4);return}
+  if(kind==='hurt'){fx.hit(id===gun?.6:1.3);f.shake=Math.max(f.shake,id===gun?.4:1.4);return}
+  if(id===gun){if(kind==='shot')gunner.remote(meta.from,at,who);else wreck.dust('spark',at,still);return}
   if(!items[id])return
   if(kind==='blast'){if(meta.from)air.blast(id,meta.from,at);impact({end:at,id,time:f.time,duration:0});return}
   if(who&&['air','dart'].includes(items[id].type)){air.incoming(id,at,vel,who,meta);return}
   const o=new T.Group(),type=items[id].type
-  if(id===gun)mesh(o,new T.SphereGeometry(.36,8,6),flat(0xffcc66))
-  else{templates[type]??=model(type);o.add(templates[type].clone());if(!isBomb(id))o.add(spark())}
+  templates[type]??=model(type);o.add(templates[type].clone());if(!isBomb(id))o.add(spark())
   const time=isBomb(id)?fallTime(at.y-f.surface(at.x,at.z)):2.15
   const end=who?who.pos.clone():at.clone().addScaledVector(vel,isBomb(id)?time:1.1);if(!who)end.y=f.surface(end.x,end.z)
-  scene.add(o);foreign.add({o,id,start:at,end,who,time:f.time,duration:id===gun?.54:who?clamp(at.distanceTo(end)/850,1,15):time})
+  scene.add(o);foreign.add({o,id,start:at,end,who,time:f.time,duration:who?clamp(at.distanceTo(end)/850,1,15):time})
  })
- const air=airCombat({scene,cam,f,el,audio,notify,say:k=>callout(k),rivals,impact,sensor,spark,weapon:()=>sel,
+ const gunner=cannon(scene,cam,f,el,profile,{rivals,fx,solid,dust:wreck.dust,notify}),air=airCombat({scene,cam,f,el,audio,notify,fx,say:k=>callout(k),rivals,impact,sensor,spark,weapon:()=>sel,
   choose:want=>{const id=Array.isArray(want)?(f.load||[]).find(i=>want.includes(items[i]?.type)):want;if(id>=0){sel=id;armList()}}})
  rivals.verdict=air.verdict
  // What the follow camera sees of a bomb or an unguided shot.
@@ -151,7 +155,9 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   sel=-1;missileMenu=false
   if(restore&&valid(f.plan,true))plan=f.plan.slice()
   f.plan=(rivals.plan||(rivals.armed&&plan.every(i=>i<0)?fighter():plan)).slice()
-  if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=rivals.match?20:6}
+  if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=profile.gun.rounds}
+  if(!(f.rounds>6))f.rounds=profile.gun.rounds
+  gunner.reset();wreck.clear()
   sensor.reset();active=null;air.reset();cool=-9;fall.clear();for(const fx of effects)fx.explosion.visible=false
   panel.hidden=true;training.visible=!!f.training
 
@@ -183,7 +189,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   const q=el('filterLoad').value.toLocaleUpperCase('tr'),cat=el('categoryLoad').value
   el('catalog').innerHTML=items.map((o,i)=>{
    if(!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
-   if(i===gun)return '<button disabled>'+o.name+'<em>Sabit · 6 seri</em></button>'
+   if(i===gun)return '<button disabled>'+o.name+'<em>Sabit · '+profile.gun.rounds+' mermi</em></button>'
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
    const label=next.error==='Denge bozuldu'?'Denge bozulur':next.error||'Dengeli'
@@ -222,7 +228,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  function armList(){
   const ids=[...new Set((f.load||[]).filter(i=>items[i]?.usable||hot()&&items[i]?.type==='air'))]
   ids.push(gun)
-  if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids.length===1||rivals.match?ids[0]:-1
+  if(!ids.includes(sel)||sel===gun&&!f.rounds&&ids.length>1)sel=ids.length===1||rivals.match?ids[0]:-1
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length
   const choices=ids.filter(i=>!missileMenu||['air','dart'].includes(items[i].type))
   el('ammoTitle').textContent=missileMenu?'FÜZELER':'YÜK SEÇİMİ'
@@ -259,6 +265,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
    if(arm.textContent!==text)arm.textContent=text
    return
   }
+  if(sel===gun){arm.disabled=!f.rounds;const text='Top · '+(f.rounds||'bitti');if(arm.textContent!==text)arm.textContent=text;arm.classList.toggle('hot',gunner.firing);lamp.classList.toggle('ok',f.rounds>0);return}
   arm.classList.remove('hot');lamp.classList.toggle('ok',ready)
   if(!isBomb(sel)){if(arm.textContent!==load)arm.textContent=load;return}
   arm.disabled=!ready
@@ -288,22 +295,17 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(active&&!['air','dart'].includes(items[sel]?.type))return
   if(mute()){notify('Silahlar kapalı · Çok oyunculu menüsünden açılır');return}
   if(sel===-1){menu(false);return}
+  if(sel===gun)return // held, not pressed: see trigger()
   if(isBomb(sel)&&!canDrop())return
   if(items[sel].type==='air'||items[sel].type==='dart'&&air.target){guided();return}
   const victim=rivals.armed&&!isBomb(sel)?rivals.target(sel):null
   if(!victim&&!inLimits()){notify('Kanatları düzleştir');return}
   const id=sel,i=f.load.indexOf(id)
   const start=V(0,1.8,-4).applyQuaternion(f.att).add(f.pos)
-  if(id===gun){
-   if(f.rounds<=0)return
-   f.rounds--
-   mesh(fall,new T.SphereGeometry(.36,8,6),flat(0xffcc66))
-  }else{
-   if(i<0||(!items[id].usable&&!(hot()&&items[id].type==='air')))return
-   start.copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
-   fall.add(mounts[i].children[1].clone());f.load[i]=-1
-   if(f.raptor)openBay(id)
-  }
+  if(i<0||(!items[id].usable&&!(hot()&&items[id].type==='air')))return
+  start.copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
+  fall.add(mounts[i].children[1].clone());f.load[i]=-1;fx.release();if(!isBomb(id))fx.launch(0,true)
+  if(f.raptor)openBay(id)
   const airtime=isBomb(id)?fallTime(start.y-f.surface(start.x,start.z)):0
   const end=start.clone().addScaledVector(f.vel,airtime||1.1);end.y=f.surface(end.x,end.z)+.6
   // Freeze the visual endpoint on release, even if the camera moves.
@@ -312,14 +314,22 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
    if(target){end.copy(target);end.y+=.6}
   }
   if(victim)end.copy(victim.pos)
-  active={start,end,victim,time:f.time,id,duration:id===gun?.54:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:airtime||2.15,att:f.att.clone()}
-  if(id!==gun&&!isBomb(id))fall.add(spark())
+  active={start,end,victim,time:f.time,id,duration:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:airtime||2.15,att:f.att.clone()}
+  if(!isBomb(id))fall.add(spark())
   if(rivals.armed)rivals.report('shot',[id,start.x,start.y,start.z,f.vel.x,f.vel.y,f.vel.z,victim?victim.id:0])
-  if(f.raptor&&id!==gun)callout('raptor.bay')
-  else callout(id===gun?'guns':items[id].type==='air'?radarGuided(items[id].name)?'fox3':'fox2':items[id].type==='dart'?'rifle':'pickle')
+  if(f.raptor)callout('raptor.bay')
+  else callout(items[id].type==='air'?radarGuided(items[id].name)?'fox3':'fox2':items[id].type==='dart'?'rifle':'pickle')
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)
  }
  arm.onclick=fire
+ // The gun fires for as long as the button or the key is held.
+ let finger=false,said=false
+ arm.addEventListener('pointerdown',e=>{if(sel===gun){finger=true;arm.setPointerCapture?.(e.pointerId)}})
+ for(const k of ['pointerup','pointercancel','lostpointercapture'])arm.addEventListener(k,()=>finger=false)
+ function trigger(key){
+  const on=(finger||key)&&sel===gun&&!mute()&&!dialog.open&&!f.onGround;gunner.held=on
+  if(on&&!said&&f.rounds>0){said=true;callout('guns')}else if(!on)said=false
+ }
  function update(cam,dt=0){
   const ground=!!f.onGround
   el('missiles').hidden=mute()||ground||!f.plan?.some(id=>items[id]?.type==='dart'||hot()&&items[id]?.type==='air')
@@ -361,11 +371,12 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   // In the infrared view the camera stays on the locked aircraft.
   const locked=air.target;if(sensor.enabled&&locked?.target.id){if(!sensor.locked)sensor.focus(locked.target.pos);sensor.anchor.copy(locked.target.pos)}
   let visible=sensor.update(cam);if(air.update(dt))visible=true
+  gunner.aim(cam,sel===gun&&!ground&&!visible&&!f.crash)
   refreshLamp()
   return visible
  }
  return {decoy,set onCallout(fn){callout=fn},get thermal(){return sensor.thermal},focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
   get grip(){return sensor.enabled||air.filming},orbit:(x,y)=>(air.filming?air:sensor).orbit(x,y),closer:d=>(air.filming?air:sensor).closer(d),
   tap:(x,y,coarse)=>{if(!air.filming&&!air.tap(x,y,coarse)&&sensor.enabled)sensor.tap(x,y)},
-  fly:air.fly,chase:()=>air.chase(),lock:()=>air.lockNearest(),get threats(){return air.threats},air}
+  trigger,hush(){finger=false;gunner.held=false;fx.gun(false)},fly:air.fly,shoot:gunner.fly,chase:()=>air.chase(),lock:()=>air.lockNearest(),get threats(){return air.threats},air}
 }

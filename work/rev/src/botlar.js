@@ -7,6 +7,7 @@ import {items,gun} from './stores.js'
 import {envelope,specOf,lureChance} from './havahava.js'
 import {radarGuided} from './tedbir.js'
 import {byKey,worldPoint} from './airports.js'
+import {fresh,strike,flags} from './hasar.js'
 const G=9.80665,M=11200,S=27.87
 export function skillOf(rank){
  const k=clamp(rank/8),m=(a,b)=>mix(a,b,k)
@@ -27,7 +28,7 @@ export function bots({surface,emit,foes,threats,flying,now}){
   const [kind,rank,shortId,shortN,longId,longN]=info.d
   const b={id:-seat-1,seat,side:seat<4?0:1,name:info.name,rank,kind,skill:skillOf(rank),pos:V(),vel:V(),up:V(0,1,0),att:new T.Quaternion(),
    short:items[shortId]?.type==='air'?{id:shortId,n:shortN}:{id:-1,n:0},long:items[longId]?.type==='air'?{id:longId,n:longN}:{id:-1,n:0},
-   gear:1,burner:0,nz:1,phase:'roll',wait:1+(seat%4)*1.4+(8-rank)*.35,lock:0,cool:0,target:null,pick:0,decoyAt:-9,tries:0,gunAt:0,hand:Math.random()<.5?-1:1,held:0,roll:0,smooth:V()}
+   gear:1,burner:0,nz:1,phase:'roll',wait:1+(seat%4)*1.4+(8-rank)*.35,lock:0,cool:0,target:null,pick:0,decoyAt:-9,tries:0,gunAt:0,hand:Math.random()<.5?-1:1,held:0,roll:0,smooth:V(),harm:null}
   if(start.state){
    const s=start.state;b.pos.set(s[1],s[2],s[3]);b.att.set(s[4],s[5],s[6],s[7]).normalize();b.vel.set(s[8],s[9],s[10]);b.up.set(0,1,0).applyQuaternion(b.att)
    b.gear=s[11];b.phase=s[14]&8?'roll':'fight';b.wait=0;b.heading=V(0,0,-1).applyQuaternion(b.att).setY(0).normalize()
@@ -53,14 +54,14 @@ export function bots({surface,emit,foes,threats,flying,now}){
   if(s<.02&&c<0){want.crossVectors(fwd,up);s=1}
   if(s>1e-5)want.multiplyScalar(Math.min(Math.atan2(s,c)*1.35,1)*v/s)
   lift.copy(up).addScaledVector(fwd,-fwd.y).multiplyScalar(G).add(want)
-  const cap=Math.min(most*G,qS*(b.kind===2?1.95:1.7)/M),need=Math.min(cap,lift.length())
+  const ill=b.harm,cap=Math.min(most*G*(ill?1-.4*Math.abs(ill.wing)-.25*ill.control:1),qS*(b.kind===2?1.95:1.7)/M),need=Math.min(cap,lift.length())
   // Roll towards the lift that is wanted.
   b.up.addScaledVector(fwd,-b.up.dot(fwd)).normalize();lift.normalize()
   const off=Math.atan2(side.crossVectors(b.up,lift).dot(fwd),b.up.dot(lift)),rate=(b.kind===1?2.6:b.kind===2?3.8:3.5)*clamp(v/150,.35,1)
   b.roll=approach(b.roll,clamp(off*3.4,-rate,rate),8,dt);b.up.applyAxisAngle(fwd,b.roll*dt)
   const n=need*clamp(b.up.dot(lift),.12,1),cl=n*M/Math.max(1,qS)
   b.nz=approach(b.nz,n/G,7,dt);b.burner=approach(b.burner,clamp((power-.8)*5),3,dt)
-  const thrust=(1250+75060*Math.min(1,power/.8)**1.36+54690*b.burner)*rho**.77*(1+.2*mach*mach-.13*Math.sin(Math.min(1.5,mach*2)))*(b.kind===2?1.24:b.kind===1?.93:1)
+  const thrust=(1250+75060*Math.min(1,power/.8)**1.36+54690*b.burner)*rho**.77*(1+.2*mach*mach-.13*Math.sin(Math.min(1.5,mach*2)))*(b.kind===2?1.24:b.kind===1?.93:1)*(ill?1-.5*ill.engine:1)
   const drag=qS*(.019+.047*b.gear+.082*cl*cl+.033*clamp((mach-.82)*4)+.01*clamp(mach-1))
   b.vel.addScaledVector(b.up,n*dt).addScaledVector(fwd,(thrust-drag)/M*dt);b.vel.y-=G*dt
   if(b.vel.lengthSq()<8100)b.vel.setLength(90)
@@ -121,7 +122,7 @@ export function bots({surface,emit,foes,threats,flying,now}){
    }
   }else b.lock=Math.max(0,b.lock-dt*.5)
   if(d<1100&&off<5&&time>b.gunAt){
-   b.gunAt=time+2.6;emit(b,'shot',[gun,b.pos.x,b.pos.y,b.pos.z,b.vel.x,b.vel.y,b.vel.z,o.id])
+   b.gunAt=time+1.25;emit(b,'shot',[gun,b.pos.x,b.pos.y,b.pos.z,b.vel.x,b.vel.y,b.vel.z,o.id])
    if(Math.random()<b.skill.gun)b.burst={at:time+.55,id:o.id}
   }
  }
@@ -176,19 +177,23 @@ export function bots({surface,emit,foes,threats,flying,now}){
    time+=h
    for(const team of [0,1])for(const o of foes(team))if(o.ground)airborne.delete(o.id);else if(!airborne.has(o.id))airborne.set(o.id,time)
    for(const b of [...crew.values()]){
+    if(b.harm?.fire){b.harm.hp-=h*.014;b.harm.calm+=h;if(b.harm.calm>18)b.harm.fire=0;if(b.harm.hp<=0){lose(b,...b.by);continue}}
     if(b.phase==='roll')roll(b,h);else if(b.phase==='climb')climb(b,h);else think(b,h,foes(b.side))
     if(b.burst&&time>=b.burst.at){const o=foes(b.side).find(o=>o.id===b.burst.id);b.burst=null;if(o&&!o.ground)emit(b,'blast',[gun,o.pos.x,o.pos.y,o.pos.z,o.id])}
    }
   }
  }
+ function lose(b,from,weapon){crew.delete(b.id);emit(b,'down',[from,weapon,b.pos.x,b.pos.y,b.pos.z])}
  // A weapon has reached this pilot: escaped, or shot down by `from`.
  function hit(id,from,weapon){
   const b=crew.get(id);if(!b)return false
   if(items[weapon]?.type==='air'&&b.nz>4.6&&Math.random()<b.skill.dodge||weapon===gun&&Math.random()<.2)return false
-  crew.delete(id);emit(b,'down',[from,weapon,b.pos.x,b.pos.y,b.pos.z]);return true
+  b.harm??=fresh();strike(b.harm,weapon,b.kind>0);b.by=[from,weapon]
+  if(b.harm.hp>0)return true
+  lose(b,from,weapon);return true
  }
  const r=(v,n=2)=>+v.toFixed(n)
- const state=b=>[Math.round(now()),r(b.pos.x),r(b.pos.y),r(b.pos.z),r(b.att.x,5),r(b.att.y,5),r(b.att.z,5),r(b.att.w,5),r(b.vel.x),r(b.vel.y),r(b.vel.z),r(b.gear),0,r(b.burner),4|(b.phase==='roll'?8:0),b.kind]
+ const state=b=>[Math.round(now()),r(b.pos.x),r(b.pos.y),r(b.pos.z),r(b.att.x,5),r(b.att.y,5),r(b.att.z,5),r(b.att.w,5),r(b.vel.x),r(b.vel.y),r(b.vel.z),r(b.gear),0,r(b.burner),4|(b.phase==='roll'?8:0)|flags(b.harm),b.kind]
  return {add,update,hit,state,crew,has:id=>crew.has(id),remove:id=>crew.delete(id),clear(){crew.clear();airborne.clear();time=0},
   pack:()=>[...crew.values()].map(b=>[b.seat,...state(b),b.short.n,b.long.n])}
 }

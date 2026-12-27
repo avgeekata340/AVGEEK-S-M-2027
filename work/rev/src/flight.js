@@ -2,6 +2,7 @@ import {taxiRoute,groundControls} from './taxi.js'
 import {Quaternion} from 'three'
 import {byKey,stripAt,worldPoint,onFinal,finalHeight} from './airports.js'
 import {V,clamp,mix,rad,approach,up} from './geo.js'
+import {handling} from './hasar.js'
 const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
 export const kts=1.943844,feet=3.28084
 export class Flight {
@@ -9,7 +10,7 @@ export class Flight {
  reset(mode='runway',key='LTAG-23',destination=null){
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
-  this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=6
+  this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=0;this.harm=null
   const final=mode==='landing'
   this.mode=mode
   this.taxi=mode==='apron'?taxiRoute(r):null
@@ -75,6 +76,9 @@ export class Flight {
   // Two F119s: it climbs and cruises harder than either of the others.
   if(this.raptor)this.thrust*=1.24
   if(this.phase<5)this.thrust=0
+  // Whatever has been shot away.
+  const hurt=handling(this)
+  if(hurt){this.thrust*=hurt.thrust;this.burner*=hurt.burner;u={...u,pitch:(u.pitch||0)*hurt.agile,roll:clamp((u.roll||0)*hurt.agile+(ground?0:hurt.bank),-1,1),yaw:clamp((u.yaw||0)+(ground?0:hurt.yaw),-1,1)}}
   // Clean and in the air the controls answer at once; on approach they stay gentle.
   const agile=!ground&&this.gear<=.45
   this.stick=approach(this.stick,u.pitch||0,agile?10:6,dt)
@@ -104,7 +108,7 @@ export class Flight {
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
   const slope=4.3/(1+.35*clamp((m-.85)*3)), zero=.082+.0085*this.flap
   const trim=clamp(lift.y,-1,1)
-  const gLimit=this.gear>.5?3.9:9-.94*clamp((m-1)*2)
+  const gLimit=(this.gear>.5?3.9:9-.94*clamp((m-1)*2))*(hurt?hurt.g:1)
   const cmd=clamp(trim+this.stick*(this.stick>0?(gLimit-1)*(this.raptor&&this.gear<.5?1.75:1):4),-3,gLimit)
   let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),-.18,.422)
   // Thrust vectoring: a hard pull below corner speed snaps the F-22's nose

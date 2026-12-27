@@ -1,3 +1,6 @@
+import {effects} from './efekt.js'
+import {wrecks} from './enkaz.js'
+import {progress,summary} from './hasar.js'
 import {multiplayer} from './multiplayer.js'
 import {countermeasures} from './tedbir.js'
 import {items} from './stores.js'
@@ -24,6 +27,7 @@ import {Flight,kts,feet} from './flight.js'
 import {clamp} from './geo.js'
 import {controls} from './keys.js'
 import {day,advance,clock} from './daylight.js'
+const hush={} // lets go of the trigger; filled in once the weapons exist
 const el=id=>document.getElementById(id)
 const set=(id,v)=>{const e=el(id);if(e.textContent!==String(v))e.textContent=v}
 const press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',b)}
@@ -59,6 +63,7 @@ async function init(profile){
  const mist=vapor(scene,ac.root,profile.wing,prefs),rubber=tyreSmoke(scene,ac.root,profile.wheels)
  const audio=engineSound(prefs,f.phantom||f.raptor)
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
+ const fx=effects(audio),wreck=wrecks({scene,surface:(x,z)=>f.surface(x,z),solid:t.solids.hit,fx,touch,ear:()=>cam.position})
  let last=0,acc=0,notice='',until=0,dirty=true
  const updateRamp=departure(scene,f,el,set,msg=>notify(msg))
  f.paved=t.paved
@@ -93,11 +98,12 @@ async function init(profile){
   leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f.raptor?'raptor':f.phantom)}})
  navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
- const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
+ const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),fx,share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
  multi.guard(shield)
  stores=payload(scene,ac.root,f,el,notify,clear,()=>{
   el('mapDialog').close('launch');start(true,true)
- },saveFree,multi,{audio,cam})
+ },saveFree,multi,{audio,cam,fx,wreck,profile,solid:t.solids.hit})
+ hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
  war.arm(stores.air);el('openCareer').disabled=false
  el('chooseLoad').disabled=false
@@ -138,7 +144,7 @@ async function init(profile){
  }
  function ui(v){hidden=v;document.body.classList.toggle('min',v);el('fade').hidden=v}
  function release(){x=y=0;el('nub').style.transform=''}
- function clear(){release();fingers.clear();hold=false;keys.clear()}
+ function clear(){release();fingers.clear();hold=false;keys.clear();hush.run?.()}
  function start(fresh,range=f.training){
   if(fresh){
    if(!war.active&&!range&&!field.value&&!dest.value)return
@@ -165,7 +171,7 @@ async function init(profile){
   if(!running)return
   if(el('mapDialog').open)el('mapDialog').close()
   if(!end)saveFree(f)
-  running=false;paused=!end;clear();comms.pause();audio.quiet();ui(false)
+  running=false;paused=!end;ending=null;clear();comms.pause();audio.quiet();ui(false)
   panel.hidden=false;el('flightui').hidden=true
   set('title',end?f.crash||'İniş tamamlandı':'Uçuş duraklatıldı')
   set('intro',Math.floor(f.time/60)+' dk '+Math.floor(f.time%60)+' sn   ·   '+(f.travel/1000).toFixed(2)+' km   ·   '+Math.round(f.peakSpeed)+' kt azami hız')
@@ -180,6 +186,23 @@ async function init(profile){
   el('start').hidden=end
   el('reset').hidden=war.active
   el('scroll').scrollTop=0
+ }
+ // Going down: the aircraft burns, breaks up and hits the ground while the
+ // camera stays with it. Small mistakes on the ground end the flight at once.
+ let ending=null
+ const eye=new T.Vector3(),seen=new T.Vector3(),swing=new T.Vector3()
+ function collapse(){
+  const ground=f.onGround||f.agl<4;audio.quiet();fx.gun(false);stores.camera(false);ui(false);ac.root.visible=true;if(ground&&f.vel.y>-2)f.vel.y=2
+  ending={t:0,skip:false,turn:Math.atan2(-f.vel.x,-f.vel.z)+.5,w:wreck.down(ac.root,{pos:ac.root.position,vel:f.vel,att:ac.root.quaternion,own:true,keep:true,ground,intact:Math.random()<.6})}
+  seen.copy(ending.w.pos);f.burner=0;f.smoke=f.deployed=false;document.body.classList.add('falling')
+ }
+ function finale(dt){
+  const {w}=ending;ending.t+=dt;ending.turn+=dt*.16;if(w.down)ending.over=(ending.over||0)+dt
+  f.pos.copy(w.pos);f.time+=dt;f.agl=f.pos.y-f.surface(f.pos.x,f.pos.z)
+  seen.lerp(w.pos,1-Math.exp(-dt*(w.down?3:12)));const far=w.down?74:w.pieces?58:36
+  eye.set(Math.sin(ending.turn)*far,far*.3,Math.cos(ending.turn)*far).add(seen);eye.y=Math.max(eye.y,f.surface(eye.x,eye.z)+5)
+  cam.position.lerp(eye,ending.t<dt*2?1:1-Math.exp(-dt*7));cam.position.y=Math.max(cam.position.y,f.surface(cam.position.x,cam.position.z)+3);cam.up.set(0,1,0);swing.copy(seen);if(cam.parent)swing.add(cam.parent.position);cam.lookAt(swing);cam.fov=46;cam.near=.6;cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  if(ending.over>4.2||ending.t>17||ending.skip&&ending.t>.8){ending=null;document.body.classList.remove('falling');ac.root.visible=false;multi.lost();if(war.active)war.bail();else stop(true)}
  }
  let shown='',cruise=false,strain=false,hello=false
  function extras(){
@@ -204,6 +227,17 @@ async function init(profile){
    ac.hang(items_)
   }
  }
+ // Smoke, warnings and repairs of a damaged aircraft, and the smoke of the others.
+ const harm=el('harm'),clock_={}
+ let warned=-9
+ function damage(dt){
+  const word=progress(f,dt)
+  if(word==='yandi'){f.crash='Uçak yanarak düştü'}else if(word)notify(word)
+  const s=summary(f),text=s?'HASAR %'+(100-s.percent)+(s.list.length?' · '+s.list.join(' · '):''):'';harm.hidden=!s;if(harm.textContent!==text)harm.textContent=text;harm.classList.toggle('fire',!!s?.fire)
+  if(s&&!f.crash){if(s.percent<92||s.fire)wreck.smoulder(clock_,f.pos,f.att,f.vel,s.fire,dt,f.harm.side);if(s.fire&&f.time-warned>5){warned=f.time;comms.call('w.fire')}}
+  for(const o of multi.pilots)if((o.hurt||o.burning)&&o.range<9000)wreck.smoulder(o.haze??={},o.pos,o.att,o.vel,o.burning,dt)
+ }
+ const violent=()=>!/^(Taksi hızı|Pist dışına çıktın|İrtifa|Bağlantı)/.test(f.crash)
  const actions={
   gear:()=>notify(f.toggleGear()),speed:()=>{f.speedbrake=!f.speedbrake},
   smoke:()=>{f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
@@ -254,6 +288,7 @@ async function init(profile){
   if(el('mapDialog').open){if(running&&['map','target'].includes(action(e.code))&&!e.repeat)el('mapDialog').close();return}
   if(!running){if(e.code==='Escape'&&paused&&!e.repeat)start(false);return}
   if(e.metaKey||e.altKey||e.ctrlKey)return
+  if(ending){if(['Space','Enter','Escape'].includes(e.code)&&!e.repeat)ending.skip=true;return}
   if(war.out){if(['ArrowRight','ArrowLeft','Space'].includes(e.code)&&!e.repeat)war.tap();return}
   const id=action(e.code)
   if(!id){if(e.code==='Enter'&&!e.repeat){e.preventDefault();multi.chat.open()}return}
@@ -282,6 +317,7 @@ async function init(profile){
  let tap=null,pinching=false
  canvas.onpointerdown=e=>{
   if(!running||fingers.size>=2)return
+  if(ending){ending.skip=true;return}
   pinching=(war.out||stores.grip)&&fingers.size>0
   tap=fingers.size?null:e
   canvas.setPointerCapture(e.pointerId)
@@ -317,7 +353,7 @@ async function init(profile){
   const story=f.time<until?notice:'';set('story',story);el('story').hidden=!story
  }
  const key=id=>{for(const code of keys)if(action(code)===id)return 1;return 0}
- const step=1/120
+ const step=1/120,flyingNow=()=>running&&!el('mapDialog').open&&!el('loadout').open
  function tick(now){
   const dt=last?Math.min(.20,Math.max(0,(now-last)/1000)):0
   if(running&&last&&now>last){
@@ -335,7 +371,8 @@ async function init(profile){
   // The clock also runs while the live map is open; only a pause stops it.
   day.held=f.training
   if(running&&!day.held){advance(dt);if(el('mapDialog').open)navigation.hours()}
-  const flying=running&&!el('mapDialog').open&&!el('loadout').open
+  const flying=flyingNow()
+  fx.inside=cams.mode===1&&!ending
   if(flying)war.update(dt)
   multi.update(dt);if(war.active?flying:running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   if(flying){
@@ -345,25 +382,29 @@ async function init(profile){
     pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL'),pull:p}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
+   stores.trigger(key('fire'));damage(dt)
    if(!f.training&&!f.crash&&t.solids.update(f,profile.wing.tip[0]+.2))f.crash='Binaya çarptın'
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=cams.update(f,dt,dirty);ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
+   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
    }
    else if(cam.view?.enabled)cam.clearViewOffset()
-   const special=stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
+   if(running){if(!ending)stores.shoot(flying?dt:0);wreck.update(flying?dt:0,day.light)}
+   if(ending)finale(dt)
+   else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
+   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    r.render(scene,cam)
    dirty=false
-   if(!running||flying&&f.phase<3)audio.quiet()
+   if(!running||f.crash||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)
    if(running&&war.active)war.tick()
-   else if(running&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
+   else if(running&&!ending&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
   }
   requestAnimationFrame(tick)
  }

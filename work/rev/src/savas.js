@@ -205,9 +205,15 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  function fell(id,by){
   gone.set(id,by);score()
   if(id!==multi.id||!w)return
-  const crash=!by&&f.crash;if(crash)multi.report('down',[0,8,f.pos.x,f.pos.y,f.pos.z])
-  out=true;f.vel.set(0,0,0);f.nz=1;f.burner=0;f.smoke=f.deployed=false;air.reset();clear()
-  document.body.classList.add('izle');el('izle').hidden=false;set('izleText',f.crash||'Vuruldun');multi.sync()
+  // Flying a damaged aircraft into the ground still counts for whoever hit it.
+  const crash=!by&&f.crash,b=crash&&multi.blame;if(crash)multi.report('down',[b?b.from:0,b?b.id:8,f.pos.x,f.pos.y,f.pos.z]);if(b){gone.set(id,b.from);score()}
+  dying=true;air.reset();clear();multi.sync()
+ }
+ // The wreck has been seen on its way down: from now on this pilot watches the others.
+ function bail(){
+  if(!w||out)return
+  dying=false;out=true;f.vel.set(0,0,0);f.nz=1;f.burner=0;f.smoke=f.deployed=false
+  document.body.classList.add('izle');el('izle').hidden=false;set('izleText',f.crash||'Vuruldun')
  }
  function score(){
   if(!match||!w)return
@@ -220,7 +226,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  }
  function over(){
   const m=match,won=m&&m.won===(w.side?0:1)&&m.status===2,c=m?.career
-  document.body.classList.remove('savas','izle');el('savasHud').hidden=el('izle').hidden=true;out=false;watch=null
+  document.body.classList.remove('savas','izle');el('savasHud').hidden=el('izle').hidden=true;out=dying=false;watch=null
   const id=w.id;crew.clear();multi.fight(null);w=null;ended=0;leave()
   if(m?.status===2){
    if(c)multi.me.career=c
@@ -234,7 +240,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
   quit(id)
  }
  // --- after being shot down: watch the others -------------------------------------
- let out=false,watch=null,az=0,tilt=.24,zoom=1
+ let out=false,dying=false,watch=null,az=0,tilt=.24,zoom=1
  const eye=V(),aim=V(),ahead=V(),level=new T.Matrix4(),up=V(0,1,0),smooth=V()
  // Through everybody, or only through one side: true for our own, false for the opponents.
  function next(ours){
@@ -263,7 +269,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  }
  function tick(){
   if(!w)return
-  if(f.crash&&!out)fell(multi.id,0)
+  if(f.crash&&!out&&!dying)fell(multi.id,0)
   if(ended&&performance.now()>ended){over();return}
   // Which way to the nearest opponent, seen from the cockpit.
   let o=null,least=1e12;if(!out)for(const x of multi.pilots)if(x.foe){const d=x.pos.distanceTo(f.pos);if(d<least){least=d;o=x}}
@@ -293,7 +299,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  try{flag=Number(sessionStorage.getItem(FLAG))||0;sessionStorage.removeItem(FLAG)}catch{}
  const api={got,call,fell,left(){view='build';match=null;draw()},nameOf:id=>seatOf(id)?.name,get waiting(){return !!flag||view==='lobby'&&dialog.open}}
  multi.story(api)
- return {place,update,tick,camera,score,arm(a){air=a},quit:desert,crew,
+ return {place,update,tick,camera,score,bail,arm(a){air=a},quit:desert,crew,
   orbit(dx,dy){az-=dx*.006;tilt=clamp(tilt+dy*.005,-.3,1.4)},closer(d){zoom=clamp(zoom*Math.exp(d*.001),.4,8)},tap:()=>next(),
   ready(){if(flag){view='lobby';show();multi.sync();setTimeout(()=>{if(flag){flag=0;view='build';draw()}},15000)}},
   get active(){return !!w},get out(){return out},get match(){return match}}

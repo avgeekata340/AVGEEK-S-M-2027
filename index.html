@@ -450,6 +450,10 @@ body.izle #flightui>:not(#savasHud,#izle,header),body.izle #flightui header{disp
 #lockBox.seek i{animation:seek .3s steps(2) infinite}#lockBox.go i{box-shadow:inset 0 0 0 1px #ff3b3099,0 0 14px #ff3b3088}#lockBox.side i{border-radius:50%;opacity:.8}
 @keyframes seek{50%{opacity:.35}}
 #lockBox span{position:absolute;top:calc(var(--s)/2 + 7px);left:0;transform:translateX(-50%);white-space:nowrap;font:600 12px Mono;color:var(--c);background:#0b0c0dc4;padding:2px 7px;border-radius:2px}
+#harm{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:#0b0c0dd9;border:1px solid #ffb35c;border-radius:4px;color:#ffd9a8;padding:6px 12px;font:600 12px Mono;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}#harm.fire{border-color:#ff3b30;color:#ff8a80}
+#gunSight{position:fixed;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none;--c:#fff}#gunSight.go{--c:#ff3b30}#gunSight i{position:absolute;width:46px;height:46px;transform:translate(-50%,-50%);border:1.5px solid var(--c);border-radius:50%;filter:drop-shadow(0 0 1px #000)}#gunSight i:before{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--c)}#gunSight i:after{content:'';position:absolute;left:50%;top:-9px;width:1.5px;height:9px;margin-left:-.75px;background:var(--c);box-shadow:0 55px 0 var(--c)}
+#gunSight span{position:absolute;top:29px;left:0;transform:translateX(-50%);white-space:nowrap;font:600 11px Mono;color:var(--c);text-shadow:0 0 3px #000,0 0 2px #000}
+body.min #gunSight,body.filming #gunSight,body.falling #gunSight,body.falling #harm,body.falling #danger,body.falling #lockBox,body.falling #bankGauge,body.falling #reticle,body.falling footer,body.falling #bomb,body.falling #stick,body.falling #power{display:none!important}
 #danger{position:fixed;left:50%;top:calc(118px + env(safe-area-inset-top));transform:translateX(-50%);z-index:7;display:flex;gap:11px;align-items:center;background:#140405eb;border:1px solid #ff3b30;border-radius:4px;color:#fff;padding:8px 14px 8px 9px;font:600 12px Mono;pointer-events:none;width:max-content;max-width:94vw;animation:danger .5s steps(2) infinite}#danger[hidden]{display:none}
 @keyframes danger{50%{border-color:#ff3b3055;background:#3a0808eb}}
 #danger svg{width:52px;height:52px;flex:none;fill:#fff}#danger circle{fill:none;stroke:#ffffff70}#dangerDot{fill:#ff3b30}#danger div{display:grid;gap:1px}#danger b{color:#ff6259;font-size:13px;letter-spacing:.06em}#danger em{font-style:normal;color:#ff6259}
@@ -508,6 +512,7 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 </section>
 <div id="gearBar"><button id="parking" hidden>Park freni</button><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button hidden id="missiles">Füzeler</button><button id="arm" hidden></button></div>
 <div id="lockBox" hidden><i></i><span id="lockNote"></span></div>
+<div id="harm" role="status" hidden></div><div id="gunSight" aria-hidden="true" hidden><i></i><span id="gunNote"></span></div>
 <div id="danger" role="alert" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M24 19l4 9-4-2-4 2z"/><g id="dangerDot"><path d="M24 0l6 11H18z"/></g></svg><div><b>FÜZE GELİYOR</b><span id="dangerName"></span><span id="dangerFrom"></span><em id="dangerDo"></em></div></div>
 <button id="chase" hidden aria-pressed="false">Füze kamerası</button>
 <div id="chaseBar" hidden><button id="chaseMinus" aria-label="Uzaklaştır">−</button><span id="chaseText"></span><button id="chasePlus" aria-label="Yakınlaştır">+</button></div>
@@ -638,4 +643,4 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
-<script defer src="fly.js?v=c184c6609482"></script></body></html>
+<script defer src="fly.js?v=b7ad8bebb578"></script></body></html>

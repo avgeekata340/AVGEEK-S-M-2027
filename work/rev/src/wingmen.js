@@ -34,7 +34,7 @@ export function wingmen(scene,studio,touch){
   const jump=o.fresh||want.distanceTo(o.pos)>900||s[15]!==o.kind
   o.kind=s[15]===2?2:s[15]?1:0;o.last=s;o.at=at
   o.vel.set(s[8],s[9],s[10]);o.turn=new T.Quaternion(s[4],s[5],s[6],s[7]).normalize()
-  o.gear=s[11];o.burner=s[13];o.smoke=!!(s[14]&1);o.stopped=!!(s[14]&16);o.lights=!!(s[14]&4);o.ground=!!(s[14]&8)
+  o.gear=s[11];o.burner=s[13];o.smoke=!!(s[14]&1);o.stopped=!!(s[14]&16);o.lights=!!(s[14]&4);o.ground=!!(s[14]&8);o.hurt=!!(s[14]&32);o.burning=!!(s[14]&64)
   // Keep the picture where it was and let the difference fade out.
   want.addScaledVector(o.vel,o.stopped?0:clamp((performance.now()-at)/1000,0,2.5))
   if(p.live)Object.assign(o,{fresh:false}),o.pos.copy(want),o.att.copy(o.turn),o.error.set(0,0,0) // flown by this very game
@@ -91,5 +91,13 @@ export function wingmen(scene,studio,touch){
    o.trail?.update(o)
   }
  }
- return {report,update,drop,reflections,pilots,clear(){for(const id of [...pilots.keys()])drop(id)}}
+ // The airframe of a pilot who has been shot down, for the wreck to use.
+ function release(id){
+  const o=pilots.get(id);if(!o)return null
+  const body=o.shape===undefined||!o.root.visible?null:o.frame?o.frame.root:o.root,out={body,pos:o.pos.clone(),vel:o.vel.clone(),att:o.att.clone()}
+  for(const n of [...o.nav||[],o.strobe,...(o.flames||[]).flat()])n?.removeFromParent()
+  if(body===o.root)o.root=group(scene);else if(body)o.frame=null
+  drop(id);return out
+ }
+ return {report,update,drop,release,reflections,pilots,clear(){for(const id of [...pilots.keys()])drop(id)}}
 }

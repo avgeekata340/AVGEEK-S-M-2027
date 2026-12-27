@@ -77,7 +77,7 @@ const PLANE=['F-16','F-4','F-22']
 const near=k=>(k<1000?Math.round(k/10)*10+' m':(k/1000).toFixed(1).replace('.',',')+' km')
 const clockOf=(f,pos)=>{r.subVectors(pos,f.pos).applyQuaternion(new T.Quaternion().copy(f.att).invert());const h=Math.round(Math.atan2(r.x,-r.z)*6/Math.PI);return (h+12)%12||12}
 
-export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,weapon,choose,spark,ready}){
+export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,weapon,choose,spark,ready,fx}){
  const smoke=cloud(scene,false,900),mine=[],foreign=[],drift=V()
  const box=el('lockBox'),note=el('lockNote'),danger=el('danger'),set=(e,t)=>{if(e.textContent!==t)e.textContent=t}
  // --- sounds -----------------------------------------------------------
@@ -178,13 +178,13 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  }
  function fire(id,pos,vel){
   const s=state(),t=lock.target,m=launch(id,pos,vel,t)
-  m.victim=t.id?t:null;m.aim=t.id||0;m.o=body(id);m.lastDt=0;mine.push(m)
+  m.victim=t.id?t:null;m.aim=t.id||0;m.o=body(id);m.lastDt=0;mine.push(m);fx?.release();fx?.launch(0,true)
   if(rivals.armed)rivals.report('shot',[id,pos.x,pos.y,pos.z,vel.x,vel.y,vel.z,m.victim?m.victim.id:0])
   if(m.air)notify(items[id].name+' · '+t.name+' · '+near(s.range))
   return m
  }
  function incoming(id,at,vel,who,meta){
-  const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:PLANE[meta.kind]||'',toMe:who===f,bot:meta.bot,aim:meta.aim,seen:false,noticed:0,said:{}});foreign.push(m)
+  const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:PLANE[meta.kind]||'',toMe:who===f,bot:meta.bot,aim:meta.aim,seen:false,noticed:0,said:{}});foreign.push(m);fx?.launch(at.distanceTo(cam.position))
   // The report took a moment to get here; let the missile make up for it.
   for(let i=0;i<30;i++)guide(m,.02,()=>-1e9)
  }
@@ -221,7 +221,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   const hit=result==='hit'&&!m.lured
   impact({end:m.pos.clone(),id:m.id,time:f.time,duration:0});m.done=f.time;m.o.visible=false
   if(rivals.armed)rivals.report('blast',[m.id,m.pos.x,m.pos.y,m.pos.z,hit&&m.victim?m.victim.id:0])
-  if(m.air&&!m.lured)hit&&m.victim?waiting.push({id:m.victim.id,name:m.victim.name,left:6}):notify('Füze ıskaladı')
+  if(m.air&&!m.lured)hit&&m.victim?waiting.push({id:m.victim.id,name:m.victim.name,left:6,who:m.victim,was:!!m.victim.hurt}):notify('Füze ıskaladı')
  }
  function down(id){const i=waiting.findIndex(w=>w.id===id);if(i>=0)waiting.splice(i,1)}
  // --- warning ----------------------------------------------------------------
@@ -286,7 +286,8 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
    place(m)
    if(result){if(own)finish(m,result);else if(m.bot)rivals.speak({id:m.from,name:m.name},'blast',[m.id,m.pos.x,m.pos.y,m.pos.z,result==='hit'&&!m.lured?m.aim:0]);else{m.over=result==='hit'?3:.2;m.o.visible=false}} // the shooter's report settles it
   }
-  for(let i=waiting.length-1;i>=0;i--)if((waiting[i].left-=dt)<=0){notify(waiting[i].name+' füzeden kurtuldu');waiting.splice(i,1)}
+  for(let i=waiting.length-1;i>=0;i--){const w=waiting[i];w.left-=dt
+   if(!w.was&&w.who.hurt){notify(w.name+' yara aldı · Duman çıkarıyor');waiting.splice(i,1)}else if(w.left<=0){if(!w.was)notify(w.name+' füzeden kurtuldu');waiting.splice(i,1)}}
   smoke.update(dt,light)
  }
  function update(dt){warn(dt);const filming=film(dt);seek(dt);return filming}
