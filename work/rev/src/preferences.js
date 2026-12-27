@@ -1,12 +1,19 @@
+const key='avgeek.prefs.2'
+function readSettings(){
+ try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}
+}
+export function hangarAO(mobile){
+ const value=readSettings().occlusion
+ return Number.isFinite(value)&&value>=0&&value<=100?value/100:mobile?.55:.78
+}
 export function preferences(el,mobile){
  const spec=[
   ['sharpness','Çözünürlük',80,120,100],['range','Görüş mesafesi',65,145,100],
   ['reflection','Yansıma',0,125,85],['occlusion','Ortam gölgesi (AO)',0,100,mobile?55:78],['shake','Kamera titreşimi',0,150,75],
   ['sensitivity','Kumanda hassasiyeti',55,150,100],['motor','Motor sesi',0,100,86],['wind','Rüzgâr sesi',0,100,88],['radio','Telsiz sesi',0,100,91]
  ]
- const key='avgeek.prefs.2',state={},dlg=el('prefDialog')
- let stored={}
- try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ const state={},dlg=el('prefDialog')
+ const stored=readSettings()
  const rows=spec.map(([id,label,lo,hi,base])=>{
   const l=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output')
   slider.type='range';slider.min=lo;slider.max=hi;slider.id='set-'+id

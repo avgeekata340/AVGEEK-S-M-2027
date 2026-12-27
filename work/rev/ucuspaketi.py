@@ -37,7 +37,7 @@ html = html.replace('inceleme/hangar.jpg','data:image/jpeg;base64,'+as64(out/'in
 html = html.replace('href="hangar.html"','href=""').replace('← HANGAR','↻ BAŞA DÖN').replace('Hangara dön','Yeniden dene')
 html,n = re.subn(r'<script defer src="fly\.js[^"]*"></script>',lambda m:loader+'<script>'+js+'\n</script>',html)
 assert n==1 and 'src="fly.js' not in html and 'href="hangar.html"' not in html
-guide = """AVGEEK • F-16C SOLOTÜRK 88-0021 / F-4E Phantom II 77-0303
+guide = """AVGEEK • F-16C SOLOTÜRK / F-4E Phantom II / F-22A Raptor / Eurofighter Typhoon
 Hangarda oklarla uçak seç. Uç ile haritayı aç.
 Adana, Gazipaşa Alanya ve Konya • 5 meydan
 
@@ -83,6 +83,7 @@ Başlangıçta Ayarlar → Tuş düzeni veya duraklatınca Tuşlar ile PC tuşla
 değiştirebilirsin. Bir işlev seçip yeni tuşa bas, ardından Kaydet'i seç.
 Çakışan tuşlar yer değiştirir. Varsayılanlar ve Kaydet ile geri alabilirsin.
 Depolama izni olmayan tarayıcılarda değişiklikler yalnızca o sekmede kalır.
+Ortam gölgesi (AO) ayarını sıfıra indirerek ek gölgelendirmeyi kapatabilirsin.
 Ayarlar menüsünde çözünürlük, gölge, yansıma, görüş mesafesi, ses, titreşim ve kumanda hassasiyeti bulunur.
 Görüntü ayarları Akıcı, Dengeli ve Net. Takılma olursa Akıcı'yı seç.
 
