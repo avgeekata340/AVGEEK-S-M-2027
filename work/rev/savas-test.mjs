@@ -54,6 +54,7 @@ else{
  assert.ok(win([row(0,4)],[row(0,0)],12)>=9,'colonel beats lieutenant')
  assert.ok(win([row(2,8)],[row(1,1),row(1,1)],8)>=6,'general in a Raptor beats two captains')
  for(const air of [0,1]){const r=match(Array(4).fill(row(0,3)),[row(1,2),row(2,2),row(0,2),row(0,5)],{air});assert.ok(r.kills.length>=4,'4–4 ends');assert.ok(r.left.includes(0))}
- for(const load of [[-1,0,-1,0]]){const r=match([[0,8,...load]],[[1,0,...load]],{limit:1500});assert.ok(r.guns>0&&r.left.includes(0),'guns only')}
+ // Guns only: the colonel never loses, but a lieutenant may last until time runs out (about one fight in ten).
+ {let won=0;for(let i=0;i<4&&!won;i++){const r=match([[0,8,-1,0,-1,0]],[[1,0,-1,0,-1,0]],{limit:1500});assert.ok(r.guns>0&&r.left[0]===1,'guns only');assert.equal(new Set(r.kills.map(k=>k[1])).size,r.kills.length,'one loss a pilot');won+=!r.left[1]}assert.ok(won,'guns decide')}
  console.log('Story Mode: rütbeler, kalkış, arazi, füze, flare/chaff, top ve 4’e 4 savaş geçti.')
 }

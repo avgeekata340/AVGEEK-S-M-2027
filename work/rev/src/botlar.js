@@ -183,7 +183,7 @@ export function bots({surface,emit,foes,threats,flying,now}){
    }
   }
  }
- function lose(b,from,weapon){crew.delete(b.id);emit(b,'down',[from,weapon,b.pos.x,b.pos.y,b.pos.z])}
+ function lose(b,from,weapon){if(!crew.delete(b.id))return;emit(b,'down',[from,weapon,b.pos.x,b.pos.y,b.pos.z])}
  // A weapon has reached this pilot: escaped, or shot down by `from`.
  function hit(id,from,weapon){
   const b=crew.get(id);if(!b)return false
