@@ -109,6 +109,11 @@ export function lightning(){
  }
  const wingSkin=finishMap(true),bodySkin=finishMap(false)
  const hull=spline(body,6).map(section)
+ // Dish the centre beneath the rotor instead of stacking a pedestal on the skin.
+ for(const row of hull)for(const point of row){
+  const [x,y,z]=point
+  if(y>2.23)point[1]-=.19*(1-smooth(Math.hypot(x,z+1.62),.64,1.04))
+ }
  shell(fixed,edge,hull.slice(0,19));const fuselage=shell(fixed,coat,hull.slice(18));skin(fuselage,false)
  for(const i of [18,28,46,62])pipe(fixed,dark,hull[i],.008,60)
  const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.67,z]))
@@ -249,7 +254,7 @@ export function lightning(){
   stamp(fuselage,'SERVICE',s*.46,2.41,2.236,.243,.078,0)
  }
  // Lift fan, hinged upper door and lower louvers.
- const fan=group(jet,0,2.67,-1.62),rotor=group(fan),lid=group(jet,0,2.671,-.788)
+ const fan=group(jet,0,2.542,-1.62),rotor=group(fan),lid=group(jet,0,2.571,-.788)
  rod(fan,dark,[0,-.041,0],[0,0,0],.709,.709,56);ring(fan,metal,0,0,0,.737,.029,'y',64)
  for(let i=0;i<25;i++){const p=group(rotor);p.rotation.y=i*tau/25;panel(p,metal,[[.143,.013,0],[.681,.014,-.13],[.687,.018,-.026],[.158,.027,.063]])}
  bulb(rotor,metal,0,0,0,.163,.051,.163)
@@ -260,22 +265,24 @@ export function lightning(){
  })
  const lidPoint=([x,z],side,inset,outer)=>{
   const u=side*x*inset,v=.836+(z-.836)*inset
-  return [u,(outer?.074:.015)-.06*u*u+.019*Math.sin(v*1.91),-v]
+  return [u,(outer?.048:.015)-.06*u*u+.019*Math.sin(v*1.91),-v]
  }
  const perimeter=(inset,outer)=>[...profile.map(q=>lidPoint(q,1,inset,outer)),...profile.slice(0,-1).reverse().map(q=>lidPoint(q,-1,inset,outer))]
- const cover=mat(0xf3f2ec,.04,.76,{emissive:0x535451}),outerCoat=mat(0x777e87,.21,.61)
+ const cover=mat(0xf3f2ec,.04,.76,{emissive:0x535451}),outerCoat=mat(0x616973,.24,.65)
  for(const outer of [true,false]){
   const face=profile.map(q=>Array.from({length:17},(_,i)=>lidPoint(q,i/8-1,1,outer)))
   shell(lid,outer?outerCoat:cover,face)
  }
  const rim=perimeter(1,true),liner=perimeter(1,false)
  // Taper the lift fan surround into the spine, including the hinge recess.
- const seat=liner.map(([x,y,z])=>[x,2.67+y,z-.788])
- const surround=seat.map(([x,y,z])=>[x*1.066,y-.022,(z+1.62)*1.064-1.62])
- const skirt=seat.map(([x,y,z])=>[x*1.168,2.278,(z+1.62)*1.213-1.62])
- shell(fixed,coat,[seat,surround,skirt])
- shell(fixed,seam,[seat,seat.map(([x,y,z])=>[x*.975,2.573,z])])
+ const seat=liner.map(([x,y,z])=>[x,2.57+y,z-.788])
+ const surround=seat.map(([x,y,z])=>[x*1.125,y-.041,(z+1.62)*1.157-1.62])
+ const skirt=seat.map(([x,y,z])=>[x*1.58,2.092,(z+1.62)*1.62-1.62])
+ const ramp=surround.map(([x,y,z],i)=>[x*.52+skirt[i][0]*.48,y*.61+skirt[i][1]*.39,z*.52+skirt[i][2]*.48])
+ shell(fixed,coat,[seat,surround,ramp,skirt])
+ shell(fixed,seam,[seat,seat.map(([x,y,z])=>[x*.88,2.479,z])])
  shell(lid,edge,[rim,liner])
+ pipe(lid,edge,perimeter(.938,true),.012,100)
  pipe(lid,edge,perimeter(.945,false).map(([x,y,z])=>[x,y-.007,z]),.012,108)
  pipe(lid,seam,rim,.009,108)
  for(const s of [-1,1]){
@@ -358,6 +365,12 @@ export function lightning(){
  // Oleo struts, torque links, brake lines, rims and inset hub bolts.
  for(const s of [-1,0,1]){
   const r=s?.393:.275,x=s*1.446,y=s?1.476:1.41,z=s?2.19:-4.28,leg=group(jet,x,y,z),w=group(leg,0,r-y,.08)
+  if(s){
+   // Tapered wing-body fillet enclosing the main strut trunnion.
+   const socket=spline([[1.012,1.546,.344,.95],[1.242,1.605,.312,.85],[1.456,1.742,.289,.697],[1.676,1.899,.176,.55],[1.823,2.005,.071,.402]],4)
+   shell(fixed,coat,socket.map(([u,h,a,b])=>Array.from({length:25},(_,i)=>[s*u,h+a*Math.cos(tau*i/24),z+b*Math.sin(tau*i/24)])))
+   rod(fixed,metal,[s*1.23,1.503,z],[x,1.503,z],.078)
+  }
   rod(leg,white,[0,0,0],[0,-.658,0],.099,.077)
   rod(leg,metal,[0,-.52,0],[0,r-y,.08],.052)
   rod(leg,white,[0,-.591,0],[-s*.42,-.128,.473],.039)
@@ -371,7 +384,7 @@ export function lightning(){
    for(let i=0;i<10;i++)bulb(w,dark,u*r*.34,Math.cos(i*tau/10)*r*.37,Math.sin(i*tau/10)*r*.37,r*.047)
   }
   rod(w,white,[-r*.33,0,0],[r*.33,0,0],r*.51,r*.51,36);rod(w,metal,[-r*.372,0,0],[r*.372,0,0],.073)
-  const d=group(jet,x+(s||1)*.237,s?1.348:1.251,z)
+  const d=group(jet,x+(s||1)*.237,s?1.758:1.251,z)
   foil(d,coat,[0,0,-.34,.59,.028],[-(s||1)*.491,0,-.45,.421,.023])
   batch(w);legs.push({leg,w,d,s})
  }
