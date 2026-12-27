@@ -65,7 +65,7 @@ async function init(profile){
  const panel3D=cockpit(cam,profile)
  const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData,canopy),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
  const mist=vapor(scene,ac.root,profile.wing,prefs),rubber=tyreSmoke(scene,ac.root,profile.wheels)
- const audio=engineSound(prefs,!!f.kind)
+ const audio=engineSound(prefs,!!f.kind);day.onThunder=d=>{if(running&&!paused)audio.thunder(d)}
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
  const fx=effects(audio),wreck=wrecks({scene,surface:(x,z)=>f.surface(x,z),solid:t.solids.hit,fx,touch,ear:()=>cam.position})
  let last=0,acc=0,notice='',until=0,dirty=true
@@ -402,7 +402,7 @@ async function init(profile){
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
    const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
-   ao.render(scene,cam,prefs.occlusion,prefs.grading)
+   ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null)
    dirty=false
    if(!running||f.crash||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)

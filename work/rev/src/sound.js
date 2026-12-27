@@ -67,6 +67,17 @@ export function engineSound(prefs={motor:1,wind:1},twin=false){
   if(f.contactId>lastTouch)hit()
   lastTouch=f.contactId
  }
- const controls={start,quiet,update,talking:false,get context(){return ctx},get muted(){return muted},toggle(){muted=!muted;if(muted)quiet();else start();return muted}}
+ // Thunder: a sharp crack when close, a long roll when far away.
+ function thunder(d){
+  if(!ctx||muted)return
+  const near=clamp(1-d/9000),out=.5*(1-d/30000)**2+.12
+  for(const [f,q,delay,time,amp] of [[900,.5,0,.35,near*near*1.6],[160,.5,.03,1.3,.5+near],[70,.6,.2,3.6,1.3],[46,.8,.9,5.2,1.1],[95,.7,1.7,3.2,.55]]){
+   const s=ctx.createBufferSource(),w=ctx.createBiquadFilter(),g=ctx.createGain(),at=ctx.currentTime+delay*(1.4-near)
+   s.buffer=noise;s.loop=true;w.type='bandpass';w.Q.value=q;w.frequency.setValueAtTime(f,at);w.frequency.exponentialRampToValueAtTime(f*.5,at+time)
+   g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(Math.max(.0002,amp*out),at+.05+.12*(1-near));g.gain.exponentialRampToValueAtTime(.0001,at+time)
+   s.connect(w);w.connect(g);g.connect(master);s.start(at,Math.random()*2);s.stop(at+time+.05)
+  }
+ }
+ const controls={start,quiet,update,thunder,talking:false,get context(){return ctx},get muted(){return muted},toggle(){muted=!muted;if(muted)quiet();else start();return muted}}
  return controls
 }

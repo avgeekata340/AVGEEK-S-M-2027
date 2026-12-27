@@ -8,6 +8,7 @@ import {rad} from './geo.js'
 import {forest} from './orman.js'
 import {day} from './daylight.js'
 import {coverCode} from './bulut.js'
+import {device} from './kademe.js'
 const size=10000
 export function terrain(scene,r,t,prefs){
  const mobile=matchMedia('(pointer:coarse)').matches
@@ -19,11 +20,12 @@ export function terrain(scene,r,t,prefs){
   biomes:{value:cover.fine.map},biomesFar:{value:cover.far.map},shiftFine:{value:new T.Vector2()},shiftFar:{value:new T.Vector2()},
   lanes:{value:null},signs:{value:null},shade0:{value:white},shade1:{value:white},shade2:{value:white},
   pave:{value:t.aerial_asphalt_01},grit:{value:t.asphalt_02},rock:{value:t.cracked_concrete_02}}
+ const carve=mobile?1:device.good?3:2
  const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
  matl.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u,day.uniforms)
-  s.vertexShader='varying float heightM,steep;varying vec2 plan;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
-  s.fragmentShader=`varying float heightM,steep;varying vec2 plan;
+  s.vertexShader='varying float heightM,steep;varying vec2 plan,lean;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;lean=vec2(normal.x,-normal.z);vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
+  s.fragmentShader=`varying float heightM,steep;varying vec2 plan,lean;
   uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3],fieldEnds[3];uniform float fieldWest[3];
   uniform sampler2D cloudMap;uniform vec4 cloudShift;uniform vec2 cloudLean;
   ${coverCode}
@@ -31,6 +33,16 @@ export function terrain(scene,r,t,prefs){
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
   float speck(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float patches(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y);}
+  // Gullies cut by running water. Around each point of a loose grid the ridges
+  // run straight down the slope; blended together they fork and join.
+  vec3 gully(vec2 p,vec2 across){
+   vec2 i=floor(p),f=p-i,g=vec2(0.);float sum=0.,all=0.;
+   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+    vec2 o=vec2(float(x),float(y)),d=f-o-.2-.6*vec2(speck(i+o),speck(i+o+57.3));
+    float w=exp(-2.8*dot(d,d)),m=6.2832*dot(d,across);sum+=cos(m)*w;g-=sin(m)*w*across;all+=w;
+   }
+   return vec3(sum,g)/all;
+  }
   float hashPad(vec2 x){return fract(52.982*fract(dot(x,vec2(.06711056,.00583715))));}
   `+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 xy=plan;
@@ -46,7 +58,7 @@ export function terrain(scene,r,t,prefs){
   vec3 hay=vec3(.266,.197,.091)*(.18+3.1*grass.g+3.15*broad.r+2.2*mottle);
   hay=mix(hay,hay*vec3(.29,.64,.27),smoothstep(.1,.29,grass.g*.3+broad.g*.6+mottle*.38));
   vec4 land=mix(texture2D(biomes,xy/${cover.fine.win.toFixed(1)}+shiftFine),texture2D(biomesFar,xy/${cover.far.win.toFixed(1)}+shiftFar),smoothstep(46000.,55000.,length(xy-eye)));
-  ${fields.replaceAll('BIOME',cover.fine.win.toFixed(1)).replaceAll('TEXEL',(60/cover.fine.win).toFixed(7))}
+  ${fields.replaceAll('CARVE',carve).replaceAll('BIOME',cover.fine.win.toFixed(1)).replaceAll('TEXEL',(60/cover.fine.win).toFixed(7))}
   // The same centres and true axes as the contact and steering code.
   int fieldId=-1;
   vec2 airport=vec2(99999.);
@@ -165,6 +177,7 @@ export function terrain(scene,r,t,prefs){
    }
   }`)
   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  if(eroded>.01)normal=normalize(normal+(viewMatrix*vec4(-carved.y*eroded,0.,carved.z*eroded,0.)).xyz);
   if(wet>.3){
    // Two wind trains. The slopes fade out before they become subpixel noise.
    vec2 a=texture2D(map,plan*.0061+flow*vec2(.0042,.0021)).rg-vec2(.153,.15),b=texture2D(map,plan.yx*.0227-flow*vec2(.0093,.0052)).rg-vec2(.153,.15);

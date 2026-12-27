@@ -16,6 +16,8 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 ## Görünüş ve hız
 - **Üç ayrı ayar**: telefon ayrı, normal bilgisayar ayrı, iyi bilgisayar ayrı. Aralarındaki fark gerçekten görünür; her birinde yapılabilecek en iyi görüntü ve en akıcı hız.
 - **Gökyüzü fotoğraf değil**: bulut, güneş, ay, yıldız, gün doğumu, gün batımı ve gece tamamen kodla yapılır, gerçeğe benzer. Gece gerçekten gece gibi olur.
+- Fırtına ve şimşek nadiren olur, sabahları hiç olmaz.
+- Efektlerden yalnız gerçekçilik için şart olanlar eklenir; FPS düşüren ya da uçarken görülmeyen eklenmez.
 - Ağaçlar ve binalar bütün Türkiye'de gerçekçi; oyunu yapay gösteren her şey değiştirilir.
 
 ## Uçaklar

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {V,rad,tau,clamp,mix} from './geo.js'
 import {heavens,film} from './gok.js'
 import {device} from './kademe.js'
+import {storms} from './simsek.js'
 import {cloudscape,noises,shadeAt,sheet} from './bulut.js'
 // Sun and moon for Adana in June, local clock time.
 export const presets=[[330,'Gün doğumu'],[480,'Sabah'],[780,'Öğle'],[1110,'Akşamüstü'],[1185,'Gün batımı'],[1380,'Gece']]
@@ -13,7 +14,7 @@ export function sunAt(minutes,out=V()){
  const east=-Math.cos(tilt)*Math.sin(h),north=Math.sin(tilt)*Math.cos(lat)-Math.cos(tilt)*Math.cos(h)*Math.sin(lat)
  return out.set(east,up,-north)
 }
-export const day={minutes:1110,speed:60,sun:sunAt(1110),light:1,night:0,held:false,
+export const day={minutes:1110,speed:60,sun:sunAt(1110),light:1,night:0,held:false,beams:{dir:V(0,1,0),color:V(1,1,1),power:0},
  uniforms:{daylight:{value:1},night:{value:0},shadeDir:{value:new T.Vector2(1,1)},cloudMap:{value:null},sunDir:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3()},skyLight:{value:new T.Vector3()},landLight:{value:new T.Vector3()},cloudShift:{value:new T.Vector4()},cloudLean:{value:new T.Vector2()}}}
 try{const s=JSON.parse(localStorage.getItem('avgeek.saat'));if(s&&Number.isFinite(s.m)&&speeds.some(v=>v[0]===s.r)){day.minutes=clamp(s.m,0,1439);day.speed=s.r}}catch{}
 export const clock=()=>{const m=Math.floor(day.minutes)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
@@ -58,7 +59,7 @@ T.ShaderChunk.fog_fragment=`
 `
 export function atmosphere(scene,r,tex,prefs){
  const coarse=globalThis.matchMedia?.('(pointer:coarse)').matches
- const noise=noises(coarse),sky=heavens(scene,r,noise.map,coarse),clouds=cloudscape(scene,r,sky,noise,prefs,coarse),u=sky.u,moon=V(),town=[0,0]
+ const noise=noises(coarse),sky=heavens(scene,r,noise.map,coarse),clouds=cloudscape(scene,r,sky,noise,prefs,coarse),u=sky.u,moon=V(),town=[0,0],storm=storms(scene,clouds.uniforms,coarse)
  day.uniforms.cloudMap.value=noise.map
  const key=new T.DirectionalLight(0xffebd4,3.78),fill=new T.HemisphereLight(0xe7edf4,0xbda897,.67)
  key.castShadow=true;key.shadow.mapSize.setScalar(1024)
@@ -91,9 +92,12 @@ export function atmosphere(scene,r,tex,prefs){
   film(mixed,scene.fog.color)
   const amb=[0,1,2].map(k=>g.zenith[k]*.9+g.fog[k]*.42+F[k]*3+G[k]*.4),lum=amb[0]*.25+amb[1]*.6+amb[2]*.15,peak=Math.max(...amb)
   fill.color.setRGB(...amb.map(v=>mix(v/peak,1,.3)));fill.intensity=Math.min(.95,lum*2.3)*mix(.42,1,light)
+  const strike=storm.update(cam,t,clouds.uniforms.floorTop.value.x,tex.ground,scene.fog.color);fill.intensity+=strike*mix(.9,.5,light)
   fill.groundColor.setRGB(.5*mix(.3,1,light),.43*mix(.3,1,light),.36*mix(.3,1,light))
-  const U=day.uniforms,dim=mix(.42,1,light);U.sunDir.value.copy(lamp);U.sunLight.value.copy(lampCol);U.skyLight.value.set(amb[0],amb[1],amb[2]).multiplyScalar(2.9*dim);U.landLight.value.set(amb[0]*.95+lampCol.x*.09*lamp.y,amb[1]*.85+lampCol.y*.08*lamp.y,amb[2]*.6+lampCol.z*.05*lamp.y).multiplyScalar(dim)
+  const U=day.uniforms,dim=mix(.42,1,light);U.sunDir.value.copy(lamp);U.sunLight.value.copy(lampCol);U.skyLight.value.set(amb[0],amb[1],amb[2]).multiplyScalar(2.9*dim).addScalar(strike*.8);U.landLight.value.set(amb[0]*.95+lampCol.x*.09*lamp.y,amb[1]*.85+lampCol.y*.08*lamp.y,amb[2]*.6+lampCol.z*.05*lamp.y).multiplyScalar(dim)
   scene.environmentIntensity=.82*mix(.5,1,light)
+  // What the last pass needs for the beams between clouds.
+  day.beams.dir.copy(lamp);day.beams.color.copy(lampCol).divideScalar(top);day.beams.power=e>-.02?ramp(-.02,.07,e)*mix(.95,.42,ramp(.1,.6,e)):.25*moonlit
   const c=day.uniforms.shadeDir.value.set(-lamp.x,-lamp.z).divideScalar(Math.max(.2,lamp.y)),n=c.length();if(n>1.9)c.multiplyScalar(1.9/n)
   const slope=Math.max(.14,lamp.y),wrap=v=>((v%sheet)+sheet)%sheet;day.uniforms.cloudShift.value.set(wrap(clouds.drift.x+lamp.x/slope*(base+400)),wrap(clouds.drift.y+lamp.z/slope*(base+400)),1/slope,.6*Math.max(light*ramp(-.02,.1,e),.5*moonlit))
   day.uniforms.cloudLean.value.set(lamp.x,lamp.z)

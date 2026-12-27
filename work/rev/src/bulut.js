@@ -25,27 +25,36 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
   fragmentShader:`precision highp sampler3D;
   #define texture2D texture
   layout(location=0) out vec4 colour;layout(location=1) out vec4 deep;
-  in vec2 q;uniform mat4 frame;uniform vec2 slope,floorTop;uniform vec3 eye,shine,above,below,toLight,veil,floor;uniform float seed,reach;
+  in vec2 q;uniform mat4 frame;uniform vec2 slope,floorTop;uniform vec3 eye,shine,above,below,toLight,veil,floor;uniform float seed,reach;uniform vec4 storm,flash;float gloom;vec3 soft;
   uniform sampler2D cloudMap;uniform sampler3D solid;
   ${skyCode}
-  const float R=6371000.;
-  ${coverCode}
+  const float R=6371000.;float soft2=.5,puff=1.;
+  // Inside the walk the map is read without automatic blurring: neighbouring
+  // rays stand at different depths, and the guess would come out in squares.
+  ${coverCode.replace(/texture2D\((cloudMap,.*?)\)\.(r|a)(?=,b|;)/g,'textureLod($1,0.).$2')}
   // Both crossings with the sphere h metres above sea level.
   vec2 shell(float y,float up,float h){
    float b=(R+y)*up,c=(y-h)*(2.*R+y+h),k=b*b-c;if(k<0.)return vec2(-1.);
    k=sqrt(k);float s=b>0.?-b-k:-b+k,o=c/s;return vec2(min(s,o),max(s,o));
   }
   float thick(vec3 p,float h,float fine){
-   float cov=cloudiness(p.xz);if(cov<.01)return 0.;
-   float tall=.34+.66*texture2D(cloudMap,p.xz/${(sheet/2).toFixed(1)}+.13).g*cov;
+   // The flat map is bent by the billows, so that no cloud stands like a curtain.
+   vec3 w=p/vec3(4000.,3600.,4000.);vec2 n=textureLod(solid,w+soft,0.).rg;vec2 at=p.xz+(n-.5)*vec2(760.,-620.)*smoothstep(0.,.25,h);
+   float cov=cloudiness(at),swell=0.;
+   // A thunderstorm fills the layer to the top and shuts out the light.
+   if(storm.w>0.){swell=storm.w*(1.-smoothstep(.5,1.,length(p.xz-eye.xz-storm.xy)/storm.z+(textureLod(cloudMap,p.xz/9000.,0.).a-.5)*.7));cov=max(cov,swell);}
+   gloom=swell;if(cov<.01)return 0.;
+   float tall=mix(.34+.66*textureLod(cloudMap,at/${(sheet/2).toFixed(1)}+.13,0.).g*cov,1.,swell);
    float shape=smoothstep(0.,.09,h)*(1.-smoothstep(tall*.35,tall,h));
    float want=cov*shape;if(want<.02)return 0.;
-   vec3 w=p/vec3(4000.,3600.,4000.);
-   float a=textureLod(solid,w,0.).r*.66+textureLod(solid,w*3.+.4,0.).r*.34;
+   if(fine>0.)puff=.62;
+   // The reading point wanders inside one cell of the noise grid from frame to
+   // frame, which rounds off the seams between the cells at no cost.
+   float a=n.x*.6+textureLod(solid,w*2.7+.4+soft,0.).r*.4;
    float d=clamp((a-(1.-want)*.86)/(.12+.42*want),0.,1.);
    if(fine>0.&&d>0.&&d<.95){// Two turned grids whose repeats never line up; the flat base stays smooth.
     vec3 v=vec3(p.x*.8-p.z*.6,p.y,p.x*.6+p.z*.8),q=vec3(p.x*.36+p.z*.93,p.y*1.1+p.x*.21,p.z*.36-p.x*.93);
-    float e=textureLod(solid,v/1130.,0.).g*.7+mix(.52,textureLod(solid,q/410.,0.).g,fine)*.3,bite=(1.-e)*.46*mix(.22,1.,smoothstep(.03,.34,h));d=clamp((d-bite)/(1.-bite),0.,1.);}
+    float e=textureLod(solid,v/1130.+soft,0.).g*.7+mix(.52,textureLod(solid,q/410.+soft,0.).g,fine)*.3,bite;puff=e;bite=(1.-e)*.72*mix(.2,1.,smoothstep(.03,.3,h));d=clamp((d-bite)/(1.-bite),0.,1.);}
    return min(1.,d*1.7)*(.5+.5*h);
   }
   float lobe(float c,float g){return (1.-g*g)/pow(max(1e-4,1.+g*g-2.*g*c),1.5);}
@@ -59,32 +68,34 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    else{if(b.x<0.)return;t0=b.x;t1=a.x>0.?a.x:b.y;}
    if(t0>reach||t1<=t0)return;
    t1=min(t1,reach);
-   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+seed*vec2(5.588238,3.27),vec2(.06711056,.00583715))));
-   float grow=min(.16,pow((t1+500.)/(t0+500.),1./float(STEPS))-1.);
-   float t=t0,T=1.,sum=0.,at=0.;vec3 L=vec3(0.);
+   // The golden ratio spreads the shifts of successive frames evenly.
+   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+seed*.61803399);
+   // Each shift has its own dice, or the clouds would look combed.
+   vec3 dice=fract(vec3(gl_FragCoord.xyx)*vec3(.1031,.103,.0973));dice+=dot(dice,dice.yzx+33.33);dice=fract((dice.xxy+dice.yzz)*dice.zyx+seed*vec3(.8191725,.6710436,.5497005));
+   soft2=dice.z;soft=(dice-.5)*${(1.5/(coarse?48:64)).toFixed(5)};
+   float grow=clamp(pow((t1+500.)/(t0+500.),1./float(STEPS))-1.,.04,.16);
+   // The walk may begin behind the eye: cutting that off would undo the shift
+   // of the steps and draw them on the clouds as rings.
+   float t=t0+(t0+500.)*grow*(jit-1.),T=1.,sum=0.,at=0.;vec3 L=vec3(0.);
    float mu=dot(d,toLight),front=mix(lobe(mu,.62),lobe(mu,-.18),.42),sharp=lobe(mu,.9)*.06;
-   bool clear1=true;float last=t0;
    for(int i=0;i<STEPS;i++){
     // Strides grow with distance, so that every cloud gets steps of its own size.
-    float dt=max(24.,(t+500.)*grow),s=t+dt*jit;t+=dt;if(s>t1||T<.025)break;
+    float dt=(t+500.)*grow,s=t+dt*.5;t+=dt;if(s<t0)continue;if(s>t1||T<.025)break;
     vec3 p=vec3(eye.x+d.x*s,0.,eye.z+d.z*s);float alt=y+d.y*s+s*s*(1.-d.y*d.y)/(2.*R),h=(alt-lo)/(hi-lo);p.y=alt;
-    if(h<0.||h>1.){clear1=true;last=s;continue;}
+    if(h<0.||h>1.)continue;
     float den=thick(p,h,1.-smoothstep(3500.,11000.,s)+.001);
-    if(den<.004){clear1=true;last=s;continue;}
-    if(clear1){
-     // The surface lies between the last clear point and this one: close in on it.
-     float a=last,b=s;
-     for(int k=0;k<3;k++){float m=(a+b)*.5,al=y+d.y*m+m*m*(1.-d.y*d.y)/(2.*R);if(thick(vec3(eye.x+d.x*m,al,eye.z+d.z*m),(al-lo)/(hi-lo),1.-smoothstep(3500.,11000.,m)+.001)>.004)b=m;else a=m;}
-     dt=t-b;s=b+min(dt*.4,160.);alt=y+d.y*s+s*s*(1.-d.y*d.y)/(2.*R);h=(alt-lo)/(hi-lo);p=vec3(eye.x+d.x*s,alt,eye.z+d.z*s);den=max(den*.5,thick(p,h,1.-smoothstep(3500.,11000.,s)+.001));clear1=false;
-    }
-    last=s;
-    float ext=den*.034,tr=exp(-ext*dt),od=0.,dl=mix(170.,70.,smoothstep(.02,.4,toLight.y)),sl=0.;
-    for(int k=0;k<TAPS;k++){sl+=dl;vec3 w=p+toLight*sl;float hh=(w.y-lo)/(hi-lo);if(hh>1.)break;od+=thick(w,hh,0.)*dl;dl*=2.15;}
-    od*=.03;
+    if(den<.004)continue;
+    // Bumps catch the light, the creases between them stay grey.
+    float crease=mix(.5,1.08,smoothstep(.3,.8,puff));crease=mix(crease,1.,T<.3?.6:0.);
+    float ext=den*.034,tr=exp(-ext*dt),od=0.,dl=mix(110.,62.,smoothstep(.02,.4,toLight.y))*(.75+.5*soft2),sl=0.;
+    for(int k=0;k<TAPS;k++){sl+=dl;vec3 w=p+toLight*sl;float hh=(w.y-lo)/(hi-lo);if(hh>1.)break;// The nearest reading knows the puffs, so each one shades its neighbour.
+    od+=thick(w,hh,k==0?1.:0.)*dl;dl*=2.5;}
+    od*=.03;float dark=1.-.8*gloom;
     // Light that goes straight through, and light that has wandered inside.
     float direct=exp(-od)*(front*.72+sharp)+exp(-od*.3)*.4+exp(-od*.07)*.12;
     float dim=1.-.42*exp(-den*9.)*(1.-smoothstep(-.2,.7,mu));
-    vec3 S=shine*direct*dim+mix(below,above,.32+.68*h)*(.6+.4*exp(-od*.2));
+    vec3 S=(shine*direct*dim*crease+mix(below,above,.32+.68*h)*(.6+.4*exp(-od*.2))*(.45+.55*crease))*dark;
+    if(flash.w>0.){vec3 v=vec3(p.x-eye.x,p.y,p.z-eye.z)-flash.xyz;S+=vec3(.7,.76,1.)*flash.w*(1.5*exp(-dot(v,v)/7.8e6)+.25*exp(-dot(v,v)/6e7));}
     float w=T*(1.-tr);L+=S*w;sum+=w;at+=w*s;T*=tr;
    }
    if(sum<.004)return;
@@ -106,7 +117,7 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
   void main(){
    vec2 uv=q*.5+.5;vec4 c=texture(now,uv),sq=c*c,mean=c;float z=texture(nowDeep,uv).r,zz=z*c.a,ww=c.a;
    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){if(i==0&&j==0)continue;vec2 o=uv+vec2(i,j)*px;vec4 s=texture(now,o);sq+=s*s;mean+=s;zz+=texture(nowDeep,o).r*s.a;ww+=s.a;}
-   mean/=9.;vec4 loose=2.2*sqrt(max(sq/9.-mean*mean,0.))+.05;z=ww>.01?zz/ww:z;
+   mean/=9.;vec4 loose=3.*sqrt(max(sq/9.-mean*mean,0.))+.05;z=ww>.01?zz/ww:z;
    vec3 d=normalize((frame*vec4(q*slope,-1.,0.)).xyz);
    vec4 p=back*vec4(d*z+shift,1.);vec2 was=p.xy/p.w*.5+.5;
    float ok=keep*step(0.,p.w)*step(0.,min(was.x,was.y))*step(max(was.x,was.y),1.);
@@ -154,12 +165,12 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    u.eye.value.set(wrap(p.x+drift.x),p.y,wrap(p.z+drift.y))
    cam.updateMatrixWorld();u.frame.value.extractRotation(cam.matrixWorld);const e=cam.projectionMatrix.elements;u.slope.value.set(1/e[0],1/e[5])
    const g=sky.state,z=g.zenith,f=u.floor.value
-   u.toLight.value.copy(lamp);u.shine.value.copy(lampCol).multiplyScalar(.4*(1-.3*night))
+   u.toLight.value.copy(lamp);u.shine.value.copy(lampCol).multiplyScalar(.31*(1-.3*night))
    u.above.value.set(z[0]*1.15+g.fog[0]*.36+f.x*2,z[1]*1.15+g.fog[1]*.36+f.y*2,z[2]*1.15+g.fog[2]*.36+f.z*2);u.below.value.copy(u.above.value).multiplyScalar(.6).addScaledVector(lampCol,.028*Math.max(0,lamp.y))
    u.seed.value=turn%64
    w.px.value.set(1/W,1/H)
    const far=seen.at.distanceTo(p),cut=fresh||snap||far>900||Math.abs(seen.fov-cam.fov)>6
-   if(cut)laid=0;w.keep.value=Math.min(.93,laid/(laid+1));laid++;w.shift.value.subVectors(p,seen.at);w.back.value.copy(seen.frame)
+   if(cut)laid=0;w.keep.value=Math.min(.93,laid/(laid+1))*(1-.75*clamp(u.flash?.value.w*2||0));laid++;w.shift.value.subVectors(p,seen.at);w.back.value.copy(seen.frame)
    const kept=r.getRenderTarget(),clear=r.autoClear,shadow=r.shadowMap.autoUpdate;r.autoClear=true;r.shadowMap.autoUpdate=false
    const [a,b]=turn%2?[pair[0],pair[1]]:[pair[1],pair[0]]
    try{

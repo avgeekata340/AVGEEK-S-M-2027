@@ -103,7 +103,29 @@ export const fields=`
   vec3 ground=mix(farm,forest,woodland);
   float stone=(smoothstep(.045,.105,1.-steep+.07*(wideN-.5)+.09*(fineN-.5))*(1.-.45*woodland)+smoothstep(1650.,2350.,heightM+900.*(wideN-.5)+500.*(fineN-.5))*.85*smoothstep(.004,.03,1.-steep))*(1.-plainHome*.6);
   vec3 cliff=mix(vec3(.185,.158,.112),vec3(.40,.365,.295),smoothstep(.25,.75,fineN*.6+shrub*.4))*(.64+1.4*detail+1.2*mottle);
+  // Hydraulic erosion: water has carved every slope into ribs and gullies.
+  float tilt=length(lean),eroded=smoothstep(.035,.26,tilt)*(1.-.6*plainHome)*(1.-wet);vec3 carved=vec3(0.);
+  if(eroded>.01){
+   vec2 down=lean/max(tilt,1e-4),across=vec2(-down.y,down.x);float scale=390.,part=1.;
+   for(int k=0;k<CARVE;k++){
+    float fine=1.-smoothstep(scale*.09,scale*.24,footprint);if(fine<.01)break;
+    vec3 e=gully(wide/scale+float(k)*17.3,across)*part*fine;carved+=vec3(e.x,e.yz*.62);
+    // The next, smaller gullies run into the sides of these.
+    across=normalize(across+vec2(-e.z,e.y)*.9);scale*=.41;part*=.62;
+   }
+   stone+=eroded*.3*carved.x*(1.-.7*woodland);
+  }
   ground=mix(ground,cliff,clamp(stone,0.,.94));
+  if(stone>.03&&range<30000.){
+   // Triplanar rock: steep faces take their texture from the side, not from
+   // above, so it never smears; the beds of the rock show as level bands.
+   vec3 face=pow(abs(vec3(lean.x,steep,lean.y))*vec3(2.1,1.,2.1),vec3(4.));face/=face.x+face.y+face.z;vec3 P=vec3(xy.x,heightM,xy.y);
+   float big=texture2D(rock,P.zy*.0091).r*face.x+texture2D(rock,P.xz*.0091).r*face.y+texture2D(rock,P.xy*.0091).r*face.z;
+   float small=texture2D(rock,P.zy*.057).r*face.x+texture2D(rock,P.xz*.057).r*face.y+texture2D(rock,P.xy*.057).r*face.z;
+   float beds=.5+.5*sin(heightM*.19+big*11.+wideN*7.);
+   ground=mix(ground,cliff*(.42+1.5*big+1.1*small)*(1.-.22*beds*(1.-face.y)),clamp(stone,0.,.94)*(1.-smoothstep(18000.,30000.,range)));
+  }
+  ground*=1.+.42*eroded*carved.x;
   // Vary grass and compacted earth across the settlement. Roads and
   // individual courtyards are separate geometry laid on this surface.
   float soil=texture2D(rock,xy*.00213+warp*.012).r;
@@ -135,7 +157,9 @@ export const fields=`
   }
   ground=mix(ground,urban,cover);
   ground*=.92+nearGround*(.95*grass.g+flake*.51);
-  ground=mix(ground,mix(vec3(.06,.107,.039),vec3(.47,.41,.29)*(.75+.5*detail),smoothstep(.35,.75,land.a)*sea),.74*smoothstep(.05,.29,land.b));
+  // The bank: reeds in patches between damp earth, not an even green ring.
+  vec3 brim=mix(vec3(.071,.105,.043),vec3(.215,.182,.122)*(.7+.6*detail),smoothstep(.36,.6,fineN+.25*(wideN-.5)+.3*(land.a-.3)));
+  ground=mix(ground,mix(brim,vec3(.47,.41,.29)*(.75+.5*detail),smoothstep(.35,.75,land.a)*sea),smoothstep(.14,.36,land.b)*mix(.35+.4*fineN,.74,sea));
   vec3 water=mix(vec3(.028,.125,.133),vec3(.012,.066,.105),land.b);
   water=mix(water,vec3(.022,.245,.262),smoothstep(.1,.95,land.a)*.86*sea);
   water*=.9+.34*(texture2D(rock,xy*.00031+flow*.00006).r-.25);
