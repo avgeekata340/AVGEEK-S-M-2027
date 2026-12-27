@@ -28,12 +28,14 @@ import {Flight,kts,feet} from './flight.js'
 import {clamp} from './geo.js'
 import {device,recognise,pace,profiles as levels} from './kademe.js'
 import {controls} from './keys.js'
+import {gamepad} from './kol.js'
 import {day,advance,clock} from './daylight.js'
 const hush={} // lets go of the trigger; filled in once the weapons exist
 const el=id=>document.getElementById(id)
 const set=(id,v)=>{const e=el(id);if(e.textContent!==String(v))e.textContent=v}
 const press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',b)}
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+const kol=navigator.getGamepads?gamepad({}):{stick:{x:0,y:0,yaw:0,gas:0,brake:0},held:new Set(),fly(){}}
 async function init(profile){
  const canvas=el('sim'),hud=el('hud')
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
@@ -301,6 +303,11 @@ async function init(profile){
   if(!id){if(e.code==='Enter'&&!e.repeat){e.preventDefault();multi.chat.open()}return}
   e.preventDefault();keys.add(e.code);if(!e.repeat)actions[id]?.()
  })
+ kol.notify=notify
+ kol.fly({flying:()=>running&&!document.querySelector('dialog[open]'),slow:()=>f.onGround&&f.power<.03,resume:()=>{if(paused)start(false)},
+  skip:go=>{if(ending){if(go)ending.skip=true;return true}if(war.out){if(go)war.tap();return true}return false},
+  orbit:(dx,dy)=>(stores.grip?stores:cams).orbit(dx,dy),
+  act:id=>{if(id==='view')view((cams.mode+1)%buttons.length);else if(id==='map'&&el('mapDialog').open){if(running)el('mapDialog').close()}else actions[id]?.()}})
  addEventListener('keyup',e=>keys.delete(e.code))
  addEventListener('blur',clear)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
@@ -359,7 +366,7 @@ async function init(profile){
   set('gear',f.gear>.01&&f.gear<.99?'Takım…':'Takım')
   const story=f.time<until?notice:'';set('story',story);el('story').hidden=!story
  }
- const key=id=>{for(const code of keys)if(action(code)===id)return 1;return 0}
+ const key=id=>{for(const code of keys)if(action(code)===id)return 1;return kol.held.has(id)?1:0}
  const step=1/120,flyingNow=()=>running&&!el('mapDialog').open&&!el('loadout').open
  function tick(now){
   const dt=last?Math.min(.20,Math.max(0,(now-last)/1000)):0
@@ -379,10 +386,10 @@ async function init(profile){
   if(flying)war.update(dt)
   multi.update(dt);if(war.active?flying:running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   if(flying){
-   const p=clamp(y+key('up')-key('down'),-1,1)
-   const u={gas:key('more')-key('less'),brake:hold||key('brake'),
-    roll:clamp(x+key('right')-key('left'),-1,1)*(f.onGround||f.gear>.45?.48:.72)*prefs.sensitivity,
-    pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL'),pull:p}
+   const p=clamp(y+kol.stick.y+key('up')-key('down'),-1,1)
+   const u={gas:clamp(kol.stick.gas+key('more')-key('less'),-1,1),brake:hold||key('brake')||kol.stick.brake,
+    roll:clamp(x+kol.stick.x+key('right')-key('left'),-1,1)*(f.onGround||f.gear>.45?.48:.72)*prefs.sensitivity,
+    pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:clamp(kol.stick.yaw+key('rudderR')-key('rudderL'),-1,1),pull:p}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
    stores.trigger(key('fire'));damage(dt)

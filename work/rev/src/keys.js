@@ -1,3 +1,4 @@
+import {layout} from './kol.js'
 const specs=[
  ['up','Yukarı','KeyW'],['down','Aşağı','KeyS'],
  ['left','Sola dönüş','KeyA','ArrowLeft'],['right','Sağa dönüş','KeyD','ArrowRight'],
@@ -50,6 +51,7 @@ export function controls(el,clear){
    waiting=id;status.textContent=title+' için tuşa bas. Esc ile vazgeç.';paint()}
   buttons.set(id,b);row.append(title,b);list.append(row)
  }
+ {const h=document.createElement('p');h.textContent='Oyun kolu (PlayStation / Xbox)';h.className='wide';list.append(h);for(const [a,b] of layout){const q=document.createElement('div'),i=document.createElement('b');i.textContent=a;q.append(b,i);list.append(q)}}
  el('settings').onclick=()=>{
   clear();draft={...mapping};cancelListen();dialog.showModal();list.scrollTop=0
  }
