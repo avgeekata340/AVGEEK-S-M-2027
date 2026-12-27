@@ -75,7 +75,7 @@ const plain=list=>mergeGeometries(list.map(g=>{const q=g.index?g.toNonIndexed():
 // --- shapes ---------------------------------------------------------------------
 // Fuselage sections: [d, half width, top, widest at, bottom, squareness across, up]
 const BODY=[[0,.012,2.322,2.31,2.298,1,1],[.12,.053,2.367,2.32,2.265,1,1],[.35,.113,2.443,2.34,2.229,1,1],[.9,.22,2.61,2.4,2.162,1,1],[1.6,.322,2.791,2.476,2.096,.99,1],[2.35,.407,2.955,2.52,2.02,.97,.99],
- [3.2,.468,3,2.477,1.874,.93,.97],[4.2,.515,2.993,2.396,1.725,.9,.95],[5.2,.56,2.961,2.353,1.69,.87,.94],[6.2,.635,2.945,2.298,1.65,.83,.93],[7.2,.735,2.95,2.24,1.54,.8,.93],[8.1,.81,2.95,2.18,1.42,.78,.93],
+ [3.2,.477,3,2.477,1.91,.93,.97],[4.2,.531,2.993,2.396,1.77,.9,.95],[5.2,.576,2.961,2.353,1.723,.87,.94],[6.2,.65,2.945,2.298,1.65,.83,.93],[7.2,.735,2.95,2.24,1.54,.8,.93],[8.1,.81,2.95,2.18,1.42,.78,.93],
  [9.2,.86,2.945,2.15,1.35,.77,.93],[10.6,.88,2.92,2.13,1.33,.77,.93],[12,.875,2.87,2.104,1.384,.79,.94],[13.2,.85,2.78,2.071,1.471,.8,.95],[14.05,.82,2.66,2.06,1.56,.8,.96]]
 const FINE=spline(BODY,5)
 const row=d=>{const i=Math.max(1,FINE.findIndex(r=>r[0]>=d)),a=FINE[i-1],b=FINE[i]||a,k=clamp((d-a[0])/(b[0]-a[0]||1));return a.map((v,n)=>v+(b[n]-v)*k)}
@@ -141,16 +141,16 @@ export function typhoon(){
  // Shallow crown from the windscreen bow to the headrest. Keep the sill
  // widths and the last section fixed so the glass meets the existing spine.
  const GLASS=spline([
-  [2.53,.03,2.994,.012],[2.91,.225,2.996,.174],[3.4,.36,2.99,.405],
-  [3.73,.406,2.982,.562],[4.04,.44,2.972,.65],[4.46,.456,2.969,.698],
-  [4.88,.451,2.954,.712],[5.22,.44,2.944,.683],[5.6,.423,2.933,.586],
-  [6.15,.4,2.917,.42]
+  [2.72,.03,2.994,.012],[3.09,.21,2.996,.162],[3.52,.332,2.99,.388],
+  [3.8,.379,2.982,.523],[4.1,.406,2.972,.604],[4.5,.421,2.969,.652],
+  [4.87,.417,2.954,.66],[5.2,.41,2.944,.64],[5.57,.396,2.933,.54],
+  [6.01,.38,2.917,.41]
  ],6)
- const SPINE=spline([[6.15,.4,2.917,.42],[6.75,.4,2.882,.35],[7.5,.385,2.86,.285],[8.4,.365,2.855,.25],[9.6,.34,2.85,.225],[10.8,.305,2.835,.21],[12,.25,2.8,.2],[13.2,.17,2.75,.16],[14,.1,2.69,.1]],4)
- const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**(.82-.18*smooth(d,3.7,4.95)*(1-smooth(d,5.25,6.15))),y+h*Math.sin(a)**.9,at(d)]})
+ const SPINE=spline([[6.01,.38,2.917,.41],[6.75,.4,2.882,.35],[7.5,.385,2.86,.285],[8.4,.365,2.855,.25],[9.6,.34,2.85,.225],[10.8,.305,2.835,.21],[12,.25,2.8,.2],[13.2,.17,2.75,.16],[14,.1,2.69,.1]],4)
+ const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**(.82-.18*smooth(d,3.7,4.95)*(1-smooth(d,5.25,6.01))),y+h*Math.sin(a)**.9,at(d)]})
  // Body; the cockpit opening follows the sill exactly, so its edge is one clean curve.
  const rows=spline(BODY,9).map(r=>{
-  const line=outline(r),i=GLASS.findIndex(q=>q[0]>=r[0]);if(i<1||r[0]>6.1)return line
+  const line=outline(r),i=GLASS.findIndex(q=>q[0]>=r[0]);if(i<1||r[0]>5.99)return line
   const a=GLASS[i-1],b=GLASS[i],w=a[1]+(b[1]-a[1])*(r[0]-a[0])/(b[0]-a[0]),edge=deck(r[0],w),top=line.reduce((m,p,n)=>p[1]>line[m][1]?n:m,0)
   return line.map(([x,y,z],n)=>{const k=n-top;if(!k)return [0,2.36,z];if(Math.abs(k)<3||(y>2.5&&Math.abs(x)<w))return [Math.sign(x||k)*w,Math.abs(k)<2?2.36:edge,z];return [x,y,z]})
  })
@@ -167,17 +167,20 @@ export function typhoon(){
   out.push(out[0]);return out.map(([x,y])=>[x,y,at(d+slant*(yt+.35-y))])
  }
  // The two sides share one contour. Maintain the original gear well stations.
- const LIP=smile(4.48,.79,1.686,.296,.963,.26,.84)
- const trunk=[LIP,smile(5.2,.815,1.69,.31,1,.4,.7),smile(6.3,.85,1.69,.33,1.02,.32,.3),smile(7.6,.885,1.78,.27,1.09,.2,0),smile(9.2,.9,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
+ const LIP=smile(4.56,.705,1.676,.31,1.088,.245,.85)
+ const trunk=[LIP,smile(5.2,.781,1.694,.31,1.047,.32,.66),smile(6.3,.85,1.69,.33,1.02,.32,.3),smile(7.6,.885,1.78,.27,1.09,.2,0),smile(9.2,.9,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
  skin.push(sheet(trunk,true))
  // Recessed throat ends before the nose wheel bay to hide its pale back wall.
- const inside=[smile(4.51,.76,1.652,.296,.998,.26,.84),smile(5.29,.742,1.64,.28,1.051,.33,.49),smile(5.86,.692,1.622,.21,1.112,.26,0)]
+ const inside=[smile(4.594,.677,1.644,.31,1.122,.245,.85),smile(5.29,.678,1.64,.28,1.105,.29,.49),smile(5.86,.692,1.622,.21,1.112,.26,0)]
  mesh(sheet([LIP,inside[0]],true),light)
  mesh(sheet(inside),std(0x15191d,.08,.88,{side:T.DoubleSide}))
  mesh(facet(inside[2].slice(0,-1)),black)
- const divider=new T.Shape([[5.37,.991],[4.785,1.667],[5.87,1.635],[5.87,1.104]].map(([d,y])=>new T.Vector2(at(d),y)))
- mesh(new T.ExtrudeGeometry(divider,{depth:.042,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.021,0,0),dark)
- mesh(sheet([[-.021, .021].map(x=>[x,.991,at(5.367)]),[-.021,.021].map(x=>[x,1.667,at(4.782)])]),light)
+ // One centred splitter follows the lip sweep. Its rounded front edge
+ // stays visible from either side independently of the duct wall normals.
+ const divider=new T.Shape([[5.354,1.103],[4.88,1.66],[5.86,1.629],[5.86,1.108]].map(([d,y])=>new T.Vector2(at(d),y)))
+ mesh(new T.ExtrudeGeometry(divider,{depth:.044,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.022,0,0),dark)
+ const rim=std(0xa1a6a8,.22,.47)
+ rod(jet,rim,[0,1.103,at(5.35)],[0,1.66,at(4.871)],.026,.026,16)
 
  // Wing: 53 degrees, low on the body, slats and two flaperons a side.
  const controls={flaps:[],slats:[],canards:[],rudder:null}
@@ -243,7 +246,7 @@ export function typhoon(){
  const ram=mesh(new T.CylinderGeometry(.028,.034,1,12).translate(0,.5,0),chrome);ram.visible=false
 
  // Cockpit under the glass: seat, pilot, coaming, head-up display.
- const trim=std(0x939ba3,.08,.6),cabin=group(jet,0,0.05,-.46),matt=std(0x202428,.05,.85),strap=std(0x4c5444,0,.9),helmet=std(0xb4b8b6,.1,.45),visor=std(0x14181c,.5,.15),stripe=std(0xd0b23a,.1,.6)
+ const trim=std(0x939ba3,.08,.6),cabin=group(jet,0,-.015,-.49),matt=std(0x202428,.05,.85),strap=std(0x4c5444,0,.9),helmet=std(0xb4b8b6,.1,.45),visor=std(0x14181c,.5,.15),stripe=std(0xd0b23a,.1,.6)
  {const put=(x,y,d,w,h,l,m,rx=0)=>{const o=box(cabin,m,x,y,at(d),w,h,l);o.rotation.x=rx;return o}
   put(0,2.42,4.9,.7,.06,2.5,matt);for(const s of [-1,1])put(s*.35,2.64,5.05,.08,.32,2.1,matt)
   put(0,2.85,3.78,.52,.1,.5,matt,.1);put(0,2.73,4.02,.6,.28,.1,matt)
@@ -261,7 +264,7 @@ export function typhoon(){
   const [_,width,y,h]=a.map((v,n)=>v+(b[n]-v)*(z-a[0])/(b[0]-a[0]))
   return dome([z,width+t,y,h+t],48)
  }),true)
- mesh(plain([arch(3.77,.008,.07),arch(6.12,.006,.05)]),trim)
+ mesh(plain([arch(3.84,.008,.07),arch(5.98,.006,.05)]),trim)
  trim.side=T.DoubleSide
  for(const s of [-1,1])mesh(sheet(GLASS.map(([d,w,y])=>[[s*(w+.09),deck(d,w+.09)-.015,at(d)],[s*(w+.05),Math.max(deck(d,w+.05)+.004,y-.03),at(d)],[s*(w+.012),y+.05,at(d)]]),s>0),trim)
  // PIRATE infrared ball left of the windscreen, and the probe door on the right.
@@ -294,7 +297,7 @@ export function typhoon(){
  const legs=[],links=[],liner=std(0xa9aeab,.1,.72,{side:T.DoubleSide}),deep=std(0x5f6564,.1,.8,{side:T.DoubleSide}),primer=std(0xd6d9d6,.25,.5)
  const wheel=(parent,name,r,x,y,z,turn=0)=>{const g=group(parent,x,y,z),hold=group(g);hold.rotation.y=turn;hold.scale.setScalar(r);wheels().then(set=>{for(const o of set[name])mesh(o.geometry,o.material,hold)}).catch(()=>{});return g}
  const low=(rows,d,x)=>{const i=Math.max(1,rows.findIndex(q=>q[0]>=d)),a=rows[i-1],b=rows[i],k=clamp((d-a[0])/(b[0]-a[0])),q=a.map((v,n)=>v+(b[n]-v)*k),t=clamp((Math.abs(x)-(q[1]-.24))/.24);return Math.abs(x)>q[1]+.02?9:q[2]+q[3]*x*x+.24*(1-Math.sqrt(1-t*t))}
- const TRUNK=[[5.2,.815,1.0,.4],[6.3,.85,1.02,.32],[7.6,.885,1.09,.2],[9.2,.9,1.2,.1],[10.4,.83,1.32,.1]]
+ const TRUNK=[[5.2,.781,1.047,.32],[6.3,.85,1.02,.32],[7.6,.885,1.09,.2],[9.2,.9,1.2,.1],[10.4,.83,1.32,.1]]
  const keel=(d,x)=>{const q=row(d),c=clamp(Math.abs(x)/q[1])**(1/q[5]),body=q[3]-(q[3]-q[4])*Math.sqrt(Math.max(0,1-c*c))**q[6];return Math.min(body,d<10.4?low(TRUNK,d,x):9)}
  const under=(d,x)=>Math.abs(x)>1.0?wy(Math.abs(x))-.118:Math.min(keel(d,x),1.78)
  const wells=group(jet)
@@ -331,7 +334,7 @@ export function typhoon(){
  }
  // A telescopic strut between a fixed anchor and a point on something that swings.
  const link=(from,pivot,local,r=.026)=>{const g=group(jet,...from);bulb(g,primer,0,0,0,r*1.7);const sleeve=group(g);rod(sleeve,primer,[0,0,0],[0,.55,0],r,r*.92,14);rod(sleeve,chrome,[0,.53,0],[0,.57,0],r*1.12,r*1.12,14);const ram=mesh(new T.CylinderGeometry(r*.58,r*.58,1,12),chrome,g);links.push({g,pivot,local:new T.Vector3(...local),sleeve,ram})}
- {const hub=hinged(0,1.3+SIT,6.12),r=.3,ax=-1.3+r
+ {const hub=hinged(0,1.3+SIT,6.07),r=.3,ax=-1.3+r
   // trunnion, oleo with collars, polished piston, torque links and a two-sided fork
   rod(hub,primer,[-.2,0,0],[.2,0,0],.045,.045,18);rod(hub,primer,[0,.1,0],[0,-.5,.02],.072,.066,22);for(const [y,q] of [[-.06,.084],[-.3,.08],[-.47,.082]])rod(hub,chrome,[0,y,0],[0,y-.028,0],q,q,22);rod(hub,chrome,[0,-.5,.02],[0,-.68,.03],.045,.045,18)
   for(const x of [-.05,.05]){rod(hub,primer,[x,-.44,.07],[x,-.56,.2],.016);rod(hub,primer,[x,-.56,.2],[x,-.69,.08],.016)}rod(hub,chrome,[-.07,-.56,.2],[.07,-.56,.2],.02)
@@ -347,7 +350,7 @@ export function typhoon(){
   batchStill(hub,w,bright)
   const doors=[];for(const s of [-1,1]){const d=hinged(s*.25,under(6.6,.25)+.02,6.68);leaf(d,s*.25,s*.006,5.94,7.42,4);d.userData={closed:0,open:s*1.72,from:0,to:.24};doors.push(d);link([s*.2,1.5,at(6.35)],d,[-s*.14,-.02,at(6.35)-at(6.68)],.015)}
   link([0,1.7,at(7.28)],hub,[0,-.42,.05],.03)
-  legs.push({hub,wheel:w,doors,nose:true,fold:-1.5,lamp:bright})}
+  legs.push({hub,wheel:w,doors,nose:true,fold:1.38,lamp:bright})}
  for(const s of [-1,1]){
   const hub=hinged(s*1.85,1.62+SIT,10.24),r=.39,ax=-1.62+r
   rod(hub,primer,[0,0,-.2],[0,0,.2],.06,.06,20);rod(hub,primer,[0,.05,0],[0,-.72,0],.084,.076,24);for(const [y,q] of [[-.09,.098],[-.4,.092],[-.69,.094]])rod(hub,chrome,[0,y,0],[0,y-.034,0],q,q,24);rod(hub,chrome,[0,-.72,0],[0,-1.0,0],.054,.054,20)
@@ -393,9 +396,10 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
    // Doors first, the nose pair a beat ahead; then the legs swing and lock.
    const door=smooth(f.gear,.0,.3);bayOpen.value=smooth(f.gear,.0,.1);wells.visible=f.gear>.002
    for(const leg of legs){
-    const g=leg.nose?smooth(f.gear,.2,.88):smooth(f.gear,.27,.97)
+    const g=leg.nose?smooth(f.gear,.26,.91):smooth(f.gear,.27,.97)
     leg.hub.visible=wells.visible
-    if(leg.nose){leg.hub.rotation.x=(1-g)*-leg.fold;leg.hub.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*.4*(1-smooth(f.ias,5,37))*g;leg.wheel.rotation.x=-(f.noseSpin||0);leg.lamp.visible=f.phase!==0&&g>.98}
+    // Negative X folds the downward leg aft (+Z), clear of the inlet.
+    if(leg.nose){leg.hub.rotation.x=-(1-g)*leg.fold;leg.hub.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*.4*(1-smooth(f.ias,5,37))*g;leg.wheel.rotation.x=-(f.noseSpin||0);leg.lamp.visible=f.phase!==0&&g>.98}
     else{leg.hub.rotation.z=-leg.side*(1-g)*leg.fold;leg.wheel.rotation.x=-(f.spin||0)}
     for(const d of leg.doors){const k=smooth(f.gear,d.userData.from,d.userData.to);d.visible=wells.visible;d.rotation.z=d.userData.closed*(1-k)+d.userData.open*k}
    }
