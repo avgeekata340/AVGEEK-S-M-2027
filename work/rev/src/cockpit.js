@@ -1,3 +1,4 @@
+import {lightningPit} from './lightningpit.js'
 import {interior} from './interior.js'
 import {raptorPit} from './raptorpit.js'
 import {typhoonPit} from './typhoonpit.js'
@@ -10,6 +11,7 @@ import {kts,feet} from './flight.js'
 
 // Forward instrument stack in camera coordinates. HUD subtends the same angle as the 2D symbology.
 export function cockpit(camera,profile=solo){
+ if(profile.lightning)return lightningPit(camera)
  if(profile.typhoon)return typhoonPit(camera)
  if(profile.raptor)return raptorPit(camera)
  const cabin=group(camera),shell=group(cabin)
