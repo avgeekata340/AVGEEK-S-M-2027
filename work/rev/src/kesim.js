@@ -41,29 +41,35 @@ function inside(poly,x,z){
 }
 const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 // Takes the outline out of the skin. Returns the piece and its edge, pairs of points in order.
-export function cut(skin,poly,depth=4){
+// Whether an edge is halved depends on that edge alone, so neighbours always agree and no pinholes open.
+export function cut(skin,poly,fine=.018){
  const piece=new Soup(),rest=[],rim=[],xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1])
  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),at=v=>inside(poly,v[0],v[2])
- const split=(a,b,c,left)=>{
-  const mid=blend(blend(a,b,.5),c,1/3),reach=Math.max(...[a,b,c].map(v=>Math.hypot(v[0]-mid[0],v[2]-mid[2]))),d=at(mid)
-  if(Math.abs(d)>reach){(d>0?piece.v:rest).push(a,b,c);return}
-  if(left){
-   const p=blend(a,b,.5),q=blend(b,c,.5),r=blend(c,a,.5)
-   split(a,p,r,left-1);split(p,b,q,left-1);split(r,q,c,left-1);split(p,q,r,left-1);return
-  }
-  const T3=[a,b,c],D=T3.map(at),n=D.filter(v=>v>0).length
-  if(!n){rest.push(a,b,c);return}
-  if(n===3){piece.v.push(a,b,c);return}
-  const k=D.findIndex(v=>n===1?v>0:v<=0),A=T3[k],B=T3[(k+1)%3],C=T3[(k+2)%3]
-  const p=blend(A,B,D[k]/(D[k]-D[(k+1)%3])),q=blend(A,C,D[k]/(D[k]-D[(k+2)%3]))
-  const one=n===1?piece.v:rest,two=n===1?rest:piece.v
-  one.push(A,p,q);two.push(p,B,C,p,C,q);rim.push(p,q)
+ const half=(a,b)=>a.map((v,i)=>(v+b[i])/2)
+ const cross=(a,b,p,q)=>p<q?blend(a,b,p/(p-q)):blend(b,a,q/(q-p))
+ const halved=(a,b)=>{
+  const l=Math.hypot(a[0]-b[0],a[2]-b[2]);if(l<fine)return null
+  const m=half(a,b);if(m[0]<x0-l||m[0]>x1+l||m[2]<z0-l||m[2]>z1+l)return null
+  return Math.abs(at(m))<=l*.5001?m:null
+ }
+ const split=(a,b,c)=>{
+  const p=halved(a,b),q=halved(b,c),r=halved(c,a),n=!!p+!!q+!!r
+  if(n===3){split(a,p,r);split(p,b,q);split(r,q,c);split(p,q,r);return}
+  if(n===2){const [A,B,C,P,Q]=!r?[a,b,c,p,q]:!p?[b,c,a,q,r]:[c,a,b,r,p];split(P,B,Q);split(A,P,Q);split(A,Q,C);return}
+  if(n===1){const [A,B,C,P]=p?[a,b,c,p]:q?[b,c,a,q]:[c,a,b,r];split(A,P,C);split(P,B,C);return}
+  const T3=[a,b,c],D=T3.map(at),k3=D.filter(v=>v>0).length
+  if(!k3){rest.push(a,b,c);return}
+  if(k3===3){piece.v.push(a,b,c);return}
+  const k=D.findIndex(v=>k3===1?v>0:v<=0),[k1,k2]=[(k+1)%3,(k+2)%3],A=T3[k],B=T3[k1],C=T3[k2]
+  const u=cross(A,B,D[k],D[k1]),w=cross(A,C,D[k],D[k2]),one=k3===1?piece.v:rest,two=k3===1?rest:piece.v
+  one.push(A,u,w);two.push(u,B,C,u,C,w);rim.push(u,w)
  }
  const v=skin.v
  for(let i=0;i<v.length;i+=3){
   const a=v[i],b=v[i+1],c=v[i+2]
-  if(Math.max(a[0],b[0],c[0])<x0||Math.min(a[0],b[0],c[0])>x1||Math.max(a[2],b[2],c[2])<z0||Math.min(a[2],b[2],c[2])>z1)rest.push(a,b,c)
-  else split(a,b,c,depth)
+  const X=[a[0],b[0],c[0]],Z=[a[2],b[2],c[2]],lx=Math.min(...X),hx=Math.max(...X),lz=Math.min(...Z),hz=Math.max(...Z),far=hx-lx+hz-lz
+  if(hx<x0-far||lx>x1+far||hz<z0-far||lz>z1+far)rest.push(a,b,c)
+  else split(a,b,c)
  }
  skin.v=rest;return {piece,rim}
 }

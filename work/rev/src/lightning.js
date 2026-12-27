@@ -231,7 +231,7 @@ export function lightning(){
   const sh=(a,m)=>{const g=sheet(a,s>0);m.side=T.DoubleSide;return mesh(fixed,g,m)}
   sh([lipRow,inner1],edge);sh([inner1,inner2],coat);sh([inner2,inner3],dark)
   mesh(fixed,ribbon(polyline(lipRow.map(p=>[...p,s*.6,.2,-.7])),.02,.002),edge)
-  const wall=mesh(fixed,facet([[s*.66,.55,-1.75],[s*1.5,.55,-1.75],[s*1.5,-.7,-1.75],[s*.66,-.7,-1.75]]),side2(rubber));wall.castShadow=false
+  const wall=mesh(fixed,facet([[s*.66,.55,-1.75],[s*1.1,.5,-1.75],[s*1.4,.34,-1.75],[s*1.6,.02,-1.75],[s*1.45,-.44,-1.75],[s*1.2,-.68,-1.75],[s*.66,-.72,-1.75]]),side2(rubber));wall.castShadow=false
  }
  // ---- Flying surfaces. Real thickness, rounded noses, knife-thin trailing edges.
  const wingSkin=paintwork(5.5,8.6,3.6,c=>{
@@ -298,11 +298,12 @@ export function lightning(){
   const rudder=group(fin,0,0,rudderAt(0)),axisR=new T.Vector3(0,1,.463).normalize()
   for(const g of wingPiece(rudder,finSkin,finRows.slice(1),(y,z,h)=>[h,y,z-rudderAt(0)],cutAt))stamped(g.geometry,true,rudderAt(0))
   rod(rudder,coat,[0,0,0],[0,2.3,2.3*.463],.036,.013,12);surfaces.at(-1).rudder={rudder,axisR}
-  const tex=paint(768,768,c=>{
+  // Drawn to scale: 768 pixels are 2.36 m of fin, so nothing is squeezed by its sweep.
+  const artZ=z=>384-s*(z-5.6)/2.36*768,tex=paint(768,768,c=>{
    c.textAlign='center';c.fillStyle='#c09947';c.font='italic bold 62px serif'
-   c.fillText('01',672,78);c.font='italic 104px serif'
-   c.fillText('D',605,365);c.fillText('T',572,569)
-   c.save();c.translate(352,355);c.rotate(-.18)
+   c.fillText('01',artZ(6.08),78);c.font='italic 104px serif'
+   c.fillText('D',artZ(5.87),365);c.fillText('T',artZ(5.52),569)
+   c.save();c.translate(artZ(5.33),355);c.rotate(s*.18)
    c.beginPath();c.moveTo(-89,-100);c.lineTo(89,-100);c.lineTo(74,80);c.lineTo(0,122);c.lineTo(-74,80);c.closePath();c.clip()
    c.fillStyle='#731f2e';c.fillRect(-110,-100,220,230)
    c.fillStyle='#e3ded3'
@@ -311,7 +312,7 @@ export function lightning(){
   })
   // Artwork follows the curved outer face of the fin.
   const art=[],uvs=[],rowsUp=steps(.12,2.28,8),colsBack=steps(.1,.74,8)
-  for(const y of rowsUp){const [,l,r,h]=lerpAt(FIN,y);art.push(colsBack.map(k=>{const q=(k-.1)/.64;uvs.push(s<0?q:1-q,(y-.02)/2.36);return [s*(h*naca(k)+.004),y,l+(r-l)*k]}))}
+  for(const y of rowsUp){const [,l,r,h]=lerpAt(FIN,y);art.push(colsBack.map(k=>{uvs.push(.5-s*(l+(r-l)*k-5.6)/2.36,(y-.02)/2.36);return [s*(h*naca(k)+.004),y,l+(r-l)*k]}))}
   const face=sheet(art);face.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));mesh(fin,face,mat(0xffffff,.12,.69,{map:tex,transparent:true,depthWrite:false,side:T.DoubleSide}))
  }
  // Markings lie on the skin itself.
