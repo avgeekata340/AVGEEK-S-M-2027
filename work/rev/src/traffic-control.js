@@ -30,7 +30,9 @@ export function station(u){
  return {kind,name:a.name+(kind==='gnd'?' Yer':' ATIS'),f:tuned(published(a)[kind]),code}
 }
 const winds=[50,230,30,210,80,260,10,190]
-const windFor=r=>winds.reduce((a,b)=>Math.abs(b-r.heading%360)<Math.abs(a-r.heading%360)?b:a)
+// Knots that belong to each direction in the recorded weather reports.
+export const windKnots={50:6,230:8,30:5,210:9,80:7,260:10,10:6,190:11}
+export const windFor=r=>winds.reduce((a,b)=>Math.abs(b-r.heading%360)<Math.abs(a-r.heading%360)?b:a)
 const feet=3.28084,thousand=y=>Math.max(1,Math.min(40,Math.round(y*feet/1000)))
 const step=v=>Math.max(200,Math.min(700,Math.round(v/20)*20))
 export function sector(p,now){

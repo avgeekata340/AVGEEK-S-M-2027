@@ -6,6 +6,7 @@ import {multiplayer} from './multiplayer.js'
 import {countermeasures} from './tedbir.js'
 import {items} from './stores.js'
 import {strips} from './airports.js'
+import {windFor,windKnots} from './traffic-control.js'
 import {savas} from './savas.js'
 import {missions} from './gorev.js'
 import {payload} from './payload.js'
@@ -222,7 +223,8 @@ async function init(profile){
   f.fuelMax+=1130*(f.load||[]).filter(i=>items[i]?.type==='tank').length;f.fuel=f.fuelMax
   // Friends flying close together all meet the same still air.
   if(multi.active)return
-  const from=(f.origin.heading+Math.random()*90-45)*Math.PI/180,v=2+Math.random()*5
+  // The same wind that the airport reports on the radio.
+  const report=windFor(f.origin),from=report*Math.PI/180,v=windKnots[report]/kts/.6
   f.windX=-Math.sin(from)*v;f.windZ=Math.cos(from)*v
   notify('Rüzgâr '+String(wind()).padStart(3,'0')+'° · '+Math.round(v*.6*kts)+' kt')
  }

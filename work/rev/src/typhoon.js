@@ -130,7 +130,7 @@ function batchStill(hub,...free){const g=new T.Group();for(const o of [...hub.ch
 export function typhoon(){
  const jet=new T.Group();jet.name='Typhoon'
  const bayOpen={value:0},coat=dressed(bayOpen),leafCoat=dressed(),std=(color,metalness,roughness,extra)=>new T.MeshStandardMaterial({color,metalness,roughness,...extra})
- const dark=std(0x1d2023,.2,.8,{side:T.DoubleSide}),black=std(0x0a0b0c,0,1,{side:T.DoubleSide}),metal=std(0x9a968f,.75,.42,{side:T.DoubleSide}),burnt=std(0x3b3a3b,.7,.5,{side:T.DoubleSide}),white=std(0xd3d6d4,.2,.55),chrome=std(0xc9ced2,.85,.3),tyre=std(0x17181a,0,.92),hose=std(0x1d1e20,.1,.7),light=std(0x9aa1a6,.1,.65)
+ const dark=std(0x1d2023,.2,.8,{side:T.DoubleSide}),black=std(0x0a0b0c,0,1,{side:T.DoubleSide}),metal=std(0x9a968f,.75,.42,{side:T.DoubleSide}),burnt=std(0x3b3a3b,.7,.5,{side:T.DoubleSide}),petalMetal=std(0x77716a,.62,.5,{side:T.DoubleSide}),white=std(0xd3d6d4,.2,.55),chrome=std(0xc9ced2,.85,.3),tyre=std(0x17181a,0,.92),hose=std(0x1d1e20,.1,.7),light=std(0x9aa1a6,.1,.65)
  const mesh=(geo,m,parent=jet)=>{const o=new T.Mesh(geo,m);o.castShadow=!m.transparent;o.receiveShadow=true;parent.add(o);return o}
  const hinged=(x,y,d,parent=jet)=>{const g=new T.Group();g.position.set(x,y,at(d));parent.add(g);return g}
  const skin=[] // everything painted that never moves
@@ -231,19 +231,23 @@ export function typhoon(){
  const nozzles=[]
  for(const s of [-1,1]){
   const n=hinged(s*.43,2.06,14.1),P=15,ringOf=(r,z,lap,inner)=>Array.from({length:P*4+1},(_,i)=>{const a=i/(P*4)*Math.PI*2*(inner?-1:1),q=i%4,k=r+(q===0?lap:q===2?-lap*.3:0);return [Math.cos(a)*k,Math.sin(a)*k,z]})
-  mesh(sheet([ringOf(.505,-.1,0),ringOf(.5,.3,0),ringOf(.47,.62,0)]),metal,n)
+  // A short bare ring behind the grey skin; the petals grow out of it without a step or a gap.
+  mesh(sheet([ringOf(.5,.2,0),ringOf(.496,.38,0),ringOf(.482,.56,0),ringOf(.462,.57,0),ringOf(.455,.3,0)]),metal,n)
   n.scale.set(.9,.9,1);const petals=new T.Group();petals.position.z=.62;n.add(petals)
-  mesh(sheet([ringOf(.468,0,.008),ringOf(.45,.2,.014),ringOf(.42,.42,.014),ringOf(.395,.6,.01)]),burnt,petals)
-  mesh(sheet([ringOf(.395,.6,.01),ringOf(.37,.59,0)]),metal,petals)
-  mesh(sheet([ringOf(.37,.59,0,true),ringOf(.32,.2,.006,true),ringOf(.36,-.56,.006,true)]),burnt,petals)
+  mesh(sheet([ringOf(.47,-.14,.004),ringOf(.474,0,.006),ringOf(.44,.18,.013),ringOf(.412,.36,.013),ringOf(.385,.52,.009)]),petalMetal,petals)
+  mesh(sheet([ringOf(.385,.52,.009),ringOf(.363,.51,0)]),metal,petals)
+  mesh(sheet([ringOf(.363,.51,0,true),ringOf(.32,.2,.006,true),ringOf(.36,-.56,.006,true)]),burnt,petals)
   const glowing=new T.MeshBasicMaterial({color:0x090706});mesh(new T.CircleGeometry(.44,30).translate(0,0,.075),glowing,n)
   const holder=new T.Group();holder.position.z=.12;n.add(holder);const flameholder=std(0x2a2522,.6,.6)
   for(const r of [.13,.25])mesh(new T.TorusGeometry(r,.012,6,30),flameholder,holder);for(let i=0;i<9;i++){const a=i*Math.PI*2/9,o=mesh(new T.BoxGeometry(.33,.014,.03),flameholder,holder);o.position.set(Math.cos(a)*.2,Math.sin(a)*.2,0);o.rotation.z=a}
-  nozzles.push({petals,glowing})
+  // Every petal is hinged at its root: only the free end opens and closes.
+  const leaves=[];petals.traverse(o=>{if(o.isMesh)leaves.push([o.geometry.attributes.position,o.geometry.attributes.position.array.slice()])})
+  const open=k=>{for(const [at,home] of leaves){const a=at.array;for(let i=0;i<a.length;i+=3){const q=1+(k-1)*Math.max(0,Math.min(1,home[i+2]/.52));a[i]=home[i]*q;a[i+1]=home[i+1]*q}at.needsUpdate=true}}
+  nozzles.push({petals,glowing,open})
  }
  skin.push(sheet([[13.5,.3,2.06,.42],[14.1,.2,2.06,.4],[14.4,.06,2.06,.3],[14.75,.01,2.06,.12]].map(([d,w,y,h])=>Array.from({length:21},(_,i)=>{const a=Math.PI/2-i/20*Math.PI*2;return [w*Math.cos(a),y+h*Math.sin(a),at(d)]})),true))
  // rounded shrouds from body to nozzle
- for(const s of [-1,1])skin.push(sheet([[13,.45,.5],[13.7,.47,.485],[14.12,.461,.472]].map(([d,w,h])=>Array.from({length:31},(_,i)=>{const a=Math.PI/2-i/30*Math.PI*2;return [s*.43+w*Math.cos(a),2.06+h*Math.sin(a),at(d)]})),true))
+ for(const s of [-1,1])skin.push(sheet([[13,.45,.5],[13.7,.47,.485],[14.12,.461,.472],[14.36,.451,.456]].map(([d,w,h])=>Array.from({length:31},(_,i)=>{const a=Math.PI/2-i/30*Math.PI*2;return [s*.43+w*Math.cos(a),2.06+h*Math.sin(a),at(d)]})),true))
 
  // Airbrake: a wide panel on the spine right behind the canopy, hinged ahead.
  const board=[6.95,7.4,7.95,8.5,8.92],half=d=>domeAt(d)[1]*.86
@@ -393,7 +397,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
  if(lamp){lamp.position.set(0,2.3,at(16.4));jet.add(lamp)}
  const nav=[-1,1].map(s=>glow(jet,s*5.38,1.79,at(10.95),s<0?0xff2e1a:0x00ffa3,.32,spark,.9)),strobe=glow(jet,0,5.48,at(16.2),0xff2710,.34,spark)
  const hot=new T.Color(),cold=new T.Color(0x090706),lit=new T.Color(0xffa24a),tip=new T.Vector3(),foot=new T.Vector3(),up=new T.Vector3(0,1,0)
- let open=0,canard=0
+ let open=0,wide=0,canard=0
  return {root,reflections(k){for(const m of materials)m.envMapIntensity=k*(m===glass?1.7:.74)},
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
@@ -429,7 +433,8 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
    // petals: open at idle, closed at full dry power, wide in reheat
    const target=f.burner>.03?1.07+.05*f.burner:1.02-.16*clamp(f.spool||0);open+=dt?(target-open)*(1-Math.exp(-dt*4)):target-open
    hot.copy(cold).lerp(lit,clamp((f.burner||0)*1.2+Math.max(0,(f.spool||0)-.75)*.4))
-   for(const n of nozzles){n.petals.scale.set(open,open,1);n.glowing.color.copy(hot)}
+   if(Math.abs(open-wide)>.003){wide=open;for(const n of nozzles)n.open(open)}
+   for(const n of nozzles){n.glowing.color.copy(hot)}
    fire.update(f.time,f.burner,f.speed??f.ias,f.agl)
    if(lamp)lamp.intensity=(f.burner||0)*(.6+.05*Math.sin(f.time*47))
    for(const l of nav)l.visible=f.phase!==0
