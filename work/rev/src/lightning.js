@@ -13,7 +13,7 @@ export function lightning(){
   return mesh(p,g,m)
  }
  // Half breadth, keel, chine and crown at each longitudinal station.
- const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.8],[-2.32,1.425,1.12,2.16,2.87],[-1.32,1.525,1.108,2.15,2.87],[.6,1.565,1.123,2.13,2.74],[2.9,1.56,1.205,2.09,2.605],[4.1,1.377,1.316,2.04,2.54],[5.3,1.02,1.38,1.99,2.58],[5.95,.645,1.36,2,2.64]]
+ const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.8],[-2.32,1.425,1.12,2.16,2.87],[-1.32,1.525,1.108,2.15,2.87],[.6,1.565,1.123,2.13,2.74],[2.9,1.56,1.205,2.09,2.605],[4.1,1.46,1.297,2.04,2.642],[5.02,1.319,1.327,2.024,2.698],[5.63,1.082,1.318,2,2.716],[5.95,.905,1.302,2,2.723]]
  function section([z,w,b,y,t]){
   const half=[[0,t],[.31,t-.035],[.59,y+(t-y)*.69],[.86,y+(t-y)*.32],[1,y],[.94,y-(y-b)*.28],[.81,b+.14*(y-b)],[.6,b+.02],[0,b]]
   return [...half,...half.slice(0,-1).reverse().map(([x,h])=>[-x,h])].map(([x,h])=>[x*w,h,z])
@@ -114,9 +114,19 @@ export function lightning(){
   for(const i of [5,7,8])line(frames[i].slice(6,23),.005)
   line(stations.slice(5).map(q=>wingPoint(q,0)),.011,edge)
   line(stations.slice(5).map(q=>wingPoint(q,1)),.012,seam)
-  // Tapered fairings either side of the engine.
-  foil(fixed,coat,[s*1.01,1.989,2.5,6.05,.204],[s*1.57,2.018,3.176,6.384,.094])
-  rod(fixed,coat,[s*1.38,1.998,3.21],[s*1.465,2.002,6.377],.188,.054)
+  // Taper the two tail booms into the upper engine shroud, carrying the fins
+  // and stabilator bearings continuously aft of the wing root.
+  const boom=spline([[2.49,1.29,.305,2.042,.097],[3.32,1.268,.391,2.035,.195],
+   [4.34,1.223,.436,2.028,.251],[5.29,1.166,.48,2.018,.219],
+   [5.96,1.132,.445,2.005,.144],[6.396,1.117,.381,1.987,.066],[6.476,1.12,.32,1.983,.034]],5)
+  const rails=boom.map(([z,x,w,y,h])=>Array.from({length:33},(_,i)=>{
+   const a=i*tau/32
+   return [s*(x+w*Math.cos(a)),y+h*Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**.73,z]
+  }))
+  shell(fixed,coat,rails);panel(fixed,seam,rails.at(-1).slice(0,-1))
+  line(rails.map(r=>r[4]),.007)
+  for(const i of [9,20,25])line(rails[i].slice(0,16),.006)
+  rod(fixed,metal,[s*1.39,2,5.525],[s*1.59,2,5.525],.1,.081)
   const tail=group(jet,s*1.49,2,5.5)
   foil(tail,coat,[0,0,-.91,2.272,.094],[s*2.094,-.104,.832,1.667,.042]);surfaces.at(-1).tail=tail
   const fin=group(fixed,s*1.279,2.016,3.02)
@@ -151,8 +161,8 @@ export function lightning(){
    const label=mesh(parent,new T.PlaneGeometry(w,h),mat(0xffffff,.13,.76,{map,transparent:true,depthWrite:false}),s*x,y,z)
    label.rotation.order='ZYX';label.rotation.z=s*angle;label.rotation.y=s*Math.PI/2
   }
-  stencil(jet,'VMFA-242','#bc9546',.737,.155,1.688,1.904,-2.52,-.235)
-  stencil(jet,'MARINES','#adaeaf',1.144,.223,1.593,1.962,4.474,-.09)
+  stencil(jet,'VMFA-242','#bc9546',.737,.155,1.691,1.904,-2.52,-.235)
+  stencil(jet,'MARINES','#adaeaf',1.144,.223,1.669,1.982,4.47,-.09)
   stencil(jet,'01','#c49c51',.253,.135,.66,2.262,-5.735,.3)
  }
  // Lift fan, hinged upper door and lower louvers.
@@ -161,22 +171,54 @@ export function lightning(){
  for(let i=0;i<25;i++){const p=group(rotor);p.rotation.y=i*tau/25;panel(p,metal,[[.143,.013,0],[.681,.014,-.13],[.687,.018,-.026],[.158,.027,.063]])}
  bulb(rotor,metal,0,0,0,.163,.051,.163)
  // Rounded shoulders, shallow centre notch, boxed rim and inner seal.
- const halfLid=[[.642,0,0],[.725,0,-.102],[.809,0,-.494],[.831,0,-.942],[.796,0,-1.279],[.715,0,-1.49],[.606,0,-1.606],[.497,0,-1.654],[.34,0,-1.651],[.089,0,-1.592],[0,0,-1.57]]
- const door=[...halfLid,...halfLid.slice(0,-1).reverse().map(([x,y,z])=>[-x,y,z])]
- const rim=door.map(([x,y,z])=>[x,.052-.022*x*x,z]),seal=door.map(([x,y,z])=>[x*.94,-.005,z*.94-.05])
- const close=a=>[...a,a[0]]
- shell(lid,coat,[close(door),close(rim)])
- for(const [outline,y,m] of [[rim,.049,coat],[door,0,mat(0xe2e1dc,.09,.71,{emissive:0x383834})]]){
-  for(let i=1;i<=10;i++)panel(lid,m,[outline[i-1],outline[i],outline[20-i],outline[21-i]])
+ // A waisted hinge, bowed shoulders and twin lobes across the free edge.
+ // Loft both faces so the raised cover has a convex skin and a recessed liner.
+ const profile=spline([[.456,0],[.575,.114],[.687,.298],[.785,.556],[.83,.836],
+   [.814,1.094],[.755,1.304],[.659,1.481],[.505,1.642],[.371,1.683],[.193,1.65],[0,1.605]],4)
+ const lidPoint=([x,z],side,inset,outer)=>{
+  const u=side*x*inset,v=.836+(z-.836)*inset
+  return [u,(outer?.074:.015)-.06*u*u+.019*Math.sin(v*1.91),-v]
  }
- pipe(lid,metal,close(seal),.012,72)
+ const perimeter=(inset,outer)=>[...profile.map(q=>lidPoint(q,1,inset,outer)),...profile.slice(0,-1).reverse().map(q=>lidPoint(q,-1,inset,outer))]
+ const cover=mat(0xe3e2dd,.06,.74,{emissive:0x383934})
+ for(const outer of [true,false]){
+  const face=profile.map(q=>Array.from({length:17},(_,i)=>lidPoint(q,i/8-1,1,outer)))
+  shell(lid,outer?coat:cover,face)
+ }
+ const rim=perimeter(1,true),liner=perimeter(1,false)
+ shell(lid,edge,[rim,liner])
+ pipe(lid,edge,perimeter(.945,false).map(([x,y,z])=>[x,y-.007,z]),.012,108)
+ pipe(lid,seam,rim,.009,108)
  for(const s of [-1,1]){
-  rod(lid,metal,[s*.553,-.016,-.07],[s*.553,-.016,-.44],.024)
-  rod(lid,white,[s*.557,-.012,-.3],[s*.662,-.012,-1.22],.021)
-  rod(lid,metal,[s*.47,0,0],[s*.63,0,0],.052)
+  rod(lid,metal,[s*.31,.008,0],[s*.458,.008,0],.044)
+  pipe(lid,white,[[s*.397,0,0],[s*.475,-.006,-.213],[s*.56,.002,-.479],[s*.637,.005,-.852]],.018)
+  rod(lid,metal,[s*.392,-.025,-.031],[s*.489,-.022,-.339],.018)
  }
+ const bat=paint(512,224,c=>{
+  c.fillStyle='#5b5a57'
+  for(const a of [-1,1]){c.save();c.translate(256,24);c.scale(a,1);c.beginPath();c.moveTo(0,110);c.quadraticCurveTo(86,-24,236,16);c.quadraticCurveTo(109,5,0,181);c.lineTo(0,110);c.fill();c.restore()}
+ })
+ const mark=mesh(lid,new T.PlaneGeometry(.716,.294),mat(0xffffff,.03,.76,{map:bat,transparent:true,depthWrite:false,side:T.DoubleSide}),0,.012,-1.182)
+ mark.rotation.x=-Math.PI/2
  const vanes=[]
  for(let i=0;i<9;i++){const p=group(jet,0,1.046,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
+ // Fixed dorsal heat shield wraps the swivel bearings. The underside
+ // stays open for nozzle travel and is closed by the two ventral doors.
+ const cowl=spline([[4.06,1.144,.626],[4.67,1.024,.69],[5.26,.931,.727],
+  [5.85,.824,.75],[6.23,.77,.746],[6.526,.735,.72],[6.62,.705,.702]],6)
+ const arcs=cowl.map(([z,w,h])=>Array.from({length:49},(_,i)=>{
+  const a=(i/48-.5)*3.67
+  return [Math.sin(a)*w,2+h*Math.cos(a),z-.055*Math.sin(a)**2]
+ }))
+ shell(fixed,coat,arcs)
+ for(const n of [12,24,32,36])line(arcs[n],n===36?.018:.007,n===36?metal:seam)
+ for(const i of [9,16,32,39])line(arcs.map(a=>a[i]),.006)
+ for(const i of [13,28,34])for(let j=6;j<=42;j+=3){
+  bulb(fixed,fastener,...arcs[i][j],.011,.009,.011)
+ }
+ shell(fixed,metal,[arcs.at(-1),arcs.at(-1).map(([x,y,z])=>[x*.971,2+(y-2)*.971,z+.026])])
+ // Shadowed rear bulkhead seen through the upper opening in hover.
+ rod(fixed,dark,[0,2,5.852],[0,2,5.962],.696,.68,48)
  const nozzle=group(jet,0,2,5.92),hot=mat(0x231f28,.42,.49)
  // Three moving bearing collars. The outlet follows the articulated centreline.
  const bearings=[],doors=[],bronze=mat(0x706259,.66,.42)
