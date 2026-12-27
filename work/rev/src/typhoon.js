@@ -176,7 +176,8 @@ export function typhoon(){
  mesh(sheet(inside),std(0x15191d,.08,.88,{side:T.DoubleSide}))
  mesh(facet(inside[2].slice(0,-1)),black)
  const divider=new T.Shape([[5.37,.991],[4.785,1.667],[5.87,1.635],[5.87,1.104]].map(([d,y])=>new T.Vector2(at(d),y)))
- mesh(new T.ExtrudeGeometry(divider,{depth:.042,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.021,0,0),light)
+ mesh(new T.ExtrudeGeometry(divider,{depth:.042,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.021,0,0),dark)
+ mesh(sheet([[-.021, .021].map(x=>[x,.991,at(5.367)]),[-.021,.021].map(x=>[x,1.667,at(4.782)])]),light)
 
  // Wing: 53 degrees, low on the body, slats and two flaperons a side.
  const controls={flaps:[],slats:[],canards:[],rudder:null}
