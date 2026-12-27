@@ -7,6 +7,8 @@ import {paint,clamp,group,glow,blob,batch,pipe,bulb,rod,box} from './geo.js'
 import {sheet,facet,spline,lathe,blade,store,trolleys} from './f22.js'
 import {brakingChute} from './braking-chute.js'
 import {exhausts} from './plume.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {model} from './models.js'
 
 const LONG=1.03,at=d=>(d-7.95)*LONG,SIT=.26,deg=Math.PI/180,smooth=T.MathUtils.smoothstep
 // --- finish: one plain matt grey, no markings or lettering ------------------
@@ -41,15 +43,20 @@ function joints(){
  },false)
  return grain
 }
-function dressed(){
+// Wheel bays: [inner x, outer x, from, to] in stations. The skin is really open there.
+const NOSEBAY=[0,.25,5.92,7.44],MAINBAY=[.24,1.0,9.74,10.78],SLOT=[.95,2.02,10.02,10.46]
+function dressed(open={value:0}){
  const m=new T.MeshStandardMaterial({color:0x939ba3,metalness:.08,roughness:.58,side:T.DoubleSide,shadowSide:T.BackSide});m.name='TyphoonSkin'
  m.onBeforeCompile=s=>{
-  s.uniforms.uJoints={value:joints()}
+  s.uniforms.uJoints={value:joints()};s.uniforms.uOpen=open
   s.vertexShader='attribute vec3 rest;attribute vec3 facing;varying vec3 vRest,vFacing;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvRest=rest;vFacing=facing;')
-  s.fragmentShader=`uniform sampler2D uJoints;varying vec3 vRest,vFacing;
+  s.fragmentShader=`uniform sampler2D uJoints;uniform float uOpen;varying vec3 vRest,vFacing;
+   float beyond(vec4 b){float x=abs(vRest.x),m=(b.z+b.w)*.5;return max(max(b.x-x,x-b.y),abs(vRest.z-m)-(b.w-b.z)*.5*uOpen);}
+   void bays(){if(uOpen<.002)return;float y=vRest.y;
+    float e=y<1.26?beyond(vec4(-1.,.25,5.92,7.44)):1.;if(y<1.52)e=min(e,beyond(vec4(.24,1.,9.74,10.78)));if(y<1.84)e=min(e,beyond(vec4(.86,2.02,10.02,10.46)));if(e<0.)discard;}
    float jointAt(){float k=smoothstep(.56,.76,abs(normalize(vFacing).x));vec2 a=vec2(vRest.z/16.4,1.-(vRest.x+5.8)/16.4),b=vec2(vRest.z/16.4,1.-(16.95-vRest.y)/16.4);
     return mix(texture2D(uJoints,a).r,texture2D(uJoints,b).r,k)*1.992;}\n`+s.fragmentShader
-   .replace('#include <map_fragment>','float cut=jointAt();diffuseColor.rgb*=mix(1.,cut,.3*(1.-.6*smoothstep(10.,45.,length(vViewPosition))));')
+   .replace('#include <map_fragment>','bays();float cut=jointAt();diffuseColor.rgb*=mix(1.,cut,.3*(1.-.6*smoothstep(10.,45.,length(vViewPosition))));')
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     {vec2 dH=vec2(dFdx(cut),dFdy(cut));vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);float near=1.-smoothstep(7.,20.,length(vViewPosition));
      vec3 r1=cross(py,normal),r2=cross(normal,px);float det=dot(px,r1);vec3 slope=sign(det)*(dH.x*r1+dH.y*r2)*.006*near;normal=normalize(max(abs(det),1e-9)*normal-slope);}`)
@@ -121,15 +128,25 @@ export function arms(kind){
 }
 export const kindOf=o=>/Meteor/.test(o.name)?'meteor':/ASRAAM/.test(o.name)?'asraam':/AMRAAM/.test(o.name)?'amraam':/Paveway/.test(o.name)?'paveway':/Brimstone/.test(o.name)?'brimstone':/Storm/.test(o.name)?'storm':/tank/i.test(o.name)?'tank':/Sidewinder/.test(o.name)?'sidewinder':'paveway'
 
+// The wheels come out of the F-16's own model file.
+let wheelSet=null
+const wheels=()=>wheelSet||=model('teker').then(data=>new GLTFLoader().parseAsync(data,'')).then(({scene})=>{
+ scene.updateMatrixWorld(true);const set={WHEEL_MAIN:[],WHEEL_NOSE:[]}
+ for(const root of scene.children)root.traverse(o=>{if(!o.isMesh)return;const name=o.name.startsWith('WHEEL_MAIN')||o.parent.name==='WHEEL_MAIN'?'WHEEL_MAIN':'WHEEL_NOSE',g=o.geometry.clone();for(const k of ['position','normal']){const a=g.attributes[k],f=new Float32Array(a.count*3);for(let i=0;i<a.count;i++)f.set([a.getX(i),a.getY(i),a.getZ(i)],i*3);g.setAttribute(k,new T.BufferAttribute(f,3))}g.applyMatrix4(o.matrixWorld);set[name].push({geometry:g,material:o.material})})
+ return set
+},error=>{wheelSet=null;throw error})
+// Join what never moves on its own, leaving the named parts free.
+function batchStill(hub,...free){const g=new T.Group();for(const o of [...hub.children])if(!free.includes(o))g.add(o);hub.add(g);batch(g)}
+
 export function typhoon(){
  const jet=new T.Group();jet.name='Typhoon'
- const coat=dressed(),std=(color,metalness,roughness,extra)=>new T.MeshStandardMaterial({color,metalness,roughness,...extra})
+ const bayOpen={value:0},coat=dressed(bayOpen),leafCoat=dressed(),std=(color,metalness,roughness,extra)=>new T.MeshStandardMaterial({color,metalness,roughness,...extra})
  const dark=std(0x1d2023,.2,.8,{side:T.DoubleSide}),black=std(0x0a0b0c,0,1,{side:T.DoubleSide}),metal=std(0x9a968f,.75,.42,{side:T.DoubleSide}),burnt=std(0x3b3a3b,.7,.5,{side:T.DoubleSide}),white=std(0xd3d6d4,.2,.55),chrome=std(0xc9ced2,.85,.3),tyre=std(0x17181a,0,.92),hose=std(0x1d1e20,.1,.7),light=std(0x9aa1a6,.1,.65)
  const mesh=(geo,m,parent=jet)=>{const o=new T.Mesh(geo,m);o.castShadow=!m.transparent;o.receiveShadow=true;parent.add(o);return o}
  const hinged=(x,y,d,parent=jet)=>{const g=new T.Group();g.position.set(x,y,at(d));parent.add(g);return g}
  const skin=[] // everything painted that never moves
  // On a hinge: rest first, then into the hinge's own axes.
- const moving=(geo,pivot)=>{const g=rest(geo);g.translate(-pivot.position.x,-pivot.position.y,-pivot.position.z);return mesh(g,coat,pivot)}
+ const moving=(geo,pivot,m=coat)=>{const g=rest(geo);g.translate(-pivot.position.x,-pivot.position.y,-pivot.position.z);return mesh(g,m,pivot)}
  const span=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)
 
  // Canopy and the spine that carries its line aft; one formula for both.
@@ -158,10 +175,10 @@ export function typhoon(){
  skin.push(sheet(trunk.slice(0,2).concat(trunk.slice(2)),true))
  const inside=[smile(4.43,.825,1.575,.42,1.035,.42,.95),smile(5.4,.82,1.58,.38,1.05,.36,.6),smile(7.2,.76,1.7,.3,1.15,.2,0)]
  mesh(sheet([LIP,inside[0]],true),light)
- mesh(plain([sheet(inside)]),dark);mesh(facet(inside[2].slice(0,-1)),black)
- {const s=new T.Shape([[5.36,1.03],[4.82,1.6],[7.2,1.72],[7.2,1.12]].map(([d,y])=>new T.Vector2(at(d),y)));mesh(new T.ExtrudeGeometry(s,{depth:.05,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.025,0,0),light)}
+ {const duct=dark.clone();duct.onBeforeCompile=q=>{q.vertexShader='varying vec3 vAt;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt=position;');q.fragmentShader='varying vec3 vAt;\n'+q.fragmentShader.replace('#include <map_fragment>',`if(abs(vAt.x)<.26&&vAt.z>${at(5.9).toFixed(3)})discard;`)};duct.customProgramCacheKey=()=>'typhoon-duct';mesh(plain([sheet(inside)]),duct)}mesh(facet(inside[2].slice(0,-1)),black)
+ {const s=new T.Shape([[5.36,1.03],[4.82,1.6],[5.93,1.65],[5.93,1.04]].map(([d,y])=>new T.Vector2(at(d),y)));mesh(new T.ExtrudeGeometry(s,{depth:.05,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.025,0,0),light)}
  // diverter between intake and belly
- mesh(new T.BoxGeometry(.34,.16,1.7).translate(0,1.62,at(5.9)),dark)
+ mesh(new T.BoxGeometry(.34,.16,.9).translate(0,1.62,at(5.5)),dark)
 
  // Wing: 53 degrees, low on the body, slats and two flaperons a side.
  const controls={flaps:[],slats:[],canards:[],rudder:null}
@@ -267,40 +284,92 @@ export function typhoon(){
  // Exhaust of the auxiliary power unit in the left wing root.
  mesh(new T.CircleGeometry(.075,18).rotateY(-Math.PI/2).translate(-flank(8.65,2.24)-.01,2.24,at(8.65)),black)
 
- // Undercarriage: single wheels, main legs folding inwards, nose leg aft.
- const legs=[],wheel=(parent,r,w,y,x=0)=>{
-  const g=new T.Group();g.position.set(x,y,0);parent.add(g);const h=w/2,add=(geo,m,ox=0)=>{const o=mesh(geo,m,g);o.position.x=ox;return o}
-  add(new T.LatheGeometry([[.58,-.8],[.74,-.97],[.88,-1],[.96,-.86],[1,-.45],[1,.45],[.96,.86],[.88,1],[.74,.97],[.58,.8]].map(([a,b])=>new T.Vector2(a*r,b*h)),40).rotateZ(Math.PI/2),tyre)
-  for(const k of [-.36,0,.36])add(new T.TorusGeometry(r*.997,r*.012,6,40).rotateY(Math.PI/2),hose,k*h)
-  for(const s of [-1,1]){add(new T.CylinderGeometry(r*.58,r*.58,.02,32).rotateZ(Math.PI/2),white,s*h*.72);add(new T.TorusGeometry(r*.56,r*.035,8,36).rotateY(Math.PI/2),chrome,s*h*.8);add(new T.CylinderGeometry(r*.2,r*.28,h*.3,20).rotateZ(Math.PI/2),white,s*h*.8);for(let i=0;i<10;i++){const a=i*Math.PI/5,o=add(new T.CylinderGeometry(r*.062,r*.062,.014,10).rotateZ(Math.PI/2),hose,s*h*.8);o.position.y=Math.sin(a)*r*.41;o.position.z=Math.cos(a)*r*.41}}
-  batch(g);return g
+ // Undercarriage: the F-16's own wheels, main legs folding inwards into the belly,
+ // nose leg aft between the ducts. Bays are real boxes with frames and plumbing.
+ const legs=[],links=[],liner=std(0xa9aeab,.1,.72,{side:T.DoubleSide}),deep=std(0x5f6564,.1,.8,{side:T.DoubleSide}),primer=std(0xd6d9d6,.25,.5)
+ const wheel=(parent,name,r,x,y,z,turn=0)=>{const g=group(parent,x,y,z),hold=group(g);hold.rotation.y=turn;hold.scale.setScalar(r);wheels().then(set=>{for(const o of set[name])mesh(o.geometry,o.material,hold)}).catch(()=>{});return g}
+ const low=(rows,d,x)=>{const i=Math.max(1,rows.findIndex(q=>q[0]>=d)),a=rows[i-1],b=rows[i],k=clamp((d-a[0])/(b[0]-a[0])),q=a.map((v,n)=>v+(b[n]-v)*k),t=clamp((Math.abs(x)-(q[1]-.24))/.24);return Math.abs(x)>q[1]+.02?9:q[2]+q[3]*x*x+.24*(1-Math.sqrt(1-t*t))}
+ const TRUNK=[[5.2,.87,1.0,.4],[6.3,.92,1.02,.32],[7.6,.97,1.09,.2],[9.2,.98,1.2,.1],[10.4,.9,1.32,.1]]
+ const keel=(d,x)=>{const q=row(d),c=clamp(Math.abs(x)/q[1])**(1/q[5]),body=q[3]-(q[3]-q[4])*Math.sqrt(Math.max(0,1-c*c))**q[6];return Math.min(body,d<10.4?low(TRUNK,d,x):9)}
+ const under=(d,x)=>Math.abs(x)>1.0?wy(Math.abs(x))-.118:Math.min(keel(d,x),1.78)
+ const wells=group(jet)
+ // An open-bottomed box whose rim follows the skin, with frames, hoses and bottles.
+ const bay=(x0,x1,d0,d1,top,frames=6)=>{
+  const X=span(x0,x1,8),D=span(d0,d1,8),y=(d,x)=>under(d,x)+.012
+  for(const x of [x0,x1])mesh(sheet([D.map(d=>[x,y(d,x),at(d)]),D.map(d=>[x,top,at(d)])]),liner,wells)
+  for(const d of [d0,d1])mesh(sheet([X.map(x=>[x,y(d,x),at(d)]),X.map(x=>[x,top,at(d)])]),liner,wells)
+  mesh(sheet([d0,d1].map(d=>X.map(x=>[x,top,at(d)]))),deep,wells)
+  for(let i=1;i<frames;i++){const d=d0+(d1-d0)*i/frames;for(const [x,s] of [[x0,1],[x1,-1]]){const b=y(d,x)+.02;box(wells,primer,x+s*.012,(b+top)/2,at(d),.024,top-b,.018)}box(wells,primer,(x0+x1)/2,top-.014,at(d),Math.abs(x1-x0),.028,.018)}
+  // sealing strip round the rim
+  for(const x of [x0,x1])pipe(wells,hose,D.map(d=>[x,y(d,x)+.004,at(d)]),.009,16,5)
+  for(const d of [d0,d1])pipe(wells,hose,X.map(x=>[x,y(d,x)+.004,at(d)]),.009,16,5)
  }
- const plate=(w,l,t=.03)=>new T.BoxGeometry(t,w,l).translate(0,-w/2,0),wells=group(jet)
- for(const [x0,x1,d0,d1,y] of [[-.24,.24,5.95,7.35,1.0],[-1.5,-.5,9.55,10.9,1.235],[.5,1.5,9.55,10.9,1.235]])mesh(facet([[x0,y,at(d0)],[x1,y,at(d0)],[x1,y,at(d1)],[x0,y,at(d1)]]),black,wells).castShadow=false
- {const hub=hinged(0,1.3+SIT,6.05),r=.3,ax=-1.3+r
-  rod(hub,white,[0,.1,0],[0,-.52,.02],.075,.07);rod(hub,chrome,[0,-.5,.02],[0,-.72,.05],.045);rod(hub,white,[0,-.2,.02],[0,.02,.7],.03);rod(hub,white,[0,-.42,.04],[0,-.6,.2],.022);rod(hub,white,[0,-.6,.2],[0,-.78,.08],.022)
-  for(const s of [-1,1]){rod(hub,white,[0,-.7,.05],[s*.13,-.78,.06],.036);rod(hub,white,[s*.13,-.78,.06],[s*.13,ax,.08],.032)}
-  rod(hub,chrome,[-.16,ax,.08],[.16,ax,.08],.03);pipe(hub,hose,[[.07,0,-.03],[.09,-.35,-.05],[.08,-.7,0],[.15,ax,.03]],.009,16,6)
-  const lamp=bulb(hub,new T.MeshBasicMaterial({color:0xfff2cf}),0,-.38,-.09,.07,.07,.03),w=wheel(hub,r,.2,ax);w.position.z=.08
-  const doors=[];for(const s of [-1,1]){const d=hinged(s*.25,1.02,6.85);moving(plate(.26,1.0).translate(s*.25,1.02,at(6.85)),d);d.userData={closed:-s*1.55,open:s*.1};doors.push(d)}
-  legs.push({hub,wheel:w,doors,nose:true,fold:-1.5,lamp})}
+ bay(-.25,.25,5.92,7.44,1.86,7)
+ for(const x of [-.215,-.19,.205])pipe(wells,x>0?hose:chrome,[[x,1.35,at(5.97)],[x,1.5,at(6.4)],[x*1.02,1.48,at(6.9)],[x,1.4,at(7.4)]],.009,20,6)
+ rod(wells,primer,[.17,1.74,at(6.2)],[.17,1.74,at(6.62)],.045);box(wells,dark,-.17,1.74,at(6.5),.12,.12,.26)
  for(const s of [-1,1]){
-  const hub=hinged(s*1.36,1.62+SIT,10.25),r=.39,ax=-1.62+r
-  rod(hub,white,[0,.08,0],[s*.42,-.72,0],.085,.075);rod(hub,chrome,[s*.41,-.7,0],[s*.52,-.95,0],.052);rod(hub,white,[s*.5,-.9,0],[s*.55,ax,.0],.06);rod(hub,white,[s*.2,-.35,0],[-s*.25,.05,-.5],.04);rod(hub,white,[s*.2,-.35,0],[-s*.1,.08,.55],.034)
-  rod(hub,white,[s*.36,-.6,.08],[s*.47,-.8,.26],.024);rod(hub,white,[s*.47,-.8,.26],[s*.54,-1.08,.09],.024);rod(hub,chrome,[s*.5,ax,0],[s*.78,ax,0],.05)
-  for(const z of [-.07,.07])pipe(hub,hose,[[s*.05,0,z],[s*.3,-.5,z*1.4],[s*.5,-.95,z*1.3],[s*.56,ax+.1,z]],.01,16,6)
-  const w=wheel(hub,r,.25,ax,s*.68),d=hinged(s*1.44,1.42,10.2);moving(plate(.78,1.15).translate(s*1.44,1.42,at(10.2)),d);d.userData={closed:-s*1.6,open:s*.42}
-  const inner=hinged(s*.45,1.25,10.2);moving(plate(.5,1.3).translate(s*.45,1.25,at(10.2)),inner);inner.userData={closed:s*1.57,open:s*.08}
-  legs.push({hub,wheel:w,doors:[d,inner],side:s,fold:1.62})
+  const a=s*.24,b=s*1.0;bay(Math.min(a,b),Math.max(a,b),9.74,10.78,1.9,5)
+  const c=s*1.0,e=s*2.02;bay(Math.min(c,e),Math.max(c,e),10.02,10.46,1.9,5)
+  for(const z of [9.82,9.88,10.7])pipe(wells,z>10?hose:chrome,[[s*.27,1.5,at(z)],[s*.4,1.8,at(z)],[s*.8,1.82,at(z)],[s*.97,1.62,at(z)]],.01,20,6)
+  rod(wells,primer,[s*.34,1.8,at(9.95)],[s*.34,1.8,at(10.5)],.055);rod(wells,chrome,[s*.34,1.8,at(9.9)],[s*.34,1.8,at(9.95)],.03);box(wells,dark,s*.56,1.84,at(10.62),.24,.1,.16)
  }
+ // A door cut from the skin itself: outside in the airframe's grey, lined and ribbed within.
+ const leaf=(pivot,inner,outer,d0,d1,ribs=3)=>{
+  const X=span(inner,outer,7),D=span(d0,d1,6),lift=(h,f=0)=>D.map((d,i)=>X.map((x,j)=>[x+(j===7?-f:j?0:f)*Math.sign(outer-inner),under(d,x)+h,at(d+(i===6?-Math.abs(f):i?0:Math.abs(f)))])),flip=outer>inner
+  const skinside=lift(-.004),back=lift(.03,.012)
+  moving(sheet(skinside,!flip),pivot,leafCoat);const part=(g,m)=>mesh(g.translate(-pivot.position.x,-pivot.position.y,-pivot.position.z),m,pivot)
+  part(sheet(back,flip),liner);part(sheet([skinside[0],back[0]]),liner);part(sheet([skinside.at(-1),back.at(-1)]),liner);part(sheet([skinside.map(q=>q.at(-1)),back.map(q=>q.at(-1))]),liner);part(sheet([skinside.map(q=>q[0]),back.map(q=>q[0])]),liner)
+  const inn=group(pivot,-pivot.position.x,-pivot.position.y,-pivot.position.z)
+  for(let i=0;i<ribs;i++){const d=d0+(d1-d0)*(i+.5)/ribs;pipe(inn,primer,X.slice(1,-1).map(x=>[x,under(d,x)+.04,at(d)]),.014,10,5);rod(inn,chrome,[inner,under(d,inner)+.03,at(d-.04)],[inner,under(d,inner)+.03,at(d+.04)],.02)}
+  for(const k of [.35,.72]){const x=inner+(outer-inner)*k;pipe(inn,primer,D.map(d=>[x,under(Math.min(d1-.04,Math.max(d0+.04,d)),x)+.036,at(Math.min(d1-.04,Math.max(d0+.04,d)))]),.01,12,5)}
+  batch(inn)
+ }
+ // A telescopic strut between a fixed anchor and a point on something that swings.
+ const link=(from,pivot,local,r=.026)=>{const g=group(jet,...from);bulb(g,primer,0,0,0,r*1.7);const sleeve=group(g);rod(sleeve,primer,[0,0,0],[0,.55,0],r,r*.92,14);rod(sleeve,chrome,[0,.53,0],[0,.57,0],r*1.12,r*1.12,14);const ram=mesh(new T.CylinderGeometry(r*.58,r*.58,1,12),chrome,g);links.push({g,pivot,local:new T.Vector3(...local),sleeve,ram})}
+ {const hub=hinged(0,1.3+SIT,6.12),r=.3,ax=-1.3+r
+  // trunnion, oleo with collars, polished piston, torque links and a two-sided fork
+  rod(hub,primer,[-.2,0,0],[.2,0,0],.045,.045,18);rod(hub,primer,[0,.1,0],[0,-.5,.02],.072,.066,22);for(const [y,q] of [[-.06,.084],[-.3,.08],[-.47,.082]])rod(hub,chrome,[0,y,0],[0,y-.028,0],q,q,22);rod(hub,chrome,[0,-.5,.02],[0,-.68,.03],.045,.045,18)
+  for(const x of [-.05,.05]){rod(hub,primer,[x,-.44,.07],[x,-.56,.2],.016);rod(hub,primer,[x,-.56,.2],[x,-.69,.08],.016)}rod(hub,chrome,[-.07,-.56,.2],[.07,-.56,.2],.02)
+  rod(hub,primer,[0,-.64,.03],[0,-.72,.04],.075,.07,18)
+  for(const s of [-1,1]){rod(hub,primer,[s*.03,-.69,.04],[s*.135,-.74,.05],.036);rod(hub,primer,[s*.135,-.73,.05],[s*.135,ax,.08],.032,.028);rod(hub,primer,[s*.105,ax,.08],[s*.165,ax,.08],.05,.05,16);rod(hub,chrome,[s*.16,ax,.08],[s*.178,ax,.08],.03)}
+  rod(hub,chrome,[-.14,ax,.08],[.14,ax,.08],.026)
+  // steering motor and its rams, hydraulic lines clipped to the leg
+  rod(hub,dark,[-.12,-.36,.02],[.12,-.36,.02],.045,.045,14);for(const s of [-1,1])rod(hub,chrome,[s*.12,-.36,.02],[s*.07,-.5,.05],.014)
+  for(const s of [-1,1])pipe(hub,hose,[[s*.07,.02,-.03],[s*.088,-.25,-.04],[s*.085,-.5,-.02],[s*.11,-.68,-.01],[s*.155,-.85,.04],[s*.15,ax,.05]],.008,22,6)
+  // landing and taxi lamps
+  rod(hub,primer,[-.11,-.24,-.075],[.11,-.24,-.075],.014);const lamp=new T.MeshBasicMaterial({color:0xfff2cf});const bright=group(hub);for(const s of [-1,1]){rod(hub,dark,[s*.085,-.24,-.05],[s*.085,-.24,-.12],.05,.056,18);bulb(bright,lamp,s*.085,-.24,-.121,.05,.05,.014)}
+  const w=wheel(hub,'WHEEL_NOSE',r,0,ax,.08)
+  batchStill(hub,w,bright)
+  const doors=[];for(const s of [-1,1]){const d=hinged(s*.25,under(6.6,.25)+.02,6.68);leaf(d,s*.25,s*.006,5.94,7.42,4);d.userData={closed:0,open:s*1.72,from:0,to:.24};doors.push(d);link([s*.2,1.5,at(6.35)],d,[-s*.14,-.02,at(6.35)-at(6.68)],.015)}
+  link([0,1.7,at(7.28)],hub,[0,-.42,.05],.03)
+  legs.push({hub,wheel:w,doors,nose:true,fold:-1.5,lamp:bright})}
+ for(const s of [-1,1]){
+  const hub=hinged(s*1.85,1.62+SIT,10.24),r=.39,ax=-1.62+r
+  rod(hub,primer,[0,0,-.2],[0,0,.2],.06,.06,20);rod(hub,primer,[0,.05,0],[0,-.72,0],.084,.076,24);for(const [y,q] of [[-.09,.098],[-.4,.092],[-.69,.094]])rod(hub,chrome,[0,y,0],[0,y-.034,0],q,q,24);rod(hub,chrome,[0,-.72,0],[0,-1.0,0],.054,.054,20)
+  rod(hub,primer,[0,-.97,0],[0,ax-.05,0],.07,.062,20);rod(hub,primer,[0,ax,0],[s*.1,ax,0],.056,.05,18);rod(hub,chrome,[s*.08,ax,0],[s*.24,ax,0],.036,.036,16)
+  for(const z of [-.045,.045]){rod(hub,primer,[0,-.62,.07+Math.abs(z)*.2],[z,-.83,.26],.02);rod(hub,primer,[z,-.83,.26],[0,-1.06,.07],.02)}rod(hub,chrome,[-.065,-.83,.26],[.065,-.83,.26],.024)
+  for(const z of [-.09,.09])pipe(hub,hose,[[-s*.04,.02,z],[-s*.07,-.35,z*1.05],[-s*.07,-.72,z*1.1],[-s*.085,-.95,z],[-s*.03,ax+.08,z*1.1],[s*.05,ax+.1,z*.9]],.0095,24,6)
+  for(const y of [-.2,-.55])box(hub,dark,-s*.075,y,0,.03,.03,.22)
+  const w=wheel(hub,'WHEEL_MAIN',r,s*.19,ax,0,s>0?Math.PI:0)
+  batchStill(hub,w)
+  // the leg carries its own door on the outer side; it closes the slot under the wing
+  {const g=group(hub),h=(y,z,o)=>[s*(.128+o),y,z],Y=span(.0,-.8,6),Z=span(-.2,.2,5),out=Y.map(y=>Z.map(z=>h(y,z,.012-.3*z*z))),back=Y.map((y,i)=>Z.map((z,j)=>h(y+(i===6?.012:i?0:-.012),z*.95,-.014-.3*z*z)))
+   mesh(sheet(out,s>0),trim,g);mesh(sheet(back,s<0),liner,g);for(const [p,q] of [[out[0],back[0]],[out.at(-1),back.at(-1)],[out.map(v=>v[0]),back.map(v=>v[0])],[out.map(v=>v.at(-1)),back.map(v=>v.at(-1))]])mesh(sheet([p,q]),liner,g)
+   for(const y of [-.12,-.4,-.68]){box(g,primer,s*.108,y,0,.02,.022,.34);rod(g,chrome,[s*.07,y,0],[s*.11,y,0],.018)}batch(g)}
+  const d=hinged(s*.24,under(10.26,.24)+.015,10.26);leaf(d,s*.245,s*.985,9.76,10.76,4);d.userData={closed:0,open:-s*1.5,from:.04,to:.3}
+  link([s*.4,1.78,at(9.86)],d,[s*.36,.05,at(9.86)-at(10.26)],.02)
+  link([s*1.06,1.8,at(10.24)],hub,[-s*.05,-.44,0],.036)
+  legs.push({hub,wheel:w,doors:[d],side:s,fold:1.52})
+ }
+ batch(wells)
  mesh(rest(mergeGeometries(skin.map(g=>{const q=g.index?g.toNonIndexed():g;for(const k of Object.keys(q.attributes))if(k!=='position'&&k!=='normal')q.deleteAttribute(k);return q}))),coat)
  jet.position.y=-SIT
- jet.userData={controls,legs,wells,brake,well,ram,nozzles,glass,cabin}
+ jet.userData={controls,legs,links,bayOpen,wells,brake,well,ram,nozzles,glass,cabin}
  return jet
 }
 // --- in the air -------------------------------------------------------------------
 export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
- const root=group(scene),materials=new Set(),{controls,legs,wells,brake,well,ram,nozzles,glass}=jet.userData
+ const root=group(scene),materials=new Set(),{controls,legs,links,bayOpen,wells,brake,well,ram,nozzles,glass}=jet.userData
  root.add(jet)
  jet.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial){materials.add(o.material);o.material.envMap=studio}})
  const chute=brakingChute(root,profile,canopy),fire=exhausts(jet,profile),spark=blob('#ffffff')
@@ -314,14 +383,20 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
    root.position.y+=1.9*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3,0,1)-f.touch*.05
    chute(f);if(inside)return
-   const g=smooth(f.gear,.22,.985),door=smooth(f.gear,.01,.24)
+   // Doors first, the nose pair a beat ahead; then the legs swing and lock.
+   const door=smooth(f.gear,.0,.3);bayOpen.value=smooth(f.gear,.0,.1);wells.visible=f.gear>.002
    for(const leg of legs){
-    leg.hub.visible=g>.02
+    const g=leg.nose?smooth(f.gear,.2,.88):smooth(f.gear,.27,.97)
+    leg.hub.visible=wells.visible
     if(leg.nose){leg.hub.rotation.x=(1-g)*-leg.fold;leg.hub.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*.4*(1-smooth(f.ias,5,37))*g;leg.wheel.rotation.x=-(f.noseSpin||0);leg.lamp.visible=f.phase!==0&&g>.98}
     else{leg.hub.rotation.z=-leg.side*(1-g)*leg.fold;leg.wheel.rotation.x=-(f.spin||0)}
-    for(const d of leg.doors)d.rotation.z=d.userData.closed*(1-door)+d.userData.open*door
+    for(const d of leg.doors){const k=smooth(f.gear,d.userData.from,d.userData.to);d.visible=wells.visible;d.rotation.z=d.userData.closed*(1-k)+d.userData.open*k}
    }
-   wells.visible=door>.02
+   for(const l of links){
+    l.g.visible=wells.visible;if(!l.g.visible)continue
+    tip.copy(l.local).applyQuaternion(l.pivot.quaternion).add(l.pivot.position).sub(l.g.position);const n=tip.length()
+    l.ram.position.copy(tip).multiplyScalar(.5);l.ram.scale.y=n;l.sleeve.scale.y=Math.min(1,n*.9/.55);l.sleeve.quaternion.setFromUnitVectors(up,tip.normalize());l.ram.quaternion.copy(l.sleeve.quaternion)
+   }
    // The canards lead the nose, the flaperons follow; on the ground and in the
    // landing roll the canards tip fully down as an extra brake.
    const dump=f.onGround&&f.ias>25&&(f.speedBrakeAngle||0)>8?-.95:0,want=dump||clamp((f.stick||0)*.34-(f.aoa||0)*.75,-.5,.42)
@@ -347,7 +422,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
 export function typhoonDisplay(jet){
  const {brake,well,ram}=jet.userData
  // Semi-recessed Meteors, ASRAAMs outboard, Paveway IVs between them.
- for(const s of [-1,1]){for(const d of [8.5,11.9]){const m=arms('meteor');m.position.set(s*.62,1.2,at(d));jet.add(m)}
+ for(const s of [-1,1]){for(const d of [7.72,12.62]){const m=arms('meteor');m.position.set(s*.62,1.2,at(d));jet.add(m)}
   const a=arms('asraam');a.position.set(s*4.2,1.48,at(11.8));jet.add(a);const p=arms('paveway');p.position.set(s*2.7,1.42,at(10.1));jet.add(p)}
  const pod=arms('litening');pod.position.set(0,.9,at(8.9));jet.add(pod)
  trolleys(jet,[['meteor',2,30],['asraam',2,50],['paveway',2,70],['brimstone',2,90],['storm',1,112],['tank',1,135]],arms);jet.children.at(-1).position.y=SIT
