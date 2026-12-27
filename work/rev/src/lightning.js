@@ -104,6 +104,7 @@ export function lightning(){
   foil(d,coat,[0,0,-.34,.59,.028],[-(s||1)*.491,0,-.45,.421,.023])
   batch(w);legs.push({leg,w,d,s})
  }
+ for(const p of [fixed,nozzle,rotor])p.traverse(o=>{if(o.isMesh&&!o.material.map){o.geometry=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).deleteAttribute("uv")}})
  batch(fixed);batch(nozzle);batch(rotor)
  jet.userData.pose=(f)=>{
   const k=f.liftMode||0
