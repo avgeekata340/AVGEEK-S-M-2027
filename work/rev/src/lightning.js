@@ -109,13 +109,34 @@ export function lightning(){
  }
  const wingSkin=finishMap(true),bodySkin=finishMap(false)
  const hull=spline(body,6).map(section)
- // Dish the centre beneath the rotor instead of stacking a pedestal on the skin.
- for(const row of hull)for(const point of row){
-  const [x,y,z]=point
-  if(y>2.23)point[1]-=.19*(1-smooth(Math.hypot(x,z+1.62),.64,1.04))
+ // Split the existing skin at section boundaries. Both pieces keep the
+ // original positions, interpolated normals and UVs, including at the seam.
+ const lip=40,hinge=50
+ for(let i=36;i<=54;i++){
+  const row=hull[i],k=smooth(i,36,42)*(1-smooth(i,49,54))
+  for(const n of [2,14]){
+   const q=row[n],sign=Math.sign(q[0])
+   q[0]+=k*(sign*.733-q[0])
+   q[1]+=k*(row[0][1]-.128-q[1])
+  }
  }
- shell(fixed,edge,hull.slice(0,19));const fuselage=shell(fixed,coat,hull.slice(18));skin(fuselage,false)
- for(const i of [18,28,46,62])pipe(fixed,dark,hull[i],.008,60)
+ shell(fixed,edge,hull.slice(0,19))
+ const fuselage=shell(fixed,coat,hull.slice(18));skin(fuselage,false)
+ const original=fuselage.geometry,indices=original.index.array,width=hull[0].length
+ const bodyIndex=[],doorIndex=[]
+ for(let i=0;i<indices.length;i+=3){
+  const row=Math.floor(indices[i]/width)+18,col=indices[i]%width
+  const opening=row>=lip&&row<hinge&&(col<2||col>=width-3)
+  const target=opening?doorIndex:bodyIndex
+  target.push(indices[i],indices[i+1],indices[i+2])
+ }
+ const hingePoint=new T.Vector3(...hull[hinge][0])
+ const lid=group(jet,...hingePoint.toArray())
+ const movingSkin=original.clone().setIndex(doorIndex).toNonIndexed()
+ movingSkin.translate(0,-hingePoint.y,-hingePoint.z)
+ mesh(lid,movingSkin,bodySkin)
+ original.setIndex(bodyIndex)
+ for(const i of [18,28,62])pipe(fixed,dark,hull[i],.008,60)
  const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.67,z]))
  shell(jet,glass,bow);glass.side=T.BackSide;for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
  for(const i of [0,24])pipe(fixed,edge,bow.map(row=>row[i]),.04)
@@ -254,54 +275,35 @@ export function lightning(){
   stamp(fuselage,'SERVICE',s*.46,2.41,2.236,.243,.078,0)
  }
  // Lift fan, hinged upper door and lower louvers.
- const fan=group(jet,0,2.542,-1.62),rotor=group(fan),lid=group(jet,0,2.571,-.788)
- rod(fan,dark,[0,-.041,0],[0,0,0],.709,.709,56);ring(fan,metal,0,0,0,.737,.029,'y',64)
- for(let i=0;i<25;i++){const p=group(rotor);p.rotation.y=i*tau/25;panel(p,metal,[[.143,.013,0],[.681,.014,-.13],[.687,.018,-.026],[.158,.027,.063]])}
- bulb(rotor,metal,0,0,0,.163,.051,.163)
- // Circular fan cover clipped only along the narrow hinge chord.
- const profile=Array.from({length:49},(_,i)=>{
-  const angle=2.784*(1-i/48)
-  return [.817*Math.sin(angle),.812+.867*Math.cos(angle)]
- })
- const lidPoint=([x,z],side,inset,outer)=>{
-  const u=side*x*inset,v=.836+(z-.836)*inset
-  return [u,(outer?.048:.015)-.06*u*u+.019*Math.sin(v*1.91),-v]
+ // The rotor and actuators sit below the deck, hidden by its own skin.
+ const fan=group(jet,0,2.278,-1.635),rotor=group(fan)
+ rod(fan,dark,[0,-.047,0],[0,0,0],.603,.603,56)
+ ring(fan,metal,0,0,0,.601,.018,'y',64)
+ for(let i=0;i<25;i++){
+  const p=group(rotor);p.rotation.y=i*tau/25
+  panel(p,metal,[[.116,.013,0],[.57,.014,-.114],[.581,.018,-.026],[.139,.027,.057]])
  }
- const perimeter=(inset,outer)=>[...profile.map(q=>lidPoint(q,1,inset,outer)),...profile.slice(0,-1).reverse().map(q=>lidPoint(q,-1,inset,outer))]
- const cover=mat(0xf3f2ec,.04,.76,{emissive:0x535451}),outerCoat=mat(0x616973,.24,.65)
- for(const outer of [true,false]){
-  const face=profile.map(q=>Array.from({length:17},(_,i)=>lidPoint(q,i/8-1,1,outer)))
-  shell(lid,outer?outerCoat:cover,face)
+ bulb(rotor,metal,0,0,0,.143,.05,.143)
+ const rows=hull.slice(lip,hinge+1).map(row=>[row[14],row[15],row[0],row[1],row[2]])
+ const border=[...rows[0],...rows.slice(1).map(r=>r[4]),...rows.at(-1).slice(0,4).reverse(),...rows.slice(0,-1).reverse().map(r=>r[0])]
+ const local=([x,y,z],drop=0)=>[x,y-hingePoint.y-drop,z-hingePoint.z]
+ const inner=mat(0xadada7,.12,.68)
+ shell(lid,inner,rows.map(row=>row.map(q=>local(q,.022))))
+ shell(lid,seam,[border.map(q=>local(q)),border.map(q=>local(q,.022))])
+ // Straight recessed hinge and internal bay walls. No external rim.
+ const well=group(jet)
+ shell(well,dark,[border,border.map(([x,y,z])=>[x,2.236,z])])
+ panel(well,dark,[[.81,2.234,-2.73],[-.81,2.234,-2.73],[-.81,2.234,-.6],[.81,2.234,-.6]])
+ for(const side of [-1,1]){
+  rod(well,metal,[side*.16,hingePoint.y-.053,hingePoint.z-.04],[side*.34,hingePoint.y-.053,hingePoint.z-.04],.034)
+  for(const x of [.27,.5]){
+   const line=rows.map(row=>{
+    const a=row[3],b=row[4],t=(x-a[0])/(b[0]-a[0])
+    return local([side*x,a[1]+(b[1]-a[1])*t,a[2]],.031)
+   })
+   pipe(lid,white,line.slice(1,-1),.009,18)
+  }
  }
- const rim=perimeter(1,true),liner=perimeter(1,false)
- // Taper the lift fan surround into the spine, including the hinge recess.
- const seat=liner.map(([x,y,z])=>[x,2.57+y,z-.788])
- const surround=seat.map(([x,y,z])=>[x*1.125,y-.041,(z+1.62)*1.157-1.62])
- const skirt=seat.map(([x,y,z])=>[x*1.58,2.092,(z+1.62)*1.62-1.62])
- const ramp=surround.map(([x,y,z],i)=>[x*.52+skirt[i][0]*.48,y*.61+skirt[i][1]*.39,z*.52+skirt[i][2]*.48])
- shell(fixed,coat,[seat,surround,ramp,skirt])
- shell(fixed,seam,[seat,seat.map(([x,y,z])=>[x*.88,2.479,z])])
- shell(lid,edge,[rim,liner])
- pipe(lid,edge,perimeter(.938,true),.012,100)
- pipe(lid,edge,perimeter(.945,false).map(([x,y,z])=>[x,y-.007,z]),.012,108)
- pipe(lid,seam,rim,.009,108)
- for(const s of [-1,1]){
-  rod(lid,metal,[s*.1,.008,0],[s*.287,.008,0],.044)
-  pipe(lid,white,[[s*.236,0,0],[s*.372,-.006,-.213],[s*.56,.002,-.479],[s*.637,.005,-.852]],.018)
-  rod(lid,metal,[s*.219,-.025,-.031],[s*.379,-.022,-.339],.018)
- }
- const ribs=group(lid)
- for(const [i,[x,y,z]] of perimeter(.898,false).entries()){
-  if(i%3===0)bulb(ribs,metal,x,y-.006,z,.008)
- }
- ring(ribs,white,0,-.006,-.758,.105,.008,'y')
- batch(ribs)
- const bat=paint(512,224,c=>{
-  c.fillStyle='#5b5a57'
-  for(const a of [-1,1]){c.save();c.translate(256,24);c.scale(a,1);c.beginPath();c.moveTo(0,110);c.quadraticCurveTo(86,-24,236,16);c.quadraticCurveTo(109,5,0,181);c.lineTo(0,110);c.fill();c.restore()}
- })
- const mark=mesh(lid,new T.PlaneGeometry(.716,.294),mat(0xffffff,.03,.76,{map:bat,transparent:true,depthWrite:false,side:T.DoubleSide}),0,.012,-1.182)
- mark.rotation.x=-Math.PI/2
  const vanes=[]
  for(let i=0;i<9;i++){const p=group(jet,0,1.225,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
  // Fixed dorsal heat shield wraps the swivel bearings. The underside
@@ -392,7 +394,7 @@ export function lightning(){
  batch(fixed);batch(nozzle);batch(rotor);batch(lettering,false)
  jet.userData.pose=(f)=>{
   const k=f.liftMode||0
-  fan.visible=k>.025;lid.rotation.x=1.438*smooth(k,0,.68);nozzle.rotation.x=1.553*smooth(k,.16,1)
+  fan.visible=well.visible=k>.002;lid.rotation.x=1.395*smooth(k,0,.68);nozzle.rotation.x=1.553*smooth(k,.16,1)
   rotor.rotation.y=f.time*29*k;hot.emissive.setRGB(.27,.135,.39).multiplyScalar(f.burner||0)
   const a=nozzle.rotation.x
   let y=2,z=swivelZ
