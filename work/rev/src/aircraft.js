@@ -21,10 +21,10 @@ export const raptor={
 }
 // Built in code as well (typhoon.js).
 export const typhoon={
- typhoon:true,nation:'NATO',registration:'FGR4',name:'Eurofighter Typhoon',variant:'FGR4    /    DELTA KANAT · KANART',file:'typhoon',floor:'jet',wheels:[2.04,2.37],far:22,wing:{root:[1.25,-1,5.7,1.79],tip:[5.3,4.4,5.7,1.64]},
- build:assemble,frame:typhoonFrame,display:typhoonDisplay,smokePorts:[[-5.36,1.74,6.05],[5.36,1.74,6.05]],
- engines:[-1,1].map(k=>({at:[k*.43,2.06,6.88],yaw:-Math.PI/2,radius:.33,length:4.7,tight:true})),chute:[0,2.5,7.42],decoys:{flare:[2.05,1.42,5.1],chaff:[5.36,1.74,6.05]},
- gun:{at:[.73,1.98,-1.0],rounds:150,rate:28,weight:2.2,name:'27 mm Mauser BK-27'},seat:[0,3.14,-3.1],sight:-.107,look:[122,73,69],stick:[0,-.719,-.573]
+ typhoon:true,nation:'NATO',registration:'FGR4',name:'Eurofighter Typhoon',variant:'FGR4    /    DELTA KANAT · KANART',file:'typhoon',floor:'jet',wheels:[1.94,1.95],far:22,wing:{root:[1.25,-1.35,5.46,1.52],tip:[5.3,4,5.27,1.46]},
+ build:assemble,frame:typhoonFrame,display:typhoonDisplay,smokePorts:[[-5.36,1.44,5.7],[5.36,1.44,5.7]],
+ engines:[-1,1].map(k=>({at:[k*.49,2.37,6.88],yaw:-Math.PI/2,radius:.33,length:4.7,tight:true})),chute:[0,2.29,7.18],decoys:{flare:[2.09,1.2,4.7],chaff:[5.36,1.44,5.7]},
+ gun:{at:[.86,1.74,-1.15],rounds:150,rate:28,weight:2.2,name:'27 mm Mauser BK-27'},seat:[0,3.14,-3.1],sight:-.107,look:[122,73,69],stick:[0,-.719,-.573]
 }
 import {lightning,lightningFrame} from './lightning.js'
 export const f35={
