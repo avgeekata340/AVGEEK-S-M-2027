@@ -48,6 +48,7 @@ export function lightning(){
  function stamp(target,id,x,y,z,w,h,side){
   const rotation=side?new T.Euler(0,side*Math.PI/2,0):new T.Euler(-Math.PI/2,0,0)
   const geo=new DecalGeometry(target,new T.Vector3(x,y,z),rotation,new T.Vector3(w,h,.47))
+  if(!geo.attributes.position.count)return
   const uv=geo.attributes.uv,n=labels.indexOf(id)
   for(let i=0;i<uv.count;i++)uv.setXY(i,(n%4+uv.getX(i))/4,(3-Math.floor(n/4)+uv.getY(i))/4)
   mesh(lettering,geo,ink)
@@ -319,7 +320,7 @@ export function lightning(){
    const t=(x-1.83)/3.52
    stamp(airfoil,'NO STEP',s*x,2.1,3.585-.396*t,.263,.061,0)
   }
-  stamp(fuselage,'CAUTION',s*.419,2.512,.413,.316,.067,0)
+  stamp(fuselage,'CAUTION',s*.419,2.39,1.227,.316,.067,0)
   stamp(fuselage,'SERVICE',s*.46,2.41,2.236,.243,.078,0)
  }
  // Lift fan, hinged upper door and lower louvers.
