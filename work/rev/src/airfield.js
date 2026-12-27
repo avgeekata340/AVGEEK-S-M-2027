@@ -1,3 +1,4 @@
+import {surfaces} from './finish.js'
 // Buildings of the fields that have no hand-made scene. Local x is across the
 // runway, -z along it. They stand beyond the apron, on its side of the runway.
 import * as T from 'three'
@@ -8,6 +9,7 @@ const white=mat(0xe8eae6,.25,.42),red=mat(0xb8262b,.2,.5),navy=mat(0x1d3a63,.25,
 const silver_=mat(0xc2c7ca,.6,.35),steel_=mat(0x8f969a,.5,.5),yellow_=mat(0xd8a411,.2,.6),lamp_=mat(0xfff3cf,0,.4,{emissive:0xffe9ae,emissiveIntensity:.55})
 const grey=mat(0x8c939a,.3,.55),darkGrey=mat(0x60676f,.3,.55),lawn=mat(0x4f7a35,0,.95),hedge=mat(0x2c4a27,0,.95),path=mat(0xcfc6b2,.02,.9),soil=mat(0x5a4330,0,1),water=mat(0x2b6e86,.4,.15),spray=mat(0xdfeff5,.1,.3),stone_=mat(0xd8d2c4,.03,.8),tarmac=mat(0x56585b,.04,.92)
 tarmac.polygonOffset=true;tarmac.polygonOffsetFactor=-4;tarmac.polygonOffsetUnits=-4
+surfaces({alloy:[silver_,steel_,tank,grey,darkGrey],masonry:[concrete,path,stone_],cladding:[door,olive],plaster:[white,red,dark,yellow_],glass:[navy]})
 const flowers=[mat(0xd4202f,0,.7),mat(0xf2c230,0,.7),mat(0x8b3fae,0,.7),mat(0xf4f1e8,0,.7),mat(0xe8708f,0,.7)]
 const delta=new T.ShapeGeometry(new T.Shape([[2.6,.5],[-2.3,4.5],[-3.6,4.5],[-3.2,.6],[-3.2,-.6],[-3.6,-4.5],[-2.3,-4.5],[2.6,-.5]].map(([x,y])=>new T.Vector2(x,y))))
 grey.side=darkGrey.side=T.DoubleSide

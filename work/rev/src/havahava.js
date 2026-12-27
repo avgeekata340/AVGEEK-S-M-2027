@@ -4,8 +4,7 @@ import * as T from 'three'
 import {V,clamp} from './geo.js'
 import {items} from './stores.js'
 import {radarGuided,cloud} from './tedbir.js'
-import {store} from './f22.js'
-import {arms,kindOf} from './typhoon.js'
+import {display} from './ordnance-art.js'
 
 // max: published longest range in km · cone: degrees off the nose the seeker can hold ·
 // mach: top speed · g: hardest turn · fool: how often a well-timed decoy works.
@@ -167,10 +166,8 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   set(note,(lock.ground&&!t.id?'':t.name+' · ')+near(d)+(!solid?lock.out>0?' · Burnunu hedefe çevir':' · Kilitleniyor':!s.env?' · KİLİT':s.inRange?' · MENZİLDE':s.close?' · ÇOK YAKIN':' · Menzil '+near(s.env.max)))
  }
  // --- missiles in the air ---------------------------------------------------
- const templates={}
  function body(id){
-  const kind=/^Typhoon/.test(items[id].category)?kindOf(items[id]):/AIM-9|BOZ|AIM-4 /.test(items[id].name+' ')?'sidewinder':'amraam'
-  const g=new T.Group();g.add((templates[kind]??=/meteor|asraam|brimstone|storm|paveway/.test(kind)?arms(kind):store(kind)).clone(true));const flame=spark();flame.position.z=1.9;g.add(flame);g.userData.flame=flame;scene.add(g);return g
+  const g=new T.Group(),visual=display(items[id]);g.add(visual);const flame=spark(visual);g.add(flame);g.userData.flame=flame;scene.add(g);return g
  }
  function place(m){
   m.o.position.copy(m.pos);m.o.quaternion.setFromUnitVectors(head.set(0,0,-1),r.copy(m.vel).normalize())

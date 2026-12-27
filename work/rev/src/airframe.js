@@ -1,3 +1,4 @@
+import {aircraftFinish} from './finish.js'
 import {canisters} from './smoke.js'
 import * as T from 'three'
 import {V,up,rad,clamp,mix,approach,blob,glow,group,rod,mat,grid,mesh,pipe,batch} from './geo.js'
@@ -230,6 +231,7 @@ export function airframe(scene,jet,studio=null,profile=solo,mobileData=null){
 
   }
  })
+ aircraftFinish(mats)
  if(joints.length!==11||!chute)throw Error('Uçak parçaları eksik')
  const flame=exhausts(jet,profile)
  const rods=joints.filter(j=>j.control.startsWith('BRAKE')).map(({o,control})=>{

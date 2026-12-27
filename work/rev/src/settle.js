@@ -1,3 +1,4 @@
+import {surfaces} from './finish.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {group,mesh,mat,flat,glow,mix,box,rod,bulb,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
@@ -122,6 +123,7 @@ function mosque(light){
  rod(g,stone,[11.4,-1,9],[11.4,6,9],1.5,1.4,8);rod(g,stone,[11.4,6,9],[11.4,31,9],1.02,.86,8)
  for(const y of [20,27])rod(g,stone,[11.4,y,9],[11.4,y+1,9],1,1.75,8)
  rod(g,lead,[11.4,31,9],[11.4,38,9],1.1,.05,8)
+ surfaces({masonry:[stone],alloy:[lead]})
  // Coarse domes are enough for thousands of instances.
  g.traverse(o=>{if(o.geometry?.type==='SphereGeometry')o.geometry=new T.SphereGeometry(1,light?7:12,light?3:6,0,tau,0,pi/2)})
  return batch(g,false).children.map(o=>[o.geometry,o.material])
@@ -144,7 +146,12 @@ export function settlements(scene,t,prefs){
     vec3 board=trade<.25?vec3(.45,.02,.02):trade<.5?vec3(.02,.1,.36):trade<.75?vec3(.02,.22,.08):vec3(.7,.26,.01);
     wallTone.rgb=up>2.45?mix(board,vec3(.8),step(.3,bay)*step(bay,.7)*step(2.72,up)*step(up,3.02)*step(.5,fract(vMapUv.x*23.))):(bay<.06||bay>.94||up<.3)?vec3(.16,.14,.12):glass;
    }
-   diffuseColor*=wallTone;`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   diffuseColor*=wallTone;
+   // Separate painted plaster from blue glazing, including street shopfronts.
+   float paneMask=smoothstep(.005,.038,wallTone.b-wallTone.r)*(1.-facing);
+   `).replace('#include <normal_fragment_begin>',`
+    roughnessFactor=mix(roughnessFactor,.17,paneMask);
+    #include <normal_fragment_begin>`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
    if(trade>0.&&up>.3&&up<2.45&&facing<.5)totalEmissiveRadiance+=night*vec3(.55,.4,.22);
    if(night>.01){
     vec2 w=vec2(pane.x*2.,pane.y),i=floor(w),q=fract(w);
@@ -164,11 +171,11 @@ export function settlements(scene,t,prefs){
  }
  const plastic=mat(0xffffff,.02,.42),shade=flat(0x161410,{transparent:true,opacity:.36,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3})
  const balcony=joined([1,.24,1,0,0,.5]),rail=joined([.98,.86,.07,0,.62,.97])
- const iron=new T.MeshLambertMaterial({color:0x4a4f55})
+ const iron=mat(0x4a4f55,.68,.45)
  const heater=joined([1.7,.08,1.5,0,.55,.2,.62]),tank=new T.CylinderGeometry(.34,.34,1.8,6,1,true).rotateZ(pi/2).translate(0,1.12,-.42)
  const stack=joined([.62,1.7,.62,0,.85,0]),dish=new T.CylinderGeometry(.55,.55,.07,6).rotateX(1.05).translate(0,.75,0)
  const doorway=joined([1.5,2.3,.16,0,1.15,0],[2.3,.14,1.1,0,2.55,.5]),signboard=joined([1,.72,.16,0,0,0],[1,.1,1.1,0,-.55,.5])
- const sill=new T.MeshLambertMaterial({color:0xd8d2c4}),panel=new T.MeshStandardMaterial({color:0x1d2c44,metalness:.55,roughness:.3}),zinc=new T.MeshStandardMaterial({color:0xc9ced1,metalness:.5,roughness:.4}),brick=new T.MeshLambertMaterial({color:0x8a4a36}),wood=new T.MeshLambertMaterial({color:0x4a3426}),paintwork=new T.MeshLambertMaterial({color:0xffffff})
+ const sill=mat(0xd8d2c4,0,.8),panel=new T.MeshStandardMaterial({color:0x1d2c44,metalness:.55,roughness:.3}),zinc=new T.MeshStandardMaterial({color:0xc9ced1,metalness:.5,roughness:.4}),brick=mat(0x8a4a36,0,.8),wood=mat(0x4a3426,0,.8),paintwork=mat(0xffffff,0,.8)
  const shops=[0xc0272d,0x1d5fa8,0x1f7a46,0xe4771d,0x7b2f6b,0xf0c020].map(c=>new T.Color(c))
  // Balconies, doors, shop fronts, chimneys and rooftop fittings of the homes
  // of one cell. Only drawn from close by.
@@ -220,6 +227,7 @@ export function settlements(scene,t,prefs){
 
  cube.setIndex(Array.from(cube.index.array).filter((v,i)=>i<18||i>=24));cube.clearGroups()
  const glaze=[0xeadac6,0xd3c9ab,0xf1e8d7,0xd1a581,0xbfc1bc,0xced4ce,0xe8d3a6,0xf4f1ea].map(c=>new T.Color(c)),slab=[0xeee4d6,0xb16f57,0xafafa5,0xbbac97,0xc9c9c9].map(c=>new T.Color(c)),clay=[0x9c4a34,0xa85a3e,0x8c4030,0xb06c4e,0x7d4a3a].map(c=>new T.Color(c)),metal=[0xb9c2c6,0x8fa3ad,0xc7c3b8,0x9fb0a4,0xd2d4d2].map(c=>new T.Color(c))
+ surfaces({masonry:[roofs,brick,sill],cladding:[tile],alloy:[gear,zinc,iron],plaster:[paintwork,wood],glass:[panel]})
  const earth=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
  const soils=[0x987950,0xb49f78,0x8f884d,0xada07b,0x7a8145].map(c=>new T.Color(c)),pavings=[0x6d6c69,0x7c7a75,0x5f5f5e,0x8a867e].map(c=>new T.Color(c))
  const asphalt=new T.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,map:t.aerial_asphalt_01})

@@ -1,3 +1,4 @@
+import {display} from './ordnance-art.js'
 import {arms,kindOf} from './typhoon.js'
 import {inDropZone,releaseIn,fallTime} from './drop-zone.js'
 import {gimbal} from './gimbal.js'
@@ -10,21 +11,20 @@ import {cannon} from './top.js'
 import {routes} from './airports.js'
 import {taxiRoute} from './taxi.js'
 
-function model(type){
- const g=new T.Group(),dark=mat(0x29343b),painted=mat(type==='tank'?0x515b62:type==='drop'?0x596453:0xa3b0b3)
+function model(item,typhoon=false){
+ if(item.type==='tank'&&typhoon)return arms('tank')
+ if(item.name==='Brimstone'&&typhoon)return arms('brimstone')
+ if(item.type!=='tank'&&item.type!=='ir')return display(item)
+ const type=item.type
+ const g=new T.Group(),dark=mat(0x29343b),painted=mat(type==='tank'?0x515b62:0xa3b0b3)
  const trim=mat(0xf7bc4a),tube=(m,a,b,r,R=r)=>rod(g,m,[0,0,a],[0,0,b],r,R,16)
- const r=type==='tank'?.31:type==='ir'?.2:type==='air'?.095:.167
- const l=type==='tank'?1.99:type==='ir'?.76:type==='drop'?1:1.42
+ const r=type==='tank'?.31:.2
+ const l=type==='tank'?1.99:.76
  tube(painted,-l*.65,l*.58,r)
  tube(painted,-l,-l*.65,r*.19,r)
  tube(dark,l*.58,l,r,r*.38)
  tube(trim,-l*.6,-l*.54,r+.004)
  if(type==='ir')tube(mat(0x1e87af,.8,.18),-l-.06,-l*.78,.083,.146)
- else if(type!=='tank')for(let i=0;i<4;i++){
-  const fin=group(g);fin.rotation.z=i*Math.PI/2+.785
-  box(fin,dark,r*.96,0,l*.78,r*1.78,.025,.36)
-  if(type==='glide'||type==='dart')box(fin,painted,r,0,.09,r*1.66,.022,.67)
- }
  return batch(g,false)
 }
 
@@ -38,7 +38,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  let hotness='',load='',cool=-9
  let missileMenu=false
  const sensor=gimbal(root,f,el)
- const templates={},rack=group(root),mounts=slots.map(n=>{
+ const rack=group(root),mounts=slots.map(n=>{
   const a=Math.abs(n)
   if(f.typhoon){const m=group(rack,Math.sign(n)*HOOKS[a][0],HOOKS[a][1],HOOKS[a][2]);m.add(group(m));return m} // its pylons belong to the airframe
   const y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
@@ -111,7 +111,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  // Missile flame, and what the other players have in the air.
  const ember=new T.SpriteMaterial({map:glow,color:0xffb46a,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending})
- const spark=()=>{const s=new T.Sprite(ember);s.position.z=1.9;s.scale.setScalar(1.7);return s}
+ const spark=visual=>{const s=new T.Sprite(ember);s.position.z=visual.userData.tail??1.9;s.scale.setScalar(1.7);return s}
  const ahead=V(0,0,-1),aim=V(),point=(o,a,b)=>o.quaternion.setFromUnitVectors(ahead,aim.subVectors(b,a).normalize())
  const foreign=new Set()
  let callout=()=>{}
@@ -124,7 +124,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(kind==='blast'){if(meta.from)air.blast(id,meta.from,at);impact({end:at,id,time:f.time,duration:0});return}
   if(who&&['air','dart'].includes(items[id].type)){air.incoming(id,at,vel,who,meta);return}
   const o=new T.Group(),type=items[id].type
-  templates[type]??=model(type);o.add(templates[type].clone());if(!isBomb(id))o.add(spark())
+  o.add(model(items[id]));if(!isBomb(id))o.add(spark(o.children[0]))
   const time=isBomb(id)?fallTime(at.y-f.surface(at.x,at.z)):2.15
   const end=who?who.pos.clone():at.clone().addScaledVector(vel,isBomb(id)?time:1.1);if(!who)end.y=f.surface(end.x,end.z)
   scene.add(o);foreign.add({o,id,start:at,end,who,time:f.time,duration:who?clamp(at.distanceTo(end)/850,1,15):time})
@@ -147,7 +147,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
    if(m.children.length>1)m.remove(m.children[1])
    if(!m.visible)continue
    const type=f.typhoon&&f.load[i]!==1?kindOf(items[f.load[i]]):items[f.load[i]].type
-   templates[type]??=f.typhoon&&type!=='ir'?arms(type):model(type);const hung=templates[type].clone();m.add(hung)
+   const hung=model(items[f.load[i]],f.typhoon);m.add(hung)
    if(f.typhoon)hung.position.y=i>1&&i<5&&/meteor|amraam/.test(type)?.03:-(GIRTH[type]||.1)
    if(hidden)m.visible=false
   }
@@ -322,7 +322,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   }
   if(victim)end.copy(victim.pos)
   active={start,end,victim,time:f.time,id,duration:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:airtime||2.15,att:f.att.clone()}
-  if(!isBomb(id))fall.add(spark())
+  if(!isBomb(id))fall.add(spark(fall.children[0]))
   if(rivals.armed)rivals.report('shot',[id,start.x,start.y,start.z,f.vel.x,f.vel.y,f.vel.z,victim?victim.id:0])
   if(f.raptor)callout('raptor.bay')
   else callout(items[id].type==='air'?radarGuided(items[id].name)?'fox3':'fox2':items[id].type==='dart'?'rifle':'pickle')

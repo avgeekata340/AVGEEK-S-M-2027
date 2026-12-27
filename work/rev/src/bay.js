@@ -1,3 +1,7 @@
+import {dressCarts} from './ordnance-art.js'
+import {hangarAO,hangarGrade} from './preferences.js'
+import {ambientOcclusion} from './occlusion.js'
+import {surfaces} from './finish.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -49,6 +53,7 @@ const floorShader={
 export function bay(canvas,report){
  const touch=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const ao=ambientOcclusion(r,touch),intensity=hangarAO(touch),grade=hangarGrade()
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.06
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.12,120);scene.background=new T.Color(0x0c0c0c)
@@ -73,8 +78,18 @@ export function bay(canvas,report){
   const box=new T.Scene(),copy=room.clone(),slab=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshBasicMaterial({color:0x6b6b6b}))
   slab.rotation.x=-Math.PI/2;copy.position.y=slab.position.y=-2.4;box.add(copy,slab)
   const bake=new T.PMREMGenerator(r);env=bake.fromScene(box,.012,.1,90).texture;bake.dispose()
+  // Keep the baked lighting for the reflection capture. In the live room,
+  // the glTF carries no normals, so recover face normals from the mesh.
+  const hallFinish=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,metalness:.23,roughness:.62})
+  hallFinish.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+   vec3 bakedHall=vColor.rgb*vColor.rgb*4.;
+   diffuseColor.rgb=bakedHall*.68;
+   totalEmissiveRadiance+=bakedHall*.32+max(bakedHall-vec3(.65),vec3(0.))*.5;`)}
+  surfaces({alloy:[hallFinish]})
+  room.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();o.material=hallFinish;o.receiveShadow=true}})
+  skin.dispose()
   scene.environment=env;scene.environmentIntensity=.8;scene.add(room)
-  stores=align(arms);stores.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=o.name!=='Logo'})
+  dressCarts(arms);stores=align(arms);stores.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=o.name!=='Logo'})
   scene.add(stores)
  })()
  async function light(name){
@@ -158,7 +173,7 @@ export function bay(canvas,report){
   if(!drawn)return
   place()
   current.plane.update(f,0,false,cam,canvas.height)
-  r.render(scene,cam)
+  ao.render(scene,cam,intensity,grade)
  }
  function size(){
   const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight,aspect=w/h
@@ -211,6 +226,6 @@ export function bay(canvas,report){
   picture(){if(!drawn)return '';draw();return canvas.toDataURL('image/jpeg',.86)},
   close(){
    closed=true;cancelAnimationFrame(frame);watch.disconnect()
-   drop(scene);env?.dispose();for(const t of maps.values())t.dispose();floor?.dispose();r.dispose();r.forceContextLoss()
+   ao.dispose();drop(scene);env?.dispose();for(const t of maps.values())t.dispose();floor?.dispose();r.dispose();r.forceContextLoss()
   }}
 }

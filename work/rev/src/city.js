@@ -1,3 +1,4 @@
+import {surfaces} from './finish.js'
 import * as T from 'three'
 import {group,mesh,mat,flat,box,rod,bulb,paint,batch,pi,tau,clamp} from './geo.js'
 import {day} from './daylight.js'
@@ -47,6 +48,19 @@ function facade(glass,shade){
  const map=draw(false),glow=draw(true);map.wrapS=map.wrapT=glow.wrapS=glow.wrapT=T.RepeatWrapping
  const m=new T.MeshStandardMaterial({map,emissiveMap:glow,emissive:0xffffff,vertexColors:true,roughness:glass?.28:.82,metalness:glass?.45:.03,side:T.DoubleSide})
  m.onBeforeCompile=s=>{s.uniforms.night=day.uniforms.night;s.fragmentShader='uniform float night;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=night*.9;')}
+ m.metalness=.02
+ const prev=m.onBeforeCompile
+ m.onBeforeCompile=s=>{
+  prev(s)
+  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
+   vec2 bayUV=fract(vMapUv*4.)*64.;
+   vec2 edge=${glass?'min(bayUV-vec2(2.,9.),vec2(62.,61.)-bayUV)':'min(bayUV-vec2(13.,16.),vec2(51.,50.)-bayUV)'};
+   float glassMask=smoothstep(0.,1.4,min(edge.x,edge.y));
+   float span=max(fwidth(vMapUv.x),fwidth(vMapUv.y));
+   roughnessFactor=mix(.82,.155,mix(glassMask,${glass?'.76':'.28'},smoothstep(.01,.065,span)));
+   #include <normal_fragment_begin>`)
+ }
+ m.customProgramCacheKey=()=>glass?'office-glazing':'house-glazing'
  return m
 }
 // Glows only at night: aviation lights and floodlights.
@@ -91,6 +105,7 @@ export function city(scene,t,prefs){
  const lit=lamp(0xfff2cf),warning=lamp(0xff3424),pitch=new T.MeshStandardMaterial({map:pitchMap(),roughness:.95})
  const seats=new Map(),seat=c=>seats.get(c)||seats.set(c,new T.MeshStandardMaterial({color:c,roughness:.75,side:T.DoubleSide})).get(c)
  const skin=new T.MeshStandardMaterial({color:0xdfe2e4,roughness:.55,metalness:.2,side:T.DoubleSide})
+ surfaces({masonry:[concrete,stone,tan],plaster:[white,red,dark],alloy:[steel,gold,lead],cladding:[skin]})
  const tints=[0xffffff,0xf3e6d0,0xd9e6f2,0xc9d2d8,0xe9d9c9,0xffffff].map(c=>new T.Color(c))
 
  // Walls and flat roof of an outline, joined into one mesh per material.

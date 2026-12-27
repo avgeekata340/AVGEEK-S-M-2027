@@ -1,3 +1,4 @@
+import {aircraftFinish} from './finish.js'
 // Eurofighter Typhoon FGR4 in one plain grey, built in code. Scene axes:
 // nose -Z, right +X, up +Y, wheels on the ground at y=0. Stations are metres aft
 // of the nose tip: 15.96 m long, 10.95 m across the wing tips, 5.28 m to the fin top.
@@ -98,27 +99,14 @@ const mixRow=(rows,u)=>{const i=Math.max(1,rows.findIndex(r=>r[0]>=u)),a=rows[i-
 
 // The weapons it carries; nose towards -Z.
 export function arms(kind){
- if(['amraam','sidewinder'].includes(kind))return store(kind)
- const g=new T.Group(),grey=new T.MeshStandardMaterial({color:0xb9bfc2,metalness:.2,roughness:.55}),dark=new T.MeshStandardMaterial({color:0x34393e,metalness:.3,roughness:.6}),olive=new T.MeshStandardMaterial({color:0x5f6650,metalness:.1,roughness:.75}),band=new T.MeshStandardMaterial({color:0xd8b23c,roughness:.6})
- const add=(geo,m=grey)=>{const o=new T.Mesh(geo,m);o.castShadow=true;g.add(o);return o},fins=(a,m=grey,turn=.785)=>{for(let i=0;i<4;i++)add(blade(...a,i*Math.PI/2+turn),m)},ring=(z,r,m=band,w=.05)=>add(new T.CylinderGeometry(r,r,w,18).rotateX(Math.PI/2),m).position.z=z
- if(kind==='meteor'){
-  add(lathe([[-1.45,.089],[1.7,.089],[1.8,.07],[1.82,0]]));add(lathe([[-1.86,0],[-1.8,.03],[-1.65,.062],[-1.45,.089]]),dark);ring(-1,.0905);ring(-.6,.0905,band,.03)
-  // the two ramjet intakes that tell it from an AMRAAM
-  for(const s of [-1,1]){const o=add(new T.BoxGeometry(.075,.085,1.75));o.position.set(s*.1,-.055,.78);const tip=add(new T.BoxGeometry(.066,.075,.03),dark);tip.position.set(s*.1,-.055,-.1)}
-  fins([.085,.2,1.38,1.72,1.52,1.72],dark)
- }else if(kind==='asraam'){
-  add(lathe([[-1.3,.083],[1.35,.083],[1.4,0]]));add(lathe([[-1.45,0],[-1.42,.04],[-1.36,.068],[-1.3,.083]]),dark);ring(-.8,.0845);fins([.08,.14,1.05,1.36,1.24,1.36],dark)
- }else if(kind==='paveway'){
-  add(lathe([[-1.14,.085],[-.86,.135],[.68,.137],[1.05,.09],[1.44,.08],[1.45,0]]),olive);add(lathe([[-1.65,0],[-1.62,.045],[-1.52,.07],[-1.17,.075]]),dark);ring(-.55,.139)
-  fins([.07,.12,-1.46,-1.24,-1.33,-1.22],dark);fins([.09,.2,.98,1.42,1.24,1.44],dark)
- }else if(kind==='brimstone'){
-  // three to a rail
+ if(kind!=='tank'&&kind!=='litening'&&kind!=='brimstone')return store(kind)
+ const g=new T.Group(),grey=new T.MeshStandardMaterial({color:0xb9bfc2,metalness:.2,roughness:.55}),dark=new T.MeshStandardMaterial({color:0x34393e,metalness:.3,roughness:.6})
+ const add=(geo,m=grey)=>{const o=new T.Mesh(geo,m);o.castShadow=true;g.add(o);return o},fins=(a,m=grey,turn=.785)=>{for(let i=0;i<4;i++)add(blade(...a,i*Math.PI/2+turn),m)}
+ if(kind==='brimstone'){
   add(new T.BoxGeometry(.16,.14,1.2),grey).position.y=.05
-  for(const [x,y] of [[0,-.14],[-.17,.0],[.17,.0]]){const q=new T.Group();q.position.set(x,y,0);g.add(q);const put=(geo,m)=>{const o=new T.Mesh(geo,m);o.castShadow=true;q.add(o)};put(lathe([[-.78,.089],[.88,.089],[.9,0]]),olive);put(lathe([[-.93,0],[-.9,.05],[-.84,.077],[-.78,.089]]),dark);for(let i=0;i<4;i++)put(blade(.085,.07,.6,.86,.7,.86,i*Math.PI/2+.785),dark)}
- }else if(kind==='storm'){
-  const hull=add(lathe([[-2.55,0],[-2.45,.09],[-2.2,.2],[-1.7,.29],[1.6,.29],[2.2,.24],[2.55,.13],[2.56,0]],8));hull.scale.set(.85,.8,1);hull.rotation.z=Math.PI/8
-  for(const s of [-1,1]){const w=add(blade(.2,.62,-.35,.25,.15,.42,0,.03));w.scale.x=s;w.position.y=.16}
-  fins([.18,.26,1.85,2.35,2.15,2.4],dark,.5);add(new T.BoxGeometry(.24,.12,1.1),dark).position.set(0,-.25,.7)
+  for(const [x,y] of [[0,-.14],[-.17,0],[.17,0]]){
+   const missile=store(kind);missile.position.set(x,y,0);g.add(missile)
+  }
  }else if(kind==='litening'){
   add(new T.BoxGeometry(.16,.24,1.1),grey).position.set(0,.26,.1);add(lathe([[-.62,.2],[.95,.2],[1.15,.15],[1.17,0]],22));const ball=add(new T.SphereGeometry(.2,24,16),dark);ball.position.z=-.68;add(new T.CylinderGeometry(.205,.205,.1,22).rotateX(Math.PI/2),dark).position.z=-.6;const eye=add(new T.CylinderGeometry(.095,.095,.03,20).rotateX(Math.PI/2),new T.MeshStandardMaterial({color:0x7a2f3a,metalness:.9,roughness:.08}));eye.position.set(0,-.03,-.875)
  }else if(kind==='tank'){
@@ -173,7 +161,7 @@ export function typhoon(){
   for(let i=0;i<=40;i++){const t=long.at(-1)*i/40;while(k<160&&long[k]<t)k++;const u=clamp((t-long[k-1])/(long[k]-long[k-1]||1));half.push(fine[k].map((v,n)=>fine[k-1][n]+(v-fine[k-1][n])*u))}
   for(let i=1;i<=22;i++){const a=Math.PI/2*i/22;half.push([r[1]*Math.cos(a)**r[5],r[3]-(r[3]-r[4])*Math.sin(a)**r[6]])}
   half.at(-1)[0]=0
-  if(d>4.5&&d<7.6)for(const p of half)if(p[1]<r[3])p[1]=Math.max(p[1],Math.min(r[3],1.86+.3*p[0]*p[0]))
+  if(d>3.9&&d<7.6)for(const p of half)if(p[1]<r[3])p[1]=Math.max(p[1],Math.min(r[3],1.86+.3*p[0]*p[0]-.35*(1-smooth(d,3.9,4.7))))
   return [...half.map(([x,y])=>[x,y,z]),...half.slice(0,-1).reverse().map(([x,y])=>[-x,y,z])]
  })
  skin.push(sheet(rows,true),facet(outline(BODY.at(-1)).slice(0,-1).map(([x,y,z])=>[x,y,z]),true))
@@ -190,10 +178,10 @@ export function typhoon(){
  }
  const LIP=smile(4.02,.89,1.8,.3,1.16,.22,.95),trunk=[LIP,smile(5,.9,1.81,.31,1.15,.22,.7),smile(6.3,.9,1.8,.31,1.13,.22,.3),smile(7.6,.9,1.83,.27,1.14,.2,0),smile(9.2,.9,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
  skin.push(sheet(trunk.slice(0,2).concat(trunk.slice(2)),true))
- const inside=[smile(4.03,.865,1.775,.3,1.185,.22,.95),smile(5.2,.855,1.78,.3,1.18,.22,.6),smile(7.2,.78,1.78,.26,1.2,.2,0)]
+ const inside=[smile(4.03,.865,1.775,.3,1.185,.22,.95),smile(5.2,.86,1.78,.3,1.18,.22,.45),smile(5.86,.85,1.78,.3,1.175,.22,0)]
+ mesh(facet(inside[2].slice(0,-1)),black)
  mesh(sheet([LIP,inside[0]],true),light)
- {const duct=dark.clone();duct.onBeforeCompile=q=>{q.vertexShader='varying vec3 vAt;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt=position;');q.fragmentShader='varying vec3 vAt;\n'+q.fragmentShader.replace('#include <map_fragment>',`diffuseColor.rgb=mix(vec3(.34,.36,.38),diffuseColor.rgb,smoothstep(${at(4.7).toFixed(3)},${at(6.1).toFixed(3)},vAt.z));if(abs(vAt.x)<.26&&vAt.z>${at(5.9).toFixed(3)})discard;`)};duct.customProgramCacheKey=()=>'typhoon-duct';mesh(plain([sheet(inside)]),duct)}mesh(facet(inside[2].slice(0,-1)),black)
- {const s=new T.Shape([[5.86,1.2],[5.6,1.8],[5.95,1.8],[5.95,1.2]].map(([d,y])=>new T.Vector2(at(d),y)));mesh(new T.ExtrudeGeometry(s,{depth:.05,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.025,0,0),dark)}
+ {const duct=dark.clone();duct.onBeforeCompile=q=>{q.vertexShader='varying vec3 vAt;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt=position;');q.fragmentShader='varying vec3 vAt;\n'+q.fragmentShader.replace('#include <map_fragment>',`diffuseColor.rgb=mix(vec3(.34,.36,.38),diffuseColor.rgb,smoothstep(${at(4.7).toFixed(3)},${at(5.6).toFixed(3)},vAt.z));if(abs(vAt.x)<.26&&vAt.z>${at(5.9).toFixed(3)})discard;`)};duct.customProgramCacheKey=()=>'typhoon-duct';mesh(plain([sheet(inside)]),duct)}mesh(facet(inside[2].slice(0,-1)),black)
  // diverter between intake and belly
  mesh(new T.BoxGeometry(.3,.1,1.2).translate(0,1.88,at(5.4)),light)
 
@@ -342,7 +330,7 @@ export function typhoon(){
  }
  // A telescopic strut between a fixed anchor and a point on something that swings.
  const link=(from,pivot,local,r=.026)=>{const g=group(jet,...from);bulb(g,primer,0,0,0,r*1.7);const sleeve=group(g);rod(sleeve,primer,[0,0,0],[0,.55,0],r,r*.92,14);rod(sleeve,chrome,[0,.53,0],[0,.57,0],r*1.12,r*1.12,14);const ram=mesh(new T.CylinderGeometry(r*.58,r*.58,1,12),chrome,g);links.push({g,pivot,local:new T.Vector3(...local),sleeve,ram})}
- {const hub=hinged(0,1.3+SIT,6.12),r=.3,ax=-1.3+r
+ {const hub=hinged(0,1.3+SIT,6.07),r=.3,ax=-1.3+r
   // trunnion, oleo with collars, polished piston, torque links and a two-sided fork
   rod(hub,primer,[-.2,0,0],[.2,0,0],.045,.045,18);rod(hub,primer,[0,.1,0],[0,-.5,.02],.072,.066,22);for(const [y,q] of [[-.06,.084],[-.3,.08],[-.47,.082]])rod(hub,chrome,[0,y,0],[0,y-.028,0],q,q,22);rod(hub,chrome,[0,-.5,.02],[0,-.68,.03],.045,.045,18)
   for(const x of [-.05,.05]){rod(hub,primer,[x,-.44,.07],[x,-.56,.2],.016);rod(hub,primer,[x,-.56,.2],[x,-.69,.08],.016)}rod(hub,chrome,[-.07,-.56,.2],[.07,-.56,.2],.02)
@@ -358,7 +346,7 @@ export function typhoon(){
   batchStill(hub,w,bright)
   const doors=[];for(const s of [-1,1]){const d=hinged(s*.25,under(6.6,.25)+.02,6.68);leaf(d,s*.25,s*.006,5.94,7.42,4);d.userData={closed:0,open:s*1.72,from:0,to:.24};doors.push(d);link([s*.2,1.5,at(6.35)],d,[-s*.14,-.02,at(6.35)-at(6.68)],.015)}
   link([0,1.7,at(7.28)],hub,[0,-.42,.05],.03)
-  legs.push({hub,wheel:w,doors,nose:true,fold:-1.5,lamp:bright})}
+  legs.push({hub,wheel:w,doors,nose:true,fold:1.38,lamp:bright})}
  for(const s of [-1,1]){
   const hub=hinged(s*1.85,1.62+SIT,10.24),r=.39,ax=-1.62+r
   rod(hub,primer,[0,0,-.2],[0,0,.2],.06,.06,20);rod(hub,primer,[0,.05,0],[0,-.72,0],.084,.076,24);for(const [y,q] of [[-.09,.098],[-.4,.092],[-.69,.094]])rod(hub,chrome,[0,y,0],[0,y-.034,0],q,q,24);rod(hub,chrome,[0,-.72,0],[0,-1.0,0],.054,.054,20)
@@ -380,6 +368,7 @@ export function typhoon(){
  batch(wells)
  mesh(rest(mergeGeometries(skin.map(g=>{const q=g.index?g.toNonIndexed():g;for(const k of Object.keys(q.attributes))if(k!=='position'&&k!=='normal')q.deleteAttribute(k);return q}))),coat)
  jet.position.y=-SIT
+ tyre.name='Tread';chrome.name='Krom piston';burnt.name='Titanium';metal.name='Titanium'
  jet.userData={controls,legs,links,bayOpen,wells,brake,well,ram,nozzles,glass,cabin}
  return jet
 }
@@ -388,6 +377,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
  const root=group(scene),materials=new Set(),{controls,legs,links,bayOpen,wells,brake,well,ram,nozzles,glass}=jet.userData
  root.add(jet)
  jet.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial){materials.add(o.material);o.material.envMap=studio}})
+ aircraftFinish(materials)
  const chute=brakingChute(root,profile,canopy),fire=exhausts(jet,profile),spark=blob('#ffffff')
  const lamp=canopy&&!matchMedia('(pointer:coarse)').matches?new T.PointLight(0xffb27a,0,9,1.7):null
  if(lamp){lamp.position.set(0,2.3,at(16.4));jet.add(lamp)}
@@ -402,9 +392,10 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
    // Doors first, the nose pair a beat ahead; then the legs swing and lock.
    const door=smooth(f.gear,.0,.3);bayOpen.value=smooth(f.gear,.0,.1);wells.visible=f.gear>.002
    for(const leg of legs){
-    const g=leg.nose?smooth(f.gear,.2,.88):smooth(f.gear,.27,.97)
+    const g=leg.nose?smooth(f.gear,.26,.91):smooth(f.gear,.27,.97)
     leg.hub.visible=wells.visible
-    if(leg.nose){leg.hub.rotation.x=(1-g)*-leg.fold;leg.hub.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*.4*(1-smooth(f.ias,5,37))*g;leg.wheel.rotation.x=-(f.noseSpin||0);leg.lamp.visible=f.phase!==0&&g>.98}
+    // Negative X folds the downward leg aft (+Z), clear of the inlet.
+    if(leg.nose){leg.hub.rotation.x=-(1-g)*leg.fold;leg.hub.rotation.y=clamp(f.yaw+.65*f.bank,-1,1)*.4*(1-smooth(f.ias,5,37))*g;leg.wheel.rotation.x=-(f.noseSpin||0);leg.lamp.visible=f.phase!==0&&g>.98}
     else{leg.hub.rotation.z=-leg.side*(1-g)*leg.fold;leg.wheel.rotation.x=-(f.spin||0)}
     for(const d of leg.doors){const k=smooth(f.gear,d.userData.from,d.userData.to);d.visible=wells.visible;d.rotation.z=d.userData.closed*(1-k)+d.userData.open*k}
    }
