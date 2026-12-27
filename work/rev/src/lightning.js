@@ -7,7 +7,8 @@ import {exhausts} from './plume.js'
 import {aircraftFinish} from './finish.js'
 const smooth=T.MathUtils.smoothstep
 export function lightning(){
- const jet=new T.Group(),fixed=group(jet),metal=mat(0x7d8187,.68,.35),coat=mat(0x525862,.29,.62),edge=mat(0x777e88,.23,.66),dark=mat(0x16191f,.3,.64),rubber=mat(0x121316,0,.88),white=mat(0xc3c6c7,.26,.45),glass=mat(0x473e3b,.24,.155,{transparent:true,opacity:.735,depthWrite:false})
+ const jet=new T.Group(),fixed=group(jet),metal=mat(0x7d8187,.68,.35),coat=mat(0x525862,.29,.62),edge=mat(0x777e88,.23,.66),dark=mat(0x16191f,.3,.64),rubber=mat(0x121316,0,.88),white=mat(0xc3c6c7,.26,.45),glass=mat(0xd2a84c,1,.2,{envMapIntensity:1.5,emissive:0x211604})
+ glass.name='Gold'
  const legs=[],surfaces=[]
  function panel(p,m,pts){
   const g=facet(pts);m.side=T.DoubleSide
@@ -123,11 +124,36 @@ export function lightning(){
  shell(fixed,edge,hull.slice(0,19))
  const fuselage=shell(fixed,coat,hull.slice(18));skin(fuselage,false)
  const original=fuselage.geometry,indices=original.index.array,width=hull[0].length
- const bodyIndex=[],doorIndex=[]
+ const bodyIndex=[],doorIndex=[],vents=[],links=[]
+ const V=(a)=>new T.Vector3(...a)
+ function actuator(parent,base,tip){
+  const ram=group(jet,...base)
+  rod(ram,metal,[0,0,0],[0,1,0],.013)
+  rod(ram,white,[0,0,0],[0,.54,0],.024)
+  links.push({parent,ram,tip:V(tip)})
+ }
+ // Take the panels out of the original skin, keeping the closed seams flush.
+ function hinged(geo,material,ids,a,b,angle,from,to,tip,base){
+  const pivot=group(jet,...a),axis=V(b).sub(V(a)).normalize()
+  const leaf=geo.clone().setIndex(ids).toNonIndexed()
+  leaf.translate(-a[0],-a[1],-a[2]);mesh(pivot,leaf,material)
+  const inset=leaf.clone()
+  inset.translate(0,angle>0&&a[1]>2.3?-.012:.012,0)
+  mesh(pivot,inset,innerDoor)
+  const end=V(tip).sub(pivot.position).toArray()
+  rod(pivot,metal,[0,0,0],V(b).sub(pivot.position).toArray(),.014)
+  actuator(pivot,base,end)
+  vents.push({pivot,axis,angle,from,to})
+ }
+ const innerDoor=mat(0xa2a3a0,.2,.64,{side:T.DoubleSide})
+ const halves=[{side:1,upper:[],lower:[]},{side:-1,upper:[],lower:[]}]
  for(let i=0;i<indices.length;i+=3){
   const first=indices[i-i%6],row=Math.floor(first/width)+18,col=first%width
   const opening=row>=lip&&row<hinge&&(col<2||col>=width-3)
-  const target=opening?doorIndex:bodyIndex
+  const half=halves[col<8?0:1]
+  const aux=row>=51&&row<55&&(col<2||col>=14)
+  const lower=row>=41&&row<50&&(col===7||col===8)
+  const target=opening?doorIndex:aux?half.upper:lower?half.lower:bodyIndex
   target.push(indices[i],indices[i+1],indices[i+2])
  }
  const hingePoint=new T.Vector3(...hull[hinge][0])
@@ -135,10 +161,16 @@ export function lightning(){
  const movingSkin=original.clone().setIndex(doorIndex).toNonIndexed()
  movingSkin.translate(0,-hingePoint.y,-hingePoint.z)
  mesh(lid,movingSkin,bodySkin)
+ for(const {side,upper,lower} of halves){
+  const u=side>0?2:14,l=side>0?7:9
+  hinged(original,bodySkin,upper,hull[51][u],hull[54][u],-side*1.02,.04,.51,hull[52][0],[side*.46,2.285,hull[52][0][2]])
+  hinged(original,bodySkin,lower,hull[41][l],hull[49][l],side*1.42,.02,.61,hull[45][8],[side*.698,1.443,hull[45][8][2]])
+  actuator(lid,[side*.605,2.28,-1.12],[side*.493,-.08,-.595])
+ }
  original.setIndex(bodyIndex)
  for(const i of [18,28,62])pipe(fixed,dark,hull[i],.008,60)
  const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.67,z]))
- shell(jet,glass,bow);glass.side=T.BackSide;for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
+ shell(jet,glass,bow);glass.side=T.DoubleSide;for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
  for(const i of [0,24])pipe(fixed,edge,bow.map(row=>row[i]),.04)
  // Seat, harness, helmet shell, oxygen mask and hose seen through the hood.
  const suit=mat(0x565944,.04,.86),visor=mat(0x151923,.54,.089),strap=mat(0xa59b76,.05,.68)
@@ -192,8 +224,24 @@ export function lightning(){
    [5.23,1.979,2.047,3.291,.052],[5.31,1.975,2.104,3.28,.045],
    [5.343,1.973,2.161,3.275,.028],[5.35,1.973,2.205,3.274,.011]]
   const wingPoint=([x,y,l,r,h],k,t=1)=>[s*x,y+t*h*2*Math.sqrt(k*(1-k))*(1.36-.82*k),l+(r-l)*k]
-  const frames=stations.map(q=>Array.from({length:49},(_,i)=>wingPoint(q,(1-Math.cos(i*tau/48))/2,i<=24?1:-1)))
-  const airfoil=shell(fixed,coat,frames);skin(airfoil,true);panel(fixed,coat,frames.at(-1).slice(0,-1))
+  const sampled=stations.slice();sampled.splice(7,0,...[.38,.67].map(t=>stations[6].map((v,i)=>v+(stations[7][i]-v)*t)))
+  const frames=sampled.map(q=>Array.from({length:49},(_,i)=>wingPoint(q,(1-Math.cos(i*tau/48))/2,i<=24?1:-1)))
+  const airfoil=shell(fixed,coat,frames);skin(airfoil,true)
+  const wing=airfoil.geometry,ix=wing.index.array,outer=[],port=[]
+  for(let i=0;i<ix.length;i+=6){
+   const n=ix[i],r=Math.floor(n/49),c=n%49
+   const dst=r===7&&c>=35&&c<38?port:outer
+   dst.push(...ix.slice(i,i+6))
+  }
+  const a=frames[7][35],b=frames[8][35],e=frames[7][38],d=frames[8][38]
+  hinged(wing,wingSkin,port,a,b,-s*1.21,.12,.64,d,[b[0],b[1]+.06,b[2]-.12])
+  wing.setIndex(outer)
+  panel(fixed,dark,[a,b,d,e].map(([x,y,z])=>[x,y+.042,z]))
+  for(const t of [.25,.5,.75]){
+   const between=(a,b)=>a.map((v,i)=>v+t*(b[i]-v)+(i===1?.022:0))
+   rod(fixed,metal,between(a,e),between(b,d),.012)
+  }
+  panel(fixed,coat,frames.at(-1).slice(0,-1))
   foil(fixed,coat,[s*.93,2.077,3.32,4.756,.157],[s*1.83,2.094,3.75,4.546,.048])
   const flap=group(jet,s*1.83,2.094,3.75)
   const axis=new T.Vector3(s*3.52,-.121,-.476).normalize()
@@ -211,7 +259,7 @@ export function lightning(){
     }
    }
   }
-  for(const i of [5,7,8])line(frames[i].slice(6,23),.005)
+  for(const i of [5,9,10])line(frames[i].slice(6,23),.005)
   line(stations.slice(5).map(q=>wingPoint(q,0)),.011,edge)
   line(stations.slice(5).map(q=>wingPoint(q,1)),.012,seam)
   // Taper the two tail booms into the upper engine shroud, carrying the fins
@@ -305,7 +353,12 @@ export function lightning(){
   }
  }
  const vanes=[]
- for(let i=0;i<9;i++){const p=group(jet,0,1.225,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
+ const auxWell=group(jet)
+ panel(auxWell,dark,[[-.72,2.281,-.59],[.72,2.281,-.59],[.72,2.281,.99],[-.72,2.281,.99]])
+ for(let j=0;j<9;j++)rod(auxWell,metal,[-.51,2.29,-.46+j*.159],[.51,2.29,-.46+j*.159],.013)
+ panel(auxWell,dark,[[-.81,1.435,-2.52],[.81,1.435,-2.52],[.81,1.435,-.706],[-.81,1.435,-.706]])
+ batch(auxWell)
+ for(let i=0;i<9;i++){const p=group(jet,0,1.345,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
  // Fixed dorsal heat shield wraps the swivel bearings. The underside
  // stays open for nozzle travel and is closed by the two ventral doors.
  const cowl=spline([[3.51,1.149,.616],[3.974,1.056,.68],[4.413,.971,.722],
@@ -346,7 +399,7 @@ export function lightning(){
  }
  for(const s of [-1,1]){
   const door=group(jet,s*.742,1.592,4.47)
-  doors.push({door,s})
+  doors.push({door,s});actuator(door,[s*.889,1.79,4.868],[-s*.338,-.121,.52])
   foil(door,coat,[0,0,-.25,1.12,.032],[-s*.442,-.146,-.068,.913,.027])
   rod(door,white,[-s*.1,-.029,0],[-s*.36,-.14,.79],.018)
   rod(door,metal,[0,0,-.16],[0,0,.934],.046)
@@ -390,6 +443,7 @@ export function lightning(){
   foil(d,coat,[0,0,-.34,.59,.028],[-(s||1)*.491,0,-.45,.421,.023])
   batch(w);legs.push({leg,w,d,s})
  }
+ const vector=new T.Vector3(),axisY=new T.Vector3(0,1,0)
  for(const p of [fixed,nozzle,rotor])p.traverse(o=>{if(o.isMesh&&!o.material.map){o.geometry=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).deleteAttribute("uv")}})
  batch(fixed);batch(nozzle);batch(rotor);batch(lettering,false)
  jet.userData.pose=(f)=>{
@@ -405,7 +459,15 @@ export function lightning(){
   }
   nozzle.position.set(0,y+.78*Math.sin(a),z-.78*Math.cos(a))
   for(const {s,door} of doors){door.visible=k>.01;door.rotation.z=s*smooth(k,0,.32)*1.36}
-  for(const v of vanes)v.rotation.x=k*1.17
+  auxWell.visible=k>.003
+  for(const v of vents)v.pivot.quaternion.setFromAxisAngle(v.axis,v.angle*smooth(k,v.from,v.to))
+  for(const v of vanes){v.visible=k>.04;v.rotation.x=smooth(k,.19,.79)*1.17}
+  for(const {parent,ram,tip} of links){
+   ram.visible=k>.08
+   if(!ram.visible)continue
+   vector.copy(tip).applyQuaternion(parent.quaternion).add(parent.position).sub(ram.position)
+   ram.scale.y=vector.length();ram.quaternion.setFromUnitVectors(axisY,vector.normalize())
+  }
   for(const {leg,w,d,s} of legs){
    const g=smooth(f.gear,.19,.98)
    leg.visible=g>.01;leg.rotation[s?'z':'x']=(s?-s:-1)*(1-g)*1.52
@@ -425,7 +487,7 @@ export function lightningFrame(scene,jet,studio,profile){
  jet.traverse(o=>{if(o.isMesh){o.material.envMap=studio;materials.add(o.material)}})
  aircraftFinish(materials)
  const fire=exhausts(jet,profile)
- return {root,reflections(k){for(const m of materials)m.envMapIntensity=.78*k},update(f,dt,inside){
+ return {root,reflections(k){for(const m of materials)m.envMapIntensity=(m.name==="Gold"?1.5:.78)*k},update(f,dt,inside){
   root.visible=!inside;root.position.copy(f.pos);root.quaternion.copy(f.att)
   root.position.y+=2.19*Math.max(0,Math.sin(f.pitch))*clamp(1-f.agl/1.3)-f.touch*.045
   jet.userData.pose(f);fire.update(f.time,f.liftMode?0:f.burner,f.speed,f.agl)
