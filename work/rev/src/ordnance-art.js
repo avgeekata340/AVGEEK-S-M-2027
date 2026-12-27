@@ -130,9 +130,9 @@ function build(name,type){
   spin([[.712,.89],[.723,.928],[.76,.91],[.87,.72],[.97,.54],[.99,.5],[1,.48],[1,0]],kit?sand:pack||small?grey:green,.22,.49)
   edge(.758,.92);band(.982,.53,.014,iron,.68)
   fins(.771,.982,.86,.979,.51,small?.119:kit?.19:.168,pack?grey:kit?sand:body)
-  if(pack)fins(.35,.67,.405,.61,.98,.05,grey,0)
+  if(pack)fins(.35,.67,.405,.61,.98,.05,grey,pi/4)
   if(cluster){
-   for(const side of [-1,1])fairing(side*r,0,.49,.013,.023,length*.41,green)
+   for(const side of [-1,1])fairing(side*r*.83,r*.54,.49,.014,.022,length*.41,green)
   }
   if(small||/KGK/.test(name))fairing(0,r,.5,.11,.05,length*.5,grey,.019)
  }else{
@@ -176,13 +176,18 @@ function build(name,type){
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=vMR.y;')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=vMR.x;')
  }
- const o=new T.Mesh(geom,mat);o.castShadow=o.receiveShadow=true;o.name=name
+ const o=new T.Mesh(geom,mat);o.castShadow=o.receiveShadow=true;o.name=name;o.userData.tail=length/2
  return o
 }
 
 export function display(item){
  const {name,type}=item
- if(!cache.has(name))cache.set(name,build(name,type))
+ if(!cache.has(name)){
+  // Bound retained texture memory after many loadout swaps. Active meshes
+  // still own their shared resources until removed from the scene.
+  if(cache.size>=18)cache.delete(cache.keys().next().value)
+  cache.set(name,build(name,type))
+ }
  return cache.get(name).clone()
 }
 

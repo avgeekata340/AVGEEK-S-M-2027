@@ -167,7 +167,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  }
  // --- missiles in the air ---------------------------------------------------
  function body(id){
-  const g=new T.Group();g.add(display(items[id]));const flame=spark();flame.position.z=1.9;g.add(flame);g.userData.flame=flame;scene.add(g);return g
+  const g=new T.Group(),visual=display(items[id]);g.add(visual);const flame=spark(visual);g.add(flame);g.userData.flame=flame;scene.add(g);return g
  }
  function place(m){
   m.o.position.copy(m.pos);m.o.quaternion.setFromUnitVectors(head.set(0,0,-1),r.copy(m.vel).normalize())

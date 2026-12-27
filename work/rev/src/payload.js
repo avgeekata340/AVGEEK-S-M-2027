@@ -16,10 +16,10 @@ function model(item,typhoon=false){
  if(item.name==='Brimstone'&&typhoon)return arms('brimstone')
  if(item.type!=='tank'&&item.type!=='ir')return display(item)
  const type=item.type
- const g=new T.Group(),dark=mat(0x29343b),painted=mat(type==='tank'?0x515b62:type==='drop'?0x596453:0xa3b0b3)
+ const g=new T.Group(),dark=mat(0x29343b),painted=mat(type==='tank'?0x515b62:0xa3b0b3)
  const trim=mat(0xf7bc4a),tube=(m,a,b,r,R=r)=>rod(g,m,[0,0,a],[0,0,b],r,R,16)
- const r=type==='tank'?.31:type==='ir'?.2:type==='air'?.095:.167
- const l=type==='tank'?1.99:type==='ir'?.76:type==='drop'?1:1.42
+ const r=type==='tank'?.31:.2
+ const l=type==='tank'?1.99:.76
  tube(painted,-l*.65,l*.58,r)
  tube(painted,-l,-l*.65,r*.19,r)
  tube(dark,l*.58,l,r,r*.38)
@@ -111,7 +111,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  // Missile flame, and what the other players have in the air.
  const ember=new T.SpriteMaterial({map:glow,color:0xffb46a,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending})
- const spark=()=>{const s=new T.Sprite(ember);s.position.z=1.9;s.scale.setScalar(1.7);return s}
+ const spark=visual=>{const s=new T.Sprite(ember);s.position.z=visual.userData.tail??1.9;s.scale.setScalar(1.7);return s}
  const ahead=V(0,0,-1),aim=V(),point=(o,a,b)=>o.quaternion.setFromUnitVectors(ahead,aim.subVectors(b,a).normalize())
  const foreign=new Set()
  let callout=()=>{}
@@ -124,7 +124,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(kind==='blast'){if(meta.from)air.blast(id,meta.from,at);impact({end:at,id,time:f.time,duration:0});return}
   if(who&&['air','dart'].includes(items[id].type)){air.incoming(id,at,vel,who,meta);return}
   const o=new T.Group(),type=items[id].type
-  o.add(model(items[id]));if(!isBomb(id))o.add(spark())
+  o.add(model(items[id]));if(!isBomb(id))o.add(spark(o.children[0]))
   const time=isBomb(id)?fallTime(at.y-f.surface(at.x,at.z)):2.15
   const end=who?who.pos.clone():at.clone().addScaledVector(vel,isBomb(id)?time:1.1);if(!who)end.y=f.surface(end.x,end.z)
   scene.add(o);foreign.add({o,id,start:at,end,who,time:f.time,duration:who?clamp(at.distanceTo(end)/850,1,15):time})
@@ -322,7 +322,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   }
   if(victim)end.copy(victim.pos)
   active={start,end,victim,time:f.time,id,duration:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:airtime||2.15,att:f.att.clone()}
-  if(!isBomb(id))fall.add(spark())
+  if(!isBomb(id))fall.add(spark(fall.children[0]))
   if(rivals.armed)rivals.report('shot',[id,start.x,start.y,start.z,f.vel.x,f.vel.y,f.vel.z,victim?victim.id:0])
   if(f.raptor)callout('raptor.bay')
   else callout(items[id].type==='air'?radarGuided(items[id].name)?'fox3':'fox2':items[id].type==='dart'?'rifle':'pickle')
