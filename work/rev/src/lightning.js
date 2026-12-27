@@ -157,7 +157,7 @@ export function lightning(){
   const leaf=geo.clone().setIndex(ids).toNonIndexed()
   leaf.translate(-a[0],-a[1],-a[2]);mesh(pivot,leaf,material)
   const inset=leaf.clone()
-  inset.translate(0,angle>0&&a[1]>2.3?-.012:.012,0)
+  inset.translate(0,a[1]>2.3?-.012:.012,0)
   mesh(pivot,inset,innerDoor)
   const end=V(tip).sub(pivot.position).toArray()
   rod(pivot,metal,[0,0,0],V(b).sub(pivot.position).toArray(),.014)
