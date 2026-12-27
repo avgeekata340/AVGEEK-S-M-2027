@@ -9,6 +9,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Bu dosyadaki kuralları her adımdan önce uygula; kullanıcıya tekrar ettirme.
 - Hızlı ve tutumlu çalış; kredi sınırlı. Kod her adımda GitHub'a yüklenir.
 - Bitene kadar ya da "dur" denene kadar devam et. Görünen hataları söylenmeden bul ve düzelt.
+- Dala kullanıcının kendi yüklediği kayıtlar da gelebilir: yüklemeden önce `git fetch`, ezmeden birleştir.
 - İstenmeyen hiçbir şeyi değiştirme. Siyah beyaz arayüz aynı kalır.
 - Her şey gerçek hayattan: önce gerçek fotoğrafa bak, sonra yap, sonra yan yana karşılaştır.
 
@@ -20,6 +21,9 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Boya, işaret, yazı, kod, bayrak yok; dümdüz mat gri.
   - Oranlar gerçek fotoğrafla birebir (15,96 m boy, 10,95 m açıklık, 5,28 m yükseklik). Gövde ince, köşesiz, oyuncak gibi değil.
   - Sırt alçak: kanopiden kuyruğa giden yerde kabarıklık yok. Gövde, kullanıcının attığı fotoğrafla üst üste bindirilerek ölçüldü; kalınlaştırma.
+  - Burun dolgun ve kısa durur; uzun, ince ("Concorde gibi") yapma. Kanopi alçak, bombe yok; burundan sırta tek pürüzsüz yüzey.
+  - Hava alığı gövdeden geniş olmaz, taşmaz; köşeli ağız ortadan ikiye bölünür, bölme göze batmaz, içinde taşan parça olmaz. Üst levha önde, yan yanaklar geride, gövdeyle arada koyu boşluk var.
+  - Kanat resmî ölçüde: 51,2 m² alan, 53° ön kenar. Ön teker arkaya, ana tekerler içe katlanır.
   - Kokpiti kullanıcı beğendi ("birebir olmuş"); düzenini değiştirme.
   - Kanopi koyu, fazla saydam değil.
   - Silahlar: Meteor, AIM-120, ASRAAM; Storm Shadow, Brimstone; Paveway IV, Enhanced Paveway II; Mauser BK-27. Kızılötesi kamera var.

@@ -161,7 +161,7 @@ export function typhoon(){
   for(let i=0;i<=40;i++){const t=long.at(-1)*i/40;while(k<160&&long[k]<t)k++;const u=clamp((t-long[k-1])/(long[k]-long[k-1]||1));half.push(fine[k].map((v,n)=>fine[k-1][n]+(v-fine[k-1][n])*u))}
   for(let i=1;i<=22;i++){const a=Math.PI/2*i/22;half.push([r[1]*Math.cos(a)**r[5],r[3]-(r[3]-r[4])*Math.sin(a)**r[6]])}
   half.at(-1)[0]=0
-  if(d>3.9&&d<7.6)for(const p of half)if(p[1]<r[3])p[1]=Math.max(p[1],Math.min(r[3],1.86+.3*p[0]*p[0]-.35*(1-smooth(d,3.9,4.7))))
+  if(d>3.9&&d<7.6){const e=.3+.35*(1-smooth(d,5.7,6.2));for(const p of half)if(p[1]<r[3])p[1]=Math.max(p[1],Math.min(r[3],1.87+e*p[0]*p[0]-.35*(1-smooth(d,3.9,4.7))))}
   return [...half.map(([x,y])=>[x,y,z]),...half.slice(0,-1).reverse().map(([x,y])=>[-x,y,z])]
  })
  skin.push(sheet(rows,true),facet(outline(BODY.at(-1)).slice(0,-1).map(([x,y,z])=>[x,y,z]),true))
@@ -170,20 +170,27 @@ export function typhoon(){
  // Tight corners and flat sides at the mouth, relaxing into the belly.
  const corner=d=>.09+.15*smooth(d,5.2,7.6),smile=(d,half,yt,kt,yb,kb,slant=0)=>{
   const R=corner(d),B=.05*smooth(d,5.2,7.6),round=x=>{const t=clamp((Math.abs(x)-(half-R))/R);return R*(1-Math.sqrt(1-t*t))},soft=x=>{const t=clamp((Math.abs(x)-(half-.07))/.07);return .07*(1-Math.sqrt(1-t*t))},top=x=>yt+kt*x*x-soft(x),low=x=>yb+kb*x*x+round(x),n=36,wide=u=>half*Math.sin(u*Math.PI/2),out=[]
-  for(let i=0;i<=n;i++){const x=wide(2*i/n-1);out.push([x,top(x)])}
-  for(let i=1;i<6;i++){const k=i/6,a=k*Math.PI;out.push([half+B*Math.sin(a),top(half)+(low(half)-top(half))*(k-.06*Math.sin(2*a))])}
-  for(let i=0;i<=n;i++){const x=wide(1-2*i/n);out.push([x,low(x)])}
-  for(let i=1;i<6;i++){const k=i/6,a=k*Math.PI;out.push([-half-B*Math.sin(a),low(half)+(top(half)-low(half))*(k-.06*Math.sin(2*a))])}
-  out.push(out[0]);return out.map(([x,y])=>[x,y,at(d+slant*(yt+.35-y))])
+  for(let i=0;i<=n;i++){const x=wide(2*i/n-1);out.push([x,top(x),0])}
+  for(let i=1;i<14;i++){const k=i/14,a=k*Math.PI;out.push([half+B*Math.sin(a),top(half)+(low(half)-top(half))*(k-.06*Math.sin(2*a)),1])}
+  for(let i=0;i<=n;i++){const x=wide(1-2*i/n);out.push([x,low(x),2])}
+  for(let i=1;i<14;i++){const k=i/14,a=k*Math.PI;out.push([-half-B*Math.sin(a),low(half)+(top(half)-low(half))*(k-.06*Math.sin(2*a)),1])}
+  out.push(out[0]);return out.map(([x,y,part])=>[x,y,at(typeof slant==='function'?slant(top(half)-y,part):d+slant*(yt+.35-y))])
  }
- const LIP=smile(4.02,.89,1.8,.3,1.16,.22,.95),trunk=[LIP,smile(5,.9,1.81,.31,1.15,.22,.7),smile(6.3,.9,1.8,.31,1.13,.22,.3),smile(7.6,.9,1.83,.27,1.14,.2,0),smile(9.2,.9,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
+ // Measured on the photograph: the ramp leads at 4.2 m, the cheeks are cut back to 4.8.
+ const mouth=(o=0)=>(u,part)=>o+(part===0?4.2:part===2?4.86:4.2+.5*smooth(u,0,.17)+.16*clamp((u-.1)/.4))
+ const LIP=smile(4.2,.68,1.78,.62,1.2,.36,mouth()),trunk=[LIP,smile(5.15,.705,1.79,.62,1.19,.32,.2),smile(6.3,.76,1.84,.75,1.15,.26,.1),smile(7.6,.82,1.85,.35,1.14,.2,0),smile(9.2,.88,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
  skin.push(sheet(trunk.slice(0,2).concat(trunk.slice(2)),true))
- const inside=[smile(4.03,.865,1.775,.3,1.185,.22,.95),smile(5.2,.86,1.78,.3,1.18,.22,.45),smile(5.86,.85,1.78,.3,1.175,.22,0)]
+ const inside=[smile(4.2,.658,1.758,.62,1.222,.36,mouth(.012)),smile(5.2,.665,1.76,.6,1.215,.32,.2),smile(5.86,.67,1.77,.55,1.2,.28,0)]
  mesh(facet(inside[2].slice(0,-1)),black)
  mesh(sheet([LIP,inside[0]],true),light)
  {const duct=dark.clone();duct.onBeforeCompile=q=>{q.vertexShader='varying vec3 vAt;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt=position;');q.fragmentShader='varying vec3 vAt;\n'+q.fragmentShader.replace('#include <map_fragment>',`diffuseColor.rgb=mix(vec3(.34,.36,.38),diffuseColor.rgb,smoothstep(${at(4.7).toFixed(3)},${at(5.6).toFixed(3)},vAt.z));if(abs(vAt.x)<.26&&vAt.z>${at(5.9).toFixed(3)})discard;`)};duct.customProgramCacheKey=()=>'typhoon-duct';mesh(plain([sheet(inside)]),duct)}mesh(facet(inside[2].slice(0,-1)),black)
- // diverter between intake and belly
- mesh(new T.BoxGeometry(.3,.1,1.2).translate(0,1.88,at(5.4)),light)
+ // Two ducts: a thin wall in the middle, its swept front edge just inside the mouth.
+ {const wall=new T.Shape([[4.86,1.205],[4.34,1.775],[5.87,1.785],[5.87,1.2]].map(([d,y])=>new T.Vector2(at(d),y)))
+  mesh(new T.ExtrudeGeometry(wall,{depth:.04,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.02,0,0),dark)
+  rod(jet,light,[0,1.205,at(4.855)],[0,1.775,at(4.335)],.022,.022,12)}
+ // Wedge that keeps the slow air under the belly out of the ducts.
+ {const wedge=new T.Shape([[0,4.5],[.56,5.35],[.56,6],[-.56,6],[-.56,5.35]].map(([x,d])=>new T.Vector2(x,-at(d))))
+  mesh(new T.ExtrudeGeometry(wedge,{depth:.42,bevelEnabled:false}).rotateX(-Math.PI/2).translate(0,1.8,0),dark)}
 
  // Wing: 53 degrees, low on the body, slats and two flaperons a side.
  const controls={flaps:[],slats:[],canards:[],rudder:null}
@@ -292,7 +299,7 @@ export function typhoon(){
  const legs=[],links=[],liner=std(0xa9aeab,.1,.72,{side:T.DoubleSide}),deep=std(0x5f6564,.1,.8,{side:T.DoubleSide}),primer=std(0xd6d9d6,.25,.5)
  const wheel=(parent,name,r,x,y,z,turn=0)=>{const g=group(parent,x,y,z),hold=group(g);hold.rotation.y=turn;hold.scale.setScalar(r);wheels().then(set=>{for(const o of set[name])mesh(o.geometry,o.material,hold)}).catch(()=>{});return g}
  const low=(rows,d,x)=>{const i=Math.max(1,rows.findIndex(q=>q[0]>=d)),a=rows[i-1],b=rows[i],k=clamp((d-a[0])/(b[0]-a[0])),q=a.map((v,n)=>v+(b[n]-v)*k),R=corner(d),t=clamp((Math.abs(x)-(q[1]-R))/R);return Math.abs(x)>q[1]+.02?9:q[2]+q[3]*x*x+R*(1-Math.sqrt(1-t*t))}
- const TRUNK=[[5.2,.9,1.15,.22],[6.55,.9,1.13,.22],[7.6,.9,1.14,.2],[9.2,.9,1.2,.1],[10.4,.83,1.32,.1]]
+ const TRUNK=[[5.2,.706,1.19,.32],[6.3,.76,1.15,.26],[7.6,.82,1.14,.2],[9.2,.88,1.2,.1],[10.4,.83,1.32,.1]]
  const keel=(d,x)=>{const q=row(d),c=clamp(Math.abs(x)/q[1])**(1/q[5]),body=q[3]-(q[3]-q[4])*Math.sqrt(Math.max(0,1-c*c))**q[6];return Math.min(body,d<10.4?low(TRUNK,d,x):9)}
  const under=(d,x)=>Math.abs(x)>1.0?wy(Math.abs(x))-.118:Math.min(keel(d,x),1.78)
  const wells=group(jet)
@@ -308,7 +315,7 @@ export function typhoon(){
   for(const d of [d0,d1])pipe(wells,hose,X.map(x=>[x,y(d,x)+.004,at(d)]),.009,16,5)
  }
  bay(-.25,.25,5.92,7.44,1.86,7)
- mesh(sheet([[-.265,.265].map(x=>[x,1.15,at(5.9)]),[-.265,.265].map(x=>[x,1.84,at(5.9)])]),black)
+ mesh(sheet([[-.265,.265].map(x=>[x,1.21,at(5.9)]),[-.265,.265].map(x=>[x,1.84,at(5.9)])]),black)
  for(const x of [-.215,-.19,.205])pipe(wells,x>0?hose:chrome,[[x,1.35,at(5.97)],[x,1.5,at(6.4)],[x*1.02,1.48,at(6.9)],[x,1.4,at(7.4)]],.009,20,6)
  rod(wells,primer,[.17,1.74,at(6.2)],[.17,1.74,at(6.62)],.045);box(wells,dark,-.17,1.74,at(6.5),.12,.12,.26)
  for(const s of [-1,1]){
@@ -346,7 +353,7 @@ export function typhoon(){
   batchStill(hub,w,bright)
   const doors=[];for(const s of [-1,1]){const d=hinged(s*.25,under(6.6,.25)+.02,6.68);leaf(d,s*.25,s*.006,5.94,7.42,4);d.userData={closed:0,open:s*1.72,from:0,to:.24};doors.push(d);link([s*.2,1.5,at(6.35)],d,[-s*.14,-.02,at(6.35)-at(6.68)],.015)}
   link([0,1.7,at(7.28)],hub,[0,-.42,.05],.03)
-  legs.push({hub,wheel:w,doors,nose:true,fold:1.38,lamp:bright})}
+  legs.push({hub,wheel:w,doors,nose:true,fold:1.45,lamp:bright})}
  for(const s of [-1,1]){
   const hub=hinged(s*1.85,1.62+SIT,10.24),r=.39,ax=-1.62+r
   rod(hub,primer,[0,0,-.2],[0,0,.2],.06,.06,20);rod(hub,primer,[0,.05,0],[0,-.72,0],.084,.076,24);for(const [y,q] of [[-.09,.098],[-.4,.092],[-.69,.094]])rod(hub,chrome,[0,y,0],[0,y-.034,0],q,q,24);rod(hub,chrome,[0,-.72,0],[0,-1.0,0],.054,.054,20)
