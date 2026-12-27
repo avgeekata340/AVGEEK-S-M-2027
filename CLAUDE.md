@@ -21,7 +21,9 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Boya, işaret, yazı, kod, bayrak yok; dümdüz mat gri.
   - Oranlar gerçek fotoğrafla birebir (15,96 m boy, 10,95 m açıklık, 5,28 m yükseklik). Gövde ince, köşesiz, oyuncak gibi değil.
   - Sırt alçak: kanopiden kuyruğa giden yerde kabarıklık yok. Gövde, kullanıcının attığı fotoğrafla üst üste bindirilerek ölçüldü; kalınlaştırma.
-  - Burun dolgun ve kısa durur; uzun, ince ("Concorde gibi") yapma. Kanopi alçak, bombe yok; burundan sırta tek pürüzsüz yüzey.
+  - Burun ne uzun ince ("Concorde gibi") ne de tombul: genişliği gerçek fotoğraftan (radom sonunda 0,84 m en, 1,05 m boy). Yalnız yandan değil önden, üstten ve çaprazdan da kıyasla.
+  - Kanopi alçak, bombe yok; ön cam düz eğimle çıkar, ucu üstten yuvarlak. Kokpit dıştan koyu ve dolu görünür, pilot kemerin hemen arkasında. Burundan sırta tek pürüzsüz yüzey.
+  - Dikey kuyruk büyük ve ince durmaz: tabanı geniş ve geride, dümen dar, uç yuvarlak, kalınlığı belli.
   - Hava alığı gövdeden geniş olmaz, taşmaz; köşeli ağız ortadan ikiye bölünür, bölme göze batmaz, içinde taşan parça olmaz. Üst levha önde, yan yanaklar geride, gövdeyle arada koyu boşluk var.
   - Kanat resmî ölçüde: 51,2 m² alan, 53° ön kenar. Ön teker arkaya, ana tekerler içe katlanır.
   - Kokpiti kullanıcı beğendi ("birebir olmuş"); düzenini değiştirme.

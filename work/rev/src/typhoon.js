@@ -139,8 +139,8 @@ export function typhoon(){
  const span=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)
 
  // Canopy and the spine that carries its line aft; one formula for both.
- const GLASS=spline([[2.18,.03,3.16,3.15],[2.44,.17,3.275,3.15],[2.89,.305,3.462,3.13],[3.33,.385,3.632,3.12],[3.62,.415,3.702,3.115],[4,.435,3.73,3.125],[4.55,.44,3.722,3.155],[5,.43,3.675,3.2],[5.5,.413,3.58,3.28],[6.2,.4,3.42,3.42]],6)
-   .map(([d,w,top,sill])=>{const y=deck(d,w)-.04;return [d,w,y,top-y,Math.min(top,Math.max(sill,y+.07))]})
+ const GLASS=spline([[2.18,.1,3.18,3.14],[2.24,.155,3.2,3.14],[2.42,.225,3.268,3.135],[2.89,.338,3.462,3.12],[3.33,.402,3.632,3.115],[3.62,.424,3.702,3.115],[4,.435,3.73,3.125],[4.55,.44,3.722,3.155],[5,.43,3.675,3.2],[5.5,.413,3.58,3.28],[6.2,.4,3.42,3.42]],6)
+   .map(([d,w,top,sill])=>{const y=deck(d,w)-.04;return [d,w,y,top-y,Math.min(top,Math.max(sill,y+.045))]})
  const SPINE=spline([[6.2,.4,2.85,.57,.45],[6.8,.4,2.85,.46,.5],[7.6,.39,2.85,.345,.6],[8.6,.37,2.855,.265,.7],[9.7,.34,2.85,.225,.75],[10.8,.305,2.835,.21,.75],[12,.25,2.8,.2,.75],[13.2,.17,2.75,.16,.75],[14,.1,2.69,.1,.75]],4)
  const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**.82,y+h*Math.sin(a)**.9,at(d)]})
  // The part of a canopy section above the sill (glass), or below it on one side (frame).
@@ -152,7 +152,7 @@ export function typhoon(){
  const over=(d,x,y=deck(d,x),q=domeAt(d))=>{if(!q)return y;const z=crest(q,d,x),k=.06+.1*smooth(d,3,7),m=Math.max(k-Math.abs(y-z),0)/k;return Math.max(y,z)+m*m*k*.25}
  // Points are spread evenly along the section, so the surface has no ripples; the opening
  // follows the sill exactly, so its edge is one clean curve.
- const rows=spline(BODY,7).map(r=>{
+ const rows=[...spline(BODY,7).filter(q=>Math.abs(q[0]-2.18)>.02),row(2.179),row(2.183)].sort((a,b)=>a[0]-b[0]).map(r=>{
   const d=r[0],q=domeAt(d),z=at(d),open=q&&d<6.2&&q[1]>.08?ring(q,edgeOf(q,q[2]))[0]:0,fine=[]
   for(let i=0;i<=160;i++){const a=Math.PI/2*i/160,x=open+(r[1]-open)*Math.sin(a);fine.push([x,i===160?r[3]:over(d,x,deck(d,x),q)])}
   if(open)fine[0][1]=q[4]
@@ -256,7 +256,7 @@ export function typhoon(){
  const ram=mesh(new T.CylinderGeometry(.028,.034,1,12).translate(0,.5,0),chrome);ram.visible=false
 
  // Cockpit under the glass: seat, pilot, coaming, head-up display.
- const trim=std(0x939ba3,.08,.6),cabin=group(jet,0,.02,-.6),matt=std(0x202428,.05,.85),strap=std(0x4c5444,0,.9),helmet=std(0xb4b8b6,.1,.45),visor=std(0x14181c,.5,.15),stripe=std(0xd0b23a,.1,.6)
+ const trim=std(0x939ba3,.08,.6),cabin=group(jet,0,.12,-.74),matt=std(0x202428,.05,.85),strap=std(0x4c5444,0,.9),helmet=std(0xb4b8b6,.1,.45),visor=std(0x14181c,.5,.15),stripe=std(0xd0b23a,.1,.6)
  {const put=(x,y,d,w,h,l,m,rx=0)=>{const o=box(cabin,m,x,y,at(d),w,h,l);o.rotation.x=rx;return o}
   put(0,2.42,4.9,.7,.06,2.5,matt);for(const s of [-1,1])put(s*.35,2.64,5.05,.08,.32,2.1,matt)
   put(0,2.85,3.78,.52,.1,.5,matt,.1);put(0,2.73,4.02,.6,.28,.1,matt)
@@ -266,11 +266,14 @@ export function typhoon(){
   bulb(cabin,strap,0,2.92,at(5.18),.21,.27,.17);for(const s of [-1,1]){rod(cabin,strap,[s*.2,3.05,at(5.2)],[s*.27,2.8,at(4.85)],.055,.05);rod(cabin,strap,[s*.27,2.8,at(4.85)],[s*.13,2.74,at(4.55)],.045,.04);rod(cabin,strap,[s*.1,2.72,at(5.05)],[s*.14,2.72,at(4.45)],.075,.065)}
   bulb(cabin,helmet,0,3.3,at(5.18),.135,.15,.155);bulb(cabin,visor,0,3.29,at(5.1),.118,.085,.1);rod(cabin,matt,[0,3.22,at(5.06)],[0,3.05,at(5.0)],.03,.022)
   put(0,2.82,6.05,.74,.44,.62,matt);batch(cabin);mesh(facet(dome(SPINE[0],24)).translate(0,0,-.012),matt)}
- const glass=new T.MeshPhysicalMaterial({color:0x2b2a2c,metalness:.15,roughness:.05,transparent:true,opacity:.6,depthWrite:false,envMapIntensity:1.6,side:T.FrontSide,specularIntensity:1});glass.name='Glass'
+ const glass=new T.MeshPhysicalMaterial({color:0x16181b,metalness:.1,roughness:.13,transparent:true,opacity:.7,depthWrite:false,envMapIntensity:1.6,side:T.FrontSide,specularIntensity:1});glass.name='Glass'
+ // Dark lining on the walls of the opening.
+ {const lining=matt.clone();lining.side=T.DoubleSide;const wall=GLASS.filter(q=>q[1]>.08&&q[0]<6.16);for(const s of [-1,1])mesh(sheet(wall.map(q=>{const x=ring(q,edgeOf(q,q[2]))[0]-.007;return [[s*x,q[4]-.006,at(q[0])],[s*x,2.38,at(q[0])]]})),lining)}
  const bubble=mesh(sheet(GLASS.map(q=>pane(q)),true),glass);bubble.castShadow=false;bubble.renderOrder=3
  const arch=(d,t,w=.05)=>{const i=Math.max(1,GLASS.findIndex(r=>r[0]>=d)),a=GLASS[i-1],b=GLASS[i]||a,k=clamp((d-a[0])/(b[0]-a[0]||1)),q=a.map((v,n)=>v+(b[n]-v)*k);return sheet([-w/2,w/2].map(o=>pane([d+o,...q.slice(1)],40,t)),true)}
   mesh(plain([arch(3.55,.008,.075)]),trim)
-  for(const s of [-1,1])pipe(jet,trim,GLASS.filter((_,i)=>i%4===0||i===GLASS.length-1).map(q=>pane(q,48,.004).at(s<0?0:-1)),.013,70,8)
+  // One seal runs round the front of the windscreen from sill to sill.
+  {const rim=k=>GLASS.filter((_,i)=>i%4===0||i===GLASS.length-1).map(q=>pane(q,48,.004).at(k)),left=rim(0),right=rim(-1);pipe(jet,trim,[...left.reverse(),[0,left.at(-1)[1]+.004,at(2.168)],...right],.011,150,8)}
  // PIRATE infrared ball left of the windscreen, and the probe door on the right.
  const eye=std(0x15191d,.7,.12);bulb(jet,trim,-.17,deck(2.12,.17)-.01,at(2.12),.07,.07,.19);bulb(jet,eye,-.17,deck(2,.17)+.035,at(1.99),.052,.052,.052)
 
