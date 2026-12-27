@@ -125,7 +125,7 @@ export function lightning(){
  const original=fuselage.geometry,indices=original.index.array,width=hull[0].length
  const bodyIndex=[],doorIndex=[]
  for(let i=0;i<indices.length;i+=3){
-  const row=Math.floor(indices[i]/width)+18,col=indices[i]%width
+  const first=indices[i-i%6],row=Math.floor(first/width)+18,col=first%width
   const opening=row>=lip&&row<hinge&&(col<2||col>=width-3)
   const target=opening?doorIndex:bodyIndex
   target.push(indices[i],indices[i+1],indices[i+2])
