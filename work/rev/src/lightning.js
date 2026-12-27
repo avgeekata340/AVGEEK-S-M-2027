@@ -7,7 +7,7 @@ import {aircraftFinish} from './finish.js'
 const smooth=T.MathUtils.smoothstep
 export function lightning(){
  const jet=new T.Group(),fixed=group(jet),metal=mat(0x7d8187,.68,.35),coat=mat(0x525862,.29,.62),edge=mat(0x777e88,.23,.66),dark=mat(0x16191f,.3,.64),rubber=mat(0x121316,0,.88),white=mat(0xc3c6c7,.26,.45),glass=mat(0x493b36,.46,.18,{transparent:true,opacity:.68})
- const parts=[],legs=[],surfaces=[]
+ const legs=[],surfaces=[]
  function panel(p,m,pts){
   const g=facet(pts);m.side=T.DoubleSide
   return mesh(p,g,m)
@@ -36,12 +36,22 @@ export function lightning(){
  }
  for(const s of [-1,1]){
   // Diverterless intakes with a raked lip and inset compressor shadow.
-  const mouth=[[.79,2.25,-4.06],[1.61,2.148,-3.72],[1.443,1.54,-3.42],[1.08,1.36,-3.45],[.77,1.58,-3.84]].map(([x,y,z])=>[s*x,y,z])
-  mouth.push(mouth[0]);const throat=mouth.map(([x,y,z])=>[x*.88,1.87+(y-1.87)*.76,z+.42])
+  const mouth=[[.807,2.235,-4.125],[1.576,2.159,-3.75],[1.54,2.053,-3.687],[1.398,1.562,-3.445],[1.31,1.484,-3.433],[1.068,1.365,-3.46],[.861,1.487,-3.672],[.945,1.87,-3.87],[.807,2.235,-4.125]].map(([x,y,z])=>[s*x,y,z])
+  const throat=mouth.map(([x,y,z])=>[x*.947,1.87+(y-1.87)*.78,z+.396])
   shell(fixed,dark,[mouth,throat]);panel(fixed,rubber,throat)
-  shell(fixed,coat,[mouth,mouth.map(([x,y])=>[x*1.08,y,-2.56]),mouth.map(([x,y])=>[x*1.05,y,-.4])])
-  for(let i=1;i<mouth.length;i++)rod(fixed,edge,mouth[i-1],mouth[i],.025)
-  bulb(fixed,coat,s*.79,1.89,-3.72,.25,.41,.85)
+  const duct=[mouth,mouth.map(([x,y,z])=>[x*1.037,y,z+.59]),mouth.map(([x,y])=>[x*1.103,y,-2.22]),mouth.map(([x,y])=>[x*1.054,y,-.65])]
+  shell(fixed,coat,duct)
+  for(let i=1;i<6;i++)rod(fixed,edge,mouth[i-1],mouth[i],.019)
+  // A continuous low compression ramp leading into the inlet.
+  shell(fixed,coat,[[.65,-5.25,.01],[.75,-4.56,.072],[.8,-4.107,.112],[.81,-3.91,.15]].map(([x,z,h])=>Array.from({length:13},(_,i)=>[s*(x+h*Math.sin(i*Math.PI/12)-.044*(1-i/12)),1.526+.688*i/12,z-.29*(i/12-.5)])))
+  const badge=paint(512,256,c=>{
+   c.fillStyle='#a5a8ac';c.fillRect(24,89,464,79);c.beginPath();c.arc(256,128,112,0,tau);c.fill()
+   c.fillStyle='#525861';c.fillRect(35,103,442,51);c.beginPath();c.arc(256,128,99,0,tau);c.fill()
+   c.fillStyle='#a5a8ac';c.fillRect(35,119,442,18);c.beginPath()
+   for(let i=0;i<10;i++){const a=i*tau/10,r=i%2?36:94;c.lineTo(256+r*Math.sin(a),128-r*Math.cos(a))}c.fill()
+  })
+  const insignia=mesh(jet,new T.PlaneGeometry(.61,.309),mat(0xffffff,0,.7,{map:badge,transparent:true,depthWrite:false}),s*.724,1.96,-5.13)
+  insignia.rotation.order='ZYX';insignia.rotation.z=-s*.19;insignia.rotation.y=s*1.475
   foil(fixed,coat,[s*1.06,2.086,-3.12,4.94,.23],[s*1.93,2.06,-1.97,4.84,.17])
   foil(fixed,coat,[s*1.93,2.06,-1.97,3.76,.17],[s*5.35,1.968,1.377,2.776,.044])
   const flap=group(jet,s*1.93,2.06,3.76)
@@ -67,10 +77,27 @@ export function lightning(){
  rod(fan,dark,[0,-.041,0],[0,0,0],.709,.709,56);ring(fan,metal,0,0,0,.737,.029,'y',64)
  for(let i=0;i<25;i++){const p=group(rotor);p.rotation.y=i*tau/25;panel(p,metal,[[.143,.013,0],[.681,.014,-.13],[.687,.018,-.026],[.158,.027,.063]])}
  bulb(rotor,metal,0,0,0,.163,.051,.163)
- const door=[[-.8,0,0],[.8,0,0],[.8,0,-1.38],[.59,0,-1.66],[0,0,-1.587],[-.59,0,-1.66],[-.8,0,-1.38]]
- panel(lid,coat,door.map(([x,y,z])=>[x,.051,z]));panel(lid,white,door)
- for(let i=0;i<door.length;i++)rod(lid,edge,door[i],door[(i+1)%door.length],.025)
- for(const s of [-1,1])rod(lid,metal,[s*.68,0,-.03],[s*.54,-.01,-1.44],.025)
+ // Rounded shoulders, shallow centre notch, boxed rim and inner seal.
+ const halfLid=[[.642,0,0],[.725,0,-.102],[.809,0,-.494],[.831,0,-.942],[.796,0,-1.279],[.715,0,-1.49],[.606,0,-1.606],[.497,0,-1.654],[.34,0,-1.651],[.089,0,-1.592],[0,0,-1.57]]
+ const door=[...halfLid,...halfLid.slice(0,-1).reverse().map(([x,y,z])=>[-x,y,z])]
+ const rim=door.map(([x,y,z])=>[x,.049,z]),seal=door.map(([x,y,z])=>[x*.94,-.005,z*.94-.05])
+ const close=a=>[...a,a[0]]
+ shell(lid,coat,[close(door),close(rim)])
+ for(const [outline,y,m] of [[rim,.049,coat],[door,0,white]]){
+  for(let i=1;i<=10;i++)panel(lid,m,[outline[i-1],outline[i],outline[20-i],outline[21-i]])
+ }
+ pipe(lid,metal,close(seal),.012,72)
+ for(const s of [-1,1]){
+  rod(lid,metal,[s*.553,-.016,-.07],[s*.553,-.016,-.44],.024)
+  rod(lid,white,[s*.557,-.012,-.3],[s*.662,-.012,-1.22],.021)
+  rod(lid,metal,[s*.47,0,0],[s*.63,0,0],.052)
+ }
+ const bats=paint(512,256,c=>{
+  c.fillStyle='#343941'
+  for(const s of [-1,1]){c.save();c.translate(256,32);c.scale(s,1);c.beginPath();c.moveTo(0,135);c.quadraticCurveTo(100,-12,237,22);c.quadraticCurveTo(160,20,177,89);c.quadraticCurveTo(126,65,107,124);c.quadraticCurveTo(58,84,0,193);c.fill();c.restore()}
+ })
+ const wing=mesh(lid,new T.PlaneGeometry(.81,.445),mat(0xffffff,0,.72,{map:bats,transparent:true,depthWrite:false,side:T.DoubleSide}),0,-.008,-.978)
+ wing.rotation.x=-Math.PI/2
  const vanes=[]
  for(let i=0;i<9;i++){const p=group(jet,0,1.046,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
  const nozzle=group(jet,0,2,5.92),hot=mat(0x231f28,.42,.49)
@@ -108,7 +135,7 @@ export function lightning(){
  batch(fixed);batch(nozzle);batch(rotor)
  jet.userData.pose=(f)=>{
   const k=f.liftMode||0
-  lid.rotation.x=1.438*smooth(k,0,.68);nozzle.rotation.x=1.553*smooth(k,.16,1)
+  fan.visible=k>.025;lid.rotation.x=1.438*smooth(k,0,.68);nozzle.rotation.x=1.553*smooth(k,.16,1)
   rotor.rotation.y=f.time*29*k;hot.emissive.setRGB(.27,.135,.39).multiplyScalar(f.burner||0)
   for(const v of vanes)v.rotation.x=k*1.17
   for(const {leg,w,d,s} of legs){

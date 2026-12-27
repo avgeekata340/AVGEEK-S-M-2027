@@ -45,6 +45,7 @@ export class Flight {
   this.orient()
  }
  toggleChute(){
+  if(this.lightning)return 'F-35B · VTOL kullan'
   if(this.deployed){this.deployed=false;this.released=true;this.detachAt=this.time;return 'Paraşüt ayrıldı'}
   if(this.power>.79)return 'Paraşüt kilitli · Yüksek gaz'
   if(!this.onGround || this.speed<9 || this.released)return this.released?'Paraşüt kullanıldı':'Paraşüt kilitli'
