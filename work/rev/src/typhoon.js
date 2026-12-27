@@ -77,7 +77,7 @@ const plain=list=>mergeGeometries(list.map(g=>{const q=g.index?g.toNonIndexed():
 const BODY=[[0,.003,2.453,2.45,2.447,1,1],[.012,.02,2.47,2.45,2.43,1,1],[.05,.04,2.492,2.452,2.418,1,1],[.25,.1,2.578,2.475,2.38,1,1],[.5,.18,2.68,2.51,2.322,1,1],[1,.298,2.855,2.57,2.25,1,1],
  [1.5,.385,3,2.625,2.212,1,1],[2,.446,3.115,2.668,2.2,1,1],[2.4,.488,3.2,2.69,2.2,.99,.99],[2.8,.533,3.36,2.7,2.202,.95,.97],[3.2,.572,3.455,2.7,2.206,.91,.95],[4.2,.655,3.53,2.68,2.225,.88,.93],[4.64,.69,3.505,2.66,2.235,.87,.93],[5.2,.735,3.45,2.64,2.2,.86,.93],
  [5.7,.77,3.395,2.61,2.1,.86,.94],[6.2,.805,3.355,2.58,1.95,.86,.95],[7.2,.86,3.285,2.55,1.76,.87,.96],[8.2,.9,3.235,2.53,1.67,.88,.97],[9.2,.945,3.2,2.52,1.645,.88,.97],[10.6,1,3.155,2.5,1.645,.88,.97],
- [12,1.035,3.09,2.48,1.665,.87,.97],[13.2,1.035,2.985,2.44,1.715,.86,.96],[14,1,2.89,2.4,1.775,.85,.95],[14.4,.965,2.84,2.38,1.835,.85,.95]]
+ [12,1.035,3.09,2.48,1.665,.87,.97],[13.2,1.035,2.985,2.44,1.715,.86,.96],[14.05,.995,2.885,2.4,1.78,.85,.95]]
 const FINE=spline(BODY,5)
 const row=d=>{const i=Math.max(1,FINE.findIndex(r=>r[0]>=d)),a=FINE[i-1],b=FINE[i]||a,k=clamp((d-a[0])/(b[0]-a[0]||1));return a.map((v,n)=>v+(b[n]-v)*k)}
 const NOSE=40
@@ -174,14 +174,14 @@ export function typhoon(){
   for(let i=1;i<14;i++){const k=i/14,a=k*Math.PI;out.push([half+B*Math.sin(a),top(half)+(low(half)-top(half))*(k-.06*Math.sin(2*a)),1])}
   for(let i=0;i<=n;i++){const x=wide(1-2*i/n);out.push([x,low(x),2])}
   for(let i=1;i<14;i++){const k=i/14,a=k*Math.PI;out.push([-half-B*Math.sin(a),low(half)+(top(half)-low(half))*(k-.06*Math.sin(2*a)),1])}
-  out.push(out[0]);const flare=.06*(1-smooth(d,5.2,7.6)),yu=top(half),yl=low(half);return out.map(([x,y,part])=>[x*(1+flare*clamp((yu-y)/(yu-yl))),y,at(typeof slant==='function'?slant(top(half)-y,part):d+slant*(yt+.35-y))])
+  out.push(out[0]);const flare=.17*(1-smooth(d,4.3,5.2))+.05*(1-smooth(d,5.2,7.6)),yu=top(half),yl=low(half);return out.map(([x,y,part])=>[x*(1+flare*clamp((yu-y)/(yu-yl))),y,at(typeof slant==='function'?slant(top(half)-y,part):d+slant*(yt+.35-y))])
  }
  // The ramp leads at 4.15 m, the cheeks start at 4.5 and run down to the lower lip at 4.87.
  const mouth=(o=0)=>(u,part)=>o+(part===0?4.28:part===2?5.02:4.28+.36*smooth(u,0,.1)+.38*clamp((u-.06)/.42)**1.3)
- const TRUNK=[[5.2,.865,2.15,.12,1.535,.18,.08],[6.3,.925,2.24,.1,1.545,.16,.04],[7.6,.985,2.32,.06,1.56,.13,0],[9.2,1.045,2.34,.03,1.575,.1,0],[10.4,1.06,2.3,.02,1.6,.08,0],[11.6,.985,2.25,0,1.66,.06,0],[12.7,.85,2.2,0,1.8,.05,0]]
- const LIP=smile(4.28,.835,2.12,.13,1.53,.2,mouth()),trunk=[LIP,...TRUNK.map(r=>smile(...r))]
+ const TRUNK=[[5.2,.815,2.15,.12,1.535,.18,.08],[6.3,.91,2.24,.1,1.545,.16,.04],[7.6,.985,2.32,.06,1.56,.13,0],[9.2,1.045,2.34,.03,1.575,.1,0],[10.4,1.06,2.3,.02,1.6,.08,0],[11.6,.985,2.25,0,1.66,.06,0],[12.7,.85,2.2,0,1.8,.05,0]]
+ const LIP=smile(4.28,.745,2.12,.13,1.53,.2,mouth()),trunk=[LIP,...TRUNK.map(r=>smile(...r))]
  skin.push(sheet(trunk,true))
- const inside=[smile(4.28,.812,2.098,.13,1.552,.2,mouth(.012)),smile(5.25,.83,2.12,.12,1.558,.18,.08),smile(6,.85,2.14,.1,1.57,.16,0)]
+ const inside=[smile(4.28,.722,2.098,.13,1.552,.2,mouth(.012)),smile(5.25,.78,2.12,.12,1.558,.18,.08),smile(6,.85,2.14,.1,1.57,.16,0)]
  mesh(facet(inside[2].slice(0,-1)),black)
  mesh(sheet([LIP,inside[0]],true),light)
  {const duct=dark.clone();duct.onBeforeCompile=q=>{q.vertexShader='varying vec3 vAt;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt=position;');q.fragmentShader='varying vec3 vAt;\n'+q.fragmentShader.replace('#include <map_fragment>',`diffuseColor.rgb=mix(vec3(.34,.36,.38),diffuseColor.rgb,smoothstep(${at(4.6).toFixed(3)},${at(5.5).toFixed(3)},vAt.z));if(abs(vAt.x)<.26&&vAt.z>${at(5.29).toFixed(3)})discard;`)};duct.customProgramCacheKey=()=>'typhoon-duct';mesh(plain([sheet(inside)]),duct)}mesh(facet(inside[2].slice(0,-1)),black)
@@ -210,7 +210,7 @@ export function typhoon(){
   {const tilt=g=>g.scale(1,1,.822).rotateX(-1.6*deg).translate(s*5.36,wy(5.36)+.012,at(12.54))
    skin.push(tilt(lathe([[-1.5,0],[-1.44,.05],[-1.25,.095],[-.9,.128],[1.0,.13],[1.3,.105],[1.36,.085]],20)));mesh(tilt(new T.CircleGeometry(.09,16).translate(0,0,1.36)),dark);mesh(tilt(new T.SphereGeometry(.052,14,10).translate(0,0,-1.46)),dark)}
   // Canard: low on the nose sides, ten degrees down, all of it moves.
-  const hub=hinged(s*.5,2.69,3.3),down=12*deg,cp=(u,d,h)=>[s*(.5+u*Math.cos(down)+h*Math.sin(down)),2.69-u*Math.sin(down)+h*Math.cos(down),at(d)]
+  const hub=hinged(s*.5,2.69,3.3),down=13.5*deg,cp=(u,d,h)=>[s*(.5+u*Math.cos(down)+h*Math.sin(down)),2.69-u*Math.sin(down)+h*Math.cos(down),at(d)]
   moving(foil([[0,2.37,3.897,.11],[1.35,3.8,4.426,.05],[1.43,3.9,4.452,.034],[1.472,4.06,4.45,.013]],cp,s<0),hub);hub.userData.axis=new T.Vector3(1,0,0);controls.canards.push(hub)
   // strake below the cockpit
   skin.push(foil([[0,4.6,5.67,.045],[.1,4.95,5.67,.036],[.17,5.27,5.65,.026],[.2,5.45,5.62,.012]],(u,d,h)=>[s*(.68+u),2.79-.12*u+h,at(d)],s<0))
@@ -220,7 +220,7 @@ export function typhoon(){
   }
  }
  // Wing-root fairings: a rounded nose beside the intake, widest over the gear bay, running out behind the flaps.
- {const LENS=spline([[5.72,.985,.02,.02,.02],[5.76,.985,.075,.075,.075],[5.95,.985,.125,.12,.12],[6.5,.97,.19,.17,.16],[7.7,.95,.3,.26,.2],[9.2,.95,.43,.34,.24],[10.5,.95,.53,.36,.25],[11.9,.95,.53,.34,.25],[12.8,.93,.44,.27,.25],[13.5,.9,.365,.19,.23],[14,.9,.33,.14,.17],[14.3,.89,.16,.07,.09],[14.42,.88,.02,.01,.01]],4)
+ {const LENS=spline([[5.72,.985,.02,.02,.02],[5.76,.985,.075,.075,.075],[5.95,.985,.125,.12,.12],[6.5,.97,.19,.17,.16],[7.7,.95,.3,.26,.2],[9.2,.95,.43,.34,.24],[10.5,.95,.53,.36,.25],[11.9,.95,.53,.34,.25],[12.8,.93,.44,.27,.25],[13.5,.92,.345,.19,.23],[13.95,1.05,.17,.13,.16],[14.25,1.045,.09,.06,.08],[14.4,1.04,.015,.01,.01]],4)
   for(const s of [-1,1])skin.push(sheet(LENS.map(([d,c,w,up,dn])=>{const soft=1-.45*smooth(d,6.2,7.6),y0=2.1;return Array.from({length:37},(_,i)=>{const a=Math.PI/2-i/36*Math.PI*2,x=Math.cos(a),y=Math.sin(a),q=(1-x*x)**(.5+(1-soft)*1.1);return [s*(c+w*x),y0+(y>0?up:-dn)*q,at(d)]})}),s>0))}
  // Fin with its rudder, fillet and the ram-air scoop at its foot.
  const FIN=[[-.15,11.8,15.02,.36],[.45,12.08,15.29,.31],[2.45,14.95,16.27,.17],[2.62,15.2,16.35,.145],[2.73,15.37,16.4,.115],[2.8,15.52,16.42,.085],[2.85,15.72,16.38,.04]],fp=(u,d,h)=>[h,3.15+u,at(d)],rc=u=>.93-.13*u
@@ -241,15 +241,18 @@ export function typhoon(){
   mesh(sheet([ringOf(.47,-.14,.004),ringOf(.474,0,.006),ringOf(.44,.18,.013),ringOf(.412,.36,.013),ringOf(.385,.52,.009)]),petalMetal,petals)
   mesh(sheet([ringOf(.385,.52,.009),ringOf(.363,.51,0)]),metal,petals)
   mesh(sheet([ringOf(.363,.51,0,true),ringOf(.32,.2,.006,true),ringOf(.36,-.56,.006,true)]),burnt,petals)
-  const glowing=new T.MeshBasicMaterial({color:0x090706});mesh(new T.CircleGeometry(.44,30).translate(0,0,.075),glowing,n)
+  const glowing=new T.ShaderMaterial({uniforms:{c:{value:new T.Color(0x030303)}},vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}'});mesh(new T.CircleGeometry(.44,30).translate(0,0,.075),glowing,n)
   const holder=new T.Group();holder.position.z=.12;n.add(holder);const flameholder=std(0x2a2522,.6,.6)
-  for(const r of [.13,.25])mesh(new T.TorusGeometry(r,.012,6,30),flameholder,holder);for(let i=0;i<9;i++){const a=i*Math.PI*2/9,o=mesh(new T.BoxGeometry(.33,.014,.03),flameholder,holder);o.position.set(Math.cos(a)*.2,Math.sin(a)*.2,0);o.rotation.z=a}
+  // Cone, rings and spokes of the flame holder in front of the dark pipe, drawn as one piece.
+  for(const r of [.15,.27,.385])mesh(new T.TorusGeometry(r,.011,6,34),flameholder,holder)
+  for(let i=0;i<12;i++){const a=i*Math.PI/6,o=mesh(new T.BoxGeometry(.32,.013,.035),flameholder,holder);o.position.set(Math.cos(a)*.24,Math.sin(a)*.24,-.01);o.rotation.set(.5,0,a)}
+  mesh(lathe([[-.02,.135],[.06,.118],[.15,.07],[.21,.02],[.215,0]],20),flameholder,holder);for(const o of holder.children)o.castShadow=false;batch(holder)
   // Every petal is hinged at its root: only the free end opens and closes.
   const leaves=[];petals.traverse(o=>{if(o.isMesh)leaves.push([o.geometry.attributes.position,o.geometry.attributes.position.array.slice()])})
   const open=k=>{for(const [at,home] of leaves){const a=at.array;for(let i=0;i<a.length;i+=3){const q=1+(k-1)*Math.max(0,Math.min(1,home[i+2]/.52));a[i]=home[i]*q;a[i+1]=home[i+1]*q}at.needsUpdate=true}}
   nozzles.push({petals,glowing,open})
  }
- skin.push(sheet([[13.6,.36,2.37,.46],[14.2,.24,2.38,.42],[14.55,.1,2.39,.33],[14.95,.012,2.4,.14]].map(([d,w,y,h])=>Array.from({length:21},(_,i)=>{const a=Math.PI/2-i/20*Math.PI*2;return [w*Math.cos(a),y+h*Math.sin(a),at(d)]})),true))
+ skin.push(sheet([[13.6,.36,2.37,.46],[14.08,.14,2.38,.42],[14.3,.03,2.39,.36],[14.95,.008,2.4,.14]].map(([d,w,y,h])=>Array.from({length:21},(_,i)=>{const a=Math.PI/2-i/20*Math.PI*2;return [w*Math.cos(a),y+h*Math.sin(a),at(d)]})),true))
  // rounded shrouds from body to nozzle
  for(const s of [-1,1])skin.push(sheet([[13,.5,.53],[13.7,.5,.515],[14.2,.49,.5],[14.4,.478,.484]].map(([d,w,h])=>Array.from({length:31},(_,i)=>{const a=Math.PI/2-i/30*Math.PI*2;return [s*.49+w*Math.cos(a),2.37+h*Math.sin(a),at(d)]})),true))
 
@@ -438,7 +441,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
    const target=f.burner>.03?1.07+.05*f.burner:1.02-.16*clamp(f.spool||0);open+=dt?(target-open)*(1-Math.exp(-dt*4)):target-open
    hot.copy(cold).lerp(lit,clamp((f.burner||0)*1.2+Math.max(0,(f.spool||0)-.75)*.4))
    if(Math.abs(open-wide)>.003){wide=open;for(const n of nozzles)n.open(open)}
-   for(const n of nozzles){n.glowing.color.copy(hot)}
+   for(const n of nozzles){n.glowing.uniforms.c.value.copy(hot)}
    fire.update(f.time,f.burner,f.speed??f.ias,f.agl)
    if(lamp)lamp.intensity=(f.burner||0)*(.6+.05*Math.sin(f.time*47))
    for(const l of nav)l.visible=f.phase!==0
