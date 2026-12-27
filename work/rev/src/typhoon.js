@@ -3,31 +3,79 @@
 // of the nose tip: 15.96 m long, 10.95 m across the wing tips, 5.28 m to the fin top.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {clamp,group,glow,blob,batch,pipe,bulb,rod,box} from './geo.js'
+import {paint,clamp,group,glow,blob,batch,pipe,bulb,rod,box} from './geo.js'
 import {sheet,facet,spline,lathe,blade,store,trolleys} from './f22.js'
 import {brakingChute} from './braking-chute.js'
 import {exhausts} from './plume.js'
 
 const LONG=1.03,at=d=>(d-7.95)*LONG,SIT=.26,deg=Math.PI/180,smooth=T.MathUtils.smoothstep
-// --- finish: one plain matt grey, without lines, markings or lettering --------
+// --- finish: one plain matt grey, no markings or lettering ------------------
+// Panel joints and fasteners are only a shallow relief in that same grey. The
+// upper 11.6 m of the sheet hold the view from above, the rest the view from the side.
+const S=16.4
+let grain=null
+function joints(){
+ if(grain)return grain
+ const N=matchMedia('(pointer:coarse)').matches?2048:4096,k=N/S
+ grain=paint(N,N,c=>{
+  c.fillStyle='#808080';c.fillRect(0,0,N,N)
+  const P=s=>(d,x)=>[d*k,(s*x+5.8)*k],Q=(d,y)=>[d*k,(11.6+5.35-y)*k]
+  const seam=(M,pts,w=.007,close=false)=>{c.beginPath();pts.forEach((p,i)=>{const [a,b]=M(...p);i?c.lineTo(a,b):c.moveTo(a,b)});if(close)c.closePath();c.strokeStyle='#474747';c.lineWidth=Math.max(1,w*k);c.stroke()}
+  const bolts=(M,a,b,step=.085)=>{const n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/step);c.fillStyle='#5a5a5a';for(let i=0;i<=n;i++){const [x,y]=M(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n);c.beginPath();c.arc(x,y,Math.max(.8,.005*k),0,7);c.fill()}}
+  const hatch=(M,d,x,l,w)=>{const q=.03,e=(a,b)=>[[d+a,x+b],[d+l-a,x+b],[d+l-a,x+w-b],[d+a,x+w-b]],o=e(0,0),n=e(q,q);seam(M,o,.006,true);for(let i=0;i<4;i++)bolts(M,n[i],n[(i+1)%4])}
+  for(const s of [-1,1]){const M=P(s)
+   seam(M,[[2.33,0],[2.33,1]],.012)
+   for(const d of [6.6,7.9,9.3,10.7,12.1,13.3])seam(M,[[d,0],[d,.95]])
+   seam(M,[[2.6,.34],[6.3,.62],[9.2,.72],[13.9,.6]]);bolts(M,[6.5,.67],[13.6,.64],.11)
+   for(const [d,x,l,w] of [[2.5,.05,.4,.2],[9.5,.42,.9,.22],[10.95,.42,.9,.22],[12.3,.3,.8,.24]])hatch(M,d,x,l,w)
+   // wing: two spars, five ribs, tank covers
+   for(const [a,b] of [[[8.2,1.05],[12.25,4.4]],[[10.2,1.05],[12.35,3.1]]])seam(M,[a,b],.006)
+   for(const x of [1.75,2.45,3.02,3.65,4.35]){const l=6.45+(x-.85)*1.29+.5;seam(M,[[l,x],[12.55,x]],.006);bolts(M,[l+.05,x+.04],[12.45,x+.04],.12)}
+   for(const [d,x,l,w] of [[9.4,1.95,.62,.3],[10.6,2.55,.6,.3],[11.4,3.2,.5,.28]])hatch(M,d,x,l,w)
+   seam(M,[[3.05,.9],[4.1,1.5]],.005)}
+  seam(Q,[[2.33,1.6],[2.33,2.9]],.012)
+  for(const d of [3.4,5,6.6,7.9,9.3,10.7,12.1,13.3])seam(Q,[[d,1.0],[d,2.95]])
+  seam(Q,[[2.33,2.2],[6,2.1],[14,2.35]]);seam(Q,[[5,1.62],[13.4,1.6]])
+  for(const [d,y,l,h] of [[2.5,2.34,.6,.2],[2.55,1.88,.6,.2],[3.55,1.84,.9,.24],[5.2,2.6,.9,.24],[6.75,2.45,.95,.28],[7.15,1.25,.7,.24],[8.05,2.5,1,.28],[9.45,2.45,1,.28],[10.85,2.45,1,.26],[12.25,2.45,.9,.24]])hatch(Q,d,y,l,h)
+  for(const [a,b] of [[[12.5,3.75],[14.0,3.75]],[[13.3,4.35],[14.35,4.35]]]){seam(Q,[a,b],.006);bolts(Q,[a[0]+.05,a[1]+.04],[b[0],b[1]+.04],.12)}
+ },false)
+ return grain
+}
 function dressed(){
- const m=new T.MeshStandardMaterial({color:0x939ba3,metalness:.08,roughness:.6,side:T.DoubleSide,shadowSide:T.BackSide});m.name='TyphoonSkin'
- m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-  vec3 nw=inverseTransformDirection(normal,viewMatrix);reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.24,.23,.22),vec3(.17,.2,.24),.5+.5*nw.y)*envMapIntensity*.45;`)}
+ const m=new T.MeshStandardMaterial({color:0x939ba3,metalness:.08,roughness:.58,side:T.DoubleSide,shadowSide:T.BackSide});m.name='TyphoonSkin'
+ m.onBeforeCompile=s=>{
+  s.uniforms.uJoints={value:joints()}
+  s.vertexShader='attribute vec3 rest;attribute vec3 facing;varying vec3 vRest,vFacing;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvRest=rest;vFacing=facing;')
+  s.fragmentShader=`uniform sampler2D uJoints;varying vec3 vRest,vFacing;
+   float jointAt(){float k=smoothstep(.56,.76,abs(normalize(vFacing).x));vec2 a=vec2(vRest.z/16.4,1.-(vRest.x+5.8)/16.4),b=vec2(vRest.z/16.4,1.-(16.95-vRest.y)/16.4);
+    return mix(texture2D(uJoints,a).r,texture2D(uJoints,b).r,k)*1.992;}\n`+s.fragmentShader
+   .replace('#include <map_fragment>','float cut=jointAt();diffuseColor.rgb*=mix(1.,cut,.3*(1.-.6*smoothstep(10.,45.,length(vViewPosition))));')
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    {vec2 dH=vec2(dFdx(cut),dFdy(cut));vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);float near=1.-smoothstep(7.,20.,length(vViewPosition));
+     vec3 r1=cross(py,normal),r2=cross(normal,px);float det=dot(px,r1);vec3 slope=sign(det)*(dH.x*r1+dH.y*r2)*.006*near;normal=normalize(max(abs(det),1e-9)*normal-slope);}`)
+   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    vec3 nw=inverseTransformDirection(normal,viewMatrix);reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(.24,.23,.22),vec3(.17,.2,.24),.5+.5*nw.y)*envMapIntensity*.45;`)}
  m.customProgramCacheKey=()=>'typhoon-skin';return m
 }
-// Position and normal only, so that every painted part can be joined.
-function rest(g){g=g.index?g.toNonIndexed():g;for(const k of Object.keys(g.attributes))if(k!=='position'&&k!=='normal')g.deleteAttribute(k);return g}
+// Freeze where a surface sits on the aircraft before it is hung on a hinge.
+function rest(g){
+ g=g.index?g.toNonIndexed():g;const p=g.attributes.position,n=g.attributes.normal,a=new Float32Array(p.count*3)
+ for(let i=0;i<p.count;i++)a.set([p.getX(i),p.getY(i),p.getZ(i)/LONG+7.95],i*3)
+ for(const k of Object.keys(g.attributes))if(k!=='position'&&k!=='normal')g.deleteAttribute(k)
+ g.setAttribute('rest',new T.BufferAttribute(a,3));g.setAttribute('facing',new T.BufferAttribute(new Float32Array(n.array),3));return g
+}
 const plain=list=>mergeGeometries(list.map(g=>{const q=g.index?g.toNonIndexed():g.clone();for(const k of Object.keys(q.attributes))if(k!=='position'&&k!=='normal')q.deleteAttribute(k);return q}))
 // --- shapes ---------------------------------------------------------------------
 // Fuselage sections: [d, half width, top, widest at, bottom, squareness across, up]
-const BODY=[[0,.012,2.032,2.02,2.008,1,1],[.12,.056,2.08,2.03,1.972,1,1],[.35,.122,2.16,2.05,1.93,1,1],[.9,.243,2.335,2.11,1.855,1,1],[1.6,.362,2.53,2.19,1.79,.98,1],[2.35,.462,2.73,2.26,1.735,.94,.98],
- [3.2,.535,2.83,2.3,1.7,.88,.95],[4.2,.595,2.91,2.33,1.675,.82,.92],[5.2,.66,2.97,2.34,1.65,.76,.88],[6.2,.77,3.03,2.32,1.61,.7,.86],[7.2,.94,3.07,2.27,1.5,.64,.84],[8.1,1.05,3.07,2.2,1.36,.6,.82],[9.2,1.1,3.05,2.17,1.29,.58,.82],
- [10.6,1.11,3.0,2.15,1.28,.58,.84],[12,1.07,2.93,2.13,1.36,.6,.86],[13.2,1.0,2.82,2.12,1.49,.64,.88],[14.05,.94,2.7,2.12,1.6,.7,.92]]
+const BODY=[[0,.012,2.032,2.02,2.008,1,1],[.12,.054,2.078,2.03,1.974,1,1],[.35,.117,2.156,2.05,1.936,1,1],[.9,.23,2.33,2.11,1.865,1,1],[1.6,.34,2.52,2.19,1.8,.99,1],[2.35,.43,2.715,2.26,1.745,.97,.99],
+ [3.2,.495,2.82,2.3,1.71,.93,.97],[4.2,.548,2.9,2.33,1.685,.89,.95],[5.2,.605,2.96,2.34,1.66,.85,.93],[6.2,.7,3.02,2.32,1.62,.8,.92],[7.2,.83,3.06,2.27,1.5,.76,.91],[8.1,.92,3.06,2.2,1.37,.74,.9],[9.2,.965,3.04,2.17,1.3,.72,.9],
+ [10.6,.975,2.99,2.15,1.29,.72,.9],[12,.95,2.92,2.13,1.37,.74,.91],[13.2,.9,2.81,2.12,1.51,.76,.92],[14.05,.85,2.68,2.12,1.62,.78,.94]]
 const FINE=spline(BODY,5)
 const row=d=>{const i=Math.max(1,FINE.findIndex(r=>r[0]>=d)),a=FINE[i-1],b=FINE[i]||a,k=clamp((d-a[0])/(b[0]-a[0]||1));return a.map((v,n)=>v+(b[n]-v)*k)}
 const NOSE=40
 const outline=r=>Array.from({length:NOSE+1},(_,i)=>{const a=Math.PI/2-i/NOSE*Math.PI*2,c=Math.cos(a),q=Math.sin(a);return [r[1]*Math.sign(c)*Math.abs(c)**r[5],r[3]+(q>0?r[2]-r[3]:r[3]-r[4])*Math.sign(q)*Math.abs(q)**r[6],at(r[0])]})
+// Height of the upper skin at a distance from the centre line.
+const deck=(d,x)=>{const r=row(d),c=clamp(x/r[1])**(1/r[5]);return r[3]+(r[2]-r[3])*Math.sqrt(Math.max(0,1-c*c))**r[6]}
 // Half width of the body at a height, for markings that follow the skin.
 const flank=(d,y)=>{const r=row(d),h=clamp(Math.abs(y-r[3])/(y>r[3]?r[2]-r[3]:r[3]-r[4])),q=h**(1/r[6]);return r[1]*Math.sqrt(Math.max(0,1-q*q))**r[5]}
 const chordShape=[0,.006,.02,.045,.085,.14,.22,.32,.45,.6,.8,1],tall=c=>c<=0||c>=1?.04:c<.3?.06+.94*Math.sqrt(1-(1-c/.3)**2):.02+.98*Math.cos(Math.PI/2*((c-.3)/.7)**1.35)
@@ -54,8 +102,8 @@ export function arms(kind){
  }else if(kind==='asraam'){
   add(lathe([[-1.3,.083],[1.35,.083],[1.4,0]]));add(lathe([[-1.45,0],[-1.42,.04],[-1.36,.068],[-1.3,.083]]),dark);ring(-.8,.0845);fins([.08,.14,1.05,1.36,1.24,1.36],dark)
  }else if(kind==='paveway'){
-  add(lathe([[-1.02,.085],[-.75,.135],[.55,.137],[.9,.09],[1.2,.08],[1.21,0]]),olive);add(lathe([[-1.5,0],[-1.47,.045],[-1.38,.07],[-1.05,.075]]),dark);ring(-.55,.139)
-  fins([.07,.12,-1.32,-1.12,-1.2,-1.1],dark);fins([.09,.2,.78,1.2,1.02,1.22],dark)
+  add(lathe([[-1.14,.085],[-.86,.135],[.68,.137],[1.05,.09],[1.44,.08],[1.45,0]]),olive);add(lathe([[-1.65,0],[-1.62,.045],[-1.52,.07],[-1.17,.075]]),dark);ring(-.55,.139)
+  fins([.07,.12,-1.46,-1.24,-1.33,-1.22],dark);fins([.09,.2,.98,1.42,1.24,1.44],dark)
  }else if(kind==='brimstone'){
   // three to a rail
   add(new T.BoxGeometry(.16,.14,1.2),grey).position.y=.05
@@ -88,22 +136,27 @@ export function typhoon(){
  const GLASS=spline([[2.38,.03,2.735,.012],[2.8,.25,2.76,.2],[3.35,.39,2.79,.44],[4,.465,2.82,.65],[4.45,.485,2.85,.74],[5,.475,2.88,.69],[5.6,.445,2.92,.56],[6.15,.41,2.95,.43]],6)
  const SPINE=spline([[6.15,.41,2.95,.43],[7.1,.42,2.96,.38],[8.3,.42,2.96,.31],[9.5,.4,2.94,.26],[10.8,.34,2.9,.225],[12,.26,2.85,.2],[13.2,.17,2.78,.16],[14,.1,2.7,.1]],4)
  const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**.82,y+h*Math.sin(a)**.9,at(d)]})
- // Body; under the glass the skin drops to the cockpit floor.
- const rows=spline(BODY,9).map(r=>{const line=outline(r),i=GLASS.findIndex(q=>q[0]>=r[0]);if(i<1||r[0]>6.05)return line;const w=GLASS[i][1]-.1;return line.map(([x,y,z])=>y>2.6&&Math.abs(x)<w?[x,2.36,z]:[x,y,z])})
+ // Body; the cockpit opening follows the sill exactly, so its edge is one clean curve.
+ const rows=spline(BODY,9).map(r=>{
+  const line=outline(r),i=GLASS.findIndex(q=>q[0]>=r[0]);if(i<1||r[0]>6.1)return line
+  const a=GLASS[i-1],b=GLASS[i],w=a[1]+(b[1]-a[1])*(r[0]-a[0])/(b[0]-a[0]),edge=deck(r[0],w),top=line.reduce((m,p,n)=>p[1]>line[m][1]?n:m,0)
+  return line.map(([x,y,z],n)=>{const k=n-top;if(!k)return [0,2.36,z];if(Math.abs(k)<3||(y>2.5&&Math.abs(x)<w))return [Math.sign(x||k)*w,Math.abs(k)<2?2.36:edge,z];return [x,y,z]})
+ })
  skin.push(sheet(rows,true),sheet(SPINE.map(r=>dome(r)),true),facet(outline(BODY.at(-1)).slice(0,-1).map(([x,y,z])=>[x,y,z]),true))
 
  // The intake "smile": a wide, curved, twin mouth hung below the nose.
  const smile=(d,half,yt,kt,yb,kb,slant=0)=>{
-  const top=x=>yt+kt*x*x,low=x=>yb+kb*x*x,n=16,out=[]
+  // the lower corners are well rounded, the sides belly out a little
+  const R=.24,round=x=>{const t=clamp((Math.abs(x)-(half-R))/R);return R*(1-Math.sqrt(1-t*t))},top=x=>yt+kt*x*x,low=x=>yb+kb*x*x+round(x),n=28,out=[]
   for(let i=0;i<=n;i++){const x=-half+2*half*i/n;out.push([x,top(x)])}
   for(let i=1;i<6;i++){const k=i/6,a=k*Math.PI;out.push([half+.05*Math.sin(a),top(half)+(low(half)-top(half))*(k-.06*Math.sin(2*a))])}
   for(let i=0;i<=n;i++){const x=half-2*half*i/n;out.push([x,low(x)])}
   for(let i=1;i<6;i++){const k=i/6,a=k*Math.PI;out.push([-half-.05*Math.sin(a),low(half)+(top(half)-low(half))*(k-.06*Math.sin(2*a))])}
   out.push(out[0]);return out.map(([x,y])=>[x,y,at(d+slant*(yt+.35-y))])
  }
- const LIP=smile(4.42,.93,1.6,.42,1.01,.42,.95),trunk=[LIP,smile(5.2,.95,1.61,.41,1.0,.4,.7),smile(6.3,1.02,1.67,.36,1.02,.32,.3),smile(7.6,1.1,1.78,.27,1.09,.2,0),smile(9.2,1.12,1.95,.15,1.2,.1,0),smile(10.4,1.04,2,.1,1.32,.1,0)]
+ const LIP=smile(4.42,.85,1.6,.42,1.01,.42,.95),trunk=[LIP,smile(5.2,.87,1.61,.41,1.0,.4,.7),smile(6.3,.92,1.67,.36,1.02,.32,.3),smile(7.6,.97,1.78,.27,1.09,.2,0),smile(9.2,.98,1.95,.15,1.2,.1,0),smile(10.4,.9,2,.1,1.32,.1,0)]
  skin.push(sheet(trunk.slice(0,2).concat(trunk.slice(2)),true))
- const inside=[smile(4.43,.905,1.575,.42,1.035,.42,.95),smile(5.4,.9,1.58,.38,1.05,.36,.6),smile(7.2,.84,1.7,.3,1.15,.2,0)]
+ const inside=[smile(4.43,.825,1.575,.42,1.035,.42,.95),smile(5.4,.82,1.58,.38,1.05,.36,.6),smile(7.2,.76,1.7,.3,1.15,.2,0)]
  mesh(sheet([LIP,inside[0]],true),light)
  mesh(plain([sheet(inside)]),dark);mesh(facet(inside[2].slice(0,-1)),black)
  {const s=new T.Shape([[5.36,1.03],[4.82,1.6],[7.2,1.72],[7.2,1.12]].map(([d,y])=>new T.Vector2(at(d),y)));mesh(new T.ExtrudeGeometry(s,{depth:.05,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.025,0,0),light)}
@@ -112,12 +165,12 @@ export function typhoon(){
 
  // Wing: 53 degrees, low on the body, slats and two flaperons a side.
  const controls={flaps:[],slats:[],canards:[],rudder:null}
- const WING=[[.85,6.48,13.6,.32],[1.5,7.32,13.6,.27],[3.3,9.65,13.57,.17],[5,11.83,13.54,.09],[5.27,12.18,13.53,.06]]
+ const WING=[[.7,6.2,13.62,.5],[.95,6.6,13.6,.36],[1.5,7.32,13.6,.27],[3.3,9.65,13.57,.17],[5,11.83,13.54,.09],[5.27,12.18,13.53,.06]]
  const wy=x=>1.9-.012*(x-1),cutF=(r,c)=>1-c/(r[2]-r[1]),flapChord=u=>.98-.155*(u-1.2),slatChord=u=>.44-.03*(u-1.2)
  const slice=(u,a,b)=>{const r=mixRow(WING,u);return [...r.slice(0,4),a?slatChord(u)/(r[2]-r[1]):0,b?cutF(r,flapChord(u)):1]}
  for(const s of [-1,1]){
   const place=(x,d,h)=>[s*x,wy(x)+h,at(d)]
-  skin.push(foil([WING[0],mixRow(WING,1.2)],place,s<0),foil([slice(1.2,1,1),slice(1.5,1,1),slice(3.3,1,1),slice(5,1,1)],place,s<0),foil([mixRow(WING,5),WING[4]],place,s<0))
+  skin.push(foil([WING[0],WING[1],mixRow(WING,1.2)],place,s<0),foil([slice(1.2,1,1),slice(1.5,1,1),slice(3.3,1,1),slice(5,1,1)],place,s<0),foil([mixRow(WING,5),WING.at(-1)],place,s<0))
   for(const [a,b] of [[1.215,3.01],[3.03,4.985]]){
    const A=slice(a,0,1),B=slice(b,0,1),pa=new T.Vector3(...place(a,A[1]+(A[2]-A[1])*A[5],0)),pb=new T.Vector3(...place(b,B[1]+(B[2]-B[1])*B[5],0)),pivot=new T.Group();pivot.position.copy(pa);jet.add(pivot)
    const cut=r=>[...r.slice(0,4),r[5]+.004,1];moving(foil([cut(A),cut(B)],place,s<0),pivot);pivot.userData={axis:pb.sub(pa).normalize().multiplyScalar(s),side:s,outer:a>3};controls.flaps.push(pivot)
@@ -126,10 +179,10 @@ export function typhoon(){
   // Tip pods: electronic support ahead, towed decoys behind.
   skin.push(lathe([[-1.5,0],[-1.44,.05],[-1.25,.095],[-.9,.128],[1.0,.13],[1.3,.105],[1.36,.085]],20).translate(s*5.36,wy(5.36),at(12.55)));mesh(new T.CircleGeometry(.09,16).translate(s*5.36,wy(5.36),at(12.55)+1.36),dark)
   // Canard: low on the nose sides, ten degrees down, all of it moves.
-  const hub=hinged(s*.5,2.27,3.5),down=10*deg,cp=(u,d,h)=>[s*(.5+u*Math.cos(down)+h*Math.sin(down)),2.27-u*Math.sin(down)+h*Math.cos(down),at(d)]
-  moving(foil([[0,2.42,4.15,.1],[1.34,3.68,4.24,.045],[1.47,3.9,4.26,.02]],cp,s<0),hub);hub.userData.axis=new T.Vector3(1,0,0);controls.canards.push(hub)
+  const hub=hinged(s*.46,2.27,3.5),down=10*deg,cp=(u,d,h)=>[s*(.46+u*Math.cos(down)+h*Math.sin(down)),2.27-u*Math.sin(down)+h*Math.cos(down),at(d)]
+  moving(foil([[0,2.42,4.15,.1],[1.32,3.66,4.24,.045],[1.43,3.83,4.25,.03],[1.49,3.98,4.2,.01]],cp,s<0),hub);hub.userData.axis=new T.Vector3(1,0,0);controls.canards.push(hub)
   // strake below the cockpit
-  skin.push(facet([[s*.6,2.4,at(4.65)],[s*.93,2.35,at(5.6)],[s*.95,2.35,at(5.85)],[s*.66,2.4,at(5.85)]],s<0))
+  skin.push(foil([[0,4.55,5.9,.05],[.16,4.95,5.9,.045],[.28,5.3,5.88,.04],[.34,5.52,5.84,.03],[.36,5.64,5.78,.012]],(u,d,h)=>[s*(.52+u),2.4-.12*u+h,at(d)],s<0))
   // pylons
   for(const [x,d,l] of [[2.7,10.05,1.7],[4.2,11.75,1.25]]){
    const sh=new T.Shape([[-l*.62,.3],[-l*.4,.06],[l*.5,.06],[l*.62,.3]].map(([a,b])=>new T.Vector2(a,b)));skin.push(new T.ExtrudeGeometry(sh,{depth:.09,bevelEnabled:true,bevelThickness:.012,bevelSize:.012,bevelSegments:2}).rotateY(-Math.PI/2).translate(s*x+.045,1.52,at(d)))
@@ -147,9 +200,9 @@ export function typhoon(){
  // Two EJ200 nozzles: overlapping petals, wide open in reheat.
  const nozzles=[]
  for(const s of [-1,1]){
-  const n=hinged(s*.47,2.12,14.1),P=15,ringOf=(r,z,lap,inner)=>Array.from({length:P*4+1},(_,i)=>{const a=i/(P*4)*Math.PI*2*(inner?-1:1),q=i%4,k=r+(q===0?lap:q===2?-lap*.3:0);return [Math.cos(a)*k,Math.sin(a)*k,z]})
+  const n=hinged(s*.43,2.12,14.1),P=15,ringOf=(r,z,lap,inner)=>Array.from({length:P*4+1},(_,i)=>{const a=i/(P*4)*Math.PI*2*(inner?-1:1),q=i%4,k=r+(q===0?lap:q===2?-lap*.3:0);return [Math.cos(a)*k,Math.sin(a)*k,z]})
   mesh(sheet([ringOf(.505,-.1,0),ringOf(.5,.3,0),ringOf(.47,.62,0)]),metal,n)
-  const petals=new T.Group();petals.position.z=.62;n.add(petals)
+  n.scale.set(.9,.9,1);const petals=new T.Group();petals.position.z=.62;n.add(petals)
   mesh(sheet([ringOf(.468,0,.008),ringOf(.45,.2,.014),ringOf(.42,.42,.014),ringOf(.395,.6,.01)]),burnt,petals)
   mesh(sheet([ringOf(.395,.6,.01),ringOf(.37,.59,0)]),metal,petals)
   mesh(sheet([ringOf(.37,.59,0,true),ringOf(.32,.2,.006,true),ringOf(.36,-.56,.006,true)]),burnt,petals)
@@ -160,7 +213,7 @@ export function typhoon(){
  }
  skin.push(sheet([[13.5,.3,2.12,.42],[14.1,.2,2.12,.4],[14.4,.06,2.12,.3],[14.75,.01,2.12,.12]].map(([d,w,y,h])=>Array.from({length:21},(_,i)=>{const a=Math.PI/2-i/20*Math.PI*2;return [w*Math.cos(a),y+h*Math.sin(a),at(d)]})),true))
  // rounded shrouds from body to nozzle
- for(const s of [-1,1])skin.push(sheet([[13,.5,.56],[13.7,.52,.54],[14.12,.512,.525]].map(([d,w,h])=>Array.from({length:31},(_,i)=>{const a=Math.PI/2-i/30*Math.PI*2;return [s*.47+w*Math.cos(a),2.12+h*Math.sin(a),at(d)]})),true))
+ for(const s of [-1,1])skin.push(sheet([[13,.45,.5],[13.7,.47,.485],[14.12,.461,.472]].map(([d,w,h])=>Array.from({length:31},(_,i)=>{const a=Math.PI/2-i/30*Math.PI*2;return [s*.43+w*Math.cos(a),2.12+h*Math.sin(a),at(d)]})),true))
 
  // Airbrake: a wide panel on the spine right behind the canopy, hinged ahead.
  const board=[6.95,7.4,7.95,8.5,8.92],lid=d=>{const i=Math.max(1,SPINE.findIndex(r=>r[0]>=d)),a=SPINE[i-1],b=SPINE[i],k=(d-a[0])/(b[0]-a[0]);return a.map((v,n)=>v+(b[n]-v)*k)}
@@ -187,7 +240,7 @@ export function typhoon(){
  const bubble=mesh(sheet(GLASS.map(r=>dome(r,48)),true),glass);bubble.castShadow=false;bubble.renderOrder=3
  const arch=(d,t,w=.05)=>{const i=Math.max(1,GLASS.findIndex(r=>r[0]>=d)),a=GLASS[i-1],b=GLASS[i]||a,k=clamp((d-a[0])/(b[0]-a[0]||1)),r=a.map((v,n)=>v+(b[n]-v)*k);return sheet([-w/2,w/2].map(o=>dome([d+o,r[1]+t,r[2],r[3]+t],40)),true)}
  mesh(plain([arch(3.6,.008,.07),arch(6.12,.006,.05)]),trim)
- for(const s of [-1,1])mesh(sheet(GLASS.map(([d,w,y])=>[[s*(w+.07),y-.05,at(d)],[s*(w+.016),y+.05,at(d)]]),s>0),trim)
+ for(const s of [-1,1])mesh(sheet(GLASS.map(([d,w,y])=>[[s*(w+.09),deck(d,w+.09)-.015,at(d)],[s*(w+.05),Math.max(deck(d,w+.05)+.004,y-.03),at(d)],[s*(w+.012),y+.05,at(d)]]),s>0),trim)
  // PIRATE infrared ball left of the windscreen, and the probe door on the right.
  const eye=std(0x15191d,.7,.12);bulb(jet,trim,-.24,2.77,at(2.5),.095,.09,.2);bulb(jet,eye,-.24,2.82,at(2.37),.07,.07,.07)
 
@@ -197,10 +250,22 @@ export function typhoon(){
  for(const s of [-1,1]){rod(bits,chrome,[s*.27,2.14,at(1.15)],[s*.36,2.1,at(1.02)],.012,.006,8);rod(bits,chrome,[s*.36,2.35,at(1.75)],[s*.45,2.35,at(1.6)],.012,.006,8)}
  for(const [d,y,h,l] of [[8.4,1.24,-.16,.24],[11.6,1.3,-.14,.2]])box(bits,light,0,y+h/2,at(d),.02,Math.abs(h),l)
  for(const s of [-1,1])for(const x of [1.8,2.7,3.7,4.6])rod(bits,dark,[s*x,wy(x),at(mixRow(WING,x)[2])],[s*x,wy(x),at(mixRow(WING,x)[2]+.12)],.004,.002,5)
- const port=mesh(new T.CylinderGeometry(.05,.05,.3,14).rotateX(Math.PI/2).translate(.93,2.2,at(6.95)),black)
+ // blades under the intake and on the spine, upper identification bump, vents
+ for(const [y,d,h,l] of [[.93,6.75,.2,.22],[1.23,11.9,.17,.2]])skin.push(facet([[.012,y+.05,at(d-l)],[.012,y+.05,at(d+l*.5)],[.012,y-h,at(d+l*.75)],[.012,y-h,at(d+l*.2)]],false),facet([[-.012,y+.05,at(d-l)],[-.012,y+.05,at(d+l*.5)],[-.012,y-h,at(d+l*.75)],[-.012,y-h,at(d+l*.2)]],true))
+ skin.push(new T.SphereGeometry(1,20,10).scale(.09,.05,.3).translate(0,3.31,at(10.2)))
+ for(const s of [-1,1]){
+  // flaperon actuator fairings below the wing, decoy dispensers at the root
+  for(const x of [2.05,3.75])skin.push(lathe([[-.62,.005],[-.42,.05],[0,.075],[.4,.055],[.66,.005]],14).scale(.8,1,1).translate(s*x,wy(x)-.09,at(12.75)))
+  box(bits,dark,s*1.12,wy(1.1)-.15,at(12.2),.22,.02,.5)
+  // mirror-smooth sensor windows of the tip pods
+  mesh(new T.SphereGeometry(.052,14,10).translate(s*5.36,wy(5.36),at(12.55)-1.46),dark)
+  // steps and probes on the nose
+  rod(bits,chrome,[s*.33,1.86,at(2.0)],[s*.44,1.83,at(1.88)],.01,.005,8)
+ }
+ const port=mesh(new T.CylinderGeometry(.05,.05,.3,14).rotateX(Math.PI/2).translate(.8,2.24,at(6.95)),black)
  batch(bits)
  // Exhaust of the auxiliary power unit in the left wing root.
- mesh(new T.CircleGeometry(.075,18).rotateY(-Math.PI/2).translate(-flank(8.65,2.3)-.012,2.3,at(8.65)),black)
+ mesh(new T.CircleGeometry(.075,18).rotateY(-Math.PI/2).translate(-flank(8.65,2.24)-.01,2.24,at(8.65)),black)
 
  // Undercarriage: single wheels, main legs folding inwards, nose leg aft.
  const legs=[],wheel=(parent,r,w,y,x=0)=>{
