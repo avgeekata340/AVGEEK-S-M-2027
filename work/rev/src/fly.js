@@ -1,3 +1,4 @@
+import {ambientOcclusion} from './occlusion.js'
 import {effects} from './efekt.js'
 import {wrecks} from './enkaz.js'
 import {progress,summary} from './hasar.js'
@@ -37,6 +38,7 @@ async function init(profile){
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const prefs=preferences(el,touch)
  r.shadowMap.enabled=prefs.shadow;r.shadowMap.type=T.PCFSoftShadowMap
+ const ao=ambientOcclusion(r,touch)
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.02
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,98000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
@@ -406,7 +408,7 @@ async function init(profile){
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
    const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
-   r.render(scene,cam)
+   ao.render(scene,cam,prefs.occlusion)
    dirty=false
    if(!running||f.crash||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)
