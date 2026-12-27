@@ -11,7 +11,7 @@ const smooth=T.MathUtils.smoothstep
 // Height of the nose tip above the wheels. All shapes are written relative to it.
 export const RIDE=1.76
 export function lightning(){
- const jet=new T.Group(),air=group(jet,0,RIDE,0),fixed=group(air),metal=mat(0x7d8187,.68,.35),coat=mat(0x525862,.29,.62),edge=mat(0x777e88,.23,.66),dark=mat(0x16191f,.3,.64),rubber=mat(0x121316,0,.88),white=mat(0xc3c6c7,.26,.45),bay=mat(0xc9ccca,.12,.6,{side:T.DoubleSide}),glass=mat(0xd2a84c,1,.2,{envMapIntensity:1.5,emissive:0x211604})
+ const jet=new T.Group(),air=group(jet,0,RIDE,0),fixed=group(air),metal=mat(0x7d8187,.68,.35),coat=mat(0x525862,.29,.62),edge=mat(0x777e88,.23,.66),dark=mat(0x16191f,.3,.64),rubber=mat(0x121316,0,.88),white=mat(0xc3c6c7,.26,.45),bay=mat(0xc9ccca,.12,.6,{side:T.DoubleSide}),glass=mat(0x9c7f45,.82,.14,{envMapIntensity:1.5,transparent:true,opacity:.74})
  glass.name='Gold'
  const surfaces=[]
  function panel(p,m,pts){
@@ -154,9 +154,17 @@ export function lightning(){
  const lines=[]
  // Canopy: the gold glass is a piece of the same smooth surface.
  const hood=mirror([...round([[0,-5.94],[.19,-5.8],[.36,-5.45],[.5,-4.95],[.575,-4.5],[.622,-3.98],[.47,-3.69],[0,-3.56]],1)])
- const canopy=cut(top,hood);glass.side=T.DoubleSide
- mesh(jet,canopy.piece.geometry(0,false,[0,-RIDE,0]),glass)
+ const canopy=cut(top,hood);glass.side=T.FrontSide
+ // The far side of the hood is drawn first and dark, so the landscape does not shine through.
+ const shade=new T.MeshBasicMaterial({color:0x0c0a07,transparent:true,opacity:.84,side:T.BackSide,depthWrite:false})
+ mesh(jet,canopy.piece.geometry(0,false,[0,-RIDE,0]),shade).renderOrder=1
+ mesh(jet,canopy.piece.geometry(0,false,[0,-RIDE,0]),glass).renderOrder=2
  mesh(fixed,ribbon(canopy.rim,.05,.006),edge);mesh(fixed,ribbon(canopy.rim,.014,.009),seam)
+ // Behind the half-gold glass only the pilot's helmet can be made out: the tub is unlit black.
+ const void0=side2(new T.MeshBasicMaterial({color:0x07080a})),sill=hood.map(([x,z])=>{const q=on(x,z);return [x*.985,q[1]-.02,z]}),deep=hood.map(([x,z])=>[x*.8,.5,-4.6+(z+4.6)*.86])
+ mesh(fixed,sheet([[...sill,sill[0]],[...deep,deep[0]]]),void0);mesh(fixed,facet(deep),void0);bulb(fixed,void0,0,.66,-4.32,.3,.2,.2);
+ const helmet=mat(0x6a6e73,.15,.5),visor=mat(0x0d1015,.6,.1)
+ bulb(fixed,helmet,0,1.04,-4.42,.132,.15,.158);bulb(fixed,visor,0,1.045,-4.5,.118,.085,.1);bulb(fixed,helmet,0,1.13,-4.46,.05,.03,.1);bulb(fixed,void0,0,.93,-4.53,.07,.07,.06)
  const bow=[];for(let i=-9;i<=9;i++)bow.push(on(i/9*.505,-4.86-.03*(1-(i/9)**2)));mesh(fixed,ribbon(polyline(bow),.055,.004),mat(0x3a2c12,.7,.42))
  // Hinged skin panels with real thickness, a pale inside and a rim.
  const links=[],vents=[],V=a=>new T.Vector3(...a)
