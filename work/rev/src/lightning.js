@@ -6,7 +6,7 @@ import {exhausts} from './plume.js'
 import {aircraftFinish} from './finish.js'
 const smooth=T.MathUtils.smoothstep
 export function lightning(){
- const jet=new T.Group(),fixed=group(jet),metal=mat(0x7d8187,.68,.35),coat=mat(0x525862,.29,.62),edge=mat(0x777e88,.23,.66),dark=mat(0x16191f,.3,.64),rubber=mat(0x121316,0,.88),white=mat(0xc3c6c7,.26,.45),glass=mat(0x493b36,.46,.18,{transparent:true,opacity:.68})
+ const jet=new T.Group(),fixed=group(jet),metal=mat(0x7d8187,.68,.35),coat=mat(0x525862,.29,.62),edge=mat(0x777e88,.23,.66),dark=mat(0x16191f,.3,.64),rubber=mat(0x121316,0,.88),white=mat(0xc3c6c7,.26,.45),glass=mat(0x473e3b,.24,.155,{transparent:true,opacity:.735,depthWrite:false})
  const legs=[],surfaces=[]
  function panel(p,m,pts){
   const g=facet(pts);m.side=T.DoubleSide
@@ -24,15 +24,40 @@ export function lightning(){
  const hull=spline(body,6).map(section)
  shell(fixed,edge,hull.slice(0,19));shell(fixed,coat,hull.slice(18))
  for(const i of [18,28,46,62])pipe(fixed,dark,hull[i],.008,60)
- const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.74,z]))
- shell(jet,glass,bow);for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
+ const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.67,z]))
+ shell(jet,glass,bow);glass.side=T.BackSide;for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
  for(const i of [0,24])pipe(fixed,edge,bow.map(row=>row[i]),.04)
- bulb(fixed,dark,0,2.75,-4.1,.31,.409,.203)
- bulb(fixed,metal,0,2.991,-4.51,.149,.164,.163);bulb(fixed,dark,0,3,-4.605,.144,.097,.09)
- bulb(fixed,glass,0,1.418,-6.02,.211,.166,.37)
+ // Seat, harness, helmet shell, oxygen mask and hose seen through the hood.
+ const suit=mat(0x565944,.04,.86),visor=mat(0x151923,.54,.089),strap=mat(0xa59b76,.05,.68)
+ bulb(fixed,dark,0,2.719,-4.48,.396,.06,.804)
+ bulb(fixed,dark,0,2.875,-4.224,.255,.297,.128)
+ bulb(fixed,suit,0,2.793,-4.54,.246,.208,.162)
+ bulb(fixed,edge,0,3.046,-4.559,.155,.171,.167)
+ bulb(fixed,visor,0,3.071,-4.648,.152,.115,.127)
+ bulb(fixed,dark,0,2.958,-4.713,.084,.079,.074)
+ pipe(fixed,rubber,[[0,2.95,-4.739],[.026,2.852,-4.814],[.134,2.796,-4.78],[.15,2.714,-4.676]],.022)
+ for(const s of [-1,1]){
+  bulb(fixed,suit,s*.215,2.784,-4.549,.085,.119,.146)
+  bulb(fixed,metal,s*.142,3.019,-4.537,.024,.062,.055)
+  pipe(fixed,strap,[[s*.103,2.775,-4.706],[s*.153,2.906,-4.616],[s*.183,2.89,-4.39]],.026)
+  rod(fixed,dark,[s*.208,2.78,-4.51],[s*.192,2.716,-4.843],.069,.049)
+ }
+ for(const i of [1,23])pipe(fixed,dark,bow.slice(5,-4).map(r=>r[i]),.018)
+ bulb(fixed,visor,0,1.418,-6.02,.211,.166,.37)
  function foil(p,m,a,b){
-  const rows=[a,b].map(([x,y,l,r,h])=>Array.from({length:33},(_,i)=>{const u=i*tau/32,k=(1-Math.cos(u))/2;return [x,y+h*Math.sin(u)*(1.3-k),l+(r-l)*k]}))
-  shell(p,m,rows);for(const row of rows)panel(p,m,row.slice(0,-1))
+  const span=Math.abs(b[0]-a[0]),sections=[a,b]
+  // Keep the planform dimensions, easing the last centimetres around each tip.
+  if(span>1.9){
+   sections.pop()
+   const radius=Math.min(.14,(b[3]-b[2])*.245)
+   for(let i=0;i<=7;i++){
+    const t=i*Math.PI/14,d=radius*(1-Math.sin(t)),cut=radius*(1-Math.cos(t))
+    const q=b.map((v,j)=>v+(a[j]-v)*d/span)
+    q[2]+=cut;q[3]-=cut;q[4]*=.24+.76*Math.cos(t);sections.push(q)
+   }
+  }
+  const rows=sections.map(([x,y,l,r,h])=>Array.from({length:33},(_,i)=>{const u=i*tau/32,k=(1-Math.cos(u))/2;return [x,y+h*Math.sin(u)*(1.3-k),l+(r-l)*k]}))
+  shell(p,m,rows);for(const row of [rows[0],rows.at(-1)])panel(p,m,row.slice(0,-1))
  }
  for(const s of [-1,1]){
   // Diverterless intakes with a raked lip and inset compressor shadow.
@@ -57,7 +82,7 @@ export function lightning(){
   const flap=group(jet,s*1.93,2.06,3.76)
   foil(flap,coat,[0,0,.012,1.09,.068],[s*3.407,-.092,-.965,-.558,.029])
   surfaces.push({s,flap})
-  rod(fixed,edge,[s*1.94,2.06,-1.965],[s*5.344,1.968,1.38],.023,.014)
+  rod(fixed,edge,[s*1.94,2.06,-1.965],[s*5.22,1.972,1.253],.023,.014)
   rod(fixed,metal,[s*1.55,1.97,3.3],[s*1.52,2,6.41],.25,.098)
   const tail=group(jet,s*1.49,2,5.5)
   foil(tail,coat,[0,0,-1.39,1.48,.114],[s*1.988,-.158,.705,2.3,.044]);surfaces.at(-1).tail=tail
@@ -101,9 +126,35 @@ export function lightning(){
  const vanes=[]
  for(let i=0;i<9;i++){const p=group(jet,0,1.046,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
  const nozzle=group(jet,0,2,5.92),hot=mat(0x231f28,.42,.49)
- bulb(fixed,metal,0,2,5.92,.628,.634,.63)
- rod(nozzle,metal,[0,0,0],[0,0,.785],.63,.66,48)
- for(const z of [.21,.41,.648,.8])ring(nozzle,dark,0,0,z,.637+z*.03,.027)
+ // Three moving bearing collars. The outlet follows the articulated centreline.
+ const bearings=[],doors=[],bronze=mat(0x706259,.66,.42)
+ for(let i=0;i<3;i++){
+  const joint=group(jet,0,2,5.92),r=.615+i*.009
+  bearings.push(joint)
+  rod(joint,i===1?bronze:metal,[0,0,-.102],[0,0,.345],r,r+.008,48)
+  ring(joint,dark,0,0,.032,r+.01,.028)
+  ring(joint,metal,0,0,.076,r+.021,.024)
+  for(let b=0;b<16;b++){
+   const link=group(joint);link.rotation.z=b*tau/16
+   rod(link,bronze,[0,r,.08],[0,r+.014,.267],.016)
+   bulb(link,metal,0,r+.044,.072,.019)
+  }
+  for(const s of [-1,1]){
+   rod(joint,dark,[s*(r+.034),0,-.013],[s*(r+.04),.084,.22],.046)
+   rod(joint,metal,[s*(r+.04),.084,.22],[s*(r+.014),.095,.316],.024)
+   pipe(joint,bronze,[[s*r,-.154,0],[s*(r+.062),-.088,.162],[s*r,-.138,.302]],.017,10)
+  }
+  batch(joint)
+ }
+ for(const s of [-1,1]){
+  const door=group(jet,s*.742,1.592,5.19)
+  doors.push({door,s})
+  foil(door,coat,[0,0,-.25,1.12,.032],[-s*.442,-.146,-.068,.913,.027])
+  rod(door,white,[-s*.1,-.029,0],[-s*.36,-.14,.79],.018)
+  rod(door,metal,[0,0,-.16],[0,0,.934],.046)
+ }
+ rod(nozzle,metal,[0,0,.646],[0,0,.79],.637,.664,48)
+ ring(nozzle,dark,0,0,.78,.643,.027)
  rod(nozzle,hot,[0,0,.784],[0,0,.843],.62,.61,48)
  for(let i=0;i<18;i++){
   const p=group(nozzle);p.rotation.z=tau*i/18
@@ -137,6 +188,15 @@ export function lightning(){
   const k=f.liftMode||0
   fan.visible=k>.025;lid.rotation.x=1.438*smooth(k,0,.68);nozzle.rotation.x=1.553*smooth(k,.16,1)
   rotor.rotation.y=f.time*29*k;hot.emissive.setRGB(.27,.135,.39).multiplyScalar(f.burner||0)
+  const a=nozzle.rotation.x
+  let y=2,z=5.92
+  for(const [i,joint] of bearings.entries()){
+   joint.position.set(0,y,z);joint.rotation.x=a*(i+.5)/3
+   joint.rotation.z=(i===1?-1:1)*a*.31
+   y-=.26*Math.sin(joint.rotation.x);z+=.26*Math.cos(joint.rotation.x)
+  }
+  nozzle.position.set(0,y+.78*Math.sin(a),z-.78*Math.cos(a))
+  for(const {s,door} of doors){door.visible=k>.01;door.rotation.z=s*smooth(k,0,.32)*1.36}
   for(const v of vanes)v.rotation.x=k*1.17
   for(const {leg,w,d,s} of legs){
    const g=smooth(f.gear,.19,.98)
