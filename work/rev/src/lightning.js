@@ -29,7 +29,7 @@ export function lightning(){
     c.font='bold 43px sans-serif';c.fillText('DANGER',256,85);c.font='bold 28px sans-serif';c.fillText('EJECTION',256,121);c.fillText('SEAT',256,153)
    }else if(id==='INTAKE'){
     c.lineWidth=23;c.beginPath();c.moveTo(56,38);c.lineTo(421,130);c.lineTo(56,218);c.stroke()
-    c.font='bold 36px sans-serif';c.fillText('JET INTAKE',168,141)
+    c.font='bold 36px sans-serif';c.fillText('JET INTAKE',185,141,171)
    }else if(id==='RESCUE'){
     c.strokeRect(108,49,371,158);c.beginPath();c.moveTo(17,128);c.lineTo(92,46);c.lineTo(92,210);c.fill()
     c.font='bold 109px sans-serif';c.fillText(id,294,168,344)
@@ -114,7 +114,7 @@ export function lightning(){
   const inlet=shell(fixed,coat,duct)
   for(let i=1;i<6;i++)rod(fixed,edge,mouth[i-1],mouth[i],.019)
   // A continuous low compression ramp leading into the inlet.
-  shell(fixed,coat,[[.65,-5.25,.01],[.75,-4.56,.072],[.8,-4.107,.112],[.81,-3.91,.15]].map(([x,z,h])=>Array.from({length:13},(_,i)=>[s*(x+h*Math.sin(i*Math.PI/12)-.044*(1-i/12)),1.526+.688*i/12,z-.29*(i/12-.5)])))
+  shell(fixed,coat,[[.588,-4.91,.014],[.685,-4.633,.061],[.741,-4.42,.103],[.8,-4.107,.112],[.81,-3.91,.15]].map(([x,z,h])=>Array.from({length:13},(_,i)=>[s*(x+h*Math.sin(i*Math.PI/12)-.044*(1-i/12)),1.526+.688*i/12,z-.29*(i/12-.5)])))
   // Each span station carries its own camber. Blend into the chine inboard.
   const stations=[
    [.67,2.134,-3.49,3.64,.285],[1.02,2.119,-3.39,3.673,.221],
@@ -190,10 +190,10 @@ export function lightning(){
   mesh(fin,fg,mat(0xffffff,.12,.69,{map:tex,transparent:true,depthWrite:false,side:T.DoubleSide}))
   // Project onto the actual tapered surfaces, avoiding flat floating labels.
   const side=(target,id,x,y,z,w,h)=>stamp(target,id,s*x,y,z,w,h,s)
-  side(fuselage,'star',.671,1.94,-5.26,.658,.329)
+  side(fuselage,'star',.671,1.948,-5.354,.612,.306)
   side(fuselage,'01',.605,2.303,-5.69,.199,.103)
   side(fuselage,'RESCUE',.54,2.439,-4.938,.435,.068)
-  side(fuselage,'DANGER',.681,2.318,-4.388,.212,.171)
+  side(fuselage,'DANGER',.681,2.318,-4.478,.202,.171)
   side(inlet,'INTAKE',1.592,1.884,-3.244,.348,.354)
   side(inlet,'VMFA-242',1.655,1.926,-2.45,.696,.13)
   side(inlet,'SERVICE',1.666,1.699,-2.51,.259,.063)
@@ -227,6 +227,12 @@ export function lightning(){
   shell(lid,outer?coat:cover,face)
  }
  const rim=perimeter(1,true),liner=perimeter(1,false)
+ // Taper the lift fan surround into the spine, including the hinge recess.
+ const seat=liner.map(([x,y,z])=>[x,2.778+y,z-.788])
+ const surround=seat.map(([x,y,z])=>[x*1.066,y-.022,(z+1.62)*1.064-1.62])
+ const skirt=seat.map(([x,y,z])=>[x*1.264,2.456,(z+1.62)*1.31-1.62])
+ shell(fixed,coat,[seat,surround,skirt])
+ shell(fixed,seam,[seat,seat.map(([x,y,z])=>[x*.975,2.694,z])])
  shell(lid,edge,[rim,liner])
  pipe(lid,edge,perimeter(.945,false).map(([x,y,z])=>[x,y-.007,z]),.012,108)
  pipe(lid,seam,rim,.009,108)
