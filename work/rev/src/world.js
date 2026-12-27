@@ -13,15 +13,16 @@ import {packCore} from './coverage.js'
 import {heights,cells,unpack} from './region.js'
 import {elevations} from './land.js'
 import {obstacles,relief} from './engel.js'
+import {device} from './kademe.js'
 const rand=rng(99554)
 export const asset=n=>globalThis.packedFlight?.[n]||'konya/'+n
-function lowDetailRequested(){try{return ['min','low','fast'].includes(localStorage.getItem('bozkir-display'))}catch{return false}}
+function lowDetailRequested(){try{return ['min','low','fast'].includes(localStorage.getItem('bozkir-display')||device.start)}catch{return false}}
 export async function textures(r){
  const t={},loader=new T.TextureLoader()
  const tasks=['aerial_asphalt_01','asphalt_02','grass_ground','cracked_concrete_02'].map(async k=>{
   let m=t[k]=await loader.loadAsync(asset(k+'.webp'))
   m.wrapS=T.RepeatWrapping
-  m.wrapT=T.RepeatWrapping;m.colorSpace=T.SRGBColorSpace;m.anisotropy=(k==='aerial_asphalt_01'||k==='asphalt_02')?4:1
+  m.wrapT=T.RepeatWrapping;m.colorSpace=T.SRGBColorSpace;m.anisotropy=(k==='aerial_asphalt_01'||k==='asphalt_02')?(device.good?16:device.phone?2:4):device.good?8:1
  })
  const small=lowDetailRequested()||matchMedia('(pointer:coarse)').matches||r.capabilities.maxTextureSize<8192
  const data=async name=>{

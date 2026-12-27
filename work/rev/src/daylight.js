@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {V,rad,tau,clamp,mix} from './geo.js'
 import {heavens,film} from './gok.js'
+import {device} from './kademe.js'
 import {cloudscape,noises,shadeAt,sheet} from './bulut.js'
 // Sun and moon for Adana in June, local clock time.
 export const presets=[[330,'Gün doğumu'],[480,'Sabah'],[780,'Öğle'],[1110,'Akşamüstü'],[1185,'Gün batımı'],[1380,'Gece']]
@@ -97,7 +98,7 @@ export function atmosphere(scene,r,tex,prefs){
   const slope=Math.max(.14,lamp.y),wrap=v=>((v%sheet)+sheet)%sheet;day.uniforms.cloudShift.value.set(wrap(clouds.drift.x+lamp.x/slope*(base+400)),wrap(clouds.drift.y+lamp.z/slope*(base+400)),1/slope,.6*Math.max(light*ramp(-.02,.1,e),.5*moonlit))
   day.uniforms.cloudLean.value.set(lamp.x,lamp.z)
   // These two carry their own shadows aloft as well: fins on wings, intakes on flanks.
-  const own=(f.raptor||f.phantom||f.typhoon)&&prefs.level>2,size=own&&prefs.level>3?(coarse?2048:3072):1024
+  const own=(f.raptor||f.phantom||f.typhoon)&&prefs.level>2,size=own&&prefs.level>3?(coarse?2048:device.good?4096:3072):1024
   if(key.shadow.mapSize.x!==size){key.shadow.mapSize.setScalar(size);key.shadow.map?.dispose();key.shadow.map=null}
   // Aloft only the aircraft itself casts, so the map can close in on it.
   const reach=own&&f.agl>48?10.4:13,view=key.shadow.camera

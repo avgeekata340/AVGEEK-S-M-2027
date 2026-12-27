@@ -3,6 +3,7 @@ import {V,clamp} from './geo.js'
 import {weather,billows} from './gurultu.js'
 import {skyCode} from './gok.js'
 import {day} from './daylight.js'
+import {device} from './kademe.js'
 // Real clouds: a layer of air with thicker and thinner places, walked through
 // ray by ray on a small picture and added up over some frames. They can be
 // flown through, under and over, and they shade the ground.
@@ -42,7 +43,9 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    vec3 w=p/vec3(4000.,3600.,4000.);
    float a=textureLod(solid,w,0.).r*.66+textureLod(solid,w*3.+.4,0.).r*.34;
    float d=clamp((a-(1.-want)*.86)/(.12+.42*want),0.,1.);
-   if(fine>0.&&d>0.&&d<.95){float e=textureLod(solid,p/960.,0.).g*.7+mix(.52,textureLod(solid,p/320.,0.).g,fine)*.3;d=clamp((d-(1.-e)*.46)/(1.-(1.-e)*.46),0.,1.);}
+   if(fine>0.&&d>0.&&d<.95){// Two turned grids whose repeats never line up; the flat base stays smooth.
+    vec3 v=vec3(p.x*.8-p.z*.6,p.y,p.x*.6+p.z*.8),q=vec3(p.x*.36+p.z*.93,p.y*1.1+p.x*.21,p.z*.36-p.x*.93);
+    float e=textureLod(solid,v/1130.,0.).g*.7+mix(.52,textureLod(solid,q/410.,0.).g,fine)*.3,bite=(1.-e)*.46*mix(.22,1.,smoothstep(.03,.34,h));d=clamp((d-bite)/(1.-bite),0.,1.);}
    return min(1.,d*1.7)*(.5+.5*h);
   }
   float lobe(float c,float g){return (1.-g*g)/pow(max(1e-4,1.+g*g-2.*g*c),1.5);}
@@ -57,18 +60,25 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    if(t0>reach||t1<=t0)return;
    t1=min(t1,reach);
    float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+seed*vec2(5.588238,3.27),vec2(.06711056,.00583715))));
-   float span=t1-t0,wide=clamp(span/float(STEPS),24.,1400.);
+   float grow=min(.16,pow((t1+500.)/(t0+500.),1./float(STEPS))-1.);
    float t=t0,T=1.,sum=0.,at=0.;vec3 L=vec3(0.);
    float mu=dot(d,toLight),front=mix(lobe(mu,.62),lobe(mu,-.18),.42),sharp=lobe(mu,.9)*.06;
-   int empty=0;
+   bool clear1=true;float last=t0;
    for(int i=0;i<STEPS;i++){
-    float dt=wide*(.55+.9*float(i)/float(STEPS))*(1.+t*.000004);
-    float s=t+dt*jit;t+=dt;if(s>t1||T<.025)break;
+    // Strides grow with distance, so that every cloud gets steps of its own size.
+    float dt=max(24.,(t+500.)*grow),s=t+dt*jit;t+=dt;if(s>t1||T<.025)break;
     vec3 p=vec3(eye.x+d.x*s,0.,eye.z+d.z*s);float alt=y+d.y*s+s*s*(1.-d.y*d.y)/(2.*R),h=(alt-lo)/(hi-lo);p.y=alt;
-    if(h<0.||h>1.)continue;
+    if(h<0.||h>1.){clear1=true;last=s;continue;}
     float den=thick(p,h,1.-smoothstep(3500.,11000.,s)+.001);
-    if(den<.004)continue;
-    float ext=den*.034,tr=exp(-ext*dt),od=0.,dl=70.,sl=0.;
+    if(den<.004){clear1=true;last=s;continue;}
+    if(clear1){
+     // The surface lies between the last clear point and this one: close in on it.
+     float a=last,b=s;
+     for(int k=0;k<3;k++){float m=(a+b)*.5,al=y+d.y*m+m*m*(1.-d.y*d.y)/(2.*R);if(thick(vec3(eye.x+d.x*m,al,eye.z+d.z*m),(al-lo)/(hi-lo),1.-smoothstep(3500.,11000.,m)+.001)>.004)b=m;else a=m;}
+     dt=t-b;s=b+min(dt*.4,160.);alt=y+d.y*s+s*s*(1.-d.y*d.y)/(2.*R);h=(alt-lo)/(hi-lo);p=vec3(eye.x+d.x*s,alt,eye.z+d.z*s);den=max(den*.5,thick(p,h,1.-smoothstep(3500.,11000.,s)+.001));clear1=false;
+    }
+    last=s;
+    float ext=den*.034,tr=exp(-ext*dt),od=0.,dl=mix(170.,70.,smoothstep(.02,.4,toLight.y)),sl=0.;
     for(int k=0;k<TAPS;k++){sl+=dl;vec3 w=p+toLight*sl;float hh=(w.y-lo)/(hi-lo);if(hh>1.)break;od+=thick(w,hh,0.)*dl;dl*=2.15;}
     od*=.03;
     // Light that goes straight through, and light that has wandered inside.
@@ -94,13 +104,13 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
   fragmentShader:`layout(location=0) out vec4 colour;layout(location=1) out vec4 deep;
   in vec2 q;uniform sampler2D now,nowDeep,old,oldDeep;uniform vec2 px,slope;uniform mat4 frame,back;uniform vec3 shift;uniform float keep;
   void main(){
-   vec2 uv=q*.5+.5;vec4 c=texture(now,uv),lo=c,hi=c,mean=c;float z=texture(nowDeep,uv).r,zz=z*c.a,ww=c.a;
-   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){if(i==0&&j==0)continue;vec2 o=uv+vec2(i,j)*px;vec4 s=texture(now,o);lo=min(lo,s);hi=max(hi,s);mean+=s;zz+=texture(nowDeep,o).r*s.a;ww+=s.a;}
-   mean/=9.;z=ww>.01?zz/ww:z;
+   vec2 uv=q*.5+.5;vec4 c=texture(now,uv),sq=c*c,mean=c;float z=texture(nowDeep,uv).r,zz=z*c.a,ww=c.a;
+   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){if(i==0&&j==0)continue;vec2 o=uv+vec2(i,j)*px;vec4 s=texture(now,o);sq+=s*s;mean+=s;zz+=texture(nowDeep,o).r*s.a;ww+=s.a;}
+   mean/=9.;vec4 loose=2.2*sqrt(max(sq/9.-mean*mean,0.))+.05;z=ww>.01?zz/ww:z;
    vec3 d=normalize((frame*vec4(q*slope,-1.,0.)).xyz);
    vec4 p=back*vec4(d*z+shift,1.);vec2 was=p.xy/p.w*.5+.5;
    float ok=keep*step(0.,p.w)*step(0.,min(was.x,was.y))*step(max(was.x,was.y),1.);
-   vec4 h=clamp(texture(old,was),lo-.04,hi+.04);
+   vec4 h=clamp(texture(old,was),mean-loose,mean+loose);
    colour=mix(mean*.55+c*.45,h,ok);deep=vec4(mix(z,texture(oldDeep,was).r,ok*.6),0.,0.,1.);
   }`})
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),march);quad.frustumCulled=false
@@ -120,11 +130,11 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    gl_FragColor=vec4(gl_FragColor.rgb*c.a,c.a);
   }`}))
  veil.frustumCulled=false;veil.renderOrder=-1000;scene.add(veil)
- let raw=null,pair=null,turn=0,fresh=true,failed=false,level=-1
+ let raw=null,pair=null,turn=0,laid=0,fresh=true,failed=false,level=-1
  const seen={at:V(),frame:new T.Matrix4(),fov:0},size=new T.Vector2(),proj=new T.Matrix4(),inv=new T.Matrix4()
  const target=(a,b,filter)=>new T.WebGLRenderTarget(a,b,{count:2,type:T.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:filter,magFilter:filter})
  function release(){raw?.dispose();pair?.forEach(t=>t.dispose());raw=pair=null}
- const drift=new T.Vector2(),table=[[.2,16,1],[.25,20,2],[.3,26,2],[.4,36,3],[.5,46,4],[.62,60,5]],phone=[[.2,14,1],[.24,16,1],[.28,20,2],[.32,24,2],[.4,32,3],[.5,40,3]]
+ const drift=new T.Vector2(),table=[[.2,16,1],[.25,20,2],[.3,26,2],[.4,36,3],[.5,46,4],[.62,60,5]],strong=[[.25,20,2],[.3,26,2],[.38,34,3],[.5,46,4],[.62,60,5],[.75,76,6]],phone=[[.2,14,1],[.24,16,1],[.28,20,2],[.32,24,2],[.4,32,3],[.5,40,3]]
  let base=1700
  return {veil,uniforms:u,drift,
   // Clouds ride on the land: about 1.6 km above the plain or the plateau.
@@ -132,7 +142,7 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    veil.visible=!failed
    if(failed)return
    if(r.extensions&&!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float')){failed=true;veil.visible=false;return}
-   const [part,steps,taps]=(coarse?phone:table)[clamp(prefs.level??3,0,5)]
+   const [part,steps,taps]=(coarse?phone:device.good?strong:table)[clamp(prefs.level??3,0,5)]
    if(level!==prefs.level){level=prefs.level;march.defines.STEPS=steps;march.defines.TAPS=taps;march.needsUpdate=true;fresh=true}
    r.getDrawingBufferSize(size)
    const W=Math.max(64,Math.round(size.x*part)),H=Math.max(48,Math.round(size.y*part))
@@ -149,7 +159,7 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    u.seed.value=turn%64
    w.px.value.set(1/W,1/H)
    const far=seen.at.distanceTo(p),cut=fresh||snap||far>900||Math.abs(seen.fov-cam.fov)>6
-   w.keep.value=cut?0:.9;w.shift.value.subVectors(p,seen.at);w.back.value.copy(seen.frame)
+   if(cut)laid=0;w.keep.value=Math.min(.93,laid/(laid+1));laid++;w.shift.value.subVectors(p,seen.at);w.back.value.copy(seen.frame)
    const kept=r.getRenderTarget(),clear=r.autoClear,shadow=r.shadowMap.autoUpdate;r.autoClear=true;r.shadowMap.autoUpdate=false
    const [a,b]=turn%2?[pair[0],pair[1]]:[pair[1],pair[0]]
    try{

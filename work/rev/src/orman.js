@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {V,clamp,flat} from './geo.js'
 import {airports} from './airports.js'
+import {device} from './kademe.js'
 import {pictures,treeMaterial,standCode} from './agac.js'
 // Woodland drawn entirely by the graphics card: every tree's place, kind and
 // height follow from the ground cover and the height field in the shader, so
@@ -57,11 +58,13 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
   // Stands of one age and light differ from the next.
   float stand1=sin(w.x*.0037+3.*sin(w.y*.0021))*sin(w.y*.0043+2.*sin(w.x*.0017));
   high*=grown;tint=(1.+.16*stand1)*mix(vec3(.74,.8,.72),vec3(1.28,1.18,1.02),h.z)*mix(vec3(1.),vec3(1.06,.96,.82),(1.-north)*.6);
+  // Woods seen from afar are half shade between the crowns.
+  tint*=ring>1?.56:ring>0?.8:1.;
   foot=vec3(p.x,y-.25,p.y);return true;
  }`
  const quad=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],cell=[],edge=[],idx=[]
  for(let j=0;j<B;j++)for(let i=0;i<B;i++){const n=cell.length/2;for(const q of quad){cell.push(i,j);edge.push(...q)}idx.push(n,n+1,n+2,n,n+2,n+3)}
- const most=coarse?260:900,g=new T.InstancedBufferGeometry(),spots=new Float32Array(most*4),tags=new Float32Array(most*2)
+ const most=coarse?260:device.good?1500:900,g=new T.InstancedBufferGeometry(),spots=new Float32Array(most*4),tags=new Float32Array(most*2)
  g.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(cell.length/2*3),3));g.setAttribute('cell',new T.Float32BufferAttribute(cell,2));g.setAttribute('edge',new T.Float32BufferAttribute(edge,2));g.setIndex(idx)
  const A=new T.InstancedBufferAttribute(spots,4).setUsage(T.DynamicDrawUsage),C=new T.InstancedBufferAttribute(tags,2).setUsage(T.DynamicDrawUsage);g.setAttribute('spot',A);g.setAttribute('tag',C)
  const m=treeMaterial(pics,place+standCode+`
@@ -106,7 +109,7 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
  return {pics,uniforms:u,place,trees,shades,
   update(cam,time,cells,shadeDir,light){
    const p=cam.position,y=t.ground(p.x,p.z),up=p.y-y
-   const [gap,rings,shaded]=levels[clamp(prefs.level??3,0,5)],zoom=clamp(42/cam.fov,1,2.2),k=(.75+.25*prefs.range)*zoom
+   const [gap,rings,shaded]=levels[clamp(prefs.level??3,0,5)],zoom=clamp(42/cam.fov,1,2.2),k=(.75+.25*prefs.range)*zoom*(device.good?1.22:1)
    trees.visible=up<rings.at(-1)*k*1.1;shades.visible=trees.visible&&!!shaded&&light>.15&&up<2000
    if(!trees.visible)return
    field(p);clear(p,time,cells)

@@ -45,5 +45,6 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 
 ## Teknik
 - Kaynak `work/rev/src`, derleme `work` içinde `npm run -s build`.
+- Cihaz ayarları `kademe.js` içinde: telefon, bilgisayar, iyi bilgisayar ayrı tablolar; çözünürlük kare hızına göre kendini ayarlar.
 - Testler: `fields-test`, `fields-test --phantom`, `country-test`, `savas-test`, `check-v3`, `games-test` (`work/rev`).
 - Siteye yüklenecekler: `index.html`, `ucus.html`, `fly.js`, `konya`, `api`. `avgeek-veri` ve `api/veri` silinmez.

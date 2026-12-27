@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './kademe.js'
 
 // Paired horizons cancel the slope of flat surfaces. Distances are in metres,
 // using the current camera projection, including the cockpit near plane.
@@ -80,7 +81,7 @@ export function ambientOcclusion(renderer,mobile=false){
   const {x:w,y:h}=size
   if(!target||target.width!==w||target.height!==h){
    release()
-   const samples=w*h>(mobile?1700000:4200000)?0:Math.min(4,renderer.capabilities.maxSamples)
+   const samples=w*h>(mobile?1700000:device.good?9500000:3200000)?0:Math.min(4,renderer.capabilities.maxSamples)
    target=new T.WebGLRenderTarget(w,h,{depthTexture:new T.DepthTexture(w,h),samples,
     minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})
    // Display-referred target: use Three's display output path to retain per-material

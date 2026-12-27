@@ -26,6 +26,7 @@ import {cameras} from './cameras.js'
 import {engineSound} from './sound.js'
 import {Flight,kts,feet} from './flight.js'
 import {clamp} from './geo.js'
+import {device,recognise,pace,profiles as levels} from './kademe.js'
 import {controls} from './keys.js'
 import {day,advance,clock} from './daylight.js'
 const hush={} // lets go of the trigger; filled in once the weapons exist
@@ -36,6 +37,7 @@ const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
 async function init(profile){
  const canvas=el('sim'),hud=el('hud')
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ recognise(r,touch)
  const prefs=preferences(el,touch)
  r.shadowMap.enabled=prefs.shadow;r.shadowMap.type=T.PCFSoftShadowMap
  const ao=ambientOcclusion(r,touch)
@@ -92,7 +94,6 @@ async function init(profile){
   last=0
  })
  const notify=s=>{notice=s;until=f.time+2.25}
- // Only the mobile fast preset adapts resolution after sustained frame pressure.
  function saveFree(f){if(!war.active)checkpoint(f)}
  const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open})
  const war=savas({scene,cam,f,el,multi,notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
@@ -110,28 +111,25 @@ async function init(profile){
  war.arm(stores.air);el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
- if(touch)quality.value='fast'
- // Six levels: [largest pixel ratio, pixel budget, density, scenery reach].
- const profiles=touch?{min:[1,250000,.5,.55],low:[1.2,420000,.72,.72],fast:[1.45,640000,1,.9],balanced:[2.28,1580000,1.34,1],sharp:[3.25,2960000,1.85,1],ultra:[3.6,4300000,2.4,1.2]}:
-  {min:[.62,560000,.62,.55],low:[.8,950000,.8,.75],fast:[1,1450000,1,.9],balanced:[1.8,3140000,1.26,1],sharp:[2.6,5800000,1.75,1],ultra:[3.4,9400000,2.3,1.25]}
+ const profiles=levels[device.kind];quality.value=device.start;el('deviceKind').textContent=device.label+' ayarı'
  try{
   const cached=localStorage.getItem('bozkir-display')
   if(Object.hasOwn(profiles,cached))quality.value=cached
  }catch{}
- let scale=1,slow=0,quick=0,lit=1
+ let lit=1
+ const speed=pace()
  let count=0,elapsed=0,average=0
  quality.onchange=()=>{
   try{localStorage.setItem('bozkir-display',quality.value)}catch{}
-  count=elapsed=average=slow=quick=0;scale=1;size()
+  count=elapsed=average=0;speed.reset();size()
  }
  function size(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
   const [limit,budget,density,reach]=profiles[quality.value]
-  // Downsample once at presentation. No temporal accumulation or speed-based scaling.
   const target=devicePixelRatio*density
   prefs.level=Object.keys(profiles).indexOf(quality.value);prefs.fast=prefs.level<3;prefs.reach=reach
   const shade=prefs.shadow&&prefs.level>1
-  const ratio=scale*Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
+  const ratio=speed.scale*Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
   if(r.shadowMap.enabled!==shade){r.shadowMap.enabled=shade;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
   ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio)
@@ -369,11 +367,7 @@ async function init(profile){
    elapsed+=now-last;count++
    if(elapsed>=1000){
     average=count*1000/elapsed;elapsed=count=0
-    if((touch?prefs.level<4:prefs.level<3)&&!document.hidden&&!el('mapDialog').open){
-     slow=average<32?slow+1:0;quick=average>54?quick+1:0
-     const next=clamp(scale+(slow>=2?-.12:quick>=5?.05:0),.55,1)
-     if(scale!==next){scale=next;slow=quick=0;size()}
-    }
+    if(!document.hidden&&!el('mapDialog').open&&speed.step(average,prefs.level))size()
    }
   }
   last=now

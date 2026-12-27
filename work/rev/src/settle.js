@@ -9,6 +9,7 @@ import {cell,origin,west,north,surveyed} from './region.js'
 import {boxes} from './engel.js'
 import {pictures,treeMaterial,standCode} from './agac.js'
 import {keepOut} from './orman.js'
+import {device} from './kademe.js'
 import lines from './chartlines.json'
 import lanes from './lanes.json'
 import groves from './groves.json'
@@ -295,12 +296,15 @@ export function settlements(scene,t,prefs,r){
  const glaze=[0xeadac6,0xd3c9ab,0xf1e8d7,0xd1a581,0xbfc1bc,0xced4ce,0xe8d3a6,0xf4f1ea].map(c=>new T.Color(c)),slab=[0xc4bcb0,0x9a7565,0xa3a39b,0xa89d8c,0xb4b4b2].map(c=>new T.Color(c)),clay=[0x7d4433,0x86503d,0x6f3b2f,0x8c604c,0x69443a].map(c=>new T.Color(c)),metal=[0xb9c2c6,0x8fa3ad,0xc7c3b8,0x9fb0a4,0xd2d4d2].map(c=>new T.Color(c))
  surfaces({masonry:[roofs,brick,sill],cladding:[tile],alloy:[gear,zinc,iron],plaster:[paintwork,wood],glass:[panel]})
  const motorcar=(()=>{
-  // Body, windows and roof in one small shape; white takes the paint.
-  const parts=[[4.3,.62,1.76,0,.6,0,1],[2.5,.5,1.56,-.15,1.14,0,.07],[2.1,.06,1.5,-.15,1.42,0,1],[4.1,.3,1.6,0,.22,0,.05]].map(([w,h,d,x,y,z,g])=>{const b=new T.BoxGeometry(w,h,d).translate(x,y,z),p=b.attributes.position;if(h===.5)for(let i=0;i<p.count;i++)if(p.getY(i)>1.2)p.setX(i,p.getX(i)*.8);b.setAttribute('color',new T.Float32BufferAttribute(Array(p.count*3).fill(g),3));return b})
+  // Body and cabin without undersides, twenty triangles; white takes the paint.
+  const parts=[[4.3,.72,1.76,0,.6,0,1],[2.5,.52,1.56,-.15,1.2,0,.07]].map(([w,h,d,x,y,z,g])=>{
+   const b=new T.BoxGeometry(w,h,d).translate(x,y,z),p=b.attributes.position,c=new Float32Array(p.count*3).fill(g)
+   if(g<1){for(let i=0;i<p.count;i++)if(p.getY(i)>1.3)p.setX(i,p.getX(i)*.78);c.fill(1,24,36)}
+   b.setAttribute('color',new T.BufferAttribute(c,3));const q=[...b.index.array];q.splice(18,6);b.setIndex(q);return b})
   return mergeGeometries(parts)
  })(),carPaint=mat(0xffffff,.25,.32,{vertexColors:true}),coats=[0xf2f2f0,0xf2f2f0,0xe6e6e2,0xb9bcbf,0x8b9094,0x3a3d41,0x1c1d1f,0x7e1f1f,0x23406a,0x54616b].map(c=>new T.Color(c))
  const earth=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
- const soils=[0x987950,0xb49f78,0x8f884d,0xada07b,0x7a8145].map(c=>new T.Color(c)),pavings=[0x6d6c69,0x7c7a75,0x5f5f5e,0x8a867e].map(c=>new T.Color(c))
+ const soils=[0x987950,0xb49f78,0x8f884d,0xada07b,0x7a8145].map(c=>new T.Color(c))
  const asphalt=new T.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,map:t.aerial_asphalt_01})
  asphalt.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
@@ -393,7 +397,7 @@ export function settlements(scene,t,prefs,r){
   if(o.far){
    // Towns stand in blocks, buildings wall to wall along their streets; the
    // villages around them keep their separate houses.
-   const step=36,most=mobile?3800:prefs.fast?7000:prefs.level>3?15000:11000,pieces=mobile||prefs.fast?1:2,pu=128,pv=52,dist=600
+   const step=36,most=mobile?3800:prefs.fast?7000:device.good?(prefs.level>3?20000:15000):prefs.level>3?12000:9500,pieces=mobile||prefs.fast?1:2,pu=128,pv=52,dist=600
    let wanted=0
    for(let v=-cell/2+100;v<cell/2;v+=200)for(let x=-cell/2+100;x<cell/2;x+=200){
     const [town,,water]=t.country(x+ox,v+oz)
@@ -515,9 +519,9 @@ export function settlements(scene,t,prefs,r){
    // A short driveway and an irregular garden fit each rural home.
    const pts=[],col=[],idx=[]
    for(const [x,v,w,d,h] of houses){
-    const street=o.far&&h>=9
-    if(!street&&(w>=18||h>=9)||pts.length>(mobile?90000:190000))continue
-    const n=pts.length/3,c=street?pavings[Math.floor(rand()*4)]:soils[Math.floor(rand()*5)],ext=street?9+rand()*9:4+rand()*8
+    // Town streets are paved by the ground itself.
+    if(w>=18||h>=9||pts.length>(mobile?90000:190000))continue
+    const n=pts.length/3,c=soils[Math.floor(rand()*5)],ext=4+rand()*8
     for(const [p,q] of [[-1,-.7],[-.69,-1],[1,-.83],[1.1,.82],[.43,1.3],[-.31,1.12],[-1,.8]]){
      const e=x+p*(w*.53+ext*rand()+1),k=v+q*(d*.62+ext*rand()+2),g=.8+.32*rand()
      pts.push(e,t.meshHeight(e+ox,k+oz)+.12,k);col.push(c.r*g,c.g*g,c.b*g)
@@ -616,7 +620,7 @@ export function settlements(scene,t,prefs,r){
   }
   if(o.far){
    // Squares and gardens of the town, and trees along its streets.
-   const most=mobile?900:prefs.fast?2200:prefs.level>3?7000:4200,cut=Math.min(1,(most-trees.length)/(parks.length*(mobile?7:20)+1))
+   const most=mobile?900:prefs.fast?2200:device.good?9000:prefs.level>3?6000:4200,cut=Math.min(1,(most-trees.length)/(parks.length*(mobile?7:20)+1))
    for(const [x,v,a] of parks){if(rand()>cut)continue;const c=Math.cos(a),s=Math.sin(a);for(let k=0;k<(mobile?7:20);k++){const p=(rand()-.5)*104,q=(rand()-.5)*34;tree(x+p*c-q*s,v+p*s+q*c,5+rand()*8,false,rand()<.16?5:rand()<.2?1:0)}}
   }
   z.streets=strips.filter(([k])=>k>2&&k<6&&k!==4||k===4&&!o.far).map(([k,p])=>[k,p,!o.far&&o])
@@ -685,7 +689,7 @@ export function settlements(scene,t,prefs,r){
    const on=(m,limit)=>{if(m)m.visible=d<limit}
    on(z.wall,3400+17500*scale);on(z.roof,3500+9300*scale);on(z.pitch,3500+9300*scale);on(z.gear,3300+2850*scale);on(z.shade,3200+8900*scale)
    // Only the cell under the aircraft and its near edges carry the small pieces.
-   if(z.fittings){const close=flat<3000&&y<1100,part=flat<2000?1:.45;for(const m of z.fittings){m.visible=close;m.count=Math.ceil(m.instanceMatrix.count*part)}}
+   if(z.fittings){const close=flat<3000&&y<1100,part=(flat<2000?1:.45)*(device.good||prefs.level>4?1:prefs.level>3?.75:prefs.fast?.3:.5);for(const m of z.fittings){m.visible=close;m.count=Math.ceil(m.instanceMatrix.count*part)}}
    on(z.yards,3900+5800*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
    if(z.lamps)z.lamps.visible=day.night>.03
    on(z.trees,r+1800);on(z.leafShade,Math.min(r,prefs.fast?3150:6700)+1500)
@@ -753,7 +757,7 @@ function kerb(scene,t,active,car,paintwork,coats,leaf,canopy,mobile,prefs){
  const at=new T.Vector3(1e9,0,0);let level=-1,seen=-1
  const lot=(a,b)=>{const q=Math.sin(a*12.9898+b*78.233)*43758.5453;return q-Math.floor(q)}
  return cam=>{
-  const p=cam.position,high=p.y-t.meshHeight(p.x,p.z),reach=(mobile?520:prefs.level>4?1500:prefs.level>3?1200:850)*Math.min(1.6,42/cam.fov),on=high<reach*.75&&prefs.level>(mobile?2:1)
+  const p=cam.position,high=p.y-t.meshHeight(p.x,p.z),reach=(mobile?520:device.good?1100+300*(prefs.level-3):prefs.level>4?1150:prefs.level>3?900:650)*Math.min(1.6,42/cam.fov),on=high<reach*.75&&prefs.level>(mobile?2:1)
   cars.visible=on&&!mobile&&prefs.level>2;trees.visible=on
   if(!on)return
   let built=0;for(const z of active.values())if(z.streets&&Math.hypot(z.x-p.x,z.z-p.z)<cell*.71+reach)built++
