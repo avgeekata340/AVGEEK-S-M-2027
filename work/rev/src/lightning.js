@@ -32,6 +32,7 @@ export function lightning(){
  bulb(fixed,dark,0,2.719,-4.48,.396,.06,.804)
  bulb(fixed,dark,0,2.875,-4.224,.255,.297,.128)
  bulb(fixed,suit,0,2.793,-4.54,.246,.208,.162)
+ bulb(fixed,suit,0,2.925,-4.538,.109,.137,.113)
  bulb(fixed,edge,0,3.046,-4.559,.155,.171,.167)
  bulb(fixed,visor,0,3.071,-4.648,.152,.115,.127)
  bulb(fixed,dark,0,2.958,-4.713,.084,.079,.074)
@@ -88,9 +89,9 @@ export function lightning(){
   foil(tail,coat,[0,0,-1.39,1.48,.114],[s*1.988,-.158,.705,2.3,.044]);surfaces.at(-1).tail=tail
   const fin=group(fixed,s*1.279,2.016,3.02)
   fin.rotation.z=-s*.43633
-  const v=[[[0,0,0],[0,2.583,2.14],[0,2.583,3.149],[0,0,2.81]]]
+  const v=[[[0,0,0],[0,2.509,2.071],[0,2.566,2.138],[0,2.583,2.202],[0,2.583,3.078],[0,2.561,3.128],[0,2.514,3.143],[0,0,2.81]]]
   for(const k of [-1,1])panel(fin,coat,v[0].map(([x,y,z])=>[k*(.096-.029*y),y,z]))
-  for(let i=0;i<4;i++){const a=v[0][i],b=v[0][(i+1)%4];panel(fin,edge,[-1,1].flatMap(k=>(k===1?[a,b]:[b,a]).map(([x,y,z])=>[k*(.096-.029*y),y,z])))}
+  for(let i=0;i<v[0].length;i++){const a=v[0][i],b=v[0][(i+1)%v[0].length];panel(fin,edge,[-1,1].flatMap(k=>(k===1?[a,b]:[b,a]).map(([x,y,z])=>[k*(.096-.029*y),y,z])))}
   rod(fin,dark,[s*.098,0,2.18],[s*.026,2.56,2.812],.009)
   const tex=paint(512,512,c=>{c.fillStyle='#a2a7aa';c.textAlign='center';c.font='bold 134px sans-serif';c.fillText('DT',256,185);c.font='bold 52px sans-serif';c.fillText('VMFA-242',256,275);c.fillText('MARINES',256,364)})
   const decal=mesh(fin,new T.PlaneGeometry(1.21,1.18),mat(0xffffff,0,.72,{map:tex,transparent:true,depthWrite:false}),s*.062,1.43,1.954)
@@ -158,7 +159,11 @@ export function lightning(){
  rod(nozzle,hot,[0,0,.784],[0,0,.843],.62,.61,48)
  for(let i=0;i<18;i++){
   const p=group(nozzle);p.rotation.z=tau*i/18
-  panel(p,i%2?metal:edge,[[-.119,.658,.774],[.119,.658,.774],[.098,.538,1.583],[0,.53,1.754],[-.098,.538,1.583]])
+  const overlap=group(p);overlap.rotation.z=tau/36
+  panel(overlap,bronze,[[-.134,.633,.794],[.134,.633,.794],[.099,.513,1.619],[-.099,.513,1.619]])
+  rod(p,dark,[.106,.661,.821],[.086,.546,1.588],.006)
+  for(const z of [.835,.91])bulb(p,bronze,0,.661-(z-.8)*.15,z,.014)
+  panel(p,i%2?metal:edge,[[-.119,.658,.774],[.119,.658,.774],[.098,.538,1.635],[.042,.528,1.754],[-.042,.528,1.754],[-.098,.538,1.635]])
   panel(p,dark,[[-.116,.646,.805],[.116,.646,.805],[.095,.521,1.58],[-.095,.521,1.58]])
  }
  ring(nozzle,metal,0,0,.86,.44,.017)
