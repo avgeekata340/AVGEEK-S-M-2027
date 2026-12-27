@@ -74,8 +74,8 @@ function rest(g){
 const plain=list=>mergeGeometries(list.map(g=>{const q=g.index?g.toNonIndexed():g.clone();for(const k of Object.keys(q.attributes))if(k!=='position'&&k!=='normal')q.deleteAttribute(k);return q}))
 // --- shapes ---------------------------------------------------------------------
 // Fuselage sections: [d, half width, top, widest at, bottom, squareness across, up]
-const BODY=[[0,.012,2.322,2.31,2.298,1,1],[.12,.053,2.367,2.32,2.265,1,1],[.35,.113,2.443,2.34,2.229,1,1],[.9,.22,2.61,2.4,2.162,1,1],[1.6,.322,2.791,2.476,2.096,.99,1],[2.35,.407,2.955,2.52,2.02,.97,.99],
- [3.2,.477,3,2.477,1.91,.93,.97],[4.2,.531,2.993,2.396,1.77,.9,.95],[5.2,.576,2.961,2.353,1.723,.87,.94],[6.2,.65,2.945,2.298,1.65,.83,.93],[7.2,.735,2.95,2.24,1.54,.8,.93],[8.1,.81,2.95,2.18,1.42,.78,.93],
+const BODY=[[0,.012,2.322,2.31,2.298,1,1],[.12,.053,2.367,2.32,2.265,1,1],[.35,.113,2.443,2.34,2.229,1,1],[.9,.201,2.591,2.4,2.179,1,1],[1.6,.291,2.758,2.476,2.127,.99,1],[2.35,.366,2.89,2.52,2.064,.97,.99],
+ [3.2,.423,2.933,2.477,1.967,.93,.97],[4.2,.47,2.93,2.396,1.802,.9,.95],[5.2,.51,2.912,2.353,1.707,.87,.94],[6.2,.584,2.901,2.298,1.65,.83,.93],[7.2,.693,2.921,2.24,1.54,.8,.93],[8.1,.792,2.938,2.18,1.42,.78,.93],
  [9.2,.86,2.945,2.15,1.35,.77,.93],[10.6,.88,2.92,2.13,1.33,.77,.93],[12,.875,2.87,2.104,1.384,.79,.94],[13.2,.85,2.78,2.071,1.471,.8,.95],[14.05,.82,2.66,2.06,1.56,.8,.96]]
 const FINE=spline(BODY,5)
 const row=d=>{const i=Math.max(1,FINE.findIndex(r=>r[0]>=d)),a=FINE[i-1],b=FINE[i]||a,k=clamp((d-a[0])/(b[0]-a[0]||1));return a.map((v,n)=>v+(b[n]-v)*k)}
@@ -141,16 +141,16 @@ export function typhoon(){
  // Shallow crown from the windscreen bow to the headrest. Keep the sill
  // widths and the last section fixed so the glass meets the existing spine.
  const GLASS=spline([
-  [2.72,.03,2.994,.012],[3.09,.21,2.996,.162],[3.52,.332,2.99,.388],
-  [3.8,.379,2.982,.523],[4.1,.406,2.972,.604],[4.5,.421,2.969,.652],
-  [4.87,.417,2.954,.66],[5.2,.41,2.944,.64],[5.57,.396,2.933,.54],
-  [6.01,.38,2.917,.41]
+  [2.91,.026,2.93,.008],[3.22,.184,2.935,.148],[3.59,.283,2.934,.345],
+  [3.9,.339,2.93,.474],[4.16,.365,2.926,.533],[4.49,.377,2.92,.57],
+  [4.83,.376,2.912,.578],[5.13,.37,2.905,.561],[5.47,.353,2.895,.478],
+  [5.85,.338,2.877,.361]
  ],6)
- const SPINE=spline([[6.01,.38,2.917,.41],[6.75,.4,2.882,.35],[7.5,.385,2.86,.285],[8.4,.365,2.855,.25],[9.6,.34,2.85,.225],[10.8,.305,2.835,.21],[12,.25,2.8,.2],[13.2,.17,2.75,.16],[14,.1,2.69,.1]],4)
- const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**(.82-.18*smooth(d,3.7,4.95)*(1-smooth(d,5.25,6.01))),y+h*Math.sin(a)**.9,at(d)]})
+ const SPINE=spline([[5.85,.338,2.877,.361],[6.75,.361,2.857,.318],[7.5,.373,2.85,.283],[8.4,.365,2.855,.25],[9.6,.34,2.85,.225],[10.8,.305,2.835,.21],[12,.25,2.8,.2],[13.2,.17,2.75,.16],[14,.1,2.69,.1]],4)
+ const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**(.82-.18*smooth(d,3.7,4.95)*(1-smooth(d,5.25,5.85))),y+h*Math.sin(a)**.9,at(d)]})
  // Body; the cockpit opening follows the sill exactly, so its edge is one clean curve.
  const rows=spline(BODY,9).map(r=>{
-  const line=outline(r),i=GLASS.findIndex(q=>q[0]>=r[0]);if(i<1||r[0]>5.99)return line
+  const line=outline(r),i=GLASS.findIndex(q=>q[0]>=r[0]);if(i<1||r[0]>5.84)return line
   const a=GLASS[i-1],b=GLASS[i],w=a[1]+(b[1]-a[1])*(r[0]-a[0])/(b[0]-a[0]),edge=deck(r[0],w),top=line.reduce((m,p,n)=>p[1]>line[m][1]?n:m,0)
   return line.map(([x,y,z],n)=>{const k=n-top;if(!k)return [0,2.36,z];if(Math.abs(k)<3||(y>2.5&&Math.abs(x)<w))return [Math.sign(x||k)*w,Math.abs(k)<2?2.36:edge,z];return [x,y,z]})
  })
@@ -199,10 +199,10 @@ export function typhoon(){
   {const tilt=g=>g.rotateX(-4.4*deg).translate(s*5.36,wy(5.36)+.03,at(12.45))
    skin.push(tilt(lathe([[-1.5,0],[-1.44,.05],[-1.25,.095],[-.9,.128],[1.0,.13],[1.3,.105],[1.36,.085]],20)));mesh(tilt(new T.CircleGeometry(.09,16).translate(0,0,1.36)),dark);mesh(tilt(new T.SphereGeometry(.052,14,10).translate(0,0,-1.46)),dark)}
   // Canard: low on the nose sides, ten degrees down, all of it moves.
-  const hub=hinged(s*.46,2.36,3.5),down=10*deg,cp=(u,d,h)=>[s*(.46+u*Math.cos(down)+h*Math.sin(down)),2.36-u*Math.sin(down)+h*Math.cos(down),at(d)]
+  const hub=hinged(s*.36,2.36,3.5),down=10*deg,cp=(u,d,h)=>[s*(.36+u*Math.cos(down)+h*Math.sin(down)),2.36-u*Math.sin(down)+h*Math.cos(down),at(d)]
   moving(foil([[0,2.42,4.15,.1],[1.32,3.66,4.24,.045],[1.43,3.83,4.25,.03],[1.49,3.98,4.2,.01]],cp,s<0),hub);hub.userData.axis=new T.Vector3(1,0,0);controls.canards.push(hub)
   // strake below the cockpit
-  skin.push(foil([[0,4.55,5.9,.05],[.16,4.95,5.9,.045],[.28,5.3,5.88,.04],[.34,5.52,5.84,.03],[.36,5.64,5.78,.012]],(u,d,h)=>[s*(.52+u),2.52-.12*u+h,at(d)],s<0))
+  skin.push(foil([[0,4.55,5.9,.05],[.16,4.95,5.9,.045],[.28,5.3,5.88,.04],[.34,5.52,5.84,.03],[.36,5.64,5.78,.012]],(u,d,h)=>[s*(.455+u),2.52-.12*u+h,at(d)],s<0))
   // pylons
   for(const [x,d,l] of [[2.7,10.05,1.7],[4.2,11.75,1.25]]){
    const sh=new T.Shape([[-l*.62,.3],[-l*.4,.06],[l*.5,.06],[l*.62,.3]].map(([a,b])=>new T.Vector2(a,b)));skin.push(new T.ExtrudeGeometry(sh,{depth:.09,bevelEnabled:true,bevelThickness:.012,bevelSize:.012,bevelSegments:2}).rotateY(-Math.PI/2).translate(s*x+.045,1.52,at(d)))
@@ -246,7 +246,8 @@ export function typhoon(){
  const ram=mesh(new T.CylinderGeometry(.028,.034,1,12).translate(0,.5,0),chrome);ram.visible=false
 
  // Cockpit under the glass: seat, pilot, coaming, head-up display.
- const trim=std(0x939ba3,.08,.6),cabin=group(jet,0,-.015,-.49),matt=std(0x202428,.05,.85),strap=std(0x4c5444,0,.9),helmet=std(0xb4b8b6,.1,.45),visor=std(0x14181c,.5,.15),stripe=std(0xd0b23a,.1,.6)
+ const trim=std(0x939ba3,.08,.6),cabin=group(jet,0,.15,-.68),matt=std(0x202428,.05,.85),strap=std(0x4c5444,0,.9),helmet=std(0xb4b8b6,.1,.45),visor=std(0x14181c,.5,.15),stripe=std(0xd0b23a,.1,.6)
+ cabin.scale.set(.89,.92,.91)
  {const put=(x,y,d,w,h,l,m,rx=0)=>{const o=box(cabin,m,x,y,at(d),w,h,l);o.rotation.x=rx;return o}
   put(0,2.42,4.9,.7,.06,2.5,matt);for(const s of [-1,1])put(s*.35,2.64,5.05,.08,.32,2.1,matt)
   put(0,2.85,3.78,.52,.1,.5,matt,.1);put(0,2.73,4.02,.6,.28,.1,matt)
@@ -264,16 +265,16 @@ export function typhoon(){
   const [_,width,y,h]=a.map((v,n)=>v+(b[n]-v)*(z-a[0])/(b[0]-a[0]))
   return dome([z,width+t,y,h+t],48)
  }),true)
- mesh(plain([arch(3.84,.008,.07),arch(5.98,.006,.05)]),trim)
+ mesh(plain([arch(3.91,.008,.07),arch(5.82,.006,.05)]),trim)
  trim.side=T.DoubleSide
- for(const s of [-1,1])mesh(sheet(GLASS.map(([d,w,y])=>[[s*(w+.09),deck(d,w+.09)-.015,at(d)],[s*(w+.05),Math.max(deck(d,w+.05)+.004,y-.03),at(d)],[s*(w+.012),y+.05,at(d)]]),s>0),trim)
+ for(const s of [-1,1])mesh(sheet(GLASS.map(([d,w,y])=>[[s*(w+.04),deck(d,w+.04)-.015,at(d)],[s*(w+.026),Math.max(deck(d,w+.026)+.004,y-.03),at(d)],[s*(w+.006),y+.028,at(d)]]),s>0),trim)
  // PIRATE infrared ball left of the windscreen, and the probe door on the right.
- const eye=std(0x15191d,.7,.12);bulb(jet,trim,-.24,3.02,at(2.5),.095,.09,.2);bulb(jet,eye,-.24,3.08,at(2.37),.07,.07,.07)
+ const eye=std(0x15191d,.7,.12);bulb(jet,trim,-.192,2.931,at(2.63),.086,.086,.195);bulb(jet,eye,-.192,2.983,at(2.5),.064,.064,.064)
 
  // Aerials, probes, lights, wicks, gun port.
  const bits=group(jet)
  rod(bits,chrome,[0,2.31,at(-.16)],[0,2.31,at(.05)],.008,.02,10)
- for(const s of [-1,1]){rod(bits,chrome,[s*.27,2.43,at(1.15)],[s*.36,2.39,at(1.02)],.012,.006,8);rod(bits,chrome,[s*.36,2.63,at(1.75)],[s*.45,2.63,at(1.6)],.012,.006,8)}
+ for(const s of [-1,1]){rod(bits,chrome,[s*.224,2.43,at(1.15)],[s*.36,2.39,at(1.02)],.012,.006,8);rod(bits,chrome,[s*.265,2.63,at(1.75)],[s*.45,2.63,at(1.6)],.012,.006,8)}
  for(const [d,y,h,l] of [[8.4,1.24,-.16,.24],[11.6,1.3,-.14,.2]])box(bits,light,0,y+h/2,at(d),.02,Math.abs(h),l)
  for(const s of [-1,1])for(const x of [1.8,2.7,3.7,4.6])rod(bits,dark,[s*x,wy(x),at(mixRow(WING,x)[2])],[s*x,wy(x),at(mixRow(WING,x)[2]+.12)],.004,.002,5)
  // blades under the intake and on the spine, upper identification bump, vents
