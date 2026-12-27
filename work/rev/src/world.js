@@ -11,7 +11,6 @@ import {terrain} from './terrain.js'
 import {atmosphere,day} from './daylight.js'
 import {packCore} from './coverage.js'
 import {heights,cells,unpack} from './region.js'
-import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {elevations} from './land.js'
 import {obstacles,relief} from './engel.js'
 const rand=rng(99554)
@@ -19,10 +18,10 @@ export const asset=n=>globalThis.packedFlight?.[n]||'konya/'+n
 function lowDetailRequested(){try{return ['min','low','fast'].includes(localStorage.getItem('bozkir-display'))}catch{return false}}
 export async function textures(r){
  const t={},loader=new T.TextureLoader()
- const tasks=['sky','aerial_asphalt_01','asphalt_02','grass_ground','cracked_concrete_02'].map(async k=>{
+ const tasks=['aerial_asphalt_01','asphalt_02','grass_ground','cracked_concrete_02'].map(async k=>{
   let m=t[k]=await loader.loadAsync(asset(k+'.webp'))
   m.wrapS=T.RepeatWrapping
-  if(k!=='sky'){m.wrapT=T.RepeatWrapping;m.colorSpace=T.SRGBColorSpace;m.anisotropy=(k==='aerial_asphalt_01'||k==='asphalt_02')?4:1}
+  m.wrapT=T.RepeatWrapping;m.colorSpace=T.SRGBColorSpace;m.anisotropy=(k==='aerial_asphalt_01'||k==='asphalt_02')?4:1
  })
  const small=lowDetailRequested()||matchMedia('(pointer:coarse)').matches||r.capabilities.maxTextureSize<8192
  const data=async name=>{
@@ -39,14 +38,13 @@ export async function textures(r){
  data('town.bin').then(buf=>t.town=new Int32Array(buf)),
  open('cover.bin').then(buf=>t.cover=new Uint8Array(buf)),
  ...['homes','ways','mosques'].map(name=>open(name+'.bin').then(buf=>t[name]=cells(buf))))
- const [hdr]=await Promise.all([new HDRLoader().loadAsync(asset('sky.hdr')),...tasks])
+ await Promise.all(tasks)
  // Cover codes of a point: town, wood, water and dry ground, two bits each.
  t.coverAt=(x,z)=>{
   if(surveyed(x,z))return t.cover[Math.floor((z-north)/60)*6500+Math.floor((x-west)/60)]
   const c=t.country(x,z)
   return Math.round(c[0]/85)|Math.round(c[1]/85)<<2|Math.round(c[2]/85)<<4|Math.round(c[3]/85)<<6
  }
- t.env=hdr
  return t
 }
 export function world(scene,r,t,prefs={range:1}){

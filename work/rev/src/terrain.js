@@ -6,6 +6,7 @@ import {coverage} from './coverage.js'
 import {settlements} from './settle.js'
 import {rad} from './geo.js'
 import {day} from './daylight.js'
+import {coverCode} from './bulut.js'
 const size=10000
 export function terrain(scene,r,t,prefs){
  const mobile=matchMedia('(pointer:coarse)').matches
@@ -23,6 +24,8 @@ export function terrain(scene,r,t,prefs){
   s.vertexShader='varying float heightM,steep;varying vec2 plan;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
   s.fragmentShader=`varying float heightM,steep;varying vec2 plan;
   uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3],fieldEnds[3];uniform float fieldWest[3];
+  uniform sampler2D cloudMap;uniform vec4 cloudShift;uniform vec2 cloudLean;
+  ${coverCode}
   uniform sampler2D lanes,biomes,biomesFar,signs,shade0,shade1,shade2,pave,grit,rock;
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
   float speck(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -136,6 +139,8 @@ export function terrain(scene,r,t,prefs){
   if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)shadow=fieldId==0?texture2D(shade0,st).r:fieldId==1?texture2D(shade1,st).r:texture2D(shade2,st).r;
   ground*=mix(1.,.4+.6*shadow,daylight);
   }
+  // The clouds overhead throw their shade across the land.
+  if(cloudShift.w>.01){vec2 at=vec2(wide.x,-wide.y)+cloudShift.xy-cloudLean*heightM*cloudShift.z;ground*=1.-cloudShift.w*cloudiness(at);}
   #ifdef LAMBERT
     // Approximate the cool sky contribution of the desktop environment map.
     // Vary reflectance slowly at grazing angles, preserving tyre and joint contrast.

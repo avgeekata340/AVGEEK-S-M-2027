@@ -1,0 +1,169 @@
+import * as T from 'three'
+import {V,clamp} from './geo.js'
+import {weather,billows} from './gurultu.js'
+import {skyCode} from './gok.js'
+import {day} from './daylight.js'
+// Real clouds: a layer of air with thicker and thinner places, walked through
+// ray by ray on a small picture and added up over some frames. They can be
+// flown through, under and over, and they shade the ground.
+export const sheet=48000,cover=.3
+export function noises(coarse){
+ const map=new T.DataTexture(weather(256),256,256);map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true
+ const n=coarse?48:64,solid=new T.Data3DTexture(billows(n),n,n,n);solid.format=T.RGFormat;solid.wrapS=solid.wrapT=solid.wrapR=T.RepeatWrapping;solid.magFilter=T.LinearFilter;solid.minFilter=T.LinearMipmapLinearFilter;solid.generateMipmaps=true;solid.unpackAlignment=1;solid.needsUpdate=true
+ return {map,solid}
+}
+// Share of the sky taken at a place, for the ground shader and the light on
+// the aircraft alike.
+export const coverCode=`float cloudiness(vec2 p){
+  float a=texture2D(cloudMap,p/${sheet.toFixed(1)}).r,b=texture2D(cloudMap,p.yx/${(sheet/4).toFixed(1)}+.37).a;
+  return smoothstep(${(1-cover-.1).toFixed(3)},${(1-cover+.32).toFixed(3)},a+(b-.5)*.34);}`
+export function cloudscape(scene,r,sky,noise,prefs,coarse){
+ const u={...sky.u,cloudMap:{value:noise.map},solid:{value:noise.solid},eye:{value:V()},frame:{value:new T.Matrix4()},slope:{value:new T.Vector2()},floorTop:{value:new T.Vector2(1700,3700)},shine:{value:V()},above:{value:V()},below:{value:V()},toLight:{value:V(0,1,0)},seed:{value:0},veil:{value:V()},reach:{value:62000}}
+ const march=new T.ShaderMaterial({uniforms:u,glslVersion:T.GLSL3,depthTest:false,depthWrite:false,blending:T.NoBlending,defines:{STEPS:40,TAPS:3},
+  vertexShader:'out vec2 q;void main(){q=position.xy;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`precision highp sampler3D;
+  #define texture2D texture
+  layout(location=0) out vec4 colour;layout(location=1) out vec4 deep;
+  in vec2 q;uniform mat4 frame;uniform vec2 slope,floorTop;uniform vec3 eye,shine,above,below,toLight,veil,floor;uniform float seed,reach;
+  uniform sampler2D cloudMap;uniform sampler3D solid;
+  ${skyCode}
+  const float R=6371000.;
+  ${coverCode}
+  // Both crossings with the sphere h metres above sea level.
+  vec2 shell(float y,float up,float h){
+   float b=(R+y)*up,c=(y-h)*(2.*R+y+h),k=b*b-c;if(k<0.)return vec2(-1.);
+   k=sqrt(k);float s=b>0.?-b-k:-b+k,o=c/s;return vec2(min(s,o),max(s,o));
+  }
+  float thick(vec3 p,float h,bool fine){
+   float cov=cloudiness(p.xz);if(cov<.01)return 0.;
+   float tall=.34+.66*texture2D(cloudMap,p.xz/${(sheet/2).toFixed(1)}+.13).g*cov;
+   float shape=smoothstep(0.,.09,h)*(1.-smoothstep(tall*.35,tall,h));
+   float want=cov*shape;if(want<.02)return 0.;
+   vec3 w=p/vec3(4000.,3600.,4000.);
+   float a=textureLod(solid,w,0.).r*.66+textureLod(solid,w*3.+.4,0.).r*.34;
+   float d=clamp((a-(1.-want)*.86)/(.12+.42*want),0.,1.);
+   if(fine&&d>0.&&d<.95){float e=textureLod(solid,p/960.,0.).g*.6+textureLod(solid,p/320.,0.).g*.4;d=clamp((d-(1.-e)*.52)/(1.-(1.-e)*.52),0.,1.);}
+   return min(1.,d*1.7)*(.5+.5*h);
+  }
+  float lobe(float c,float g){return (1.-g*g)/pow(max(1e-4,1.+g*g-2.*g*c),1.5);}
+  void main(){
+   colour=vec4(0.);deep=vec4(reach,0.,0.,1.);
+   vec3 d=normalize((frame*vec4(q*slope,-1.,0.)).xyz);
+   float y=eye.y,lo=floorTop.x,hi=floorTop.y;
+   vec2 a=shell(y,d.y,lo),b=shell(y,d.y,hi);float t0,t1;
+   if(y<lo){if(d.y<-sqrt(2.*max(0.,y-100.)/R)-.002)return;t0=a.y;t1=b.y;}
+   else if(y<hi){t0=0.;t1=a.x>0.?a.x:b.y;}
+   else{if(b.x<0.)return;t0=b.x;t1=a.x>0.?a.x:b.y;}
+   if(t0>reach||t1<=t0)return;
+   t1=min(t1,reach);
+   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+seed*vec2(5.588238,3.27),vec2(.06711056,.00583715))));
+   float span=t1-t0,wide=clamp(span/float(STEPS),24.,1400.);
+   float t=t0,T=1.,sum=0.,at=0.;vec3 L=vec3(0.);
+   float mu=dot(d,toLight),front=mix(lobe(mu,.62),lobe(mu,-.18),.42),sharp=lobe(mu,.9)*.06;
+   int empty=0;
+   for(int i=0;i<STEPS;i++){
+    float dt=wide*(.55+.9*float(i)/float(STEPS))*(1.+t*.000004);
+    float s=t+dt*jit;t+=dt;if(s>t1||T<.025)break;
+    vec3 p=vec3(eye.x+d.x*s,0.,eye.z+d.z*s);float alt=y+d.y*s+s*s*(1.-d.y*d.y)/(2.*R),h=(alt-lo)/(hi-lo);p.y=alt;
+    if(h<0.||h>1.)continue;
+    float den=thick(p,h,s<26000.);
+    if(den<.004)continue;
+    float ext=den*.034,tr=exp(-ext*dt),od=0.,dl=70.,sl=0.;
+    for(int k=0;k<TAPS;k++){sl+=dl;vec3 w=p+toLight*sl;float hh=(w.y-lo)/(hi-lo);if(hh>1.)break;od+=thick(w,hh,false)*dl;dl*=2.15;}
+    od*=.03;
+    // Light that goes straight through, and light that has wandered inside.
+    float direct=exp(-od)*(front*.72+sharp)+exp(-od*.3)*.4+exp(-od*.07)*.12;
+    float dim=1.-.42*exp(-den*9.)*(1.-smoothstep(-.2,.7,mu));
+    vec3 S=shine*direct*dim+mix(below,above,.32+.68*h)*(.6+.4*exp(-od*.2));
+    float w=T*(1.-tr);L+=S*w;sum+=w;at+=w*s;T*=tr;
+   }
+   if(sum<.004)return;
+   float dist=at/sum,A=clamp(1.-T,0.,1.);
+   if(T<.03)A=1.;
+   // Haze between here and the cloud takes the colour of the sky behind it.
+   float fogged=1.-exp(-dist*2.4e-5-pow(dist/54000.,4.));
+   vec3 back=clearSky(normalize(vec3(d.x,max(d.y,.012),d.z)))+floor;
+   L=mix(L/sum,back,fogged);
+   A*=1.-smoothstep(reach*.72,reach*.98,dist);
+   colour=vec4(L*A,A);deep=vec4(dist,0.,0.,1.);
+  }`})
+ // New samples are laid over the picture of the last frame.
+ const w={now:{value:null},nowDeep:{value:null},old:{value:null},oldDeep:{value:null},px:{value:new T.Vector2()},frame:u.frame,slope:u.slope,back:{value:new T.Matrix4()},shift:{value:V()},keep:{value:0}}
+ const blend=new T.ShaderMaterial({uniforms:w,glslVersion:T.GLSL3,depthTest:false,depthWrite:false,blending:T.NoBlending,
+  vertexShader:'out vec2 q;void main(){q=position.xy;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`layout(location=0) out vec4 colour;layout(location=1) out vec4 deep;
+  in vec2 q;uniform sampler2D now,nowDeep,old,oldDeep;uniform vec2 px,slope;uniform mat4 frame,back;uniform vec3 shift;uniform float keep;
+  void main(){
+   vec2 uv=q*.5+.5;vec4 c=texture(now,uv),lo=c,hi=c,mean=c;float z=texture(nowDeep,uv).r,zz=z*c.a,ww=c.a;
+   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){if(i==0&&j==0)continue;vec2 o=uv+vec2(i,j)*px;vec4 s=texture(now,o);lo=min(lo,s);hi=max(hi,s);mean+=s;zz+=texture(nowDeep,o).r*s.a;ww+=s.a;}
+   mean/=9.;z=ww>.01?zz/ww:z;
+   vec3 d=normalize((frame*vec4(q*slope,-1.,0.)).xyz);
+   vec4 p=back*vec4(d*z+shift,1.);vec2 was=p.xy/p.w*.5+.5;
+   float ok=keep*step(0.,p.w)*step(0.,min(was.x,was.y))*step(max(was.x,was.y),1.);
+   vec4 h=clamp(texture(old,was),lo-.04,hi+.04);
+   colour=mix(mean*.55+c*.45,h,ok);deep=vec4(mix(z,texture(oldDeep,was).r,ok*.6),0.,0.,1.);
+  }`})
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),march);quad.frustumCulled=false
+ const flatCam=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ const s={sky:{value:null},deep:{value:null},clip:{value:new T.Vector2()},slope:u.slope,px:w.px}
+ const veil=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:s,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
+  vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`varying vec2 q;uniform sampler2D sky,deep;uniform vec2 clip,slope,px;
+  void main(){
+   vec2 uv=q*.5+.5;vec4 c=texture2D(sky,uv)*.4+.15*(texture2D(sky,uv+px*vec2(.6,.2))+texture2D(sky,uv+px*vec2(-.2,.6))+texture2D(sky,uv-px*vec2(.6,.2))+texture2D(sky,uv-px*vec2(-.2,.6)));
+   if(c.a<.004)discard;
+   float z=max(texture2D(deep,uv).r/length(vec3(q*slope,1.)),clip.x*1.01);
+   gl_FragDepth=clamp((clip.y*(z-clip.x))/(z*(clip.y-clip.x)),0.,.9999999);
+   gl_FragColor=vec4(c.rgb/c.a,1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+   gl_FragColor=vec4(gl_FragColor.rgb*c.a,c.a);
+  }`}))
+ veil.frustumCulled=false;veil.renderOrder=-1000;scene.add(veil)
+ let raw=null,pair=null,turn=0,fresh=true,failed=false,level=-1
+ const seen={at:V(),frame:new T.Matrix4(),fov:0},size=new T.Vector2(),proj=new T.Matrix4(),inv=new T.Matrix4()
+ const target=(a,b,filter)=>new T.WebGLRenderTarget(a,b,{count:2,type:T.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:filter,magFilter:filter})
+ function release(){raw?.dispose();pair?.forEach(t=>t.dispose());raw=pair=null}
+ const drift=new T.Vector2(),table=[[.2,16,1],[.25,20,2],[.3,26,2],[.4,36,3],[.5,46,4],[.62,60,5]],phone=[[.2,14,1],[.24,16,1],[.28,20,2],[.32,24,2],[.4,32,3],[.5,40,3]]
+ let base=1700
+ return {veil,uniforms:u,drift,
+  // Clouds ride on the land: about 1.6 km above the plain or the plateau.
+  update(cam,time,ground,lamp,lampCol,night,snap){
+   veil.visible=!failed
+   if(failed)return
+   if(r.extensions&&!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float')){failed=true;veil.visible=false;return}
+   const [part,steps,taps]=(coarse?phone:table)[clamp(prefs.level??3,0,5)]
+   if(level!==prefs.level){level=prefs.level;march.defines.STEPS=steps;march.defines.TAPS=taps;march.needsUpdate=true;fresh=true}
+   r.getDrawingBufferSize(size)
+   const W=Math.max(64,Math.round(size.x*part)),H=Math.max(48,Math.round(size.y*part))
+   if(!raw||raw.width!==W||raw.height!==H){release();raw=target(W,H,T.LinearFilter);pair=[target(W,H,T.LinearFilter),target(W,H,T.LinearFilter)];fresh=true}
+   const want=1450+Math.max(0,ground)*.92;base=snap?want:base+(want-base)*.004
+   u.floorTop.value.set(base,base+2150)
+   drift.set(time*5.5%sheet,time*2.1%sheet)
+   const p=cam.position,wrap=v=>((v%sheet)+sheet)%sheet
+   u.eye.value.set(wrap(p.x+drift.x),p.y,wrap(p.z+drift.y))
+   cam.updateMatrixWorld();u.frame.value.extractRotation(cam.matrixWorld);const e=cam.projectionMatrix.elements;u.slope.value.set(1/e[0],1/e[5])
+   const g=sky.state,z=g.zenith,f=u.floor.value
+   u.toLight.value.copy(lamp);u.shine.value.copy(lampCol).multiplyScalar(.4*(1-.3*night))
+   u.above.value.set(z[0]*1.15+g.fog[0]*.36+f.x*2,z[1]*1.15+g.fog[1]*.36+f.y*2,z[2]*1.15+g.fog[2]*.36+f.z*2);u.below.value.copy(u.above.value).multiplyScalar(.6).addScaledVector(lampCol,.028*Math.max(0,lamp.y))
+   u.seed.value=turn%64
+   w.px.value.set(1/W,1/H)
+   const far=seen.at.distanceTo(p),cut=fresh||snap||far>900||Math.abs(seen.fov-cam.fov)>6
+   w.keep.value=cut?0:.9;w.shift.value.subVectors(p,seen.at);w.back.value.copy(seen.frame)
+   const kept=r.getRenderTarget(),clear=r.autoClear,shadow=r.shadowMap.autoUpdate;r.autoClear=true;r.shadowMap.autoUpdate=false
+   const [a,b]=turn%2?[pair[0],pair[1]]:[pair[1],pair[0]]
+   try{
+    quad.material=march;r.setRenderTarget(raw);r.render(quad,flatCam)
+    if(turn===0){const gl=r.getContext();if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){failed=true;veil.visible=false}}
+    w.now.value=raw.textures[0];w.nowDeep.value=raw.textures[1];w.old.value=a.textures[0];w.oldDeep.value=a.textures[1]
+    if(!failed){quad.material=blend;r.setRenderTarget(b);r.render(quad,flatCam)}
+   }finally{r.setRenderTarget(kept);r.autoClear=clear;r.shadowMap.autoUpdate=shadow}
+   s.sky.value=b.textures[0];s.deep.value=b.textures[1];s.clip.value.set(cam.near,cam.far)
+   seen.at.copy(p);seen.fov=cam.fov;inv.copy(u.frame.value).invert();proj.copy(cam.projectionMatrix);seen.frame.multiplyMatrices(proj,inv);turn++;fresh=false
+  }}
+}
+// The same share of sky, read on the processor for the light on the aircraft.
+export function shadeAt(noise,x,z){
+ const d=noise.map.image.data,get=(u,v,c)=>{const i=((Math.floor(u*256)%256)+256)%256,j=((Math.floor(v*256)%256)+256)%256;return d[(j*256+i)*4+c]/255}
+ const a=get(x/sheet,z/sheet,0),b=get(z/(sheet/4)+.37,x/(sheet/4)+.37,3),t=clamp((a+(b-.5)*.34-(1-cover-.1))/.42);return t*t*(3-2*t)
+}

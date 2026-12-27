@@ -266,6 +266,7 @@ export function settlements(scene,t,prefs){
  function layer(root,geo,material,n,colors){
   const m=new T.InstancedMesh(geo,material,n)
   if(colors)m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3)
+  if(material.transparent)m.renderOrder=-2000 // the ground's own shade lies under the clouds
   m.frustumCulled=true;m.boundingSphere=root.userData.sphere;root.add(m);return m
  }
  function* build(z){
@@ -498,7 +499,7 @@ export function settlements(scene,t,prefs){
   }
   if(posts.length){
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(posts,3));g.boundingSphere=root.userData.sphere
-   z.lamps=new T.Points(g,sodium);z.lamps.visible=false;root.add(z.lamps)
+   z.lamps=new T.Points(g,sodium);z.lamps.visible=false;z.lamps.renderOrder=-2000;root.add(z.lamps)
   }
   yield
   // Trees: mapped groves in Adana, elsewhere drawn from the woodland cover.

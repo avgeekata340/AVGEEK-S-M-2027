@@ -13,6 +13,11 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - İstenmeyen hiçbir şeyi değiştirme. Siyah beyaz arayüz aynı kalır.
 - Her şey gerçek hayattan: önce gerçek fotoğrafa bak, sonra yap, sonra yan yana karşılaştır.
 
+## Görünüş ve hız
+- **Üç ayrı ayar**: telefon ayrı, normal bilgisayar ayrı, iyi bilgisayar ayrı. Aralarındaki fark gerçekten görünür; her birinde yapılabilecek en iyi görüntü ve en akıcı hız.
+- **Gökyüzü fotoğraf değil**: bulut, güneş, ay, yıldız, gün doğumu, gün batımı ve gece tamamen kodla yapılır, gerçeğe benzer. Gece gerçekten gece gibi olur.
+- Ağaçlar ve binalar bütün Türkiye'de gerçekçi; oyunu yapay gösteren her şey değiştirilir.
+
 ## Uçaklar
 - **F-16 SOLOTÜRK**: dış görünüşüne ve iniş takımına dokunma.
 - **F-4 Phantom**: Türk Hava Kuvvetleri. İniş takımına dokunma.
