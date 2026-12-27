@@ -127,6 +127,10 @@ export const fields=`
    vec3 dust=vec3(.318,.238,.142)*(.62+detail*1.4+mottle*1.2);
    vec3 paved=vec3(.272,.222,.168)*(.66+detail*1.2+flake*1.);
    vec3 plot=mix(mix(garden,dust,smoothstep(.4,.52,use)),paved,.75*smoothstep(.55,.66,use)*smoothstep(.5,.9,land.r));
+   // The middle of a town is paved: dust, slabs and patched asphalt.
+   float core=smoothstep(.42,.78,land.r);
+   vec3 street=mix(vec3(.150,.143,.131),vec3(.232,.212,.178),smoothstep(.35,.65,fineN*.7+shrub*.3))*(.62+detail*1.1+flake*.9);
+   plot=mix(plot,street,core*(.55+.45*smoothstep(.3,.42,use)));
    urban=mix(plot,urban,plainHome);
   }
   ground=mix(ground,urban,cover);

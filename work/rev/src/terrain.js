@@ -5,6 +5,7 @@ import {pavement} from './fieldpaint.js'
 import {coverage} from './coverage.js'
 import {settlements} from './settle.js'
 import {rad} from './geo.js'
+import {forest} from './orman.js'
 import {day} from './daylight.js'
 import {coverCode} from './bulut.js'
 const size=10000
@@ -270,7 +271,13 @@ export function terrain(scene,r,t,prefs){
    u.fieldEnds.value[i].set(w.length/2,w.shift,e.length/2,e.shift);u.fieldWest.value[i]=w.width/2
   }
  }
- const towns=settlements(scene,t,prefs)
+ const towns=settlements(scene,t,prefs,r)
+ // One row of ground heights by whole mesh points, across tile borders.
+ function row(i,j,n,out,o){
+  const J=Math.floor(j/N),v=(j-J*N)*(N+1)
+  for(let k=0;k<n;){const I=Math.floor((i+k)/N),u=i+k-I*N,c=Math.min(n-k,N-u);out.set(lattice(I,J).subarray(v+u,v+u+c),o+k);k+=c}
+ }
+ const woods=forest(scene,r,t,prefs,mobile,{step,row,cover:cover.fine,shift:u.shiftFine,size})
  // Everything within sight, before a flight starts at another airport.
  function prime(p){
   place(p);cover.update(p,1e4);tiling(p,7450+Math.max(17500,24300*prefs.range),1e4);towns.prime(p)
@@ -279,6 +286,6 @@ export function terrain(scene,r,t,prefs){
   const on=f?.gearDown&&f.phase!==0&&f.agl<240?Math.max(0,1-f.agl/240)*f.gear:0,k=Math.hypot(f?.vel.x||0,f?.vel.z||0)
   const a=(f?.heading||0)*rad;u.beam.value.set((f?.pos.x||0)-hold.x,hold.y-(f?.pos.z||0),0,on);u.aim.value.set(Math.sin(a),Math.cos(a),0,0)
   u.flow.value=time%4000
-  place(cam.position);cover.update(cam.position);tiling(cam.position,reach(cam),2);towns.update(cam,time)
+  place(cam.position);cover.update(cam.position);tiling(cam.position,reach(cam),2);towns.update(cam,time);woods.update(cam,time,towns.ready,day.uniforms.shadeDir.value,day.light)
  }}
 }

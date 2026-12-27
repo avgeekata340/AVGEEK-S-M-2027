@@ -34,7 +34,7 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    float b=(R+y)*up,c=(y-h)*(2.*R+y+h),k=b*b-c;if(k<0.)return vec2(-1.);
    k=sqrt(k);float s=b>0.?-b-k:-b+k,o=c/s;return vec2(min(s,o),max(s,o));
   }
-  float thick(vec3 p,float h,bool fine){
+  float thick(vec3 p,float h,float fine){
    float cov=cloudiness(p.xz);if(cov<.01)return 0.;
    float tall=.34+.66*texture2D(cloudMap,p.xz/${(sheet/2).toFixed(1)}+.13).g*cov;
    float shape=smoothstep(0.,.09,h)*(1.-smoothstep(tall*.35,tall,h));
@@ -42,7 +42,7 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    vec3 w=p/vec3(4000.,3600.,4000.);
    float a=textureLod(solid,w,0.).r*.66+textureLod(solid,w*3.+.4,0.).r*.34;
    float d=clamp((a-(1.-want)*.86)/(.12+.42*want),0.,1.);
-   if(fine&&d>0.&&d<.95){float e=textureLod(solid,p/960.,0.).g*.6+textureLod(solid,p/320.,0.).g*.4;d=clamp((d-(1.-e)*.52)/(1.-(1.-e)*.52),0.,1.);}
+   if(fine>0.&&d>0.&&d<.95){float e=textureLod(solid,p/960.,0.).g*.7+mix(.52,textureLod(solid,p/320.,0.).g,fine)*.3;d=clamp((d-(1.-e)*.46)/(1.-(1.-e)*.46),0.,1.);}
    return min(1.,d*1.7)*(.5+.5*h);
   }
   float lobe(float c,float g){return (1.-g*g)/pow(max(1e-4,1.+g*g-2.*g*c),1.5);}
@@ -66,10 +66,10 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
     float s=t+dt*jit;t+=dt;if(s>t1||T<.025)break;
     vec3 p=vec3(eye.x+d.x*s,0.,eye.z+d.z*s);float alt=y+d.y*s+s*s*(1.-d.y*d.y)/(2.*R),h=(alt-lo)/(hi-lo);p.y=alt;
     if(h<0.||h>1.)continue;
-    float den=thick(p,h,s<26000.);
+    float den=thick(p,h,1.-smoothstep(3500.,11000.,s)+.001);
     if(den<.004)continue;
     float ext=den*.034,tr=exp(-ext*dt),od=0.,dl=70.,sl=0.;
-    for(int k=0;k<TAPS;k++){sl+=dl;vec3 w=p+toLight*sl;float hh=(w.y-lo)/(hi-lo);if(hh>1.)break;od+=thick(w,hh,false)*dl;dl*=2.15;}
+    for(int k=0;k<TAPS;k++){sl+=dl;vec3 w=p+toLight*sl;float hh=(w.y-lo)/(hi-lo);if(hh>1.)break;od+=thick(w,hh,0.)*dl;dl*=2.15;}
     od*=.03;
     // Light that goes straight through, and light that has wandered inside.
     float direct=exp(-od)*(front*.72+sharp)+exp(-od*.3)*.4+exp(-od*.07)*.12;

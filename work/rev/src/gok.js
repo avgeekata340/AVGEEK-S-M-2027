@@ -31,7 +31,7 @@ function lunar(n){
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const x=(i+.5)/n*2-1,y=(j+.5)/n*2-1,q=x*x+y*y,z=Math.sqrt(Math.max(0,1-q)),k=(j*n+i)*4;let v=.86+.1*(noise(x*17+40,y*17+40)-.5)+.08*(noise(x*41+9,y*41+9)-.5),dark=0
   const wob=(noise(x*9+20,y*9+20)-.5)*9+(noise(x*23+3,y*23+3)-.5)*5
-  for(const s of S){const a=Math.acos(clamp(x*s[0]+y*s[1]+z*s[2],-1,1))/rad+wob*.55;dark=Math.max(dark,1-clamp((a-s[3]*.8)/(s[3]*.42)))}
+  for(const s of S){const a=Math.acos(clamp(x*s[0]+y*s[1]+z*s[2],-1,1))/rad+wob*.55;dark=Math.max(dark,1-clamp((a-s[3]*.8)/(s[3]*.62)))}
   v-=dark*(.36+.08*(noise(x*13+60,y*13)-.5))
   for(const s of P){const a=Math.acos(clamp(x*s[0]+y*s[1]+z*s[2],-1,1))/rad/s[3];if(a<1.3)v+=a<.8?-.07:.08*(1.3-a)}
   for(const s of Q){const c=x*s[0]+y*s[1]+z*s[2],a=Math.acos(clamp(c,-1,1))/rad;if(a<s[4]*1.6){const t=Math.atan2(y-s[1],x-s[0]);v+=(a<s[3]?.16:.13*Math.max(0,1-a/(s[4]*1.6))*(.35+.65*Math.max(0,Math.sin(t*7+s[4]))**2))}}
@@ -51,7 +51,9 @@ export function heavens(scene,r,noise,coarse){
   ${skyCode}
   void main(){
    vec3 d=normalize(dir);
-   vec3 c=clearSky(d);
+   // Beyond the last piece of land the haze simply goes on downwards.
+   float dip=sqrt(2.*eyeY/6371000.);
+   vec3 c=clearSky(normalize(vec3(d.x,max(d.y,.004-dip),d.z)));
    float l=dot(d,sun);
    // Night air: a faint glow, brighter low down, and the lights of towns.
    float low=exp(-max(0.,d.y)*5.);
@@ -76,7 +78,7 @@ export function heavens(scene,r,noise,coarse){
      float seen=smoothstep(-.02,.16,dot(n,sun)),face=texture2D(moonMap,p*.5+.5).r;
      float inside=1.-smoothstep(1.-aa,1.,q);
      vec3 tint=mix(vec3(1.,.62,.36),vec3(1.,.97,.9),smoothstep(.02,.32,moon.y));
-     c=mix(c,c*(1.-.9*night)+tint*face*face*(.012*night+seen*mix(.34,1.5,night)),inside*smoothstep(-.02,.01,d.y));
+     c=mix(c,c*(1.-.9*night)+tint*face*face*(.012*night+seen*mix(.34,1.12,night)),inside*smoothstep(-.02,.01,d.y));
     }
    }
    // Fine high ice cloud, lit from below long after the ground is dark.

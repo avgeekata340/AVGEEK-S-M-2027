@@ -13,7 +13,7 @@ export function sunAt(minutes,out=V()){
  return out.set(east,up,-north)
 }
 export const day={minutes:1110,speed:60,sun:sunAt(1110),light:1,night:0,held:false,
- uniforms:{daylight:{value:1},night:{value:0},shadeDir:{value:new T.Vector2(1,1)},cloudMap:{value:null},cloudShift:{value:new T.Vector4()},cloudLean:{value:new T.Vector2()}}}
+ uniforms:{daylight:{value:1},night:{value:0},shadeDir:{value:new T.Vector2(1,1)},cloudMap:{value:null},sunDir:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3()},skyLight:{value:new T.Vector3()},landLight:{value:new T.Vector3()},cloudShift:{value:new T.Vector4()},cloudLean:{value:new T.Vector2()}}}
 try{const s=JSON.parse(localStorage.getItem('avgeek.saat'));if(s&&Number.isFinite(s.m)&&speeds.some(v=>v[0]===s.r)){day.minutes=clamp(s.m,0,1439);day.speed=s.r}}catch{}
 export const clock=()=>{const m=Math.floor(day.minutes)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
 export function phaseName(){
@@ -91,6 +91,7 @@ export function atmosphere(scene,r,tex,prefs){
   const amb=[0,1,2].map(k=>g.zenith[k]*.9+g.fog[k]*.42+F[k]*3+G[k]*.4),lum=amb[0]*.25+amb[1]*.6+amb[2]*.15,peak=Math.max(...amb)
   fill.color.setRGB(...amb.map(v=>mix(v/peak,1,.3)));fill.intensity=Math.min(.95,lum*2.3)*mix(.42,1,light)
   fill.groundColor.setRGB(.5*mix(.3,1,light),.43*mix(.3,1,light),.36*mix(.3,1,light))
+  const U=day.uniforms,dim=mix(.42,1,light);U.sunDir.value.copy(lamp);U.sunLight.value.copy(lampCol);U.skyLight.value.set(amb[0],amb[1],amb[2]).multiplyScalar(2.9*dim);U.landLight.value.set(amb[0]*.95+lampCol.x*.09*lamp.y,amb[1]*.85+lampCol.y*.08*lamp.y,amb[2]*.6+lampCol.z*.05*lamp.y).multiplyScalar(dim)
   scene.environmentIntensity=.82*mix(.5,1,light)
   const c=day.uniforms.shadeDir.value.set(-lamp.x,-lamp.z).divideScalar(Math.max(.2,lamp.y)),n=c.length();if(n>1.9)c.multiplyScalar(1.9/n)
   const slope=Math.max(.14,lamp.y),wrap=v=>((v%sheet)+sheet)%sheet;day.uniforms.cloudShift.value.set(wrap(clouds.drift.x+lamp.x/slope*(base+400)),wrap(clouds.drift.y+lamp.z/slope*(base+400)),1/slope,.6*Math.max(light*ramp(-.02,.1,e),.5*moonlit))
