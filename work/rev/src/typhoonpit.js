@@ -64,9 +64,9 @@ export function typhoonPit(camera){
  mesh(shell,slab(rounded(.56,.1,.022,.04),{depth:.2,bevelEnabled:true,bevelThickness:.01,bevelSize:.01,bevelSegments:3}),black,0,-.212,-1.13)
  mesh(shell,new T.SphereGeometry(.12,28,14,0,2*pi,0,pi/2).scale(1.5,.32,1),mat(0x0a1014,.6,.12),0,-.165,-1.06)
  const KEYS=[['A/P','HDG','NAV','ALT','SPD','APP'],['A/T','TRK','V/S','BARO','RAD','IFF']],caps=[]
- const strip=group(cabin,0,-.217,-.917)
+ const strip=group(cabin,0,-.212,-.884)
  KEYS.forEach((r,j)=>r.forEach((name,i)=>{
-  const x=(i-2.5)*.079,y=.0195-.039*j,cap=mesh(shell,slab(rounded(.066,.03,.006),{depth:.006,bevelEnabled:true,bevelThickness:.003,bevelSize:.003,bevelSegments:2}),grey,x,-.217+y,-.927);cap.castShadow=false
+  const x=(i-2.5)*.079,y=.0195-.039*j,cap=mesh(shell,slab(rounded(.066,.03,.006),{depth:.006,bevelEnabled:true,bevelThickness:.003,bevelSize:.003,bevelSegments:2}),grey,x,-.212+y,-.894);cap.castShadow=false
   caps.push([name,x,y])
  }))
  const legend=paint(1024,190,()=>{}),W0=.496,H0=.092;legend.generateMipmaps=false;legend.minFilter=T.LinearFilter
