@@ -1,3 +1,4 @@
+import {exhibit as store,display} from './ordnance-art.js'
 import {aircraftFinish} from './finish.js'
 import {brakingChute} from './braking-chute.js'
 // Lockheed Martin F-22A Raptor, built in code. Scene axes: nose -Z, right +X,
@@ -112,30 +113,7 @@ export function blade(r,span,lead,trail,tipLead,tipTrail,angle,t=.014){
  return new T.ExtrudeGeometry(shape,{depth:t,bevelEnabled:false}).translate(0,0,-t/2).rotateX(Math.PI/2).rotateZ(angle)
 }
 // Missiles and bombs as they hang in the bays; nose towards -Z.
-export function store(kind){
- const g=new T.Group()
- const body=new T.MeshStandardMaterial({color:kind==='bomb'?0x6c6f57:0xd9dcda,metalness:.25,roughness:.5}),dark=new T.MeshStandardMaterial({color:0x33393f,metalness:.4,roughness:.5}),band=new T.MeshStandardMaterial({color:0xe0b23c,roughness:.6})
- const add=(geo,m=body)=>{const o=new T.Mesh(geo,m);o.castShadow=true;g.add(o);return o}
- const ring=(z,r,m=band,w=.05)=>add(new T.CylinderGeometry(r,r,w,18).rotateX(Math.PI/2),m).position.z=z
- const fins=(args,m=body,turn=.785)=>{for(let i=0;i<4;i++)add(blade(...args,i*Math.PI/2+turn),m)}
- if(kind==='amraam'){
-  add(lathe([[-1.5,.089],[1.5,.089],[1.54,.07],[1.55,0]]))
-  add(lathe([[-2.05,0],[-1.98,.028],[-1.86,.05],[-1.68,.072],[-1.5,.089]]),dark);ring(-1.1,.0905)
-  fins([.085,.12,-.34,.05,-.06,.03],body);fins([.085,.14,1.12,1.5,1.34,1.52],body);ring(1.5,.07,dark,.08)
- }else if(kind==='sidewinder'){
-  add(lathe([[-1.32,.064],[1.3,.064],[1.34,0]]))
-  add(lathe([[-1.5,0],[-1.47,.035],[-1.4,.057],[-1.32,.064]]),dark);ring(-.9,.066)
-  fins([.062,.085,-1.2,-.98,-1.04,-.98],body);fins([.062,.15,.82,1.28,1.14,1.3],body)
- }else if(kind==='bomb'){
-  add(lathe([[-1.18,0],[-1.12,.07],[-.95,.13],[-.68,.185],[-.3,.2],[.62,.19],[1.05,.15],[1.2,.11],[1.22,0]]))
-  ring(-.45,.202,band,.08);fins([.12,.2,.72,1.22,1.02,1.24],dark);fins([.18,.06,-.62,.38,-.4,.3],dark,0)
- }else if(kind==='sdb'){
-  const hull=add(lathe([[-1.02,0],[-.94,.05],[-.8,.09],[-.55,.115],[.72,.11],[.8,0]],8));hull.scale.x=.86
-  add(new T.BoxGeometry(.1,.035,.95),dark).position.set(0,.112,.05)
-  fins([.08,.14,.42,.76,.64,.78],dark)
- }
- return g
-}
+export {store}
 // A landing-gear or bay door hanging from y=0, with saw-toothed ends.
 function doorPlate(length,drop,t){
  const h=length/2,a=drop/4
@@ -729,7 +707,7 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
   if(key===carried)return
   carried=key
   loads.clear()
-  for(const [kind,p] of items){const s=store(kind);s.position.set(...p);if(kind==='sidewinder')s.scale.z=.83;loads.add(s)}
+  for(const [kind,p,name] of items){const s=name?display({name,type:kind==='bomb'?'drop':kind==='sdb'?'glide':'air'}):store(kind);s.position.set(...p);if(kind==='sidewinder')s.scale.z=.83;loads.add(s)}
  }
  return {root,hang,stations:jet.userData.stations,reflections(amount){for(const m of materials)m.envMapIntensity=amount*(m===gold?1.5:.72);lamps.emissiveIntensity=.12+.9*clamp(1-amount,0,1)},
   update(f,dt,inside){

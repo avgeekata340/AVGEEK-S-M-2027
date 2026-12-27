@@ -98,27 +98,14 @@ const mixRow=(rows,u)=>{const i=Math.max(1,rows.findIndex(r=>r[0]>=u)),a=rows[i-
 
 // The weapons it carries; nose towards -Z.
 export function arms(kind){
- if(['amraam','sidewinder'].includes(kind))return store(kind)
- const g=new T.Group(),grey=new T.MeshStandardMaterial({color:0xb9bfc2,metalness:.2,roughness:.55}),dark=new T.MeshStandardMaterial({color:0x34393e,metalness:.3,roughness:.6}),olive=new T.MeshStandardMaterial({color:0x5f6650,metalness:.1,roughness:.75}),band=new T.MeshStandardMaterial({color:0xd8b23c,roughness:.6})
- const add=(geo,m=grey)=>{const o=new T.Mesh(geo,m);o.castShadow=true;g.add(o);return o},fins=(a,m=grey,turn=.785)=>{for(let i=0;i<4;i++)add(blade(...a,i*Math.PI/2+turn),m)},ring=(z,r,m=band,w=.05)=>add(new T.CylinderGeometry(r,r,w,18).rotateX(Math.PI/2),m).position.z=z
- if(kind==='meteor'){
-  add(lathe([[-1.45,.089],[1.7,.089],[1.8,.07],[1.82,0]]));add(lathe([[-1.86,0],[-1.8,.03],[-1.65,.062],[-1.45,.089]]),dark);ring(-1,.0905);ring(-.6,.0905,band,.03)
-  // the two ramjet intakes that tell it from an AMRAAM
-  for(const s of [-1,1]){const o=add(new T.BoxGeometry(.075,.085,1.75));o.position.set(s*.1,-.055,.78);const tip=add(new T.BoxGeometry(.066,.075,.03),dark);tip.position.set(s*.1,-.055,-.1)}
-  fins([.085,.2,1.38,1.72,1.52,1.72],dark)
- }else if(kind==='asraam'){
-  add(lathe([[-1.3,.083],[1.35,.083],[1.4,0]]));add(lathe([[-1.45,0],[-1.42,.04],[-1.36,.068],[-1.3,.083]]),dark);ring(-.8,.0845);fins([.08,.14,1.05,1.36,1.24,1.36],dark)
- }else if(kind==='paveway'){
-  add(lathe([[-1.14,.085],[-.86,.135],[.68,.137],[1.05,.09],[1.44,.08],[1.45,0]]),olive);add(lathe([[-1.65,0],[-1.62,.045],[-1.52,.07],[-1.17,.075]]),dark);ring(-.55,.139)
-  fins([.07,.12,-1.46,-1.24,-1.33,-1.22],dark);fins([.09,.2,.98,1.42,1.24,1.44],dark)
- }else if(kind==='brimstone'){
-  // three to a rail
+ if(kind!=='tank'&&kind!=='litening'&&kind!=='brimstone')return store(kind)
+ const g=new T.Group(),grey=new T.MeshStandardMaterial({color:0xb9bfc2,metalness:.2,roughness:.55}),dark=new T.MeshStandardMaterial({color:0x34393e,metalness:.3,roughness:.6})
+ const add=(geo,m=grey)=>{const o=new T.Mesh(geo,m);o.castShadow=true;g.add(o);return o},fins=(a,m=grey,turn=.785)=>{for(let i=0;i<4;i++)add(blade(...a,i*Math.PI/2+turn),m)}
+ if(kind==='brimstone'){
   add(new T.BoxGeometry(.16,.14,1.2),grey).position.y=.05
-  for(const [x,y] of [[0,-.14],[-.17,.0],[.17,.0]]){const q=new T.Group();q.position.set(x,y,0);g.add(q);const put=(geo,m)=>{const o=new T.Mesh(geo,m);o.castShadow=true;q.add(o)};put(lathe([[-.78,.089],[.88,.089],[.9,0]]),olive);put(lathe([[-.93,0],[-.9,.05],[-.84,.077],[-.78,.089]]),dark);for(let i=0;i<4;i++)put(blade(.085,.07,.6,.86,.7,.86,i*Math.PI/2+.785),dark)}
- }else if(kind==='storm'){
-  const hull=add(lathe([[-2.55,0],[-2.45,.09],[-2.2,.2],[-1.7,.29],[1.6,.29],[2.2,.24],[2.55,.13],[2.56,0]],8));hull.scale.set(.85,.8,1);hull.rotation.z=Math.PI/8
-  for(const s of [-1,1]){const w=add(blade(.2,.62,-.35,.25,.15,.42,0,.03));w.scale.x=s;w.position.y=.16}
-  fins([.18,.26,1.85,2.35,2.15,2.4],dark,.5);add(new T.BoxGeometry(.24,.12,1.1),dark).position.set(0,-.25,.7)
+  for(const [x,y] of [[0,-.14],[-.17,0],[.17,0]]){
+   const missile=store(kind);missile.position.set(x,y,0);g.add(missile)
+  }
  }else if(kind==='litening'){
   add(new T.BoxGeometry(.16,.24,1.1),grey).position.set(0,.26,.1);add(lathe([[-.62,.2],[.95,.2],[1.15,.15],[1.17,0]],22));const ball=add(new T.SphereGeometry(.2,24,16),dark);ball.position.z=-.68;add(new T.CylinderGeometry(.205,.205,.1,22).rotateX(Math.PI/2),dark).position.z=-.6;const eye=add(new T.CylinderGeometry(.095,.095,.03,20).rotateX(Math.PI/2),new T.MeshStandardMaterial({color:0x7a2f3a,metalness:.9,roughness:.08}));eye.position.set(0,-.03,-.875)
  }else if(kind==='tank'){

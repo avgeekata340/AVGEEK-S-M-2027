@@ -1,3 +1,4 @@
+import {dressCarts} from './ordnance-art.js'
 import {hangarAO,hangarGrade} from './preferences.js'
 import {ambientOcclusion} from './occlusion.js'
 import {surfaces} from './finish.js'
@@ -88,7 +89,7 @@ export function bay(canvas,report){
   room.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();o.material=hallFinish;o.receiveShadow=true}})
   skin.dispose()
   scene.environment=env;scene.environmentIntensity=.8;scene.add(room)
-  stores=align(arms);stores.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=o.name!=='Logo'})
+  dressCarts(arms);stores=align(arms);stores.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=o.name!=='Logo'})
   scene.add(stores)
  })()
  async function light(name){

@@ -231,7 +231,7 @@ async function init(profile){
     const name=items[id]?.name||'',kind=/AIM-9/.test(name)?'sidewinder':/AIM-120/.test(name)?'amraam':/SDB/.test(name)?'sdb':/JDAM|CBU/.test(name)?'bomb':null
     if(!kind)continue
     const spot=ac.stations?.[{sidewinder:'side',amraam:mixed?'mixed':'amraam',bomb:'jdam',sdb:'sdb'}[kind]]?.[next[kind]++]
-    if(spot)items_.push([kind,spot])
+    if(spot)items_.push([kind,spot,name])
    }
    ac.hang(items_)
   }

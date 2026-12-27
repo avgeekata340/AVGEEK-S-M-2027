@@ -27,16 +27,16 @@ function markings(name,light){
  const c=canvas.getContext('2d')
  c.fillStyle='#fff';c.fillRect(0,0,1024,256)
  for(const y of [64,192]){
-  c.save();c.translate(512,y)
+  c.save();c.translate(512,y);c.scale(1,-1)
   if(y===192)c.rotate(pi)
-  c.fillStyle=light?'#384147':'#e5d7a1'
-  c.font='bold 19px monospace';c.fillText(name,-164,5,203)
-  c.font='bold 9px monospace';c.fillText('AVGEEK   /   DISPLAY',-164,17)
+  c.fillStyle=light?'#384147':'#21221c'
+  c.font='bold 19px monospace';c.fillText(name,-145,5,163)
+  c.font='bold 9px monospace';c.fillText('AVGEEK   /   DISPLAY',-145,17)
   c.fillRect(-181,-10,5,26);c.fillRect(-190,-10,3,26)
-  for(let i=0;i<22;i++)c.fillRect(90+i*3,-7,1+(i%3===0),12+(i%2)*4)
-  c.fillText('AV  •  07',90,18)
-  c.strokeStyle=c.fillStyle;c.lineWidth=1.6;c.strokeRect(193,-13,54,26)
-  for(let i=0;i<3;i++)c.fillRect(201,i*6-7,35-i*5,2)
+  for(let i=0;i<22;i++)c.fillRect(153+i*3,-7,1+(i%3===0),12+(i%2)*4)
+  c.fillText('AV  •  07',153,18)
+  c.strokeStyle=c.fillStyle;c.lineWidth=1.6;c.strokeRect(234,-13,54,26)
+  for(let i=0;i<3;i++)c.fillRect(242,i*6-7,35-i*5,2)
   c.restore()
  }
  const tex=new T.CanvasTexture(canvas)
@@ -126,11 +126,14 @@ function build(name,type){
    cluster?[[.124,1]]:[[.047,.28],[.076,.46],[.114,.64],[.159,.8],[.205,.917],[.25,.974],[.3,1]]
   spin([...belly,[.39,1],[.58,1],[.63,.99],[.69,.955],[.75,.88],[.82,.68]],body,.07,.67,true)
   band(kit?.34:cluster?.22:.253,kit||cluster?1:.981,.029,yellow)
-  edge(.415,1);edge(.608,1)
+  edge(.553,1);edge(.608,1)
   spin([[.712,.89],[.723,.928],[.76,.91],[.87,.72],[.97,.54],[.99,.5],[1,.48],[1,0]],kit?sand:pack||small?grey:green,.22,.49)
   edge(.758,.92);band(.982,.53,.014,iron,.68)
   fins(.771,.982,.86,.979,.51,small?.119:kit?.19:.168,pack?grey:kit?sand:body)
   if(pack)fins(.35,.67,.405,.61,.98,.05,grey,0)
+  if(cluster){
+   for(const side of [-1,1])fairing(side*r,0,.49,.013,.023,length*.41,green)
+  }
   if(small||/KGK/.test(name))fairing(0,r,.5,.11,.05,length*.5,grey,.019)
  }else{
   const optic=short||eye||triple,t=optic?.107:flat?.193:.168
@@ -140,13 +143,15 @@ function build(name,type){
    band(.059,.885,.009,steel,.87)
   }else dome(0,t,1,flat?slate:white,false)
   spin([[t,1],[.33,1],[.72,1],[.9,flat?.95:1],[.965,flat?.75:.985],[.985,flat?.59:.904]],body,.13,.48,true)
-  edge(t+.004,1);edge(.43,1);edge(.695,1);edge(.84,flat?.975:1)
+  edge(t+.004,1);edge(.553,1);edge(.695,1);edge(.84,flat?.975:1)
   band(.274,1,.018,yellow);band(.624,1,.014,brown)
   const q=flat?.59:.91
   spin([[.983,q],[.993,q],[1,q*.93],[1,q*.79],[.99,q*.76]],steel,.82,.31)
   spin([[.992,q*.78],[.977,q*.57],[.976,0]],black,.24,.83)
-  if(short&&!/ASRAAM/.test(name))fins(.126,.207,.185,.207,.97,.09,iron)
-  if(radar&&!/Meteor/.test(name)||wide||tube||eye)fins(eye?.365:.411,.586,.537,.581,.975,wide?.274:eye?.19:.144,body)
+  if(short&&!/ASRAAM/.test(name))fins(.126,.207,.185,.207,.97,/9X/.test(name)?.068:.101,iron)
+  if(/Falcon|Popeye/.test(name))fins(.35,.66,.585,.65,.96,.135,grey)
+  if(/AIM-9[LM]/.test(name))fins(.91,.976,.939,.974,3.07,.053,steel)
+  if((radar&&!/Meteor/.test(name))||wide||tube||eye)fins(eye?.365:.411,.586,.537,.581,.975,wide?.274:eye?.19:.144,body)
   if(flat){
    fins(.39,.54,.538,.608,.8,long?.62:.44,grey,0,2)
    fairing(0,-.78*r,.655,r*.88,r*.34,.23*length,iron,.032)
@@ -162,7 +167,10 @@ function build(name,type){
  }
  const geom=mergeGeometries(parts)
  const mat=new T.MeshStandardMaterial({map:markings(name,!darkBody),vertexColors:true})
+ mat.customProgramCacheKey=()=>darkBody?'store-olive':'store-light'
  mat.onBeforeCompile=s=>{
+  if(darkBody)s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+   diffuseColor.rgb=mix(vec3(.61,.56,.32),vColor.rgb,diffuseColor.r);`)
   s.vertexShader='attribute vec2 surfaceMR;varying vec2 vMR;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvMR=surfaceMR;')
   s.fragmentShader='varying vec2 vMR;\n'+s.fragmentShader
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=vMR.y;')
@@ -176,4 +184,41 @@ export function display(item){
  const {name,type}=item
  if(!cache.has(name))cache.set(name,build(name,type))
  return cache.get(name).clone()
+}
+
+// Preserve the Blender display models and their original carriage transforms.
+// Wrap stencils only on the existing painted cylindrical sections.
+const carts={
+ aim7:['AIM-7 SPARROW',3.66],aim9:['AIM-9',3],aim120:['AIM-120',3.66],
+ agm65:['AGM-65',2.48],agm88:['AGM-88',4.16],mk82:['MK-82',2.15],
+ gbu12:['GBU-12',3.26],gbu38:['GBU-38',2.36]
+}
+export function dressCarts(root){
+ const skins=new Map()
+ root.traverse(o=>{
+  const spec=carts[o.name.split(/[._]/)[0]]
+  if(!spec)return
+  const [name,len]=spec
+  o.traverse(part=>{
+   if(!part.isMesh)return
+   const m=part.material
+   if(!/Zeytin|Füze grisi/.test(m.name))return
+   const id=name+m.name
+   if(!skins.has(id)){
+    const skin=m.clone(),light=!m.name.includes('Zeytin')
+    skin.map=markings(name,light)
+    skin.customProgramCacheKey=()=>light?'cart-grey':'cart-olive'
+    skin.onBeforeCompile=s=>{
+     s.uniforms.bodyLength={value:len}
+     s.vertexShader='varying vec3 cartPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncartPoint=position;')
+     s.fragmentShader='varying vec3 cartPoint;uniform float bodyLength;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      vec2 st=vec2(.5+cartPoint.x/bodyLength,fract(atan(-cartPoint.z,-cartPoint.y)/6.2831853+1.));
+      float ink=texture2D(map,st).r;
+      diffuseColor.rgb=mix(${light?'vec3(.036,.046,.053)':'vec3(.62,.56,.32)'},diffuseColor.rgb,ink);`)
+    }
+    skins.set(id,skin)
+   }
+   part.material=skins.get(id)
+  })
+ })
 }
