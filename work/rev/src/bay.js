@@ -58,7 +58,7 @@ export function bay(canvas,report){
  scene.add(key,fill,new T.HemisphereLight(0xeaf0f6,0x9a9a98,.62))
  const loader=new GLTFLoader(),read=async name=>(await loader.parseAsync(await model(name),'')).scene
  const f=new Flight();f.surface=()=>0
- const craft=new Map(),maps=new Map()
+ const craft=new Map(),maps=new Map();let shown=''
  let room=null,stores=null,floor=null,env=null,current=null,wanted=null,closed=false,frame=0,last=0,dirty=true,drawn=false
  const start=innerWidth<innerHeight?.5:.91
  const eye={yaw:start,lift:.32,far:27},goal={yaw:start,lift:.32,far:27},aim=HOME.clone(),look=HOME.clone()
@@ -115,6 +115,7 @@ export function bay(canvas,report){
   if(touch)for(const [name,c] of craft)if(name!==p.file){drop(c.holder);craft.delete(name);release(name)}
   stores.traverse(o=>{if(o.name.startsWith('Load_'))o.visible=o.name==='Load_'+p.file})
   current=craft.get(p.file);ground(t);r.shadowMap.needsUpdate=true
+  if(shown!==p.file){shown=p.file;goal.far=p.far||27} // a shorter aircraft fills the picture as well
   if(!drawn&&!calm){eye.yaw=goal.yaw+.5;eye.far=goal.far*1.12}
   drawn=true;wake();report(2)
  }

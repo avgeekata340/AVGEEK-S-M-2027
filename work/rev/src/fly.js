@@ -204,6 +204,7 @@ async function init(profile){
   cam.position.lerp(eye,ending.t<dt*2?1:1-Math.exp(-dt*7));cam.position.y=Math.max(cam.position.y,f.surface(cam.position.x,cam.position.z)+3);cam.up.set(0,1,0);swing.copy(seen);if(cam.parent)swing.add(cam.parent.position);cam.lookAt(swing);cam.fov=46;cam.near=.6;cam.updateProjectionMatrix();cam.updateMatrixWorld()
   if(ending.over>4.2||ending.t>17||ending.skip&&ending.t>.8){ending=null;document.body.classList.remove('falling');ac.root.visible=false;multi.lost();if(war.active)war.bail();else stop(true)}
  }
+ const told={}
  let shown='',cruise=false,strain=false,hello=false
  function extras(){
   const counts=f.flares+'/'+f.chaff
@@ -211,6 +212,11 @@ async function init(profile){
   if(f.kind<2)return
   const who=f.raptor?'raptor.':'typhoon.'
   if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(who+'ready')}
+  if(f.typhoon){
+   // The Italian aircraft reports its own boards, chute and gear.
+   const now={brake:(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown}
+   for(const k in now){if(now[k]&&told[k]===false&&!f.training)comms.call('typhoon.'+k);told[k]=now[k]}
+  }
   const fast=f.mach>1.02&&f.burner<.05&&!f.onGround
   if(fast&&!cruise)comms.call(who+'cruise')
   cruise=fast||cruise&&f.mach>.98

@@ -32,8 +32,8 @@ def fr(f):
 p,k,r,c={},{},{},{}
 # text shown, optional text spoken, trailing sign gives the intonation
 for role in (p,k,r):
- for key,name in (('solo','Solotürk 21'),('fantom','Fantom 303'),('raptor','Raptor 191'),('typhoon','Tayfun 343')):
-  spoken=dict(solo='Solotürk yirmi bir',fantom='Fantom üç yüz üç',raptor='Raptır yüz doksan bir',typhoon='Tayfun üç yüz kırk üç')[key]
+ for key,name in (('solo','Solotürk 21'),('fantom','Fantom 303'),('raptor','Raptor 191'),('typhoon','Tayfun 47')):
+  spoken=dict(solo='Solotürk yirmi bir',fantom='Fantom üç yüz üç',raptor='Raptır yüz doksan bir',typhoon='Tayfun kırk yedi')[key]
   role[key]=(name+',',spoken+',');role[key+'.']=(name+'.',spoken+'.')
 for a,n in ports.items():
  for role in (p,k):role['tower.'+a]=(n+' Kule,',)*2
@@ -88,7 +88,7 @@ for key,shown,spoken in (('flare','Flare.','Fleyr.'),('chaff','Chaff.','Çaf.'),
  ('missile','Füze! Füze!','Füze, füze!'),('fox2','Fox iki.','Foks iki.'),('fox3','Fox üç.','Foks üç.'),('rifle','Rifle.','Rayfıl.'),
  ('pickle','Bomba bırakıldı.','Bomba bırakıldı.'),('guns','Top ateşi.','Top ateşi.'),('raptor.ready','Raptor sistemleri hazır.','Raptır sistemleri hazır.'),
  ('raptor.bay','Silah yuvası açılıyor.','Silah yuvası açılıyor.'),('raptor.cruise','Süper seyir.','Süper seyir.'),('raptor.g','Yüksek G.','Yüksek ge.'),
- ('typhoon.ready','Tayfun sistemleri hazır.','Tayfun sistemleri hazır.'),('typhoon.cruise','Ses üstü seyir.','Ses üstü seyir.'),('typhoon.g','Yüksek G.','Yüksek ge.'),
+ ('typhoon.ready','Sistemi pronti. Tayfun hazır.','Sistemi pironti. Tayfun hazır.'),('typhoon.brake','Hava freni açık.','Hava freni açık.'),('typhoon.chute','Paraşüt açıldı.','Paraşüt açıldı.'),('typhoon.meteor','Meteor yolda.','Meteor yolda.'),('typhoon.gear','İniş takımı kilitli.','İniş takımı kilitli.'),('typhoon.cruise','Ses üstü seyir.','Ses üstü seyir.'),('typhoon.g','Yüksek G.','Yüksek ge.'),
  ('w.fire','Motor yangını!','Motor yangını, motor yangını!')):
  c[key]=(shown,spoken)
 CAST=dict(p=('fahrettin',.86,1,300,3300,3),k=('fettah',.88,1,320,3200,4),r=('fettah',.97,1.1,360,3000,7),c=('fahrettin',.84,1,110,4700,0))

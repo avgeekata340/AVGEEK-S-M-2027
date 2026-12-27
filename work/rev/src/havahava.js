@@ -169,7 +169,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  // --- missiles in the air ---------------------------------------------------
  const templates={}
  function body(id){
-  const kind=/^İngiltere/.test(items[id].category)?kindOf(items[id]):/AIM-9|BOZ|AIM-4 /.test(items[id].name+' ')?'sidewinder':'amraam'
+  const kind=/^Typhoon/.test(items[id].category)?kindOf(items[id]):/AIM-9|BOZ|AIM-4 /.test(items[id].name+' ')?'sidewinder':'amraam'
   const g=new T.Group();g.add((templates[kind]??=/meteor|asraam|brimstone|storm|paveway/.test(kind)?arms(kind):store(kind)).clone(true));const flame=spark();flame.position.z=1.9;g.add(flame);g.userData.flame=flame;scene.add(g);return g
  }
  function place(m){

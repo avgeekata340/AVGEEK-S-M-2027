@@ -21,10 +21,10 @@ export const raptor={
 }
 // Built in code as well (typhoon.js).
 export const typhoon={
- typhoon:true,nation:'İNGİLTERE',registration:'ZK343',name:'Typhoon FGR4',variant:'KRALİYET HAVA KUVVETLERİ    /    29. FİLO',file:'typhoon',floor:'jet',wheels:[2.05,2.05],wing:{root:[1.3,-1.1,5.3,2.05],tip:[5.3,4.2,4.85,1.9]},
- build:assemble,frame:typhoonFrame,display:typhoonDisplay,smokePorts:[[-5.36,1.86,6.2],[5.36,1.86,6.2]],
- engines:[-1,1].map(k=>({at:[k*.47,2.12,7.2],yaw:-Math.PI/2,radius:.36,length:4.7,tight:true})),chute:[0,2.72,7.3],
- gun:{at:[1,2.16,-1.4],rounds:150,rate:28,weight:2.2,name:'27 mm Mauser BK-27'},seat:[0,3.34,-3.12],sight:-.107,look:[122,73,69],stick:[0,-.719,-.573]
+ typhoon:true,nation:'İTALYA',registration:'MM7290',name:'F-2000A Typhoon',variant:'İTALYAN HAVA KUVVETLERİ    /    4° STORMO · 9° GRUPPO',file:'typhoon',floor:'jet',wheels:[2.04,2.37],far:22,wing:{root:[1.25,-1,5.6,2.05],tip:[5.3,4.6,5.2,1.9]},
+ build:assemble,frame:typhoonFrame,display:typhoonDisplay,smokePorts:[[-5.36,1.86,6.6],[5.36,1.86,6.6]],
+ engines:[-1,1].map(k=>({at:[k*.47,2.12,7.42],yaw:-Math.PI/2,radius:.36,length:4.7,tight:true})),chute:[0,2.72,7.6],
+ gun:{at:[.95,2.2,-1.25],rounds:150,rate:28,weight:2.2,name:'27 mm Mauser BK-27'},seat:[0,3.3,-2.95],sight:-.107,look:[122,73,69],stick:[0,-.719,-.573]
 }
 // The number each aircraft has online, in Story Mode and in the hangar.
 for(const [i,p] of [solo,phantom,raptor,typhoon].entries())p.kind=i

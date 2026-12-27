@@ -17,9 +17,9 @@ export const groups=[
  ['F-4 · ABD / Güdümlü','glide','AGM-62 Walleye'],
  ['F-4 · Türkiye','dart','AGM-142 Popeye'],
  ['F-4 · Maverick','dart','AGM-65A Maverick|AGM-65B Maverick|AGM-65D Maverick|AGM-65G Maverick'],
- ['İngiltere · Hava-hava','air','Meteor|ASRAAM'],
- ['İngiltere · Güdümlü','glide','Paveway IV|Enhanced Paveway II'],
- ['İngiltere · Hava-yer','dart','Brimstone|Storm Shadow'],
+ ['Typhoon · Hava-hava','air','Meteor|ASRAAM'],
+ ['Typhoon · Güdümlü','glide','Paveway IV|Enhanced Paveway II'],
+ ['Typhoon · Hava-yer','dart','Brimstone|Storm Shadow'],
  ['Dahili · Sabit','gun','20 mm M61A1 Vulcan']
 ]
 // Rounded game masses, including the mounting hardware.

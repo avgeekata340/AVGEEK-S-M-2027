@@ -81,7 +81,7 @@ export function radio(profile,engine,source,el,prefs){
    current=item;remaining=.75;return
   }
   current=item;box.hidden=false
-  tag.textContent=item.pilot?(profile.raptor?'RAPTOR 191':profile.typhoon?'TAYFUN 343':phantom?'FANTOM 303':'SOLOTÜRK 21'):unitName(tuned).toLocaleUpperCase('tr-TR')
+  tag.textContent=item.pilot?(profile.raptor?'RAPTOR 191':profile.typhoon?'TAYFUN 47':phantom?'FANTOM 303':'SOLOTÜRK 21'):unitName(tuned).toLocaleUpperCase('tr-TR')
   copy.textContent=item.body;box.classList.toggle('pilot',item.pilot)
   let length=item.body.length*.062
   if(ctx&&bytes){

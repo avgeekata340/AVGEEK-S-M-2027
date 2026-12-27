@@ -27,8 +27,8 @@ export function hangar(el,launch){
   el('variant').textContent=p.variant
   el('serial').textContent=p.registration
   el('bayIndex').textContent='0'+(index+1)
-  for(const [id,n] of [['flagTr',undefined],['flagUs','ABD'],['flagUk','İNGİLTERE']])el(id).toggleAttribute('hidden',p.nation!==n)
-  el('nation').textContent=({ABD:'UNITED STATES AIR FORCE',İNGİLTERE:'ROYAL AIR FORCE'})[p.nation]||'TÜRK HAVA KUVVETLERİ'
+  for(const [id,n] of [['flagTr',undefined],['flagUs','ABD'],['flagIt','İTALYA']])el(id).toggleAttribute('hidden',p.nation!==n)
+  el('nation').textContent=({ABD:'UNITED STATES AIR FORCE',İTALYA:'AERONAUTICA MILITARE'})[p.nation]||'TÜRK HAVA KUVVETLERİ'
   el('bayLine').style.transform='translateX('+index*100+'%)'
   try{localStorage.setItem(storage,p.file)}catch{}
   view?.show(p).catch(fail)

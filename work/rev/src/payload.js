@@ -29,8 +29,8 @@ function model(type){
 }
 
 // The Raptor's published fit: everything inside, tanks under the wings.
-// What the Royal Air Force hangs under the Typhoon, and where: across, underside, aft.
-const TYPHOON=['Drop tank','Kızılötesi kamera','AIM-9L Sidewinder','AIM-120B AMRAAM','AIM-120C AMRAAM'],HOOKS=[[0,1.24,.6],[.62,1.3,.5],[2.7,1.575,1.9],[4.2,1.575,3.5]],GIRTH={meteor:.03,amraam:.03,asraam:.09,sidewinder:.08,paveway:.14,brimstone:.13,storm:.26,tank:.34}
+// What the Typhoon also carries besides its own weapons, and where: across, underside, aft.
+const TYPHOON=['Drop tank','Kızılötesi kamera','AIM-120C AMRAAM'],HOOKS=[[0,1.27,.7],[.62,1.33,.6],[2.7,1.575,2.16],[4.2,1.575,3.9]],GIRTH={meteor:.03,amraam:.03,asraam:.09,sidewinder:.08,paveway:.14,brimstone:.13,storm:.26,tank:.34}
 const RAPTOR=['AIM-120B AMRAAM','AIM-120C AMRAAM','AIM-9M Sidewinder','AIM-9X Sidewinder','GBU-32 JDAM','GBU-39 SDB','CBU-103','CBU-105']
 export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rivals,{audio,cam,fx,wreck,profile,solid}){
  // Weapons against other players work only while both sides have them switched on.
@@ -182,8 +182,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   el('practice').hidden=locked;el('equip').textContent=locked?'İkmal et':'Yükü kaydet'
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
- const british=o=>o.category.startsWith('İngiltere')
- const visible=(o,i)=>f.typhoon?i===gun||british(o)||TYPHOON.includes(o.name):british(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
+ const euro=o=>o.category.startsWith('Typhoon')
+ const visible=(o,i)=>f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
  const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
@@ -290,7 +290,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(i<0||f.time-cool<.6)return
   cool=f.time;const start=V().copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
   f.load[i]=-1;if(f.raptor)openBay(id)
-  air.fire(id,start,f.vel);callout(items[id].type==='air'?radarGuided(items[id].name)?'w.fox3':'w.fox2':'rifle')
+  air.fire(id,start,f.vel);callout(items[id].name==='Meteor'?'typhoon.meteor':items[id].type==='air'?radarGuided(items[id].name)?'w.fox3':'w.fox2':'rifle')
   panel.hidden=true;setRack();checkpoint(f)
  }
  // Stores leave from inside: the bay that holds them opens first.
