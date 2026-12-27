@@ -367,10 +367,21 @@ export function lightning(){
  const petals=(r0,r1,z0,len,point,flip,m,wave=.012,turn=0)=>mesh(nozzle,sheet(steps(0,1,7).map(k=>Array.from({length:FLAPS*6+1},(_,j)=>{
   const u=(j%6)/6,ridge=Math.abs(u-.5)*2,a=ang(j)+turn,r=r0+(r1-r0)*(.35*k+.65*k*k)+wave*(ridge>.8?-1:.5)
   return [r*Math.sin(a),r*Math.cos(a),z0+k*(len+point*(1-ridge)-point*.3)]})),!flip),m)
- rod(nozzle,steel,[0,0,-.02],[0,0,.1],.615,.632,60);ring(nozzle,dark,0,0,.1,.628,.014,'z',60)
+ mesh(nozzle,sheet([[-.13,.56],[-.02,.615],[.1,.632],[.1,.6],[.04,.56]].map(([z,r])=>Array.from({length:61},(_,j)=>[r*Math.cos(j/60*tau),r*Math.sin(j/60*tau),z]))),steel);ring(nozzle,dark,0,0,.1,.628,.014,'z',60)
  petals(.638,.44,.08,.46,.1,false,bronze);petals(.618,.425,.1,.4,.08,true,hot,.006);petals(.6,.4,.06,.4,.05,true,hot,.004,tau/FLAPS/2)
  for(let i=0;i<FLAPS;i++){const a=(i+.5)/FLAPS*tau;rod(nozzle,steel,[.646*Math.sin(a),.646*Math.cos(a),.09],[.6*Math.sin(a),.6*Math.cos(a),.29],.008)}
- rod(nozzle,hot,[0,0,-.12],[0,0,-.1],.55,.55,48)
+ // Inside, as on the F110: a tail cone, flame-holder rings and radial vanes standing in front of
+ // two rows of turbine blades, with darkness behind. All of it swivels with the nozzle.
+ const pitch=new T.MeshBasicMaterial({color:0x040405}),holder=side2(mat(0x5b5753,.74,.4)),blade=side2(mat(0x2e2c2b,.7,.46))
+ rod(nozzle,pitch,[0,0,-.13],[0,0,-.12],.56,.56,48);mesh(nozzle,sheet([[-.12,.545],[-.02,.545],[.02,.535],[.06,.545],[.1,.535],[.14,.545]].map(([z,r])=>Array.from({length:61},(_,j)=>[r*Math.cos(j/60*tau),r*Math.sin(j/60*tau),z]))),blade)
+ for(const [n,r0,r1,z,turn] of [[44,.15,.54,-.1,.62],[30,.12,.53,-.045,-.95]])for(let i=0;i<n;i++){
+  const m=mesh(nozzle,new T.BoxGeometry(r1-r0,.034,.003),n===44?blade:holder),a=i*tau/n;m.position.set(Math.cos(a)*(r0+r1)/2,Math.sin(a)*(r0+r1)/2,z)
+  m.quaternion.setFromAxisAngle(new T.Vector3(0,0,1),a).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),turn*1.35))
+ }
+ for(const [r,t] of [[.19,.007],[.255,.008],[.32,.008],[.385,.009],[.45,.009],[.51,.01]])ring(nozzle,holder,0,0,-.012,r,t,'z',56)
+ for(let i=0;i<15;i++){const a=(i+.5)*tau/15;rod(nozzle,holder,[.11*Math.cos(a),.11*Math.sin(a),-.01],[.535*Math.cos(a),.535*Math.sin(a),.012],.009,.013,8)}
+ mesh(nozzle,sheet([[-.05,.135],[0,.132],[.05,.112],[.09,.078],[.115,.038],[.122,.002]].map(([z,r])=>Array.from({length:41},(_,j)=>[r*Math.cos(j/40*tau),r*Math.sin(j/40*tau),z]))),holder)
+ ring(nozzle,blade,0,0,.0,.134,.008,'z',40)
  // ---- Landing gear, after the close-up of a parked aircraft: white forgings, a dark
  // cylinder with clamps, a chrome piston and a wheel outboard of the leg.
  const chrome=mat(0xd9dcdf,.95,.14),gearDark=mat(0x2b2d30,.5,.5),forged=mat(0xd2d3cf,.2,.48),lamp=mat(0xffffff,.1,.2,{emissive:0xcfd8e0,emissiveIntensity:.35})
@@ -419,12 +430,22 @@ export function lightning(){
  for(const s of halves){panel(wheelWell,dark,[[s*1.66,.12,.02],[s*2.34,.12,.02],[s*2.34,.12,2.4],[s*1.66,.12,2.4]]);panel(wheelWell,dark,[[s*1.16,-.5,.36],[s*1.6,-.2,.36],[s*1.6,-.2,1.92],[s*1.16,-.5,1.92]]);for(const z of [.35,.9,1.45,2])rod(wheelWell,bay,[s*1.7,.1,z],[s*2.32,.1,z],.022)}
  const vector=new T.Vector3(),axisY=new T.Vector3(0,1,0)
  for(const p of [fixed,nozzle,rotor,well])pack(p)
+ // In reheat the flame fills the pipe and hides the hardware behind it.
+ const heat={uStage:{value:0},uTime:{value:0}},flame=new T.Mesh(new T.CircleGeometry(.6,48),new T.ShaderMaterial({toneMapped:false,uniforms:heat,
+  vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 v;uniform float uStage,uTime;
+   void main(){
+    float r=length(v),a=atan(v.y,v.x),lick=.5+.5*sin(a*7.+uTime*19.)*sin(a*11.-uTime*31.);
+    float k=exp(-2.6*r*r)*(.95+.05*sin(uTime*53.))+.1*lick*smoothstep(.4,.9,r);
+    vec3 c=mix(vec3(.2,.07,.16),vec3(.94,.5,.42),smoothstep(.05,.5,k));
+    gl_FragColor=vec4(mix(c,vec3(1.,.9,.8),smoothstep(.42,.95,k))*uStage,1.);
+   }`}));flame.position.z=.128;flame.visible=false;nozzle.add(flame)
  pack(lettering,false)
  jet.userData.pose=(f)=>{
   const k=f.liftMode||0,turn=smooth(k,.16,1)*1.62,air1=clamp((f.agl??0)/1.2)
   fan.visible=well.visible=k>.002
   for(const v of vents){const t=v.drive==='gear'?f.gear:k;v.pivot.quaternion.setFromAxisAngle(v.axis,v.angle*smooth(t,v.from,v.to))}
-  rotor.rotation.y=f.time*29*k;hot.emissive.setRGB(.27,.135,.39).multiplyScalar(f.burner||0)
+  rotor.rotation.y=f.time*29*k;hot.emissive.setRGB(.27,.135,.39).multiplyScalar(f.burner||0);holder.emissive.copy(hot.emissive).multiplyScalar(.4);blade.emissive.copy(holder.emissive);heat.uStage.value=Math.min(1,(f.burner||0)*1.4);heat.uTime.value=(f.time||0)%256;flame.visible=f.burner>.08
   let y=CORE,z=BASE
   for(const [i,joint] of bearings.entries()){
    joint.position.set(0,y,z);joint.rotation.x=turn*(i+.5)/3;joint.rotation.z=(i===1?-1:1)*turn*.31

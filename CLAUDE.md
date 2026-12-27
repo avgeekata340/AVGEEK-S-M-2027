@@ -47,6 +47,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Dış ölçüler gerçek üç görünüş çizimiyle birebir (15,6 m boy, 10,7 m açıklık, 4,36 m yükseklik). Üstten görünüş çizimle aynı olmalı.
   - İniş takımı kısa: uçak gerçek yüksekliğinde (`RIDE=1.76`), uzatma.
   - Arka motor kısmı ince, egzoz kısa ve küçük; tombul olmaz. Kanat omuzdan başlar.
+  - Art yakıcı kapalıyken motorun içi F-16'daki gibi: ortada koni, halkalar, kanatçıklar, arkası karanlık. Düz gri kapak görünmez.
   - Kontrol yüzeyleri ve dikey iniş kapakları kare durmaz: gerçek şekilde, testere dişli ve kalınlığı belli.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Bütün uçaklarda flare, chaff ve paraşüt var.
