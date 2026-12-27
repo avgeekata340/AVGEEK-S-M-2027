@@ -113,6 +113,11 @@ export function lightning(){
  const hull=spline(body,6).map(section)
  // Split the existing skin at section boundaries. Both pieces keep the
  // original positions, interpolated normals and UVs, including at the seam.
+ // A shallow crown from the fan hinge to the aft spine. Keep the chine fixed.
+ for(const row of hull)for(const q of row){
+  const [x,y,z]=q
+  q[1]+=.058*smooth(z,-2.43,-.12)*(1-smooth(z,1.35,3.54))*(1-smooth(Math.abs(x),.31,1.24))*smooth(y,2.12,2.36)
+ }
  const lip=40,hinge=50
  for(let i=36;i<=54;i++){
   const row=hull[i],k=smooth(i,36,42)*(1-smooth(i,49,54))
@@ -196,7 +201,7 @@ export function lightning(){
   // Keep the planform dimensions, easing the last centimetres around each tip.
   if(span>1.9){
    sections.pop()
-   const radius=Math.min(.14,(b[3]-b[2])*.245)
+   const radius=Math.min(.165,(b[3]-b[2])*.245)
    for(let i=0;i<=7;i++){
     const t=i*Math.PI/14,d=radius*(1-Math.sin(t)),cut=radius*(1-Math.cos(t))
     const q=b.map((v,j)=>v+(a[j]-v)*d/span)
@@ -281,10 +286,36 @@ export function lightning(){
   const fin=group(fixed,s*1.279,2.016,3.02)
   fin.rotation.z=-s*.43633
   const v=[[[0,0,0],[0,2.509,2.071],[0,2.566,2.138],[0,2.583,2.202],[0,2.583,3.078],[0,2.561,3.128],[0,2.514,3.143],[0,0,2.81]]]
-  for(const k of [-1,1])panel(fin,coat,v[0].map(([x,y,z])=>[k*(.096-.029*y),y,z]))
-  for(let i=0;i<v[0].length;i++){const a=v[0][i],b=v[0][(i+1)%v[0].length];panel(fin,edge,[-1,1].flatMap(k=>(k===1?[a,b]:[b,a]).map(([x,y,z])=>[k*(.096-.029*y),y,z])))}
-  rod(fin,dark,[s*.098,0,2.18],[s*.026,2.56,2.812],.009)
-  // VMFA-242 DT 01, Iwakuni, 2 April 2021. Low visibility port markings.
+  // A continuous rolled edge replaces the bright, square perimeter strip.
+  const finRing=(inset,thickness)=>v[0].map(([_,y,z])=>{
+   const h=y+(1.29-y)*inset
+   return [thickness*(.096-.029*h),h,z+(2.227-z)*inset]
+  })
+  const outlines=[[-1,.039],[-.91,.017],[-.56,.005],[0,0],[.56,.005],[.91,.017],[1,.039]].map(([k,t])=>finRing(t,k))
+  for(const k of [-1,1])panel(fin,coat,finRing(.039,k))
+  shell(fin,coat,outlines.map(r=>[...r,r[0]]))
+  const point=(y,z,gap=.003)=>[-s*(.096-.029*y+gap),y,z]
+  function trace(coords,m=seam,r=.006){
+   for(let i=1;i<coords.length;i++)rod(fin,m,point(...coords[i-1]),point(...coords[i]),r,r,7)
+  }
+  const hingeLine=[[.124,2.212],[.525,2.3],[.558,2.269],[1.52,2.508],[1.55,2.55],[2.486,2.786]]
+  trace(hingeLine,seam,.011)
+  trace([[.209,.342],[1.797,1.65],[1.84,1.641],[2.397,2.126],[2.397,2.724]],edge,.013)
+  trace([[.28,.461],[.28,2.2],[.42,2.275]],seam,.009)
+  trace([[1.375,1.32],[1.375,2.459]])
+  trace([[1.457,1.445],[1.457,1.907],[1.587,2.03],[2.069,2.03],[2.069,1.91],[1.457,1.445]],seam,.007)
+  trace([[2.182,1.982],[2.182,2.685],[2.385,2.728]],seam)
+  const hatch=[[.46,.766],[.46,1.385],[.54,1.468],[.94,1.468],[1.007,1.398],[1.007,1.094],[.588,.766],[.46,.766]]
+  panel(fin,mat(0x5e646e,.27,.66),hatch.slice(0,-1).map(([y,z])=>point(y,z,.002)))
+  trace(hatch,seam,.008)
+  for(const [y,z] of hatch.slice(0,-1))bulb(fin,fastener,...point(y,z,.009),.012)
+  for(let i=0;i<18;i++)bulb(fin,fastener,...point(.34+i*.116,2.183+.0281*i),.008)
+  for(const y of [.454,1.41,2.16]){
+   const z=2.18+y*.245
+   rod(fin,metal,point(y-.058,z-.015),point(y+.058,z+.015),.018)
+  }
+  trace([[.72,1.682],[.72,2.128]],edge,.022)
+  rod(fin,seam,[s*.093,.17,2.222],[s*.027,2.491,2.789],.008)
   const tex=paint(768,768,c=>{
    c.textAlign='center';c.fillStyle='#c09947';c.font='italic bold 62px serif'
    c.fillText('01',672,78);c.font='italic 104px serif'
@@ -297,7 +328,7 @@ export function lightning(){
    c.fillStyle='#292831';c.beginPath();c.moveTo(-76,-46);c.lineTo(-18,-12);c.lineTo(0,-85);c.lineTo(18,-12);c.lineTo(76,-46);c.lineTo(28,25);c.lineTo(0,76);c.lineTo(-28,25);c.fill();c.restore()
   })
   // Map artwork onto the actual fin polygon so it never floats off the skin.
-  const fg=facet(v[0].map(([x,y,z])=>[s*(.099-.029*y),y,z]))
+  const fg=facet(finRing(.039,1).map(([x,y,z])=>[s*(.099-.029*y),y,z]))
   const uv=[],positions=fg.attributes.position
   for(let n=0;n<positions.count;n++){
    const y=positions.getY(n),u=(positions.getZ(n)-.42*y-.51)/1.73

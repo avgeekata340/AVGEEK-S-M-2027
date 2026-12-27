@@ -38,7 +38,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
   if(mode===1){
    cam.position.copy(V(...profile.seat).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16)
    cam.quaternion.copy(f.att);if(!profile.lightning)cam.rotateX(profile.sight);cam.rotateZ(shake.x*.05)
-   head.setFromEuler(angles.set(tilt+(profile.lightning?profile.sight:0),az,0,'YXZ'))
+   head.setFromEuler(angles.set(profile.lightning?clamp(tilt+profile.sight,-89.5*rad,89.5*rad):tilt,az,0,'YXZ'))
    cam.quaternion.multiply(head)
    fov=2*Math.atan(Math.tan((portrait?42:37)*rad)*zoom)/rad;cam.near=.085
   }else if(mode===2){
