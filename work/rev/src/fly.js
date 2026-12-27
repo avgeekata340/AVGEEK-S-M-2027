@@ -213,7 +213,7 @@ async function init(profile){
   const who=f.raptor?'raptor.':'typhoon.'
   if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(who+'ready')}
   if(f.typhoon){
-   // The Italian aircraft reports its own boards, chute and gear.
+   // The Typhoon reports its own boards, chute and gear.
    const now={brake:(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown}
    for(const k in now){if(now[k]&&told[k]===false&&!f.training)comms.call('typhoon.'+k);told[k]=now[k]}
   }

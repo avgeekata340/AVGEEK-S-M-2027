@@ -30,7 +30,7 @@ function model(type){
 
 // The Raptor's published fit: everything inside, tanks under the wings.
 // What the Typhoon also carries besides its own weapons, and where: across, underside, aft.
-const TYPHOON=['Drop tank','Kızılötesi kamera','AIM-120C AMRAAM'],HOOKS=[[0,1.27,.7],[.62,1.33,.6],[2.7,1.575,2.16],[4.2,1.575,3.9]],GIRTH={meteor:.03,amraam:.03,asraam:.09,sidewinder:.08,paveway:.14,brimstone:.13,storm:.26,tank:.34}
+const TYPHOON=['Drop tank','Kızılötesi kamera','AIM-120C AMRAAM'],HOOKS=[[0,1.01,.7],[.62,1.07,.6],[2.7,1.315,2.16],[4.2,1.315,3.9]],GIRTH={meteor:.03,amraam:.03,asraam:.09,sidewinder:.08,paveway:.14,brimstone:.13,storm:.26,tank:.34}
 const RAPTOR=['AIM-120B AMRAAM','AIM-120C AMRAAM','AIM-9M Sidewinder','AIM-9X Sidewinder','GBU-32 JDAM','GBU-39 SDB','CBU-103','CBU-105']
 export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rivals,{audio,cam,fx,wreck,profile,solid}){
  // Weapons against other players work only while both sides have them switched on.
@@ -137,7 +137,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  air.extra=()=>active&&active.id!==gun&&!active.hit?seen:null
  const decoy=(kind,spark)=>air.decoy(kind,spark)
  // With weapons on and nothing chosen, nobody should meet an armed opponent empty-handed.
- const fighter=()=>(f.typhoon?['ASRAAM','Meteor','Meteor','','Meteor','Meteor','ASRAAM']:f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
+ const fighter=()=>(f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
   f.phantom?['AIM-9M Sidewinder','AIM-7 Sparrow','AIM-7 Sparrow','','AIM-7 Sparrow','AIM-7 Sparrow','AIM-9M Sidewinder']:
   ['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','Kızılötesi kamera','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']).map(n=>items.findIndex(o=>o.name===n))
  function setRack(){

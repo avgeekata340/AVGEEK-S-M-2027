@@ -3,7 +3,7 @@ import {V,group,mat,flat,rod,bulb,box,clamp} from './geo.js'
 
 // A visual camera rig. The focus is a point on the game terrain.
 export function gimbal(root,f,el){
- const carrier=group(root,.87,1.13,-2.34),ball=group(carrier,0,-.32,-.48)
+ const carrier=f.typhoon?group(root,0,.64,.2):group(root,.87,1.13,-2.34),ball=group(carrier,0,-.32,-.48)
  const shell=mat(0x515e66),frame=mat(0x20282e),glass=mat(0x165973,.55,.12)
  box(carrier,shell,0,.19,0,.19,.52,.88)
  rod(carrier,shell,[0,0,-.52],[0,0,.89],.204,.16,24)
