@@ -127,6 +127,19 @@ export function lightning(){
    q[1]+=k*(row[0][1]-.128-q[1])
   }
  }
+ // Match the closed fan door at the front and carry its crown to the engine.
+ const deckStart=55,crown=hull[hinge][0][1],mix=T.MathUtils.lerp
+ for(let i=hinge+1;i<hull.length;i++){
+  const row=hull[i],[w,y,z]=row[4],top=mix(crown,2.75,smooth(z,3.76,4.82))
+  const round=smooth(z,2.65,4.82),k=smooth(i,hinge,deckStart)
+  const shoulders=[[0,0],[.31,.029],[.674,.153],[w*.857,top-y-.157]]
+  for(const [j,[x,drop]] of shoulders.entries()){
+   const angle=j*Math.PI/8
+   const u=mix(hull[hinge][j][0],mix(x,w*Math.sin(angle),round),k)
+   const h=mix(hull[hinge][j][1],mix(top-drop,y+(top-y)*Math.cos(angle),round),k)
+   row[j]=[u,h,z];row[16-j]=[-u,h,z]
+  }
+ }
  shell(fixed,edge,hull.slice(0,19))
  const fuselage=shell(fixed,coat,hull.slice(18));skin(fuselage,false)
  const original=fuselage.geometry,indices=original.index.array,width=hull[0].length
@@ -155,6 +168,7 @@ export function lightning(){
  const halves=[{side:1,upper:[],lower:[]},{side:-1,upper:[],lower:[]}]
  for(let i=0;i<indices.length;i+=3){
   const first=indices[i-i%6],row=Math.floor(first/width)+18,col=first%width
+  if(row>=deckStart&&(col<4||col>=12))continue
   const opening=row>=lip&&row<hinge&&(col<2||col>=width-3)
   const half=halves[col<8?0:1]
   const aux=row>=51&&row<55&&(col<2||col>=14)
@@ -174,7 +188,7 @@ export function lightning(){
   actuator(lid,[side*.605,2.28,-1.12],[side*.493,-.08,-.595])
  }
  original.setIndex(bodyIndex)
- for(const i of [18,28,62])pipe(fixed,dark,hull[i],.008,60)
+ for(const i of [18,28])pipe(fixed,dark,hull[i],.008,60)
  const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.67,z]))
  shell(jet,glass,bow);glass.side=T.DoubleSide;for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
  for(const i of [0,24])pipe(fixed,edge,bow.map(row=>row[i]),.04)
@@ -285,13 +299,14 @@ export function lightning(){
   foil(tail,coat,[0,0,-.474,2.272,.094],[s*2.556,-.104,.832,1.667,.042]);surfaces.at(-1).tail=tail
   const fin=group(fixed,s*1.279,2.016,3.02)
   fin.rotation.z=-s*.43633
-  const v=[[[0,0,0],[0,2.509,2.071],[0,2.566,2.138],[0,2.583,2.202],[0,2.583,3.078],[0,2.561,3.128],[0,2.514,3.143],[0,0,2.81]]]
-  // A continuous rolled edge replaces the bright, square perimeter strip.
-  const finRing=(inset,thickness)=>v[0].map(([_,y,z])=>{
+  // The two faces converge on a swept knife edge, extending into the root fillet.
+  const contour=[[0,0],[2.583,2.09],[2.583,3.078],[2.561,3.128],[2.514,3.143],[0,2.81]]
+  const finRing=(inset,thickness)=>contour.map(([y,z],n)=>{
    const h=y+(1.29-y)*inset
-   return [thickness*(.096-.029*h),h,z+(2.227-z)*inset]
+   const sweep=(n===0?.63:n===1?.192:0)*(1-Math.abs(thickness))
+   return [thickness*(.096-.029*h),h,z+(2.227-z)*inset-sweep]
   })
-  const outlines=[[-1,.039],[-.91,.017],[-.56,.005],[0,0],[.56,.005],[.91,.017],[1,.039]].map(([k,t])=>finRing(t,k))
+  const outlines=[[-1,.039],[0,0],[1,.039]].map(([k,t])=>finRing(t,k))
   for(const k of [-1,1])panel(fin,coat,finRing(.039,k))
   shell(fin,coat,outlines.map(r=>[...r,r[0]]))
   const point=(y,z,gap=.003)=>[-s*(.096-.029*y+gap),y,z]
@@ -351,8 +366,6 @@ export function lightning(){
    const t=(x-1.83)/3.52
    stamp(airfoil,'NO STEP',s*x,2.1,3.585-.396*t,.263,.061,0)
   }
-  stamp(fuselage,'CAUTION',s*.419,2.39,1.227,.316,.067,0)
-  stamp(fuselage,'SERVICE',s*.46,2.41,2.236,.243,.078,0)
  }
  // Lift fan, hinged upper door and lower louvers.
  // The rotor and actuators sit below the deck, hidden by its own skin.
@@ -391,20 +404,39 @@ export function lightning(){
  panel(auxWell,dark,[[-.81,1.435,-2.52],[.81,1.435,-2.52],[.81,1.435,-.706],[-.81,1.435,-.706]])
  batch(auxWell)
  for(let i=0;i<9;i++){const p=group(jet,0,1.345,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
- // Fixed dorsal heat shield wraps the swivel bearings. The underside
- // stays open for nozzle travel and is closed by the two ventral doors.
- const cowl=spline([[3.51,1.149,.616],[3.974,1.056,.68],[4.413,.971,.722],
-  [4.82,.895,.75],[5.23,.84,.746],[5.558,.768,.72],[5.68,.728,.703]],6)
- const arcs=cowl.map(([z,w,h])=>Array.from({length:49},(_,i)=>{
-  const a=(i/48-.5)*3.67
-  return [Math.sin(a)*w,2+h*Math.cos(a),z-.055*Math.sin(a)**2]
- }))
- shell(fixed,coat,arcs)
- for(const n of [12,24,32,36])line(arcs[n],n===36?.018:.007,n===36?metal:seam)
- for(const i of [9,16,32,39])line(arcs.map(a=>a[i]),.006)
- for(const i of [13,28,34])for(let j=6;j<=42;j+=3){
-  bulb(fixed,fastener,...arcs[i][j],.011,.009,.011)
+ // Single dorsal skin. The first ring follows the straight door edges;
+ // the aft rings transition to the bearing shroud without a second overlapping mesh.
+ const arcs=hull.slice(deckStart).map((row,i)=>{
+  const control=row.slice(0,5),blend=smooth(i,0,3)
+  const half=spline(control,6).map((p,j)=>{
+   const k=Math.min(3,Math.floor(j/6))
+   return p.map((v,d)=>mix(mix(control[k][d],control[k+1][d],j/6-k),v,blend))
+  })
+  return [...half.slice(1).reverse().map(([x,y,z])=>[-x,y,z]),...half]
+ })
+ const cowl=spline([[4.82,.905,.75],[5.23,.84,.746],[5.558,.768,.72],[5.68,.728,.703]],6)
+ for(const [z,w,h] of cowl.slice(1)){
+  const span=Math.PI+.53*smooth(z,4.82,5.68)
+  arcs.push(Array.from({length:49},(_,j)=>{
+   const a=(j/48-.5)*span
+   return [Math.sin(a)*w,2+h*Math.cos(a),z]
+  }))
  }
+ const spine=shell(fixed,coat,arcs);skin(spine,false)
+ for(const s of [-1,1]){
+  stamp(spine,'CAUTION',s*.419,2.6,1.227,.316,.067,0)
+  stamp(spine,'SERVICE',s*.46,2.6,2.236,.243,.078,0)
+ }
+ for(const n of [0,6,12,21,29,39,45])line(arcs[n].slice(3,46),.005)
+ for(const j of [8,16,32,40])line(arcs.map(a=>a[j]),.005)
+ for(const i of [1,7,13,22,30,40,46])for(let j=6;j<=42;j+=3){
+  const [x,y,z]=arcs[i][j]
+  const normal=V(arcs[i+1][j]).sub(V(arcs[i-1][j])).cross(V(arcs[i][j+1]).sub(V(arcs[i][j-1]))).normalize()
+  const at=d=>V([x,y,z]).addScaledVector(normal,d).toArray()
+  rod(fixed,seam,at(-.006),at(.003),.016,.016,8)
+  rod(fixed,fastener,at(.002),at(.005),.011,.011,8)
+ }
+ line(arcs.at(-1),.014,metal)
  shell(fixed,metal,[arcs.at(-1),arcs.at(-1).map(([x,y,z])=>[x*.971,2+(y-2)*.971,z+.026])])
  // Shadowed rear bulkhead seen through the upper opening in hover.
  rod(fixed,dark,[0,2,4.742],[0,2,4.852],.696,.68,48)
