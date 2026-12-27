@@ -102,7 +102,7 @@ export function missions({scene,f,el,multi,notify,launch,finish,cams,key,pad,tou
  function place(){
   clean();closing=0;verdict='';step=0;memo={};friend=bomber=null;clock=0;hud.classList.remove('won','lost')
   if(task.id==='egitim'){multi.fight(null);w=null;f.reset('runway','LTAN-01');LESSON[0].begin?.();return}
-  const kind=f.kind;w={id:-1,side:0,alone:true,able:()=>true,bots:crew,targets,plan:task.id==='yer'?GROUND[kind].map(named):airKit(kind),local:{fell},blast};multi.fight(w)
+  const kind=f.lightning?2:f.kind;w={id:-1,side:0,alone:true,able:()=>true,bots:crew,targets,plan:task.id==='yer'?GROUND[kind].map(named):airKit(kind),local:{fell},blast};multi.fight(w)
   if(task.id==='yer'){
    const c=at(37.87,33.78);camp=new T.Group();scene.add(camp);fly([c[0]-3000,c[1]-15000],c,1500,220)
    site(c[0],c[1],1,'Radar');site(c[0]+190,c[1]+60,2,'Tank 1');site(c[0]+130,c[1]-210,0,'Yakıt tankeri');site(c[0]-240,c[1]+110,2,'Tank 2');w.targets=targets
@@ -164,7 +164,7 @@ export function missions({scene,f,el,multi,notify,launch,finish,cams,key,pad,tou
  }
  function leave(){if(!task)return;clean();if(w)multi.fight(null);task=w=friend=bomber=null;closing=0;hud.hidden=true;document.body.classList.remove('gorev')}
  function draw(){
-  const list=el('gorevList'),ok=done();list.replaceChildren(...MISSIONS.map(m=>{
+  const list=el('gorevList'),ok=done();list.replaceChildren(...MISSIONS.filter(m=>!f.lightning||m.id!=="yer").map(m=>{
    const b=document.createElement('button'),n=document.createElement('b'),t=document.createElement('span'),s=document.createElement('small');b.type='button'
    s.textContent=ok[m.id]?'✓ Tamamlandı':m.id==='egitim'?'Buradan başla':'Görev';n.textContent=m.title;t.textContent=m.text;b.append(s,n,t);b.onclick=()=>begin(m.id);return b}))
  }

@@ -16,7 +16,9 @@ const label=c=>({ArrowDown:'↓',ArrowUp:'↑',ArrowLeft:'←',ArrowRight:'→',
  Escape:'Esc',Comma:',',Period:'.',Minus:'−',Equal:'+',Enter:'Enter',Backslash:'\\',BracketLeft:'[',BracketRight:']'})[c]||c.replace(/^(Key|Digit)/,'')
 const supported=c=>/^(Key[A-Z]|Digit[0-9]|Shift(Left|Right)|Arrow(Up|Down|Left|Right)|Numpad[0-9]|Space|Enter|Comma|Period|Equal|Minus|BracketLeft|BracketRight|Backslash)$/.test(c)
 const storage='avgeek.keys.v1'
-export function controls(el,clear){
+export function controls(el,clear,lift=false){
+ const chute=specs.find(a=>a[0]==='chute')
+ chute[1]=lift?'VTOL · dikey iniş':'Fren paraşütü'
  let mapping=defaults(),draft,waiting=null
  try{
   const saved=JSON.parse(localStorage.getItem(storage))

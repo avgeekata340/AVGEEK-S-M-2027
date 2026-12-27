@@ -40,6 +40,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  const sensor=gimbal(root,f,el)
  const rack=group(root),mounts=slots.map(n=>{
   const a=Math.abs(n)
+  if(f.lightning){const m=group(rack,Math.sign(n)*(a===3?4.47:a*.56),a===3?1.643:1.43,a===3?1.92:.3);if(a===3)box(m,mat(0x545963),0,.19,0,.071,.31,1.14);else group(m);return m}
   if(f.typhoon){const m=group(rack,Math.sign(n)*HOOKS[a][0],HOOKS[a][1],HOOKS[a][2]);m.add(group(m));return m} // its pylons belong to the airframe
   const y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
   const m=group(rack,n*(f.raptor?(a===3?.52:.34):f.phantom?1.4:1.29),y,f.raptor?(a===3?-1:.5):a?.32+a*.39:.38)
@@ -137,13 +138,13 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  air.extra=()=>active&&active.id!==gun&&!active.hit?seen:null
  const decoy=(kind,spark)=>air.decoy(kind,spark)
  // With weapons on and nothing chosen, nobody should meet an armed opponent empty-handed.
- const fighter=()=>(f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
+ const fighter=()=>(f.lightning||f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
   f.phantom?['AIM-9M Sidewinder','AIM-7 Sparrow','AIM-7 Sparrow','','AIM-7 Sparrow','AIM-7 Sparrow','AIM-9M Sidewinder']:
   ['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','Kızılötesi kamera','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']).map(n=>items.findIndex(o=>o.name===n))
  function setRack(){
   for(const [i,m] of mounts.entries()){
    m.visible=f.load[i]>-1&&f.load[i]!==1
-   const hidden=f.raptor // carried inside: the model is only needed at release
+   const hidden=f.raptor||f.lightning&&i!==0&&i!==6 // carried inside: the model is only needed at release
    if(m.children.length>1)m.remove(m.children[1])
    if(!m.visible)continue
    const type=f.typhoon&&f.load[i]!==1?kindOf(items[f.load[i]]):items[f.load[i]].type
@@ -161,6 +162,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   sel=-1;missileMenu=false
   if(restore&&valid(f.plan,true))plan=f.plan.slice()
   f.plan=(rivals.plan||(rivals.armed&&plan.every(i=>i<0)?fighter():plan)).slice()
+  if(f.lightning)f.plan=f.plan.map((id,i)=>items[id]?.name===station(i)?id:-1)
   if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=profile.gun.rounds}
   if(!(f.rounds>6))f.rounds=profile.gun.rounds
   gunner.reset();wreck.clear()
@@ -183,7 +185,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
  const euro=o=>o.category.startsWith('Typhoon')
- const visible=(o,i)=>f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
+ const station=i=>i===3?'':i===0||i===6?'AIM-9X Sidewinder':'AIM-120C AMRAAM'
+ const visible=(o,i)=>f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM'].includes(o.name):f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
  const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
@@ -195,7 +198,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   el('equip').disabled=el('practice').disabled=!!error
   const q=el('filterLoad').value.toLocaleUpperCase('tr'),cat=el('categoryLoad').value
   el('catalog').innerHTML=items.map((o,i)=>{
-   if(!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
+   if(f.lightning&&o.name!==station(slot)||!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
    if(i===gun)return '<button disabled>'+(profile.gun.name||o.name)+'<em>Sabit · '+profile.gun.rounds+' mermi</em></button>'
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
@@ -214,7 +217,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=rivals.armed?fighter():f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=f.lightning||rivals.armed?fighter():f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){
@@ -234,8 +237,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  function armList(){
   const ids=[...new Set((f.load||[]).filter(i=>items[i]?.usable||hot()&&items[i]?.type==='air'))]
-  ids.push(gun)
-  if(!ids.includes(sel)||sel===gun&&!f.rounds&&ids.length>1)sel=ids.length===1||rivals.match?ids[0]:-1
+  if(!f.lightning)ids.push(gun)
+  if(!ids.includes(sel)||sel===gun&&!f.rounds&&ids.length>1)sel=ids.length===1||rivals.match&&ids.length?ids[0]:-1
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length
   const choices=ids.filter(i=>!missileMenu||['air','dart'].includes(items[i].type))
   el('ammoTitle').textContent=missileMenu?'FÜZELER':'YÜK SEÇİMİ'

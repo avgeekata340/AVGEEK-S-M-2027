@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {V,group,glow,blob,clamp} from './geo.js'
-import {solo,phantom,raptor,typhoon} from './aircraft.js'
+import {solo,phantom,raptor,typhoon,f35} from './aircraft.js'
 import {model,release} from './models.js'
 import {displaySmoke} from './smoke.js'
 // Other players' aircraft. Positions arrive a few times a second; each one is
 // carried forward along its own velocity and eased onto the newest report.
-const profiles=[solo,phantom,raptor,typhoon]
+const profiles=[solo,phantom,raptor,typhoon,f35]
 export function wingmen(scene,studio,touch){
  const models=[],pilots=new Map(),spark=blob('#ffffff')
  const load=k=>models[k]??=model('filo-'+profiles[k].file).then(data=>{release('filo-'+profiles[k].file);return new GLTFLoader().parseAsync(data,'')}).then(({scene:g})=>{

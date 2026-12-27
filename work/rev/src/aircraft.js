@@ -26,6 +26,13 @@ export const typhoon={
  engines:[-1,1].map(k=>({at:[k*.43,2.06,6.88],yaw:-Math.PI/2,radius:.33,length:4.7,tight:true})),chute:[0,2.5,7.42],decoys:{flare:[2.05,1.42,5.1],chaff:[5.36,1.74,6.05]},
  gun:{at:[.73,1.98,-1.0],rounds:150,rate:28,weight:2.2,name:'27 mm Mauser BK-27'},seat:[0,3.14,-3.1],sight:-.107,look:[122,73,69],stick:[0,-.719,-.573]
 }
+import {lightning,lightningFrame} from './lightning.js'
+export const f35={
+ lightning:true,nation:'ABD',registration:'VMFA-242',name:'F-35B Lightning II',variant:'USMC    /    STOVL · DİKEY İNİŞ',file:'f35b',floor:'jet',far:22,
+ build:lightning,frame:lightningFrame,wheels:[1.446,2.27],wing:{root:[1.5,-2.6,4.9,2.1],tip:[5.35,1.38,3.2,1.97]},
+ smokePorts:[[-5.33,1.97,3.18],[5.33,1.97,3.18]],engines:[{at:[0,2,7.52],yaw:-Math.PI/2,radius:.49,length:5.4,violet:true}],
+ decoys:{flare:[1.29,1.62,4.12],chaff:[1.38,1.74,4.36]},gun:{at:[0,1,0],rounds:0,rate:55},seat:[0,3.02,-4.51],sight:-.107,look:[113,72,69],stick:[.465,-.64,-.485]
+}
 // The number each aircraft has online, in Story Mode and in the hangar.
-for(const [i,p] of [solo,phantom,raptor,typhoon].entries())p.kind=i
+for(const [i,p] of [solo,phantom,raptor,typhoon,f35].entries())p.kind=i
 Object.assign(solo,{name:'F-16C SOLOTÜRK',variant:'GÖSTERİ EKİBİ    /    SOLOTÜRK',file:'jet',wheels:[1.3,1.2],wing:{root:[.95,-2.3,3.1,2.0],tip:[4.55,1.55,3.2,1.92]}})

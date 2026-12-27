@@ -10,11 +10,12 @@ export class Flight {
  reset(mode='runway',key='LTAG-23',destination=null){
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
+  this.liftMode=0;this.vtol=this.exiting=false
   this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=0;this.harm=null
   // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
   // out of the way until a free flight switches them on.
   this.windX=this.windZ=0;this.burns=false
-  this.fuelMax=this.fuel=this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
+  this.fuelMax=this.fuel=this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
   const final=mode==='landing'
   this.mode=mode
   this.taxi=mode==='apron'?taxiRoute(r):null
@@ -49,7 +50,21 @@ export class Flight {
   if(!this.onGround || this.speed<9 || this.released)return this.released?'Paraşüt kullanıldı':'Paraşüt kilitli'
   this.deployed=true;return 'Fren paraşütü açılıyor'
  }
+ toggleLift(){
+  if(!this.lightning||this.crash)return ''
+  if(this.phase<5||this.parking||this.autoTaxi)return 'Önce motoru çalıştır ve park frenini bırak'
+  if(this.vtol){
+   if(this.onGround){this.vtol=false;this.power=0;return 'VTOL kapalı'}
+   this.exiting=!this.exiting;this.power=.5
+   return this.exiting?'İleri uçuşa geçiliyor':'Askıda tutma'
+  }
+  if(this.ias*kts>190||Math.abs(this.roll)>.35||Math.abs(this.pitch)>.35)return 'VTOL · 190 kt altına in ve uçağı düzle'
+  this.gearDown=true;this.speedbrake=false;this.vtol=true
+  this.power=this.onGround?0:.5
+  return 'VTOL · %50 askıda · gazı azaltarak in'
+ }
  toggleGear(){
+  if(this.vtol)return 'VTOL · takım açık tutuluyor'
   if(this.onGround)return 'İniş takımı yerde kilitli'
   if(!this.gearDown && this.ias*kts>300)return 'İniş takımı kilitli · 300 kt'
   this.gearDown=!this.gearDown;return this.gearDown?'İniş takımı açılıyor':'İniş takımı toplanıyor'
@@ -78,12 +93,18 @@ export class Flight {
   this.power=clamp(this.power+(u.gas||0)*dt*.48)
   if(this.deployed)this.power=Math.min(.3,this.power)
   const dry=this.burns&&this.fuel<=0
+  if(this.lightning){
+   if(dry){this.vtol=false;this.exiting=false}
+   this.liftMode=clamp(this.liftMode+(this.vtol?1:-1)*dt/3.6)
+  }
   this.spool=approach(this.spool,dry?0:Math.min(this.power,.8),this.power>this.spool?1.05:1.56,dt)
   this.burner=approach(this.burner,this.spool>.765?clamp((this.power-.8)*5):0,4.5,dt)
+  if(this.vtol||this.liftMode>0)this.burner=0
   this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
   if(this.phantom)this.thrust*=1-.08*clamp((this.spool-.23)*2)
   // Two F119s: it climbs and cruises harder than either of the others.
   if(this.raptor)this.thrust*=1.24
+  if(this.lightning)this.thrust*=1.17
   if(this.typhoon)this.thrust*=1.16 // two EJ200s in a light airframe
   if(this.phase<5||dry)this.thrust=0
   // Afterburner drinks about twice as much for every newton as dry power does.
@@ -114,22 +135,22 @@ export class Flight {
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
   }else{
-   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?190:this.raptor?245:this.typhoon?243:240)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:12,dt)
+   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?190:this.lightning?232:this.raptor?245:this.typhoon?243:240)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:12,dt)
    this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
   }
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
   const slope=4.3/(1+.35*clamp((m-.85)*3)), zero=.082+.0085*this.flap
   const trim=clamp(lift.y,-1,1)
   const gLimit=(this.gear>.5?3.9:9-.94*clamp((m-1)*2))*(hurt?hurt.g:1)
-  const cmd=clamp(trim+this.stick*(this.stick>0?(gLimit-1)*(this.gear>=.5?1:this.raptor?1.75:this.typhoon?1.45:1):4),-3,gLimit)
+  const cmd=clamp(trim+this.stick*(this.stick>0?(gLimit-1)*(this.gear>=.5?1:this.lightning?1.57:this.raptor?1.75:this.typhoon?1.45:1):4),-3,gLimit)
   let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),-.18,.422)
   // Thrust vectoring: a hard pull below corner speed snaps the F-22's nose
   // far past what the others can hold, and it keeps flying there.
-  const reach=this.raptor?.66:this.typhoon?.57:0 // the canards give the Typhoon most of that
+  const reach=this.lightning?.53:this.raptor?.66:this.typhoon?.57:0 // the canards give the Typhoon most of that
   const snap=reach&&!ground&&!this.gearDown?clamp((this.pull-.75)/.25)*clamp((230-this.ias)/90):0
   target+=snap*Math.max(0,reach-target)*clamp((this.ias-55)/35)
   if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
-  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:this.typhoon?8.8:7.6):4.8,dt)
+  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.lightning?(agile?8.9:6):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:this.typhoon?8.8:7.6):4.8,dt)
   let cl=zero+slope*this.aoa
   if(this.aoa>.32)cl-=(this.aoa-.32)*(this.raptor?1.1:this.typhoon?1.9:3.6)
   const normal=qS*cl+this.thrust*Math.sin(this.aoa)
@@ -138,7 +159,26 @@ export class Flight {
   let drag=qS*(cd+this.chute*this.chute*18/area)
   let force=this.thrust*Math.cos(this.aoa)-drag
   this.nz=approach(this.nz,ground?1:normal/mass/g,9,dt)
-  if(ground){
+  // Assisted STOVL controller. Ground-relative demand compensates the map wind.
+  if(this.vtol){
+   const k=this.liftMode, heading=(this.heading+this.yaw*32*dt)*rad
+   this.frame.setFromAxisAngle(up,-heading);this.rollRate=0
+   this.aoa=approach(this.aoa,0,4,dt)
+   const climb=this.power>.53?(this.power-.53)*20:this.power<.47?-(.47-this.power)*12:0
+   const target=clamp(climb,-Math.max(.86,this.agl*.52),10)
+   const forward=this.exiting?104:-this.stick*34,lateral=this.bank*23
+   const move=(v,q)=>v+clamp((q-v)*1.85,-(2+7*k),2+7*k)*dt
+   if(ground&&k===1&&climb>0&&this.spool>.49){
+    this.onGround=false;this.hasFlown=true;this.vel.set(-wx,.3,-wz)
+   }else if(!ground){
+    this.vel.x=move(this.vel.x,forward*Math.sin(heading)+lateral*Math.cos(heading)-wx)
+    this.vel.z=move(this.vel.z,-forward*Math.cos(heading)+lateral*Math.sin(heading)-wz)
+    this.vel.y+=clamp((target-this.vel.y)*2.45,-4,6)*dt
+    if(this.exiting&&this.ias>92){
+     this.vtol=this.exiting=false;this.power=.8;this.aoa=.13
+    }
+   }else this.vel.multiplyScalar(Math.exp(-dt*2.8))
+  }else if(ground){
    const field=!stripAt(this.pos,5)
    const soft=field&&!(this.taxi&&this.deviation<16)&&!this.paved?.(this.pos)
    let roll=soft ? .14 : .018
@@ -174,13 +214,14 @@ export class Flight {
    else if(rate>7.4||Math.abs(this.roll)>.24||this.pitch<-.09||this.pitch>.32)this.crash='Sert iniş'
    else if(Math.abs(-hit.dz*this.vel.x+hit.dx*this.vel.z)>10)this.crash='Pist eksenine hizalanamadın'
    this.pos.y=terrain;this.agl=0;this.vel.y=0
+   if(this.vtol){this.power=0;this.exiting=false}
    this.onGround=true;this.contactId++;this.touch=clamp(rate/4,.23,1.3);this.shake=clamp(rate/5,.19,1)
    this.aoa=clamp(this.pitch,0,.21)
    this.frame.setFromAxisAngle(up,-this.heading*rad);this.rollRate=0
   }
   this.vertical=approach(this.vertical,this.vel.y,6,dt)
-  const mainRadius=this.phantom?.394:this.raptor?.45:this.typhoon?.39:.338
-  const noseRadius=this.phantom?.286:this.raptor?.31:this.typhoon?.3:.338*23.64/35.35
+  const mainRadius=this.lightning?.393:this.phantom?.394:this.raptor?.45:this.typhoon?.39:.338
+  const noseRadius=this.lightning?.275:this.phantom?.286:this.raptor?.31:this.typhoon?.3:.338*23.64/35.35
   this.wheelOmega=approach(this.wheelOmega,ground?v/mainRadius:0,ground?25:(this.gearDown?.5:4),dt)
   // Integrate front phase before wrapping. Multiplying the wrapped main
   // phase by the radius ratio produced a half-turn jump each revolution.
