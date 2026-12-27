@@ -44,9 +44,12 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Flare, chaff ve bütün karşı tedbir sistemleri tam çalışır.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Bütün uçaklarda flare, chaff ve paraşüt var.
+- Tanklar oyuncuya füze atar (yer hedefi görevi).
 
 ## Teknik
 - Kaynak `work/rev/src`, derleme `work` içinde `npm run -s build`.
 - Cihaz ayarları `kademe.js` içinde: telefon, bilgisayar, iyi bilgisayar ayrı tablolar; çözünürlük kare hızına göre kendini ayarlar.
+- Uçak modelleri `work/rev/paketle.py` ile kayıpsız paketlenir (`.glb` → `.bin`); bir `.glb` değişince yeniden çalıştır.
+- Eğitim, görevler ve füze atan tanklar `gorev.js`; oyun kolu `kol.js`; yakıt ve rüzgâr `flight.js` + `fly.js` (yalnız serbest uçuşta).
 - Testler: `fields-test`, `fields-test --phantom`, `country-test`, `savas-test`, `check-v3`, `games-test` (`work/rev`).
 - Siteye yüklenecekler: `index.html`, `ucus.html`, `fly.js`, `konya`, `api`. `avgeek-veri` ve `api/veri` silinmez.

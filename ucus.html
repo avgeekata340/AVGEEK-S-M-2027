@@ -394,7 +394,7 @@ body.izle #flightui>:not(:is(#savasHud,#gorevHud),#izle,header),body.izle #fligh
 #weapons button{font:12px Mono;min-height:32px}
 #gorevler{width:min(620px,94vw);max-height:96dvh;overflow:auto;margin:auto;padding:22px;color:#f4f4f4;background:#0e1011;border:1px solid #4a4f51;border-radius:8px;font:14px Mono;touch-action:pan-y}#gorevler::backdrop{background:#000b}#gorevler h2{font:800 25px Head;margin:0}#gorevler p{color:#c3c8ca;margin:8px 0 14px}
 #gorevList{display:grid;grid-template-columns:1fr 1fr;gap:9px}#gorevList button{display:grid;gap:7px;align-content:start;justify-items:start;text-align:left;padding:14px;min-height:112px;border-radius:5px;white-space:normal}#gorevList b{font:800 17px Head}#gorevList span{font-size:12px;line-height:1.5;color:#c3c8ca}#gorevList small{color:#9aa1a4;font-size:11px}
-body.gorev #gorevHud{top:calc(116px + env(safe-area-inset-top))}#gorevHud{max-width:min(720px,92vw);font-size:14px!important;text-align:center}#gorevHud.won{border-color:#7ce8a4}#gorevHud.lost{border-color:#ff5b4a}body.gorev #dial{display:none}body.gorev #comms{top:calc(160px + env(safe-area-inset-top))}body.gorev #bomb{left:auto;right:var(--offset);transform:none;top:calc(74px + env(safe-area-inset-top))}
+body.gorev #gorevHud{top:calc(116px + env(safe-area-inset-top))}#gorevHud{max-width:min(720px,92vw);font-size:14px!important;text-align:center}#gorevHud.won{border-color:#7ce8a4}#gorevHud.lost{border-color:#ff5b4a}body.gorev #dial{display:none}body.gorev:has(#danger:not([hidden])) #gorevHud{visibility:hidden}body.gorev #comms{top:calc(160px + env(safe-area-inset-top))}body.gorev #bomb{left:auto;right:var(--offset);transform:none;top:calc(74px + env(safe-area-inset-top))}
 @media(max-height:540px){body.gorev #gorevHud{top:calc(130px + env(safe-area-inset-top))}body.gorev #bomb{top:calc(49px + env(safe-area-inset-top))}}@media(max-width:620px){body.gorev #gorevHud{top:calc(238px + env(safe-area-inset-top));width:max-content;font-size:12px!important}body.gorev #bomb{top:calc(196px + env(safe-area-inset-top))}}
 @media(max-width:560px){#gorevList{grid-template-columns:1fr}#gorevList button{min-height:0;padding:11px}#gorevler{padding:14px}}
 #openCareer{font-weight:bold;background:#f7f7f7;color:#0b0c0d;border-color:#f7f7f7}
@@ -659,4 +659,4 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
-<script defer src="fly.js?v=eb52566bed6c"></script></body></html>
+<script defer src="fly.js?v=37b931877284"></script></body></html>
