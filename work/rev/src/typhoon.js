@@ -422,7 +422,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
 export function typhoonDisplay(jet){
  const {brake,well,ram}=jet.userData
  // Semi-recessed Meteors, ASRAAMs outboard, Paveway IVs between them.
- for(const s of [-1,1]){for(const d of [7.72,12.62]){const m=arms('meteor');m.position.set(s*.62,1.2,at(d));jet.add(m)}
+ for(const s of [-1,1]){for(const [d,y] of [[7.72,1.09],[12.62,1.47]]){const m=arms('meteor');m.position.set(s*.62,y,at(d));jet.add(m)}
   const a=arms('asraam');a.position.set(s*4.2,1.48,at(11.8));jet.add(a);const p=arms('paveway');p.position.set(s*2.7,1.42,at(10.1));jet.add(p)}
  const pod=arms('litening');pod.position.set(0,.9,at(8.9));jet.add(pod)
  trolleys(jet,[['meteor',2,30],['asraam',2,50],['paveway',2,70],['brimstone',2,90],['storm',1,112],['tank',1,135]],arms);jet.children.at(-1).position.y=SIT

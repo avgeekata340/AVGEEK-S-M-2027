@@ -2,7 +2,7 @@
 import * as T from 'three'
 
 export const radarGuided=name=>/AIM-120|AIM-7|GÖKDOĞAN|Meteor/.test(name)
-export const carried=profile=>profile.phantom?{flare:60,chaff:90}:{flare:60,chaff:60}
+export const carried=profile=>profile.phantom?{flare:60,chaff:90}:profile.typhoon?{flare:64,chaff:80}:{flare:60,chaff:60}
 
 // One cloud of points is one draw call, however many sparks are in it.
 export function cloud(scene,fire,N=fire?260:700,most=220){
@@ -68,7 +68,8 @@ export function countermeasures(scene,body,f,profile,{notify,say,share,dropped,f
  // Ejected down and outward from the belly, one side after the other.
  function eject(kind,side){
   body.updateMatrixWorld()
-  const pos=new T.Vector3(side*1.25,profile.phantom?1.5:1.6,2.4).applyMatrix4(body.matrixWorld)
+  // The Typhoon: flares from the flaperon fairings, chaff from the wing-tip pods.
+  const pos=(profile.decoys?new T.Vector3(...profile.decoys[kind]).multiply(w.set(side,1,1)):new T.Vector3(side*1.25,profile.phantom?1.5:1.6,2.4)).applyMatrix4(body.matrixWorld)
   v.set(side*(kind==='flare'?11:6),kind==='flare'?-5:-3,3).applyQuaternion(body.quaternion)
   const vel=f.vel.clone().add(v)
   return {pos,vel,spark:spawn(kind,pos,vel)}

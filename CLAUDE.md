@@ -5,7 +5,8 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 ## Nasıl çalışılır
 - Türkçe, kısa ve sade konuş. Kullanıcı sesle yazıyor; tuhaf kelimeleri bağlamdan anla.
 - **Her adımda fotoğraf gönder.** Sormasını bekleme: her görünür değişiklikten sonra bir kare (2x çözünürlük).
-- İlerlemeyi hep üstü çizilen görev listesiyle göster, başlıklar Türkçe.
+- İlerlemeyi hep üstü çizilen görev listesiyle göster: işi dört adıma böl (1/4 … 4/4), başlıklar Türkçe, biten adımı hemen çiz ve o adımın fotoğrafını at.
+- Bu dosyadaki kuralları her adımdan önce uygula; kullanıcıya tekrar ettirme.
 - Hızlı ve tutumlu çalış; kredi sınırlı. Kod her adımda GitHub'a yüklenir.
 - Bitene kadar ya da "dur" denene kadar devam et. Görünen hataları söylenmeden bul ve düzelt.
 - İstenmeyen hiçbir şeyi değiştirme. Siyah beyaz arayüz aynı kalır.
@@ -20,10 +21,12 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Oranlar gerçek fotoğrafla birebir (15,96 m boy, 10,95 m açıklık, 5,28 m yükseklik). Gövde ince, köşesiz, oyuncak gibi değil.
   - Kanopi koyu, fazla saydam değil.
   - Silahlar: Meteor, AIM-120, ASRAAM; Storm Shadow, Brimstone; Paveway IV, Enhanced Paveway II; Mauser BK-27. Kızılötesi kamera var.
-  - Kokpit tamamen dijital: analog ekran ya da eski tip düğme yok, gerçek kokpitin aynısı.
+  - Kokpit kuralı (yalnız Eurofighter için, öbür uçakların kokpitine uygulanmaz): tamamen dijital. Tuş YALNIZ HUD'un hemen altında var (otopilot tuşları). Başka hiçbir yerde tuş, düğme, gösterge yok: ekran çevresinde, konsolda, yan panellerde de yok. Geri kalan her yer ekran; yan yana üç kocaman ekran var.
   - Tekerler F-16, F-4 ve F-22'dekilerin aynısı (yalnız teker kısmı). Yuvalar ve kapaklar gerçekçi, sırayla açılır.
   - Hava freni, F-16'nın paraşütü, süpersonik buhar ve art yakıcı var.
   - Kendi telsiz konuşmaları var.
+  - Manevrası F-16 ile F-22 arasında, F-22'ye bir tık daha yakın.
+  - Flare, chaff ve bütün karşı tedbir sistemleri tam çalışır.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Bütün uçaklarda flare, chaff ve paraşüt var.
 

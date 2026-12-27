@@ -30,7 +30,7 @@ function model(type){
 
 // The Raptor's published fit: everything inside, tanks under the wings.
 // What the Typhoon also carries besides its own weapons, and where: across, underside, aft.
-const TYPHOON=['Drop tank','Kızılötesi kamera','AIM-120C AMRAAM'],HOOKS=[[0,1.01,.7],[.62,1.0,-.24],[2.7,1.315,2.16],[4.2,1.315,3.9]],GIRTH={meteor:.03,amraam:.03,asraam:.09,sidewinder:.08,paveway:.14,brimstone:.13,storm:.26,tank:.34}
+const TYPHOON=['Drop tank','Kızılötesi kamera','AIM-120C AMRAAM'],HOOKS=[[0,1.01,.7],[.62,.83,-.24],[2.7,1.315,2.16],[4.2,1.315,3.9]],GIRTH={meteor:.03,amraam:.03,asraam:.09,sidewinder:.08,paveway:.14,brimstone:.13,storm:.26,tank:.34}
 const RAPTOR=['AIM-120B AMRAAM','AIM-120C AMRAAM','AIM-9M Sidewinder','AIM-9X Sidewinder','GBU-32 JDAM','GBU-39 SDB','CBU-103','CBU-105']
 export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rivals,{audio,cam,fx,wreck,profile,solid}){
  // Weapons against other players work only while both sides have them switched on.

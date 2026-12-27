@@ -404,7 +404,7 @@ async function init(profile){
    if(running){if(!ending)stores.shoot(flying?dt:0);wreck.update(flying?dt:0,day.light)}
    if(ending)finale(dt)
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
-   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
+   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    r.render(scene,cam)
    dirty=false

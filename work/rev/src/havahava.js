@@ -237,7 +237,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
    if(!m.seen){if(d<(infrared(m.id)?kit.ir:kit.radar))m.noticed+=dt;if(m.noticed>=kit.delay){m.seen=true;alarm=0}}
    if(m.seen&&(!worst||d<worst.d))worst={m,d}
   }
-  danger.hidden=!worst;if(!worst)return
+  f.warned=!!worst;danger.hidden=!worst;if(!worst)return
   const {m,d}=worst,left=d/Math.max(200,r.subVectors(m.vel,f.vel).length()),hour=clockOf(f,m.pos),heat=infrared(m.id)
   set(el('dangerName'),items[m.id].name+' · '+m.plane);set(el('dangerFrom'),m.name+' · saat '+hour+' · '+near(d))
   set(el('dangerDo'),(heat?'FLARE AT':'CHAFF AT')+(left<4?' · SERT '+(hour<=6&&hour!==12?'SAĞA':'SOLA'):''))
