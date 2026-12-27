@@ -6,6 +6,7 @@ import {items,gun} from './stores.js'
 import {chat} from './sohbet.js'
 import {RANKS,PLANES,rankOf} from './ranks.js'
 import {fresh,strike,flags,twinOf} from './hasar.js'
+import {access,reminder} from './giris.js'
 export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,frozen}){
  const dialog=el('multi'),form=el('multiAccess'),desk=el('multiDesk'),set=(id,t)=>{if(el(id).textContent!==t)el(id).textContent=t}
  const fleet=wingmen(scene,studio,touch),tags=el('tags'),labels=new Map()
@@ -18,7 +19,9 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  const active=()=>!!me&&(!!war||mode!=='off'&&!f.training)
  const keep=()=>{try{localStorage.setItem('avgeek.coklu',JSON.stringify({mode,armed}))}catch{}}
  const error=t=>{set('multiError',t||'')}
+ let nudge=()=>{}
  function draw(){
+  nudge()
   form.hidden=!!me;desk.hidden=el('multiOut').hidden=!me
   if(me)set('multiName',me.name+' · '+RANKS[rankOf(me.career?.points||0)])
   for(const [id,on] of [['skyAll',mode==='all'],['skyGroup',mode==='group'],['armOff',!armed],['armOn',armed]])el(id).setAttribute('aria-pressed',String(on))
@@ -98,7 +101,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   for(const b of buttons)b.disabled=false
   return trouble
  }
- form.onsubmit=e=>{e.preventDefault();enter(e.submitter?.value||'login')}
+ access(form,enter,error);nudge=reminder(el('multiDesk').querySelector('.guardForm'),()=>me,notify)
  el('multiOut').onclick=async()=>{try{await request('logout')}catch(e){error(e.message);return}me=null;mode='off';keep();group=[];fleet.clear();draw();story?.left()}
  el('skyAll').onclick=()=>pick('all');el('skyGroup').onclick=()=>pick('group');el('skyLeave').onclick=()=>pick('off')
  el('armOn').onclick=()=>{armed=true;safe=performance.now()+8000;keep();draw();soon()};el('armOff').onclick=()=>{armed=false;out=[];keep();draw();soon()}

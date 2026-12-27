@@ -1,0 +1,23 @@
+// The parts both sign-in forms share: the security question asked while signing up,
+// the way back in with it, and a reminder for accounts that never answered it.
+import {request} from './account.js'
+export function access(form,enter,error){
+ const ask=form.querySelector('.soru'),answer=ask.querySelector('input'),pass=form.elements.pass,word=form.querySelector('.sifre'),forgot=form.querySelector('.forgot'),[main,other]=form.querySelectorAll('.pair button')
+ let reset=false
+ function mode(on){
+  reset=on;ask.hidden=!on;answer.required=on;word.textContent=on?'Yeni şifre':'Şifre';pass.autocomplete=on?'new-password':'current-password';pass.value=answer.value=''
+  main.value=on?'reset':'login';main.textContent=on?'Şifreyi yenile':'Giriş yap';other.textContent=on?'Vazgeç':'Kaydol';other.type=on?'button':'submit';forgot.hidden=on;error('')
+ }
+ forgot.onclick=()=>{mode(true);(form.elements.name.value?answer:form.elements.name).focus()}
+ other.onclick=()=>{if(reset){setTimeout(()=>mode(false));}}
+ form.onsubmit=async e=>{
+  e.preventDefault();const op=e.submitter?.value||(reset?'reset':'login'),data={name:form.elements.name.value,pass:pass.value}
+  if(op==='register'&&!answer.value.trim()){ask.hidden=false;answer.focus();error('Güvenlik sorusunu da cevapla. Şifreni unutursan onunla yenilersin.');return}
+  if(op!=='login')data.answer=answer.value
+  if(!await enter(op,data)&&reset)mode(false)
+ }
+}
+export function reminder(form,me,said){
+ form.onsubmit=async e=>{e.preventDefault();try{await request('guard',{answer:form.elements.answer.value});me().guard=true;form.reset();form.hidden=true;said('Güvenlik cevabın kaydedildi')}catch(x){said(x.message)}}
+ return ()=>{form.hidden=!me()||me().guard!==false}
+}

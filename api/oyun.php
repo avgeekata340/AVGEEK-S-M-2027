@@ -61,7 +61,7 @@ function connect(): PDO {
   }
  }
  $my = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
- try { $db->query('SELECT 1 FROM ag_seats LIMIT 1'); }
+ try { $db->query('SELECT 1 FROM ag_guard LIMIT 1'); }
  catch (PDOException $e) {
   // Tables are made once, by one visitor at a time.
   $lock = $my ? null : @fopen($file . '.kilit', 'c');
@@ -70,6 +70,7 @@ function connect(): PDO {
   $end = $my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin' : '';
   foreach ([
    "ag_pilots(id $id,handle VARCHAR(40) NOT NULL UNIQUE,name VARCHAR(40) NOT NULL,secret VARCHAR(255) NOT NULL,level INTEGER NOT NULL DEFAULT 0)",
+   "ag_guard(uid BIGINT PRIMARY KEY,secret VARCHAR(255) NOT NULL,fails INTEGER NOT NULL DEFAULT 0,at BIGINT NOT NULL DEFAULT 0)",
    "ag_sessions(token CHAR(64) PRIMARY KEY,uid BIGINT NOT NULL,expires BIGINT NOT NULL)",
    "ag_tries(ip CHAR(64) NOT NULL,at BIGINT NOT NULL)",
    "ag_players(uid BIGINT PRIMARY KEY,seen BIGINT NOT NULL,mode VARCHAR(8) NOT NULL,grp BIGINT NOT NULL DEFAULT 0,armed INTEGER NOT NULL DEFAULT 0,moved BIGINT NOT NULL DEFAULT 0,state TEXT)",
@@ -109,6 +110,19 @@ function cookie(string $value, int $ttl) {
 }
 // bcrypt reads 72 bytes at most, so long passwords are folded first.
 function fold(string $pass): string { return base64_encode(hash('sha256', $pass, true)); }
+
+// The answer to the security question: case, spaces and signs do not matter.
+function answer($raw): string {
+ $s = is_string($raw) && strlen($raw) <= 240 ? $raw : '';
+ if (class_exists('Normalizer')) $s = (string) Normalizer::normalize($s, Normalizer::FORM_KC);
+ $s = (string) preg_replace('/[^\p{L}\d]+/u', '', handle($s));
+ return preg_match('/^.{2,60}$/u', $s) ? $s : '';
+}
+function guard(int $uid, string $answer) {
+ $secret = password_hash(fold($answer), PASSWORD_DEFAULT);
+ if (row('SELECT uid FROM ag_guard WHERE uid=?', $uid)) return;
+ try { run('INSERT INTO ag_guard(uid,secret) VALUES(?,?)', $uid, $secret); } catch (PDOException $e) {}
+}
 
 function numbers($list, int $n): ?array {
  if (!is_array($list) || count($list) !== $n) return null;
@@ -203,7 +217,7 @@ function arrange(int $uid, array $in): array {
    $s = numbers($raw, 7);
    if (!$s) refuse(400, 'Senaryo geçersiz.');
    $s = array_map('intval', $s);
-   if ($s[1] < 0 || $s[1] > 2 || $s[2] < 0 || $s[2] > 8 || $s[3] < -1 || $s[3] > 99 || $s[5] < -1 || $s[5] > 99 || $s[4] < 0 || $s[6] < 0 || $s[4] + $s[6] > 6) refuse(400, 'Senaryo geçersiz.');
+   if ($s[1] < 0 || $s[1] > 3 || $s[2] < 0 || $s[2] > 8 || $s[3] < -1 || $s[3] > 99 || $s[5] < -1 || $s[5] > 99 || $s[4] < 0 || $s[6] < 0 || $s[4] + $s[6] > 6) refuse(400, 'Senaryo geçersiz.');
    $who = $s[0];
    if ($first === 0 && $i === 0 && $who !== $uid || $first && $who || $who < 0) refuse(400, 'Senaryo geçersiz.');
    if ($who && $who !== $uid) {
@@ -367,12 +381,12 @@ function serve() {
  $key = is_string($in['k'] ?? null) ? $in['k'] : (string) ($_COOKIE['avgstory'] ?? '');
  $sid = hash('sha256', preg_match('/^[0-9a-f]{64}$/', $key) ? $key : '');
  $t = now();
- $profile = function (int $id) { $p = row('SELECT id,name FROM ag_pilots WHERE id=?', $id); return ['id' => (int) $p['id'], 'name' => $p['name'], 'career' => career($id)]; };
+ $profile = function (int $id) { $p = row('SELECT id,name FROM ag_pilots WHERE id=?', $id); return ['id' => (int) $p['id'], 'name' => $p['name'], 'career' => career($id), 'guard' => (bool) row('SELECT uid FROM ag_guard WHERE uid=?', $id)]; };
 
- if ($op === 'register' || $op === 'login') {
+ if ($op === 'register' || $op === 'login' || $op === 'reset') {
   $ip = hash('sha256', 'avgeek' . ($_SERVER['REMOTE_ADDR'] ?? ''));
   run('DELETE FROM ag_tries WHERE at<?', $t - 60000);
-  if ((int) row('SELECT COUNT(*) AS n FROM ag_tries WHERE ip=?', $ip)['n'] >= 30) refuse(429, 'Bir dakika bekleyip tekrar dene.');
+  if ((int) row('SELECT COUNT(*) AS n FROM ag_tries WHERE ip=?', $ip)['n'] >= ((int) getenv('AVGEEK_DENEME') ?: 30)) refuse(429, 'Bir dakika bekleyip tekrar dene.');
   run('INSERT INTO ag_tries(ip,at) VALUES(?,?)', $ip, $t);
   $name = is_string($in['name'] ?? null) ? trim($in['name']) : '';
   if (class_exists('Normalizer')) $name = (string) Normalizer::normalize($name, Normalizer::FORM_KC);
@@ -380,11 +394,26 @@ function serve() {
   if (!preg_match('/^[\p{L}\d_]{3,20}$/u', $name) || !is_string($pass) || strlen($pass) < 8 || strlen($pass) > 128) refuse(400, 'Nick 3–20 harf, rakam veya alt çizgi, şifre 8–128 karakter olmalı.');
   $handle = handle($name);
   $old = row('SELECT id,secret FROM ag_pilots WHERE handle=?', $handle);
+  $word = answer($in['answer'] ?? '');
+  if ($op !== 'login' && isset($in['answer']) && $word === '') refuse(400, 'Güvenlik cevabı en az 2 harf olmalı.');
   if ($op === 'register') {
    if ($old) refuse(409, 'Bu nick alınmış. Senin hesabınsa Giriş yap düğmesine bas.');
    try { run('INSERT INTO ag_pilots(handle,name,secret) VALUES(?,?,?)', $handle, $name, password_hash(fold($pass), PASSWORD_DEFAULT)); }
    catch (PDOException $e) { if (substr((string) $e->getCode(), 0, 2) === '23') refuse(409, 'Bu nick alınmış. Senin hesabınsa Giriş yap düğmesine bas.'); throw $e; }
    $uid = (int) row('SELECT id FROM ag_pilots WHERE handle=?', $handle)['id'];
+   if ($word !== '') guard($uid, $word);
+  } elseif ($op === 'reset') {
+   $wrong = 'Nick veya güvenlik cevabı yanlış.';
+   $g = $old ? row('SELECT * FROM ag_guard WHERE uid=?', $old['id']) : null;
+   if (!$g) { password_verify(fold($word), '$2y$10$abcdefghijklmnopqrstuuW4XJ8f0yQ0Qk5m1hJm9jY0H2r3o4x5S'); refuse(401, $wrong); }
+   // Five wrong answers close this way in for an hour. Counted before the check, so parallel tries gain nothing.
+   run('UPDATE ag_guard SET fails=0 WHERE uid=? AND at<?', $old['id'], $t - 3600000);
+   if (!run('UPDATE ag_guard SET fails=fails+1,at=? WHERE uid=? AND fails<5', $t, $old['id'])->rowCount()) refuse(429, 'Çok fazla yanlış cevap. Bir saat sonra tekrar dene.');
+   if ($word === '' || !password_verify(fold($word), $g['secret'])) refuse(401, $wrong);
+   $uid = (int) $old['id'];
+   run('UPDATE ag_pilots SET secret=? WHERE id=?', password_hash(fold($pass), PASSWORD_DEFAULT), $uid);
+   run('UPDATE ag_guard SET fails=0 WHERE uid=?', $uid);
+   run('DELETE FROM ag_sessions WHERE uid=?', $uid);
   } else {
    $ok = $old && password_verify(fold($pass), $old['secret']);
    if (!$old) refuse(401, 'Bu nickte hesap yok. Önce Kaydol düğmesine bas.');
@@ -409,6 +438,17 @@ function serve() {
  $uid = (int) $s['uid'];
  if ($op === 'me') return send($profile($uid));
  if ($op === 'sync') return send(sync($uid, $in));
+ if ($op === 'guard') {
+  $word = answer($in['answer'] ?? '');
+  if ($word === '') refuse(400, 'Güvenlik cevabı en az 2 harf olmalı.');
+  if (row('SELECT uid FROM ag_guard WHERE uid=?', $uid)) refuse(409, 'Güvenlik cevabın zaten kayıtlı.');
+  guard($uid, $word); return send(new stdClass());
+ }
+ if ($op === 'top') {
+  $list = [];
+  foreach (rows('SELECT c.*,a.name FROM ag_career c JOIN ag_pilots a ON a.id=c.uid WHERE c.points>0 ORDER BY c.points DESC,c.uid LIMIT 20') as $c) $list[] = ['id' => (int) $c['uid'], 'name' => $c['name'], 'points' => (int) $c['points'], 'wins' => (int) $c['wins'], 'kills' => (int) $c['kills']];
+  return send(['list' => $list, 'me' => 1 + (int) row('SELECT COUNT(*) AS n FROM ag_career WHERE points>?', career($uid)['points'])['n']]);
+ }
  if (in_array($op, ['match', 'ready', 'go', 'quit'], true)) {
   // Story Mode: 'match' arranges one, 'ready' takes the seat, 'go' does not wait for the rest, 'quit' leaves.
   if ($op === 'match') return send(arrange($uid, $in));

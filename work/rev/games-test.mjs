@@ -6,6 +6,7 @@ import {randomBytes} from 'node:crypto'
 import {mkdtempSync,cpSync,rmSync,existsSync,mkdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+process.env.AVGEEK_DENEME='80'
 const root=new URL('../../',import.meta.url).pathname
 async function suite(base){
  const call=async(op,body={},cookie='',extra={})=>{
@@ -26,6 +27,18 @@ async function suite(base){
  assert.equal((await call('login',{name:'taha',pass})).data.name,'Taha')
  assert.equal((await fetch(base+'api/oyun.php?op=me',{method:'POST',body:'{}'})).status,403)
  assert.equal((await call('me',{},'','')).data,null)
+ // Security question: the way back in, and nobody else's.
+ assert.equal((await call('register',{name:'Unutkan',pass,answer:'x'})).status,400)
+ const lost=await call('register',{name:'Unutkan',pass,answer:' Çelik İşler '});assert.equal(lost.status,200);assert.equal(lost.data.guard,true);assert.equal(a.data.guard,false)
+ assert.equal((await call('reset',{name:'unutkan',pass:'yeni-sifre-1',answer:'Yılmaz'})).status,401)
+ assert.equal((await call('reset',{name:'taha',pass:'yeni-sifre-1',answer:'Yılmaz'})).status,401)
+ assert.equal((await call('reset',{name:'UNUTKAN',pass:'kisa',answer:'çelik işler'})).status,400)
+ const again=await call('reset',{name:'UNUTKAN',pass:'yeni-sifre-1',answer:'ÇELİKişler'});assert.equal(again.status,200);assert.equal(again.data.name,'Unutkan')
+ assert.equal((await call('me',{k:lost.data.key})).data,null,'eski oturum kapanır')
+ assert.equal((await call('login',{name:'unutkan',pass})).status,401);assert.equal((await call('login',{name:'unutkan',pass:'yeni-sifre-1'})).status,200)
+ const tries=await Promise.all(Array.from({length:8},()=>call('reset',{name:'unutkan',pass:'yeni-sifre-2',answer:'yanlis'})));assert.equal(tries.filter(r=>r.status===401).length,5)
+ assert.equal((await call('reset',{name:'unutkan',pass:'yeni-sifre-2',answer:'çelik işler'})).status,429)
+ assert.equal((await call('guard',{k:again.data.key,answer:'başka'})).status,409);assert.deepEqual((await call('top',{k:again.data.key})).data,{list:[],me:1})
  for(const op of ['sync','invite','answer','leave','match','ready','go','quit'])assert.equal((await call(op)).status,401,op)
  const pair=await Promise.all(['Aslı','ASLI'].map(name=>call('register',{name,pass})))
  assert.deepEqual(pair.map(r=>r.status).sort(),[200,409])
@@ -75,7 +88,7 @@ async function suite(base){
   const mine=[a.data.id,2,0,4,2,6,4],pal=[b.data.id,0,0,4,2,6,4],fighter=(who,m,o={})=>sync(who,{mode:'match',m,h:1,s:s(10),...o})
   assert.deepEqual((await call('me',{},a.cookie)).data.career,{points:0,wins:0,losses:0,kills:0,downs:0})
   assert.equal((await call('match',plan([mine],[bot(1,0)]))).status,401)
-  for(const bad of [plan([],[bot(1,0)]),plan([mine],[]),plan([mine],Array(5).fill(bot(1,0))),plan([bot(0,1)],[bot(1,0)]),plan([mine],[pal]),plan([mine],[bot(3,0)]),plan([mine],[bot(1,9)]),plan([mine],[[0,1,0,4,4,6,4]]),plan([mine],[bot(1,0)],{home:'x'}),plan([mine,mine],[bot(1,0)])])assert.equal((await start(bad)).status,400,JSON.stringify(bad))
+  for(const bad of [plan([],[bot(1,0)]),plan([mine],[]),plan([mine],Array(5).fill(bot(1,0))),plan([bot(0,1)],[bot(1,0)]),plan([mine],[pal]),plan([mine],[bot(4,0)]),plan([mine],[bot(1,9)]),plan([mine],[[0,1,0,4,4,6,4]]),plan([mine],[bot(1,0)],{home:'x'}),plan([mine,mine],[bot(1,0)])])assert.equal((await start(bad)).status,400,JSON.stringify(bad))
   assert.equal((await start(plan([mine,pal],[bot(1,0)]))).status,409) // not in the group any more
   // Alone against two: a kill each, the last one ends it.
   let id=(await start(plan([mine],[bot(1,2),bot(0,4)]))).data.id,v=await sync(a,{mode:'off'})

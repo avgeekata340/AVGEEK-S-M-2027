@@ -15,6 +15,7 @@ const db=new DatabaseSync(file)
 db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS pilots(id INTEGER PRIMARY KEY,handle TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,secret BLOB NOT NULL,level INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS career(uid INTEGER PRIMARY KEY,points INTEGER DEFAULT 0,wins INTEGER DEFAULT 0,losses INTEGER DEFAULT 0,kills INTEGER DEFAULT 0,downs INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS guard(uid INTEGER PRIMARY KEY,salt TEXT NOT NULL,secret BLOB NOT NULL,fails INTEGER DEFAULT 0,at INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,expires INTEGER NOT NULL);`)
 // Live pilots, groups and weapon events only matter for seconds, so they stay in memory.
 const live=new Map(),invites=new Map(),events=[]
@@ -57,7 +58,7 @@ function arrange(uid,input){
   for(const [i,raw] of list.entries()){
    // account, aircraft, rank, short missile, how many, long missile, how many
    const s=numbers(raw,7)?.map(Math.trunc),[who,plane,rank,a,n,b,k]=s||[]
-   if(!s||plane<0||plane>2||rank<0||rank>8||a<-1||a>99||b<-1||b>99||n<0||k<0||n+k>6)no(400,'Senaryo geçersiz.')
+   if(!s||plane<0||plane>3||rank<0||rank>8||a<-1||a>99||b<-1||b>99||n<0||k<0||n+k>6)no(400,'Senaryo geçersiz.')
    if(!first&&!i&&who!==uid||first&&who||who<0)no(400,'Senaryo geçersiz.')
    if(who&&who!==uid){
     const p=live.get(who),busy=fight(who,t)
@@ -126,7 +127,11 @@ function sync(uid,name,input){
 const sql=s=>db.prepare(s)
 const derive=promisify(scrypt),token=()=>randomBytes(32).toString('hex')
 const digest=s=>createHash('sha256').update(s).digest('hex')
-const limits=new Map()
+const limits=new Map(),cost={N:32768,r:8,p:2,maxmem:67108864}
+// The answer to the security question: case, spaces and signs do not matter.
+const answerOf=raw=>{const s=typeof raw==='string'&&raw.length<=120?fold(raw.normalize('NFKC')).replace(/[^\p{L}\d]+/gu,''):'';return s.length>1&&s.length<=60?s:''}
+const guarded=uid=>!!sql('SELECT uid FROM guard WHERE uid=?').get(uid)
+async function guard(uid,word){const salt=token(),key=await derive(word,salt,64,cost);sql('INSERT OR IGNORE INTO guard(uid,salt,secret) VALUES(?,?,?)').run(uid,salt,key)}
 setInterval(()=>{limits.clear();for(const [k,i] of invites)if(Date.now()-i.at>120000)invites.delete(k);for(const [k,m] of matches)if(Date.now()-m.at>86400000)matches.delete(k);for(const [k,p] of live)if(Date.now()-p.seen>600000)live.delete(k);sql('DELETE FROM sessions WHERE expires < ?').run(Date.now())},60000).unref()
 const mime={'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.json':'application/json','.wav':'audio/wav','.zip':'application/zip','.svg':'image/svg+xml','.txt':'text/plain'}
 const server=http.createServer(async(req,res)=>{
@@ -158,22 +163,36 @@ const server=http.createServer(async(req,res)=>{
   try{input=JSON.parse(raw)}catch{return fail(400,'Geçersiz istek.')}
   const op=path.slice(11),sid=digest(typeof input?.k==='string'?/^[0-9a-f]{64}$/.test(input.k)?input.k:'':(req.headers.cookie||'').match(/(?:^|; *)avgstory=([0-9a-f]{64})\b/)?.[1]||'')
   const cookie=(s,ttl)=>res.setHeader('Set-Cookie','avgstory='+s+'; Path='+base+'/api/; HttpOnly; SameSite=Lax; Max-Age='+ttl+(/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host)?'':'; Secure'))
-  const profile=(id,extra)=>send(200,{...sql('SELECT id,name FROM pilots WHERE id=?').get(id),career:career(id),...extra})
-  if(op==='register'||op==='login'){
+  const profile=(id,extra)=>send(200,{...sql('SELECT id,name FROM pilots WHERE id=?').get(id),career:career(id),guard:guarded(id),...extra})
+  if(op==='register'||op==='login'||op==='reset'){
    const ip=req.socket.remoteAddress,n=(limits.get(ip)||0)+1
    limits.set(ip,n)
-   if(n>30)return fail(429,'Bir dakika bekleyip tekrar dene.')
+   if(n>(Number(process.env.AVGEEK_DENEME)||30))return fail(429,'Bir dakika bekleyip tekrar dene.')
    const name=String(input.name||'').trim().normalize('NFKC'),pass=input.pass
    if(!/^[\p{L}\d_]{3,20}$/u.test(name)||typeof pass!=='string'||pass.length<8||pass.length>128)return fail(400,'Nick 3–20 harf, rakam veya alt çizgi, şifre 8–128 karakter olmalı.')
    const handle=fold(name)
    const existing=sql('SELECT * FROM pilots WHERE handle=?').get(handle)
+   const word=answerOf(input.answer)
+   if(op!=='login'&&input.answer!==undefined&&!word)return fail(400,'Güvenlik cevabı en az 2 harf olmalı.')
+   if(op==='reset'){
+    const wrong='Nick veya güvenlik cevabı yanlış.',g=existing&&sql('SELECT * FROM guard WHERE uid=?').get(existing.id)
+    if(!g){await derive(word||'-',token(),64,cost);return fail(401,wrong)}
+    // Five wrong answers close this way in for an hour. Counted before the check, so parallel tries gain nothing.
+    sql('UPDATE guard SET fails=0 WHERE uid=? AND at<?').run(g.uid,Date.now()-3600000)
+    if(!sql('UPDATE guard SET fails=fails+1,at=? WHERE uid=? AND fails<5').run(Date.now(),g.uid).changes)return fail(429,'Çok fazla yanlış cevap. Bir saat sonra tekrar dene.')
+    if(!word||!timingSafeEqual(await derive(word,g.salt,64,cost),g.secret))return fail(401,wrong)
+    const salt=token(),key=await derive(pass,salt,64,cost)
+    sql('UPDATE pilots SET salt=?,secret=? WHERE id=?').run(salt,key,g.uid);sql('UPDATE guard SET fails=0 WHERE uid=?').run(g.uid);sql('DELETE FROM sessions WHERE uid=?').run(g.uid)
+    const value=token();sql('INSERT INTO sessions VALUES(?,?,?)').run(digest(value),g.uid,Date.now()+2592000000)
+    cookie(value,2592000);return profile(g.uid,{key:value})
+   }
    const salt=op==='login'&&existing?existing.salt:token()
    const key=await derive(pass,salt,64,{N:32768,r:8,p:2,maxmem:67108864})
    let uid
    if(op==='register'){
     const result=sql('INSERT OR IGNORE INTO pilots(handle,name,salt,secret) VALUES(?,?,?,?)').run(handle,name,salt,key)
     if(!result.changes)return fail(409,'Bu nick alınmış. Senin hesabınsa Giriş yap düğmesine bas.')
-    uid=result.lastInsertRowid
+    uid=result.lastInsertRowid;if(word)await guard(uid,word)
    }else{
     if(!existing)return fail(401,'Bu nickte hesap yok. Önce Kaydol düğmesine bas.')
     if(!timingSafeEqual(key,existing.secret))return fail(401,'Şifre yanlış.')
@@ -189,6 +208,12 @@ const server=http.createServer(async(req,res)=>{
   if(!session&&op==='me')return send(200,null)
   if(!session)return fail(401,'AVGEEK Games hesabınla giriş yap.')
   if(op==='sync')return send(200,sync(session.uid,sql('SELECT name FROM pilots WHERE id=?').get(session.uid).name,input))
+  if(op==='guard'){
+   const word=answerOf(input.answer);if(!word)return fail(400,'Güvenlik cevabı en az 2 harf olmalı.')
+   if(guarded(session.uid))return fail(409,'Güvenlik cevabın zaten kayıtlı.')
+   await guard(session.uid,word);return send(200,{})
+  }
+  if(op==='top')return send(200,{list:sql('SELECT c.uid AS id,a.name,c.points,c.wins,c.kills FROM career c JOIN pilots a ON a.id=c.uid WHERE c.points>0 ORDER BY c.points DESC,c.uid LIMIT 20').all(),me:1+sql('SELECT COUNT(*) AS n FROM career WHERE points>?').get(career(session.uid).points).n})
   if(op==='invite'){
    const t=Date.now(),me=live.get(session.uid),to=sql('SELECT id,name FROM pilots WHERE handle=?').get(fold(String(input.name||'').trim().normalize('NFKC')))
    if(!to)return fail(404,'Bu nickte bir oyuncu yok.')

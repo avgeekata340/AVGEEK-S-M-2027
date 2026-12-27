@@ -1,6 +1,7 @@
 // Story Mode: build a scenario, gather friends, fight until one side is gone.
 // The account, the group and the live positions are those of multiplayer.js;
 // the pilots without an owner are flown by botlar.js.
+import {access,reminder} from './giris.js'
 import * as T from 'three'
 import {V,clamp} from './geo.js'
 import {items} from './stores.js'
@@ -119,6 +120,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
   const me=multi.me;el('savasAccess').hidden=!!me;el('savasDesk').hidden=!me||view!=='build';el('lobby').hidden=!me||view!=='lobby';el('result').hidden=!me||view!=='result'
   dialog.classList.toggle('slim',!me||view!=='build')
   if(!me)return
+  nudge()
   const c=me.career||{points:0,wins:0,losses:0,kills:0,downs:0},r=rankOf(c.points),next=STEPS[r+1]
   set('pilotRank',RANKS[r]);set('pilotNick',me.name);set('pilotPoints',c.points+' puan'+(next?' · '+RANKS[r+1]+' için '+(next-c.points):''))
   set('pilotRecord',c.wins+' galibiyet · '+c.losses+' yenilgi · '+c.kills+' düşürülen uçak')
@@ -280,7 +282,16 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  el('openCareer').onclick=()=>{error('');if(view==='result')view='build';show()}
  el('savasClose').onclick=()=>{if(view==='lobby'&&match&&match.status===0)cancel();else dialog.close();if(view==='result')view='build'}
  dialog.addEventListener('cancel',e=>{if(view==='lobby'){e.preventDefault();cancel()}else if(view==='result')view='build'})
- el('savasAccess').onsubmit=async e=>{e.preventDefault();const form=e.target;const bad=await multi.account(e.submitter?.value||'login',{name:el('savasNick').value,pass:el('savasPass').value});error(bad);if(!bad)form.reset();draw()}
+ access(el('savasAccess'),async(op,data)=>{const bad=await multi.account(op,data);error(bad);if(!bad)el('savasAccess').reset();draw();return bad},error)
+ const nudge=reminder(el('savasDesk').querySelector('.guardForm'),()=>multi.me,m=>error(m))
+ el('ranking').ontoggle=async()=>{
+  if(!el('ranking').open)return
+  try{
+   const r=await request('top'),list=el('rankList');list.replaceChildren()
+   el('rankMine').textContent=r.list.length?'Senin sıran: '+r.me:'Henüz puan alan yok. İlk savaşı kazan, listenin başına geç.'
+   for(const [i,p] of r.list.entries()){const li=document.createElement('li'),n=document.createElement('b'),name=document.createElement('div'),d=document.createElement('span');n.textContent=i+1;name.textContent=p.name;d.textContent=RANKS[rankOf(p.points)]+' · '+p.points+' p · '+p.kills+' düşürme';li.className=p.id===multi.me?.id?'me':'';li.append(n,name,d);list.append(li)}
+  }catch(e){el('rankMine').textContent=e.message}
+ }
  el('savasStart').onclick=start
  el('savasReset').onclick=()=>{drafts[pick]=PRESETS[pick].make();keep();draw()}
  el('fromRunway').onclick=()=>{draft().air=0;keep();draw()};el('fromAir').onclick=()=>{draft().air=1;keep();draw()}

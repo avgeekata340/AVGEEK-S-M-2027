@@ -7,7 +7,7 @@ async function call(op,data,last){
  if(!response.headers.get('content-type')?.includes('application/json'))throw Object.assign(Error(response.status===404||response.status===405||response.ok?'Sunucuda api/oyun.php çalışmıyor. api klasörünü oyunun yanına yükle.':'Sunucu isteği geri çevirdi (HTTP '+response.status+'). Biraz sonra tekrar dene.'),{code:0,busy:true})
  const result=await response.json()
  if(!response.ok)throw Object.assign(Error(result.error),{code:response.status})
- if(op==='login'||op==='register')remember(result.key)
+ if(op==='login'||op==='register'||op==='reset')remember(result.key)
  return result
 }
 // A host that forgets a session, or even the whole account, must not throw the pilot out:
@@ -23,7 +23,7 @@ function renew(){
  })().finally(()=>{renewing=null})
 }
 export async function request(op,data={},last=false){
- const signing=op==='login'||op==='register'
+ const signing=op==='login'||op==='register'||op==='reset'
  let result
  try{result=await call(op,data,last)}catch(e){
   if(e.code!==401||signing||op==='logout'||last||!await renew())throw e
