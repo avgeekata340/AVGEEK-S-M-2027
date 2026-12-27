@@ -6,6 +6,7 @@ import {multiplayer} from './multiplayer.js'
 import {countermeasures} from './tedbir.js'
 import {items} from './stores.js'
 import {savas} from './savas.js'
+import {missions} from './gorev.js'
 import {payload} from './payload.js'
 import {displaySmoke} from './smoke.js'
 import {radio} from './radio.js'
@@ -49,7 +50,7 @@ async function init(profile){
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
  f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind
  const fingers=new Map()
- const {action}=controls(el,clear)
+ const {action,key:keyName}=controls(el,clear)
  const navigation=chart(el,f,clear)
  el('mapPrefs').onclick=()=>el('preferences').click();el('mapPrefs').disabled=true
  el('prefKeys').onclick=()=>{el('prefDialog').close();el('settings').click()}
@@ -78,6 +79,7 @@ async function init(profile){
  resume.onclick=()=>{
   const save=lastFlight(f)
   if(!save)return
+  gorev.leave()
   restore(f,save);f.surface=f.training?()=>0:t.ground;if(!f.training)env.prime(f.pos);shield.resume();stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
   field.value=f.departure||'';dest.value=f.hasRoute?f.target.key:''
   el('launchMode').querySelector('[data-start="'+(mode==='apron'?'apron':'runway')+'"]').click()
@@ -85,7 +87,7 @@ async function init(profile){
  }
  addEventListener('pagehide',()=>{if(running)saveFree(f)})
  const panel=el('tray'),stick=el('stick'),buttons=[...el('cams').children]
- el('showMap').onclick=()=>war.active?war.quit():navigation.open(false,true)
+ el('showMap').onclick=()=>{if(war.active)war.quit();else{gorev.leave();navigation.open(false,true)}}
  function liveMap(){if(f.training||war.out)return;comms.pause();audio.quiet();navigation.open(true)}
  el('mapLive').onclick=liveMap
  el('mapDialog').addEventListener('close',()=>{
@@ -96,11 +98,12 @@ async function init(profile){
   last=0
  })
  const notify=s=>{notice=s;until=f.time+2.25}
- function saveFree(f){if(!war.active)checkpoint(f)}
+ function saveFree(f){if(!war.active&&!gorev.active)checkpoint(f)}
  const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open})
  const war=savas({scene,cam,f,el,multi,notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
   launch:()=>{if(running)saveFree(f);start(true,false)},
   leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f)}})
+ const gorev=missions({scene,f,el,multi,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},finish:()=>stop(true)})
  navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
  const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),fx,share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
@@ -110,7 +113,7 @@ async function init(profile){
  },saveFree,multi,{audio,cam,fx,wreck,profile,solid:t.solids.hit})
  hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
- war.arm(stores.air);el('openCareer').disabled=false
+ war.arm(stores.air);gorev.arm(stores.air);el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
  const profiles=levels[device.kind];quality.value=device.start;el('deviceKind').textContent=device.label+' ayarı'
@@ -149,10 +152,10 @@ async function init(profile){
  function clear(){release();fingers.clear();hold=false;keys.clear();hush.run?.()}
  function start(fresh,range=f.training){
   if(fresh){
-   if(!war.active&&!range&&!field.value&&!dest.value)return
+   if(!war.active&&!gorev.active&&!range&&!field.value&&!dest.value)return
    mode=field.value?el('launchMode').value:'landing'
    f.surface=range?()=>0:t.ground
-   if(war.active){mode='runway';war.place()}else if(range){
+   if(war.active){mode='runway';war.place()}else if(gorev.active){mode='runway';f.surface=t.ground;gorev.place()}else if(range){
     mode='landing';f.reset(mode,'LTAG-05')
     f.training=true;f.hasRoute=false;f.pos.set(0,490,0);f.vel.set(0,0,-146)
     f.frame.identity();f.aoa=.055;f.orient();f.agl=490;f.gearDown=false;f.gear=0;f.power=f.spool=.43
@@ -160,7 +163,7 @@ async function init(profile){
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
    shield.reset();stores.reset()
-   f.departure=war.active?'':field.value
+   f.departure=war.active||gorev.active?'':field.value
    trail.reset();comms.reset(f)
    navigation.reset();view(0);until=0;acc=0;multi.begin()
   }
@@ -175,7 +178,7 @@ async function init(profile){
   if(!end)saveFree(f)
   running=false;paused=!end;ending=null;clear();comms.pause();audio.quiet();ui(false)
   panel.hidden=false;el('flightui').hidden=true
-  set('title',end?f.crash||'İniş tamamlandı':'Uçuş duraklatıldı')
+  set('title',end?f.crash||gorev.active&&gorev.verdict||'İniş tamamlandı':'Uçuş duraklatıldı')
   set('intro',Math.floor(f.time/60)+' dk '+Math.floor(f.time%60)+' sn   ·   '+(f.travel/1000).toFixed(2)+' km   ·   '+Math.round(f.peakSpeed)+' kt azami hız')
   const data=el('data');data.hidden=false;data.replaceChildren()
   const rows=[['En yüksek irtifa (AGL)',Math.round(f.maxAgl*feet)+' ft'],['G aralığı',f.minG.toFixed(1)+' / '+f.peak.toFixed(1)]]
@@ -245,6 +248,7 @@ async function init(profile){
   const s=summary(f),text=s?'HASAR %'+(100-s.percent)+(s.list.length?' · '+s.list.join(' · '):''):'';harm.hidden=!s;if(harm.textContent!==text)harm.textContent=text;harm.classList.toggle('fire',!!s?.fire)
   if(s&&!f.crash){if(s.percent<92||s.fire)wreck.smoulder(clock_,f.pos,f.att,f.vel,s.fire,dt,f.harm.side);if(s.fire&&f.time-warned>5){warned=f.time;comms.call('w.fire')}}
   for(const o of multi.pilots)if((o.hurt||o.burning)&&o.range<9000)wreck.smoulder(o.haze??={},o.pos,o.att,o.vel,o.burning,dt)
+  for(const o of gorev.burnt)wreck.smoulder(o.haze??={},o.pos,o.att,o.vel,true,dt)
  }
  const violent=()=>!/^(Taksi hızı|Pist dışına çıktın|İrtifa|Bağlantı)/.test(f.crash)
  const actions={
@@ -261,7 +265,7 @@ async function init(profile){
  el('trial').disabled=false
  el('trial').onclick=()=>{
   field.value='';dest.value='LTAG-05'
-  el('mapDialog').close('launch');start(true,false)
+  gorev.leave();el('mapDialog').close('launch');start(true,false)
   notify('F-4E · İncirlik 05 · Yaklaşma testi')
  }
  el('parking').onclick=()=>{
@@ -272,7 +276,7 @@ async function init(profile){
  }
  el('planStart').onclick=()=>{
   if(!field.value&&!dest.value)return
-  el('mapDialog').close('launch');start(true,false)
+  gorev.leave();el('mapDialog').close('launch');start(true,false)
  }
  el('start').onclick=()=>start(false)
  el('reset').onclick=()=>{field.value=f.departure;dest.value=f.hasRoute?f.target.key:'';start(true)}
@@ -383,7 +387,7 @@ async function init(profile){
   if(running&&!day.held){advance(dt);if(el('mapDialog').open)navigation.hours()}
   const flying=flyingNow()
   fx.inside=cams.mode===1&&!ending
-  if(flying)war.update(dt)
+  if(flying){war.update(dt);gorev.update(dt)}
   multi.update(dt);if(war.active?flying:running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   if(flying){
    const p=clamp(y+kol.stick.y+key('up')-key('down'),-1,1)
@@ -394,7 +398,7 @@ async function init(profile){
    while(acc>=step){f.step(step,u);acc-=step}
    stores.trigger(key('fire'));damage(dt)
    if(!f.training&&!f.crash&&t.solids.update(f,profile.wing.tip[0]+.2))f.crash='Binaya çarptın'
-   updateRamp();readings();if(!f.training){navigation.tick();if(!war.active)comms.tick(f)}trail.update(f)
+   updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   if(flying||(dirty&&!el('mapDialog').open)){
@@ -413,6 +417,7 @@ async function init(profile){
    dirty=false
    if(!running||f.crash||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)
+   if(running&&gorev.active)gorev.tick()
    if(running&&war.active)war.tick()
    else if(running&&!ending&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
   }

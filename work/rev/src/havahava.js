@@ -292,7 +292,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  function update(dt){warn(dt);const filming=film(dt);seek(dt);return filming}
  function reset(){for(const m of [...mine,...foreign])scene.remove(m.o);mine.length=foreign.length=waiting.length=0;lock=view=null;document.body.classList.remove('filming');box.hidden=danger.hidden=bar.hidden=button.hidden=true}
  return {fly,update,tap,state,fire,incoming,blast,verdict,decoy,lured,down,reset,chase,closer,orbit(dx,dy){az-=dx*.006;tilt=clamp(tilt+dy*.005,-.3,1.5)},
-  lockNearest(){const o=nearest();if(o)onPilot(o);else notify('Önünde hedef yok');return !!o},
+  lockNearest(){let o=nearest();const land=!o&&rivals.pilots.filter(p=>p.site&&p.armed).sort((a,b)=>a.pos.distanceTo(f.pos)-b.pos.distanceTo(f.pos));if(land?.length)o=land.find(p=>p!==lock?.target)||land[0];if(o)onPilot(o);else notify('Önünde hedef yok');return !!o},
   get target(){return lock},get ground(){return lock?.ground&&lock.t>=1?lock.target.pos:null},get filming(){return !!view},set extra(fn){extra=fn},
   get threats(){return foreign.filter(m=>m.toMe&&m.seen&&!m.lured&&!m.over).map(m=>({id:m,pos:m.pos,vel:m.vel,name:items[m.id].name,plane:m.plane,by:m.name}))},get own(){return mine},
   // Missiles on their way to one pilot, for those the computer flies.

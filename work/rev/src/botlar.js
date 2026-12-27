@@ -105,7 +105,7 @@ export function bots({surface,emit,foes,threats,flying,now}){
  }
  function choose(b,list){
   let best=null,score=1e12
-  for(const o of list){const s=o.pos.distanceTo(b.pos)*(o.ground?2.6:1)*(o.stopped?3:1)*(o===b.target||o.id===b.target?.id?.75:1);if(s<score){score=s;best=o}}
+  for(const o of list){const s=o.pos.distanceTo(b.pos)*(o.ground?2.6:1)*(o.stopped?3:1)*(o===b.target||o.id===b.target?.id?.75:1)*(o.id===b.prey?.35:1);if(s<score){score=s;best=o}}
   if(best?.id!==b.target?.id)b.lock=0
   b.target=best
  }
@@ -131,6 +131,9 @@ export function bots({surface,emit,foes,threats,flying,now}){
   b.pick-=dt;if(b.pick<=0||!list.some(o=>o.id===b.target?.id)){b.pick=2.5;choose(b,list)}else b.target=list.find(o=>o.id===b.target.id)
   const o=b.target
   if(threat&&threat.left<15)defend(b,threat)
+  else if(b.route){ // bound for a place, not for a fight
+   const {x,z,h,v}=b.route;dir.set(x-b.pos.x,0,z-b.pos.z).normalize();dir.y=clamp((h+surface(b.pos.x,b.pos.z)*.5-b.pos.y)/4000,-.12,.14);dir.normalize();power=b.vel.length()<v?.86:.46;most=Math.min(most,3.5)
+  }
   else if(!o){dir.copy(b.vel).setY(0).normalize();power=.7}
   else{
    const d=o.pos.distanceTo(b.pos),v=b.vel.length()

@@ -16,7 +16,9 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  const fallen=new Set(),absent=new Map()
 
  try{const s=JSON.parse(localStorage.getItem('avgeek.coklu'));if(s){mode=['all','group'].includes(s.mode)?s.mode:'off';armed=!!s.armed}}catch{}
- const active=()=>!!me&&(!!war||mode!=='off'&&!f.training)
+ const active=()=>!!war?.local||!!me&&(!!war||mode!=='off'&&!f.training)
+ // A mission flown alone (gorev.js) uses the same weapons without account or server.
+ const own=()=>me?.id||1,tale=()=>war?.local||story
  const keep=()=>{try{localStorage.setItem('avgeek.coklu',JSON.stringify({mode,armed}))}catch{}}
  const error=t=>{set('multiError',t||'')}
  let nudge=()=>{}
@@ -51,6 +53,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   return [Math.round(performance.now()-started),r(p.x),r(p.y),r(p.z),r(a.x,5),r(a.y,5),r(a.z,5),r(a.w,5),r(v.x),r(v.y),r(v.z),r(f.gear),r(f.speedbrake?1:0),r(f.burner),(f.smoke&&f.phase>=4?1:0)|(f.cord>.01?2:0)|(f.phase!==0?4:0)|(f.onGround?8:0)|(frozen()?16:0)|flags(f.harm),f.kind]
  }
  async function sync(){
+  if(war?.local){out.length=0;return}
   if(!me||busy)return
   busy=true;clearTimeout(timer);const at=war,sent=out.splice(0,at?20:8),before=performance.now()
   try{
@@ -88,7 +91,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  }
  // Closer company needs fresher positions. Alone or in a menu, a slow pulse is enough.
  function soon(){
-  clearTimeout(timer);if(!me)return
+  clearTimeout(timer);if(!me||war?.local){out.length=0;return}
   let near=1e9;for(const o of fleet.pilots.values())near=Math.min(near,o.range??1e9)
   const wait=failed?Math.min(8000,700*failed):document.hidden?5000:out.length?120:story?.waiting?900:war?.alone?1500:!active()||!flying()?(dialog.open?1200:3000):near<6000?350:near<40000?800:fleet.pilots.size?1200:1800
   // A slow host gets time to breathe.
@@ -151,18 +154,19 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  }
  const report=(kind,data)=>{if(can()){
   out.push([kind,data.map(v=>+v.toFixed(2))]);soon()
-  if(kind==='blast'&&war?.bots.has(data[4]))war.bots.hit(data[4],me.id,data[0])
+  if(kind==='blast'&&war?.bots.has(data[4]))war.bots.hit(data[4],own(),data[0])
+  if(kind==='blast')war?.blast?.(data)
  }}
  // What a computer pilot does is told to the others and happens here in the same way.
  function speak({id,name},kind,data){
   data=data.map(v=>+v.toFixed(2));out.push([kind,data,id]);soon();receive({from:id,name,kind,d:data})
  }
- const nameOf=id=>id===me?.id?me.name:story?.nameOf(id)||fleet.pilots.get(id)?.name||''
+ const nameOf=id=>id===own()?me?.name||'Sen':story?.nameOf(id)||fleet.pilots.get(id)?.name||''
  let visual=()=>{},shield=null,verdict=()=>null
  const talk=chat(el,{clear,notify,ready:active,send:text=>{out.push(['chat',[text]]);soon()}})
  function receive({from,name,kind,d}){
   if(kind==='chat'){if(typeof d[0]==='string')talk.add(name,d[0]);return}
-  const mine=me.id,at=V(d[1],d[2],d[3])
+  const mine=own(),at=V(d[1],d[2],d[3])
   if(kind==='cm'){
    if(shield&&(war||flying())){const k=d[0]&1?'chaff':'flare';visual('cm',k,shield.remote(k,at,V(d[4],d[5],d[6])),from,null,{worked:d[0]>1})}
   }else if(kind==='shot'){
@@ -179,7 +183,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    if(d[4]===mine?gap<4000:bomb&&f.onGround&&gap<110*items[d[0]].scale)hurt(from,name,d[0])
   }else if(kind==='down'){
    at.set(d[2],d[3],d[4]);visual('down',from,at,null,null,fleet.release(from)||{});absent.set(from,performance.now()+5000)
-   if(war){fallen.add(from);story.fell(from,d[0])}
+   if(war){fallen.add(from);tale().fell(from,d[0])}
    const by=d[0]!==mine&&d[0]!==from&&nameOf(d[0])
    if(d[0]===mine)notify(name+' düşürüldü')
    else notify(by?by+' → '+name+' · Vuruldu':name+(d[0]===0?' düştü':' vuruldu'))
@@ -194,7 +198,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  function shotDown(from,name,id){
   blame=null
   report('down',[from,id,f.pos.x,f.pos.y,f.pos.z]);sync()
-  f.crash='Vuruldun · '+name+' ('+items[id].name+')';story?.fell(me.id,from)
+  f.crash='Vuruldun · '+name+' ('+items[id].name+')';tale()?.fell(own(),from)
  }
  // Name and distance beside every aircraft in view.
  const p=new T.Vector3(),placed=[]
@@ -209,7 +213,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   placed.push([x,y]);e.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-100%)'
   const range=(o.stopped?'bekliyor · ':'')+(o.range<1000?Math.round(o.range/10)*10+' m':(o.range/1000).toFixed(1).replace('.',',')+' km')
   if(e.firstChild.textContent!==o.name)e.firstChild.textContent=o.name
-  const kind=PLANES[o.kind]+(o.rank<0?'':' · '+RANKS[o.rank]);if(e.children[1].textContent!==kind)e.children[1].textContent=kind
+  const kind=o.site?'':PLANES[o.kind]+(o.rank<0?'':' · '+RANKS[o.rank]);if(e.children[1].textContent!==kind)e.children[1].textContent=kind
   if(e.lastChild.textContent!==range)e.lastChild.textContent=range
   e.classList.toggle('armed',o.foe||!o.friend&&o.armed&&can());e.classList.toggle('friend',!!o.friend)
  }
@@ -217,12 +221,12 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   const now=performance.now()
   if(war)for(const b of war.bots.crew.values()){fleet.report({id:b.id,name:b.name,armed:1,r:b.rank,age:0,s:war.bots.state(b),live:true},now);side(b.id,b.side)}
   fleet.update(now,dt,cam)
-  for(const [id,e] of labels)if(!fleet.pilots.has(id)){e.remove();labels.delete(id)}
+  for(const [id,e] of labels)if(!fleet.pilots.has(id)&&!war?.targets?.some(o=>o.id===id)){e.remove();labels.delete(id)}
  }
  // After the camera has moved, so a name never trails its aircraft.
  function names(){
-  if(!fleet.pilots.size)return
-  placed.length=0;cam.updateMatrixWorld();for(const o of [...fleet.pilots.values()].sort((a,b)=>a.range-b.range))name(o,innerWidth,innerHeight)
+  if(!fleet.pilots.size&&!war?.targets?.length)return
+  placed.length=0;cam.updateMatrixWorld();for(const o of [...fleet.pilots.values(),...war?.targets||[]].sort((a,b)=>a.range-b.range))name(o,innerWidth,innerHeight)
  }
  document.addEventListener('visibilitychange',()=>{sync()})
  addEventListener('pagehide',()=>{if(me)request('sync',{mode,armed:false,s:null},true).catch(()=>{})})
@@ -237,6 +241,6 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   fight(w){war=w;fallen.clear();out=[];crowd.clear();fleet.clear();safe=performance.now()+8000;label();if(me)sync()},
   get me(){return me},get group(){return group},get fleet(){return fleet},get plan(){return war?.plan},get match(){return !!war},
   // Who gets the credit when a damaged aircraft is lost later on.
-  get blame(){return f.harm?blame:null},lost(){const b=f.harm&&blame;if(b&&!war){report('down',[b.from,b.id,f.pos.x,f.pos.y,f.pos.z]);sync()}blame=null},update,names,target,report,countermeasure,guard,chat:talk,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return me?.id||0},
-  get pilots(){return active()?[...fleet.pilots.values()]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn},set verdict(fn){verdict=fn}}
+  get blame(){return f.harm?blame:null},lost(){const b=f.harm&&blame;if(b&&!war){report('down',[b.from,b.id,f.pos.x,f.pos.y,f.pos.z]);sync()}blame=null},update,names,target,report,countermeasure,guard,chat:talk,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return war?.local?own():me?.id||0},
+  get pilots(){return active()?[...fleet.pilots.values(),...war?.targets||[]]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn},set verdict(fn){verdict=fn}}
 }
