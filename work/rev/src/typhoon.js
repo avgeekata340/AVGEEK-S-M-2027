@@ -141,9 +141,9 @@ export function typhoon(){
  // Shallow crown from the windscreen bow to the headrest. Keep the sill
  // widths and the last section fixed so the glass meets the existing spine.
  const GLASS=spline([
-  [2.38,.03,2.994,.012],[2.8,.25,2.996,.182],[3.35,.39,2.99,.427],
-  [3.68,.434,2.982,.563],[4,.465,2.972,.632],[4.45,.485,2.969,.665],
-  [4.9,.477,2.954,.677],[5.22,.462,2.944,.675],[5.6,.44,2.933,.60],
+  [2.53,.03,2.994,.012],[2.91,.225,2.996,.174],[3.4,.36,2.99,.405],
+  [3.73,.406,2.982,.562],[4.04,.44,2.972,.65],[4.46,.456,2.969,.698],
+  [4.88,.451,2.954,.712],[5.22,.44,2.944,.683],[5.6,.423,2.933,.586],
   [6.15,.4,2.917,.42]
  ],6)
  const SPINE=spline([[6.15,.4,2.917,.42],[6.75,.4,2.882,.35],[7.5,.385,2.86,.285],[8.4,.365,2.855,.25],[9.6,.34,2.85,.225],[10.8,.305,2.835,.21],[12,.25,2.8,.2],[13.2,.17,2.75,.16],[14,.1,2.69,.1]],4)
@@ -159,21 +159,24 @@ export function typhoon(){
  // The intake "smile": a wide, curved, twin mouth hung below the nose.
  const smile=(d,half,yt,kt,yb,kb,slant=0)=>{
   // the lower corners are well rounded, the sides belly out a little
-  const R=.24,round=x=>{const t=clamp((Math.abs(x)-(half-R))/R);return R*(1-Math.sqrt(1-t*t))},top=x=>yt+kt*x*x,low=x=>yb+kb*x*x+round(x),n=28,out=[]
+  const R=d<5.2?.165:.24,round=x=>{const t=clamp((Math.abs(x)-(half-R))/R);return R*(1-Math.sqrt(1-t*t))},top=x=>yt+kt*x*x,low=x=>yb+kb*x*x+round(x),n=28,out=[]
   for(let i=0;i<=n;i++){const x=-half+2*half*i/n;out.push([x,top(x)])}
-  for(let i=1;i<6;i++){const k=i/6,a=k*Math.PI;out.push([half+.05*Math.sin(a),top(half)+(low(half)-top(half))*(k-.06*Math.sin(2*a))])}
+  for(let i=1;i<6;i++){const k=i/6,a=k*Math.PI;out.push([half+.026*Math.sin(a),top(half)+(low(half)-top(half))*(k-.06*Math.sin(2*a))])}
   for(let i=0;i<=n;i++){const x=half-2*half*i/n;out.push([x,low(x)])}
-  for(let i=1;i<6;i++){const k=i/6,a=k*Math.PI;out.push([-half-.05*Math.sin(a),low(half)+(top(half)-low(half))*(k-.06*Math.sin(2*a))])}
+  for(let i=1;i<6;i++){const k=i/6,a=k*Math.PI;out.push([-half-.026*Math.sin(a),low(half)+(top(half)-low(half))*(k-.06*Math.sin(2*a))])}
   out.push(out[0]);return out.map(([x,y])=>[x,y,at(d+slant*(yt+.35-y))])
  }
- const LIP=smile(4.42,.8,1.6,.42,1.01,.42,.95),trunk=[LIP,smile(5.2,.815,1.61,.41,1.0,.4,.7),smile(6.3,.85,1.67,.36,1.02,.32,.3),smile(7.6,.885,1.78,.27,1.09,.2,0),smile(9.2,.9,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
- skin.push(sheet(trunk.slice(0,2).concat(trunk.slice(2)),true))
- const inside=[smile(4.43,.775,1.575,.42,1.035,.42,.95),smile(5.4,.77,1.58,.38,1.05,.36,.6),smile(7.2,.72,1.7,.3,1.15,.2,0)]
+ // The two sides share one contour. Maintain the original gear well stations.
+ const LIP=smile(4.48,.79,1.686,.296,.963,.26,.84)
+ const trunk=[LIP,smile(5.2,.815,1.69,.31,1,.4,.7),smile(6.3,.85,1.69,.33,1.02,.32,.3),smile(7.6,.885,1.78,.27,1.09,.2,0),smile(9.2,.9,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
+ skin.push(sheet(trunk,true))
+ // Recessed throat ends before the nose wheel bay to hide its pale back wall.
+ const inside=[smile(4.51,.76,1.652,.296,.998,.26,.84),smile(5.29,.742,1.64,.28,1.051,.33,.49),smile(5.86,.692,1.622,.21,1.112,.26,0)]
  mesh(sheet([LIP,inside[0]],true),light)
- {const duct=dark.clone();duct.onBeforeCompile=q=>{q.vertexShader='varying vec3 vAt;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt=position;');q.fragmentShader='varying vec3 vAt;\n'+q.fragmentShader.replace('#include <map_fragment>',`if(abs(vAt.x)<.26&&vAt.z>${at(5.9).toFixed(3)})discard;`)};duct.customProgramCacheKey=()=>'typhoon-duct';mesh(plain([sheet(inside)]),duct)}mesh(facet(inside[2].slice(0,-1)),black)
- {const s=new T.Shape([[5.36,1.03],[4.82,1.6],[5.93,1.65],[5.93,1.04]].map(([d,y])=>new T.Vector2(at(d),y)));mesh(new T.ExtrudeGeometry(s,{depth:.05,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.025,0,0),light)}
- // diverter between intake and belly
- mesh(new T.BoxGeometry(.34,.16,.9).translate(0,1.62,at(5.5)),dark)
+ mesh(sheet(inside),std(0x15191d,.08,.88,{side:T.DoubleSide}))
+ mesh(facet(inside[2].slice(0,-1)),black)
+ const divider=new T.Shape([[5.37,.991],[4.785,1.667],[5.87,1.635],[5.87,1.104]].map(([d,y])=>new T.Vector2(at(d),y)))
+ mesh(new T.ExtrudeGeometry(divider,{depth:.042,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.021,0,0),light)
 
  // Wing: 53 degrees, low on the body, slats and two flaperons a side.
  const controls={flaps:[],slats:[],canards:[],rudder:null}
@@ -257,7 +260,8 @@ export function typhoon(){
   const [_,width,y,h]=a.map((v,n)=>v+(b[n]-v)*(z-a[0])/(b[0]-a[0]))
   return dome([z,width+t,y,h+t],48)
  }),true)
- mesh(plain([arch(3.71,.008,.07),arch(6.12,.006,.05)]),trim)
+ mesh(plain([arch(3.77,.008,.07),arch(6.12,.006,.05)]),trim)
+ trim.side=T.DoubleSide
  for(const s of [-1,1])mesh(sheet(GLASS.map(([d,w,y])=>[[s*(w+.09),deck(d,w+.09)-.015,at(d)],[s*(w+.05),Math.max(deck(d,w+.05)+.004,y-.03),at(d)],[s*(w+.012),y+.05,at(d)]]),s>0),trim)
  // PIRATE infrared ball left of the windscreen, and the probe door on the right.
  const eye=std(0x15191d,.7,.12);bulb(jet,trim,-.24,3.02,at(2.5),.095,.09,.2);bulb(jet,eye,-.24,3.08,at(2.37),.07,.07,.07)
