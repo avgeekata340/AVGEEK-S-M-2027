@@ -42,7 +42,7 @@ export function terrain(scene,r,t,prefs){
   vec3 hay=vec3(.266,.197,.091)*(.18+3.1*grass.g+3.15*broad.r+2.2*mottle);
   hay=mix(hay,hay*vec3(.29,.64,.27),smoothstep(.1,.29,grass.g*.3+broad.g*.6+mottle*.38));
   vec4 land=mix(texture2D(biomes,xy/${cover.fine.win.toFixed(1)}+shiftFine),texture2D(biomesFar,xy/${cover.far.win.toFixed(1)}+shiftFar),smoothstep(46000.,55000.,length(xy-eye)));
-  ${fields}
+  ${fields.replaceAll('BIOME',cover.fine.win.toFixed(1)).replaceAll('TEXEL',(60/cover.fine.win).toFixed(7))}
   // The same centres and true axes as the contact and steering code.
   int fieldId=-1;
   vec2 airport=vec2(99999.);

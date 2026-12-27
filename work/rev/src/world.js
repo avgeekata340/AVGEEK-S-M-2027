@@ -13,6 +13,7 @@ import {packCore} from './coverage.js'
 import {heights,cells,unpack} from './region.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {elevations} from './land.js'
+import {obstacles,relief} from './engel.js'
 const rand=rng(99554)
 export const asset=n=>globalThis.packedFlight?.[n]||'konya/'+n
 function lowDetailRequested(){try{return ['min','low','fast'].includes(localStorage.getItem('bozkir-display'))}catch{return false}}
@@ -54,6 +55,7 @@ export function world(scene,r,t,prefs={range:1}){
  scene.add(outdoor)
  const before=new Set(scene.children)
  const papi=indicators(scene)
+ t.solids=obstacles(t)
  // Fields are built when they come near: there are far too many to build at once.
  t.atlas=new Map()
  const sites=new Map(),grounds=group(outdoor)
@@ -69,6 +71,7 @@ export function world(scene,r,t,prefs={range:1}){
   if(a.code!=='LTAG'){buildings=group(root,...a.generic?[0,0,0]:{LTDB:[-699,0,-635],LTAF:[515,0,-965],LTFG:[330,0,-450],LTAN:[620,0,-300]}[a.code]);shaded.push(buildings)}
   const animate=facilities(root,a,buildings,t.ports)
   const cast=groundShadows(r,shaded,root,a);t.atlas.set(a.code,cast.texture)
+  t.solids.add(relief(()=>shaded,{x:a.x,z:a.z,r:Math.max(1500,a.length/2+500),surface:t.ground}))
   sites.set(a.code,(time,cam)=>{
    animate(time,cam)
    if(root.visible)cast.refresh()
@@ -98,7 +101,7 @@ export function world(scene,r,t,prefs={range:1}){
   root.children[0].material.opacity=.59*clamp(1-f.agl*.27)
   for(let w of wheels)w.material.opacity=.96*clamp(1-f.agl*2)
  }
- step.prime=p=>{build(p,true);town(p,true);turf.prime(p)}
+ step.prime=p=>{build(p,true);town(p,true);turf.prime(p);t.solids.reset({pos:p})}
  return step
 }
 

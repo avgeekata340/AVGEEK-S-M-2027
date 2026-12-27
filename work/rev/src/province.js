@@ -1,6 +1,7 @@
 import bridges from './bridges.json'
 import {campuses} from './settle.js'
 import {group,mat,box,bulb,rod,batch,pi} from './geo.js'
+import {boxes} from './engel.js'
 // Fixed structures around Adana: schools, bridges and the central mosque.
 export function landscape(scene,t){
  const flatRoof=mat(0xb9b6ad,.04,.9),matWindow=mat(0x335365),yards=[]
@@ -28,6 +29,9 @@ export function landscape(scene,t){
   rod(monument,lead,[x,75,z],[x,92,z],1.72,.04)
  }
  batch(monument,false)
+ const base=t.meshHeight(11880,-2250),blocks=boxes([...campuses.map(([x,z])=>[x,z-21,68,17,t.meshHeight(x,z),15,1,0]),[11880,-2250,74,74,base,24,1,0],[11880,-2250,40,40,base,48,1,0],
+  ...Array.from({length:6},(_,i)=>[11880+54*Math.cos(i*pi/3),-2250+54*Math.sin(i*pi/3),5,5,base,88,1,0])])
+ t.solids?.test(blocks)
  const crossings=[]
  for(const [x,z,dx,dz,width] of bridges){
   const len=Math.hypot(dx,dz),g=group(scene,x,t.meshHeight(x,z),z)

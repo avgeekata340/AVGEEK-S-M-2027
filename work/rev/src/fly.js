@@ -345,6 +345,7 @@ async function init(profile){
     pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:key('rudderR')-key('rudderL'),pull:p}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
+   if(!f.training&&!f.crash&&t.solids.update(f,profile.wing.tip[0]+.2))f.crash='Binaya çarptın'
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }

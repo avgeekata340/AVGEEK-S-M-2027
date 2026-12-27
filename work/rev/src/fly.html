@@ -231,7 +231,7 @@ body.min #unhide{display:block}
 #dayPresets{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:9px}#dayFlow{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 #dayPanel button{min-height:32px;font-size:10px;padding:0 5px}#dayPanel button[aria-pressed=true]{background:#f1d5a0;border-color:#fff3d9;color:#211b16}
 @media(max-height:540px){#dayBar{top:6px}#dayOpen{min-height:30px;font-size:10px}#dayOpen b{font-size:13px}#dayPanel{padding:8px}#dayPanel button{min-height:27px}}
-@media(max-width:640px){#dayBar{top:9px;left:48px;transform:none;align-items:flex-start}#dayOpen{min-height:32px;padding:0 9px}#dayPanel{width:min(300px,78vw)}}
+@media(max-width:640px){#dayBar{top:9px;left:48px;transform:none;align-items:flex-start}#dayOpen{min-height:32px;padding:0 9px}#dayPanel{width:min(300px,78vw)}#portList{left:48px;top:47px;min-height:32px;max-width:52vw}}
 #flock{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}.mate{position:absolute;left:0;top:0;width:0;height:0}.mate[hidden]{display:none}
 .mate svg{position:absolute;left:-12px;top:-12px}.mate path{fill:#fff;stroke:#0b0c0d;stroke-width:1.6}.mate b{position:absolute;left:15px;top:-9px;font:600 11px Mono;color:#fff;background:#0b0c0dcc;padding:2px 6px;border-radius:3px;white-space:nowrap}
 #tags{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}#tags div{position:absolute;left:0;top:0;white-space:nowrap;font:600 12px Mono;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;text-align:center}#tags div[hidden]{display:none}#tags b{display:block;font:700 13px Head}#tags span{font-size:10px;opacity:.85}#tags .armed b:before{content:'';display:inline-block;width:7px;height:7px;margin-right:6px;background:#ff5b4a;border-radius:50%}
@@ -441,7 +441,7 @@ body.izle #flightui>:not(#savasHud,#izle,header),body.izle #flightui header{disp
 #garage #bayFly:hover{background:#dedede}
 @media(max-aspect-ratio:1.36){#garage:before{background:linear-gradient(#0c0c0c 6%,transparent 32%,transparent 67%,#0c0c0c 94%)}}
 @media(orientation:portrait){#garage footer{flex-direction:column;align-items:stretch;gap:4vh}#garage #bayFly{width:100%}#garage h1{font-size:9vw}#garage header span{display:none}#bayState{font-size:2.7vw;top:11vh}#garage:before{background:linear-gradient(#0c0c0c 16%,transparent 31%,transparent 56%,#0c0c0c 72%)}#bayPrev,#bayNext{top:59%}}
-@media(max-width:720px){.mapBar:has(#openCareer:not([hidden])) #mapHome:not([hidden]){display:flex;font-size:0}.mapBar #mapHome:after{content:"←";font-size:18px}}
+@media(max-width:720px){.mapBar:has(#openCareer:not([hidden])) #mapHome:not([hidden]){display:flex;font-size:0}.mapBar:has(#openCareer:not([hidden])) #mapHome:not([hidden])~#openCareer{margin-left:4px}.mapBar #mapHome:after{content:"←";font-size:18px}}
 @media(max-width:920px){.mapBar:has(#trial:not([hidden])) #photos,.mapBar:has(#trial:not([hidden])) #mapTitle{display:none}}
 @media(max-width:510px){.mapBar:has(#trial:not([hidden])){height:auto;flex-wrap:wrap;justify-content:center}.mapBar:has(#trial:not([hidden])) #openCareer{margin:0}}
 #lockBox{position:fixed;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none;--c:#fff}#lockBox[hidden]{display:none}

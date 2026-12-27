@@ -220,7 +220,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   armList()
  }
  function armList(){
-  const ids=[...new Set(f.load.filter(i=>items[i]?.usable||hot()&&items[i]?.type==='air'))]
+  const ids=[...new Set((f.load||[]).filter(i=>items[i]?.usable||hot()&&items[i]?.type==='air'))]
   ids.push(gun)
   if(!ids.includes(sel)||sel===gun&&!f.rounds)sel=ids.length===1||rivals.match?ids[0]:-1
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length

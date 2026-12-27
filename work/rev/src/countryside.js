@@ -6,6 +6,12 @@ export const fields=`
   float plainHome=smoothstep(0.,2600.,min(60000.-abs(wide.x),50000.-abs(wide.y)));
   // Streams narrower than a cover cell keep a thin core outside the 30 m data.
   float sea=1.-smoothstep(1.5,5.,heightM);
+  // Rivers run on between the squares of the survey instead of from bead to bead.
+  if(range<16000.&&land.b>.02){
+   float k=TEXEL*.62;vec2 at=xy/BIOME+shiftFine;
+   float run=(texture2D(biomes,at+vec2(k,k*.4)).b+texture2D(biomes,at+vec2(-k*.4,k)).b+texture2D(biomes,at-vec2(k,k*.4)).b+texture2D(biomes,at+vec2(k*.4,-k)).b)*.25;
+   land.b=mix(clamp((mix(land.b,run,.8)-.42)*1.9+.42,0.,1.),land.b,smoothstep(9000.,16000.,range));
+  }
   float wet=smoothstep(mix(.42,.21,max(sea,plainHome)),mix(.72,.61,max(sea,plainHome)),land.b);
   // Uneven country at field, hillside and shrub scale, without tiling.
   float wideN=.5,fineN=.5,shrub=.5;
@@ -101,11 +107,19 @@ export const fields=`
   // Vary grass and compacted earth across the settlement. Roads and
   // individual courtyards are separate geometry laid on this surface.
   float soil=texture2D(rock,xy*.00213+warp*.012).r;
-  float cover=smoothstep(.11,.86,land.r+clamp((soil-.24)*.48,-.12,.18));
+  // The edge of a town frays into yards and lots instead of following the
+  // squares of the survey.
+  float town=land.r;
+  if(range<30000.){
+   vec2 fray=vec2(patches(wide/83.+3.7),patches(wide/83.+41.3))*.65+vec2(patches(wide/29.+11.),patches(wide/29.+67.))*.35-.5;
+   town=mix(texture2D(biomes,(xy+fray*190.)/BIOME+shiftFine).r,town,smoothstep(18000.,30000.,range));
+   town=clamp(town+(patches(wide/19.)-.5)*.42*(1.-smoothstep(12.,40.,footprint))*(1.-smoothstep(.8,1.,town)),0.,1.);
+  }
+  float cover=smoothstep(.16,.9,town+clamp((soil-.24)*.48,-.12,.18));
   vec3 village=mix(vec3(.081,.105,.034),vec3(.276,.203,.117),
     smoothstep(.06,.35,soil+broad.g*.29));
   village*=.66+detail*.7+grass.g*.49+variation*.52;
-  vec3 urban=mix(village,vec3(.191,.168,.141)*(.78+detail*.74),smoothstep(.635,.824,land.r));
+  vec3 urban=mix(village,vec3(.191,.168,.141)*(.78+detail*.74),smoothstep(.66,.95,town));
   if(plainHome<1.){
    // Gardens, dusty lots and paving in irregular patches with soft edges.
    float use=fineN*.62+wideN*.23+shrub*.15;

@@ -2,7 +2,8 @@
 // runway, -z along it. They stand beyond the apron, on its side of the runway.
 import * as T from 'three'
 import {pi,group,mesh,mat,box,rod,paint,rng} from './geo.js'
-import {localPoint} from './airports.js'
+import {localPoint,routes} from './airports.js'
+import {taxiRoute} from './taxi.js'
 const white=mat(0xe8eae6,.25,.42),red=mat(0xb8262b,.2,.5),navy=mat(0x1d3a63,.25,.45),olive=mat(0x67705a,.1,.8),concrete=mat(0x9d9a90,.03,.9),door=mat(0x50575c,.35,.6),dark=mat(0x202427,.2,.7),tank=mat(0xd4d2c6,.3,.5)
 const silver_=mat(0xc2c7ca,.6,.35),steel_=mat(0x8f969a,.5,.5),yellow_=mat(0xd8a411,.2,.6),lamp_=mat(0xfff3cf,0,.4,{emissive:0xffe9ae,emissiveIntensity:.55})
 const grey=mat(0x8c939a,.3,.55),darkGrey=mat(0x60676f,.3,.55),lawn=mat(0x4f7a35,0,.95),hedge=mat(0x2c4a27,0,.95),path=mat(0xcfc6b2,.02,.9),soil=mat(0x5a4330,0,1),water=mat(0x2b6e86,.4,.15),spray=mat(0xdfeff5,.1,.3),stone_=mat(0xd8d2c4,.03,.8),tarmac=mat(0x56585b,.04,.92)
@@ -102,13 +103,19 @@ export function airfield(root,a,plans,shared){
  const X=v=>side*v,centre=-y
  const own=plans.filter(v=>v[3]===a.code),mapped=!!a.mapped
  const gardens=[]
- const outline=pts=>pts.map(([x,z])=>{const p=localPoint(a,{x,z});return [p.cross,-p.along]})
+ const outline=pts=>pts.map(q=>{const p=localPoint(a,Array.isArray(q)?{x:q[0],z:q[1]}:q);return [p.cross,-p.along]})
  const walls=own.filter(v=>v[0]!=='A').map(v=>outline(v[1]))
  const aprons=plans.filter(v=>(v[0]==='a'||v[0]==='A')&&Math.hypot(v[1][0][0]-a.x,v[1][0][1]-a.z)<3600).map(v=>outline(v[1]))
  const within=(q,x,z)=>q.reduce((odd,p,i)=>{const o=q[(i+q.length-1)%q.length];return (p[1]>z)!==(o[1]>z)&&x<(o[0]-p[0])*(z-p[1])/(o[1]-p[1])+p[0]?!odd:odd},false)
  // Is a w × d patch of ground clear of them?
  const free=(x,z,w,d,list=walls)=>[[0,0],[-1,-1],[1,-1],[-1,1],[1,1],[0,-1],[0,1],[-1,0],[1,0]].every(([i,j])=>!list.some(q=>within(q,x+i*w/2,z+j*d/2)))
  const hangars=own.filter(v=>v[0]==='H').length
+ // Nothing is parked where aircraft taxi: metres from the nearest route line.
+ const segments=paths=>paths.flatMap(k=>k.slice(1).map((p,i)=>[...k[i],...p]))
+ const lanes=segments(routes.filter(r=>r.code===a.code).map(r=>outline(taxiRoute(r).path))),marked=segments(plans.filter(v=>v[0]==='t'&&Math.hypot(v[1][0][0]-a.x,v[1][0][1]-a.z)<3200).map(v=>outline(v[1])))
+ const lane=(x,z,all=lanes)=>all.reduce((m,[u,v,s,t])=>{const dx=s-u,dz=t-v,q=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)));return Math.min(m,Math.hypot(x-u-dx*q,z-v-dz*q))},1e9)
+ // First place along a row, from the usual one outwards, that is free of both.
+ const berth=(from,z,w,d,keep)=>{const l=[0,14,28,42,56,70,84].map(v=>X(S+from+v)).filter(x=>lane(x,z)>keep&&free(x,z,w,d));return l.find(x=>lane(x,z,marked)>keep*.7)??l[0]}
  for(const [kind,pts,height] of own){
   const q=pts.map(([x,z])=>localPoint(a,{x,z}))
   const slab=(m,h)=>{const top=mesh(root,new T.ShapeGeometry(new T.Shape(q.map(p=>new T.Vector2(p.cross,p.along)))),m,0,h,0);top.rotation.x=-pi/2;top.castShadow=false}
@@ -162,8 +169,8 @@ export function airfield(root,a,plans,shared){
   // Stands either side of the taxi lane, each with its aircraft.
   const n=big?6:a.intl?4:2
   for(let i=0;i<n;i++){
-   const along=y+(i%2?-1:1)*(92+Math.floor(i/2)*70),px=X(S+88)
-   if(!free(px,-along,44,40))continue
+   const along=y+(i%2?-1:1)*(92+Math.floor(i/2)*70),px=berth(88,-along,44,40,36)
+   if(px===undefined)continue
    airliner(root,px,-along,side>0?0:pi,i%3===1?navy:red)
    if(big&&!mapped){
     const end=tx-side*depth/2,door_=X(S+104)
@@ -173,10 +180,10 @@ export function airfield(root,a,plans,shared){
   }
  }
  // Floodlight masts along the back of the apron.
- if(civil||base)for(let v=-260;v<=260;v+=104){const fx=X(S+(base?150:138)),fz=-(y+v);if(free(fx,fz,6,6))floodlight(root,fx,fz)}
+ if(civil||base)for(let v=-260;v<=260;v+=104){const fx=X(S+(base?150:138)),fz=-(y+v);if(free(fx,fz,6,6)&&lane(fx,fz)>14)floodlight(root,fx,fz)}
  if(base){
   // Fighters in a line on the military apron.
-  for(let i=0;i<8;i++){const z=-(y+(i%2?-1:1)*(70+Math.floor(i/2)*34));if(free(X(S+92),z,18,14))fighter(root,X(S+92),z,side>0?pi:0)}
+  for(let i=0;i<8;i++){const z=-(y+(i%2?-1:1)*(70+Math.floor(i/2)*34)),x=berth(92,z,18,14,20);if(x!==undefined)fighter(root,x,z,side>0?pi:0)}
  }
  if(a.joint){
   // The air force side, across the runway from the passenger terminal.

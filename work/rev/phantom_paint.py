@@ -190,7 +190,7 @@ def build(out):
    if plates is not None:heat=heat*plates
    tint=np.asarray((.60,.59,.565) if name=='stab' else METAL,np.float32)*np.clip(heat,.45,1.4)[...,None]
    colour=np.where(metal[...,None],tint,colour)
-  tone=1+painted*(.028*sheets+.022*cloud(shape,420,2))+.012*cloud(shape,180)+.008*cloud(shape,46)+.012*cloud(shape,9,34)+.006*rand.normal(0,1,shape).astype('f')
+  tone=1+painted*(.020*sheets+.012*cloud(shape,520,2))+.006*cloud(shape,180)+.005*cloud(shape,46)+.012*cloud(shape,9,34)+.006*rand.normal(0,1,shape).astype('f')
   if lines:
    seam=np.asarray(lines.seam,'f')/255;grime=np.asarray(lines.seam.filter(ImageFilter.GaussianBlur(11)),'f')/255
    light=np.roll(seam,(-3,0),(0,1))*(1-seam)
@@ -202,8 +202,8 @@ def build(out):
   im=Image.fromarray((np.clip(colour,0,1)*255+.5).astype('uint8')).resize((w,h),Image.LANCZOS)
   atlas.paste(im,(x,y))
   m=np.zeros(shape,'f') if metal is None else metal.astype('f')
-  rough=.40+(1-m)*(.045*sheen+.03*cloud(shape,300,2)+.02*cloud(shape,60,3))+m*(.02*cloud(shape,90)+.015*cloud(shape,10,7))
-  height=.5+.035*cloud(shape,150)+.010*cloud(shape,60)
+  rough=.42+(1-m)*(.022*sheen+.010*cloud(shape,420,2)+.007*cloud(shape,60,3))+m*(.02*cloud(shape,90)+.015*cloud(shape,10,7))
+  height=.5+.007*cloud(shape,210)+.0025*cloud(shape,60)
   if lines:
    soft=np.asarray(lines.seam.filter(ImageFilter.GaussianBlur(1.2)),'f')/255
    height=height-.34*soft-.05*grime+.16*np.asarray(lines.rivet.filter(ImageFilter.GaussianBlur(.7)),'f')/255

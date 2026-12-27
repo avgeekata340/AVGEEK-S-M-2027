@@ -5,6 +5,7 @@ import {airports,strips,worldPoint,fieldsNear,airside} from './airports.js'
 import {fieldMargin} from './land.js'
 import {day} from './daylight.js'
 import {cell,origin,west,north,surveyed} from './region.js'
+import {boxes} from './engel.js'
 import lines from './chartlines.json'
 import lanes from './lanes.json'
 import groves from './groves.json'
@@ -422,6 +423,9 @@ export function settlements(scene,t,prefs){
    for(const [k,[x,v,w,d,h,,,y,c,s]] of glass.entries()){const turn=d>w;set(a,k,x,y-.3,v,turn?d:w,h+1.4,turn?w:d,turn?-s:c,turn?c:s);film[Math.floor(rand()*5)].toArray(G.instanceColor.array,k*3)}
    z.glass=G
   }
+  // What can be flown into, in metres from the middle of the cell.
+  z.solid=()=>boxes([...houses.map(([x,v,w,d,h,,,y,c,s])=>[x,v,w,d,y,h+(h<8.5?1.2:.4),c,s]),...glass.map(([x,v,w,d,h,,,y,c,s])=>[x,v,w,d,y,h,c,s]),
+   ...halls.flatMap(([x,q,s])=>{const y=t.meshHeight(x+ox,q+oz),k=.55*s+.45,c=Math.cos(-.32),e=Math.sin(-.32);return [[x,q,20*s,20*s,y,8*k,c,e],[x,q,13*s,13*s,y,16*k,c,e],[x+(11.4*c-9*e)*s,q+(11.4*e+9*c)*s,2.6*s,2.6*s,y,37*k,c,e]]})])
   yield
   // Halls face the qibla, a little east of south.
   if(halls.length)z.mosque=shrine.map(([g,material])=>{
@@ -555,6 +559,10 @@ export function settlements(scene,t,prefs){
   for(const [,z] of queue)while(!run(z));
   next=null
  }
+ t.solids?.test((x,y,h)=>{
+  const z=active.get(Math.floor(x/cell)+':'+Math.floor(h/cell));if(!z?.solid)return false
+  z.block??=z.solid();return z.block(x-z.x,y,h-z.z)
+ })
  const margins=verges(scene,t,mobile,leaf),drive=traffic(scene,t,active)
  function update(cam,time){
   const p=cam.position

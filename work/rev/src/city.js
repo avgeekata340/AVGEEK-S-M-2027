@@ -2,6 +2,7 @@ import * as T from 'three'
 import {group,mesh,mat,flat,box,rod,bulb,paint,batch,pi,tau,clamp} from './geo.js'
 import {day} from './daylight.js'
 import {surveyed} from './region.js'
+import {relief} from './engel.js'
 
 // Real landmarks of the cities (work/maps/sehir.py): towers with their mapped
 // outlines, stadiums, great mosques, shopping centres and suspension bridges.
@@ -269,8 +270,10 @@ export function city(scene,t,prefs){
   solid(holder,acc[0],homes);solid(holder,acc[1],office);solid(holder,acc[2],bronze);solid(holder,acc[3],teal)
   // One mesh per material.
   if(extra.children.length)join(extra,true)
+  if(t.solids)t.solids.add(b.solid=relief(()=>b.root?[b.root]:[],{x:b.x,z:b.z,r:span/2+220,cell:4,surface:t.ground}))
  }
  function release(b){
+  t.solids?.drop(b.solid);b.solid=null
   root.remove(b.root);b.root.traverse(o=>{if(!o.isMesh)return
    o.geometry.dispose();if(o.material.userData.own){o.material.map.dispose();o.material.dispose()}
   });b.root=null
@@ -304,6 +307,12 @@ export function city(scene,t,prefs){
    for(const s of [-1,1]){rod(parts,paintwork,[s*half,top,z],[s*L/2,deck+1,z],.9,.9,5);for(let u=half+40;u<L/2;u+=40){const q=(u-half)/(L/2-half);rod(parts,steel,[s*u,deck,z],[s*u,top+(deck+1-top)*q,z],.18,.18,3)}}
   }
   join(parts,false)
+  // The deck and the towers are solid; there is room to fly under and between.
+  const c=(bx-ax)/L,e=(bz-az)/L,cx=(ax+bx)/2,cz=(az+bz)/2
+  t.solids?.test((x,y,z)=>{
+   const u=(x-cx)*c+(z-cz)*e,v=Math.abs((z-cz)*c-(x-cx)*e);if(v>30||Math.abs(u)>L/2||y>top)return false
+   return v<18&&y>deck-5&&y<deck+2||Math.abs(Math.abs(u)-half)<6&&v>14&&v<28
+  })
  }
  let bridged=false
  function update(p,all){
