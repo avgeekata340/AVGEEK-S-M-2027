@@ -150,9 +150,16 @@ export function typhoon(){
  const span=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)
 
  // Canopy and the spine that carries its line aft; one formula for both.
- const GLASS=spline([[2.38,.03,2.994,.012],[2.8,.25,2.996,.2],[3.35,.39,2.99,.44],[4,.465,2.972,.65],[4.45,.485,2.969,.74],[5,.472,2.95,.68],[5.6,.44,2.933,.55],[6.15,.4,2.917,.42]],6)
+ // Shallow crown from the windscreen bow to the headrest. Keep the sill
+ // widths and the last section fixed so the glass meets the existing spine.
+ const GLASS=spline([
+  [2.38,.03,2.994,.012],[2.8,.25,2.996,.182],[3.35,.39,2.99,.427],
+  [3.68,.434,2.982,.563],[4,.465,2.972,.632],[4.45,.485,2.969,.665],
+  [4.9,.477,2.954,.677],[5.22,.462,2.944,.675],[5.6,.44,2.933,.60],
+  [6.15,.4,2.917,.42]
+ ],6)
  const SPINE=spline([[6.15,.4,2.917,.42],[6.75,.4,2.882,.35],[7.5,.385,2.86,.285],[8.4,.365,2.855,.25],[9.6,.34,2.85,.225],[10.8,.305,2.835,.21],[12,.25,2.8,.2],[13.2,.17,2.75,.16],[14,.1,2.69,.1]],4)
- const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**.82,y+h*Math.sin(a)**.9,at(d)]})
+ const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**(.82-.18*smooth(d,3.7,4.95)*(1-smooth(d,5.25,6.15))),y+h*Math.sin(a)**.9,at(d)]})
  // Body; the cockpit opening follows the sill exactly, so its edge is one clean curve.
  const rows=spline(BODY,9).map(r=>{
   const line=outline(r),i=GLASS.findIndex(q=>q[0]>=r[0]);if(i<1||r[0]>6.1)return line
@@ -256,8 +263,13 @@ export function typhoon(){
   put(0,2.82,6.05,.74,.44,.62,matt);batch(cabin);mesh(facet(dome(SPINE[0],24)).translate(0,0,-.012),matt)}
  const glass=new T.MeshPhysicalMaterial({color:0x2b2a2c,metalness:.15,roughness:.05,transparent:true,opacity:.6,depthWrite:false,envMapIntensity:1.6,side:T.FrontSide,specularIntensity:1});glass.name='Glass'
  const bubble=mesh(sheet(GLASS.map(r=>dome(r,48)),true),glass);bubble.castShadow=false;bubble.renderOrder=3
- const arch=(d,t,w=.05)=>{const i=Math.max(1,GLASS.findIndex(r=>r[0]>=d)),a=GLASS[i-1],b=GLASS[i]||a,k=clamp((d-a[0])/(b[0]-a[0]||1)),r=a.map((v,n)=>v+(b[n]-v)*k);return sheet([-w/2,w/2].map(o=>dome([d+o,r[1]+t,r[2],r[3]+t],40)),true)}
- mesh(plain([arch(3.6,.008,.07),arch(6.12,.006,.05)]),trim)
+ // Sample both edges on the glass to keep the bow flush on the sloped screen.
+ const arch=(d,t,w)=>sheet([-w/2,0,w/2].map(o=>{
+  const z=d+o,i=GLASS.findIndex(r=>r[0]>=z),a=GLASS[i-1],b=GLASS[i]
+  const [_,width,y,h]=a.map((v,n)=>v+(b[n]-v)*(z-a[0])/(b[0]-a[0]))
+  return dome([z,width+t,y,h+t],48)
+ }),true)
+ mesh(plain([arch(3.71,.008,.07),arch(6.12,.006,.05)]),trim)
  for(const s of [-1,1])mesh(sheet(GLASS.map(([d,w,y])=>[[s*(w+.09),deck(d,w+.09)-.015,at(d)],[s*(w+.05),Math.max(deck(d,w+.05)+.004,y-.03),at(d)],[s*(w+.012),y+.05,at(d)]]),s>0),trim)
  // PIRATE infrared ball left of the windscreen, and the probe door on the right.
  const eye=std(0x15191d,.7,.12);bulb(jet,trim,-.24,3.02,at(2.5),.095,.09,.2);bulb(jet,eye,-.24,3.08,at(2.37),.07,.07,.07)
