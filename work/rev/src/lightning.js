@@ -13,7 +13,7 @@ export function lightning(){
   return mesh(p,g,m)
  }
  // Half breadth, keel, chine and crown at each longitudinal station.
- const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.8],[-2.32,1.425,1.12,2.16,2.87],[-1.32,1.525,1.108,2.15,2.87],[.6,1.565,1.123,2.13,2.74],[2.9,1.56,1.205,2.09,2.605],[4.1,1.46,1.297,2.04,2.642],[5.02,1.319,1.327,2.024,2.698],[5.63,1.082,1.318,2,2.716],[5.95,.905,1.302,2,2.723]]
+ const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.8],[-2.32,1.425,1.12,2.16,2.87],[-1.32,1.525,1.108,2.15,2.87],[.6,1.565,1.123,2.13,2.74],[2.9,1.56,1.205,2.09,2.605],[3.86,1.47,1.297,2.04,2.649],[4.37,1.318,1.327,2.024,2.69],[4.61,1.094,1.318,2,2.701],[4.82,.905,1.302,2,2.711]]
  function section([z,w,b,y,t]){
   const half=[[0,t],[.31,t-.035],[.59,y+(t-y)*.69],[.86,y+(t-y)*.32],[1,y],[.94,y-(y-b)*.28],[.81,b+.14*(y-b)],[.6,b+.02],[0,b]]
   return [...half,...half.slice(0,-1).reverse().map(([x,h])=>[-x,h])].map(([x,h])=>[x*w,h,z])
@@ -117,8 +117,8 @@ export function lightning(){
   // Taper the two tail booms into the upper engine shroud, carrying the fins
   // and stabilator bearings continuously aft of the wing root.
   const boom=spline([[2.49,1.29,.305,2.042,.097],[3.32,1.268,.391,2.035,.195],
-   [4.34,1.223,.436,2.028,.251],[5.29,1.166,.48,2.018,.219],
-   [5.96,1.132,.445,2.005,.144],[6.396,1.117,.381,1.987,.066],[6.476,1.12,.32,1.983,.034]],5)
+   [4.34,1.223,.436,2.028,.251],[5.29,1.126,.512,2.018,.249],
+   [5.96,1.118,.471,2.005,.16],[6.396,1.108,.421,1.987,.083],[6.572,1.087,.369,1.983,.047]],5)
   const rails=boom.map(([z,x,w,y,h])=>Array.from({length:33},(_,i)=>{
    const a=i*tau/32
    return [s*(x+w*Math.cos(a)),y+h*Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**.73,z]
@@ -127,8 +127,8 @@ export function lightning(){
   line(rails.map(r=>r[4]),.007)
   for(const i of [9,20,25])line(rails[i].slice(0,16),.006)
   rod(fixed,metal,[s*1.39,2,5.525],[s*1.59,2,5.525],.1,.081)
-  const tail=group(jet,s*1.49,2,5.5)
-  foil(tail,coat,[0,0,-.91,2.272,.094],[s*2.094,-.104,.832,1.667,.042]);surfaces.at(-1).tail=tail
+  const tail=group(jet,s*1.028,2,5.5)
+  foil(tail,coat,[0,0,-.474,2.272,.094],[s*2.556,-.104,.832,1.667,.042]);surfaces.at(-1).tail=tail
   const fin=group(fixed,s*1.279,2.016,3.02)
   fin.rotation.z=-s*.43633
   const v=[[[0,0,0],[0,2.509,2.071],[0,2.566,2.138],[0,2.583,2.202],[0,2.583,3.078],[0,2.561,3.128],[0,2.514,3.143],[0,0,2.81]]]
@@ -204,8 +204,8 @@ export function lightning(){
  for(let i=0;i<9;i++){const p=group(jet,0,1.046,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
  // Fixed dorsal heat shield wraps the swivel bearings. The underside
  // stays open for nozzle travel and is closed by the two ventral doors.
- const cowl=spline([[4.06,1.144,.626],[4.67,1.024,.69],[5.26,.931,.727],
-  [5.85,.824,.75],[6.23,.77,.746],[6.526,.735,.72],[6.62,.705,.702]],6)
+ const cowl=spline([[3.51,1.149,.616],[3.974,1.056,.68],[4.413,.971,.722],
+  [4.82,.895,.75],[5.23,.84,.746],[5.558,.768,.72],[5.68,.728,.703]],6)
  const arcs=cowl.map(([z,w,h])=>Array.from({length:49},(_,i)=>{
   const a=(i/48-.5)*3.67
   return [Math.sin(a)*w,2+h*Math.cos(a),z-.055*Math.sin(a)**2]
@@ -218,12 +218,12 @@ export function lightning(){
  }
  shell(fixed,metal,[arcs.at(-1),arcs.at(-1).map(([x,y,z])=>[x*.971,2+(y-2)*.971,z+.026])])
  // Shadowed rear bulkhead seen through the upper opening in hover.
- rod(fixed,dark,[0,2,5.852],[0,2,5.962],.696,.68,48)
- const nozzle=group(jet,0,2,5.92),hot=mat(0x231f28,.42,.49)
+ rod(fixed,dark,[0,2,4.742],[0,2,4.852],.696,.68,48)
+ const swivelZ=4.81,nozzle=group(jet,0,2,swivelZ),hot=mat(0x231f28,.42,.49)
  // Three moving bearing collars. The outlet follows the articulated centreline.
  const bearings=[],doors=[],bronze=mat(0x706259,.66,.42)
  for(let i=0;i<3;i++){
-  const joint=group(jet,0,2,5.92),r=.615+i*.009
+  const joint=group(jet,0,2,4.81),r=.615+i*.009
   bearings.push(joint)
   rod(joint,i===1?bronze:metal,[0,0,-.102],[0,0,.345],r,r+.008,48)
   ring(joint,dark,0,0,.032,r+.01,.028)
@@ -241,7 +241,7 @@ export function lightning(){
   batch(joint)
  }
  for(const s of [-1,1]){
-  const door=group(jet,s*.742,1.592,5.19)
+  const door=group(jet,s*.742,1.592,4.47)
   doors.push({door,s})
   foil(door,coat,[0,0,-.25,1.12,.032],[-s*.442,-.146,-.068,.913,.027])
   rod(door,white,[-s*.1,-.029,0],[-s*.36,-.14,.79],.018)
@@ -287,7 +287,7 @@ export function lightning(){
   fan.visible=k>.025;lid.rotation.x=1.438*smooth(k,0,.68);nozzle.rotation.x=1.553*smooth(k,.16,1)
   rotor.rotation.y=f.time*29*k;hot.emissive.setRGB(.27,.135,.39).multiplyScalar(f.burner||0)
   const a=nozzle.rotation.x
-  let y=2,z=5.92
+  let y=2,z=swivelZ
   for(const [i,joint] of bearings.entries()){
    joint.position.set(0,y,z);joint.rotation.x=a*(i+.5)/3
    joint.rotation.z=(i===1?-1:1)*a*.31
