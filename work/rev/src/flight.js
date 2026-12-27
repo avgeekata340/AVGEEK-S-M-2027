@@ -11,6 +11,10 @@ export class Flight {
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
   this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=0;this.harm=null
+  // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
+  // out of the way until a free flight switches them on.
+  this.windX=this.windZ=0;this.burns=false
+  this.fuelMax=this.fuel=this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
   const final=mode==='landing'
   this.mode=mode
   this.taxi=mode==='apron'?taxiRoute(r):null
@@ -64,19 +68,26 @@ export class Flight {
   u=groundControls(this,dt,u)
   let v=this.vel.length(),ground=this.onGround
   const density=Math.pow(Math.max(.12,1-Math.max(0,this.pos.y+this.fieldAlt)*.00002256),4.256)
-  this.ias=v*Math.sqrt(density)
-  this.mach=v/Math.sqrt(1.4*287*Math.max(216,288-.0065*(this.pos.y+this.fieldAlt)))
-  const m=this.mach, qS=.5*1.225*density*v*v*area
+  // The aircraft flies in moving air: weaker near the ground, stronger high up.
+  const breeze=clamp(.6+this.agl/950,.6,2.6),wx=this.windX*breeze,wz=this.windZ*breeze
+  // On the ground the wheels hold it, and a headwind already counts as airspeed.
+  const air=ground&&(wx||wz)?Math.max(0,v+(wx*Math.sin(-this.heading*rad)+wz*Math.cos(this.heading*rad))*clamp((v-6)/12)):v
+  this.ias=air*Math.sqrt(density)
+  this.mach=air/Math.sqrt(1.4*287*Math.max(216,288-.0065*(this.pos.y+this.fieldAlt)))
+  const m=this.mach, qS=.5*1.225*density*air*air*area
   this.power=clamp(this.power+(u.gas||0)*dt*.48)
   if(this.deployed)this.power=Math.min(.3,this.power)
-  this.spool=approach(this.spool,Math.min(this.power,.8),this.power>this.spool?1.05:1.56,dt)
+  const dry=this.burns&&this.fuel<=0
+  this.spool=approach(this.spool,dry?0:Math.min(this.power,.8),this.power>this.spool?1.05:1.56,dt)
   this.burner=approach(this.burner,this.spool>.765?clamp((this.power-.8)*5):0,4.5,dt)
   this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
   if(this.phantom)this.thrust*=1-.08*clamp((this.spool-.23)*2)
   // Two F119s: it climbs and cruises harder than either of the others.
   if(this.raptor)this.thrust*=1.24
   if(this.typhoon)this.thrust*=1.16 // two EJ200s in a light airframe
-  if(this.phase<5)this.thrust=0
+  if(this.phase<5||dry)this.thrust=0
+  // Afterburner drinks about twice as much for every newton as dry power does.
+  else if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.1+this.thrust*(1.9e-5+2.2e-5*this.burner))*(this.phantom?1.6:this.raptor?1.9:this.typhoon?1.3:1))
   // Whatever has been shot away.
   const hurt=handling(this)
   if(hurt){this.thrust*=hurt.thrust;this.burner*=hurt.burner;u={...u,pitch:(u.pitch||0)*hurt.agile,roll:clamp((u.roll||0)*hurt.agile+(ground?0:hurt.bank),-1,1),yaw:clamp((u.yaw||0)+(ground?0:hurt.yaw),-1,1)}}
@@ -133,7 +144,7 @@ export class Flight {
    let roll=soft ? .14 : .018
    force-=Math.min(mass*g*(roll+this.brake*.44*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
    this.vel.addScaledVector(fwd,force*dt/mass)
-   if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24}
+   if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24;this.vel.x-=wx;this.vel.z-=wz}
    if(this.taxi&&v>24)this.crash='Taksi hızı aşıldı'
    if(field && v>62)this.crash='Pist dışına çıktın'
   }else{
@@ -144,6 +155,7 @@ export class Flight {
    if(this.vel.lengthSq()>1)this.frame.premultiply(new Quaternion().setFromUnitVectors(fwd,dir)).normalize()
   }
   this.pos.addScaledVector(this.vel,dt)
+  if(!ground){this.pos.x+=wx*dt;this.pos.z+=wz*dt}
   this.travel+=v*dt
   if(this.contactId)this.runout=this.travel-this.travelAtTouch
   if(this.pos.y>17800)this.crash='İrtifa sınırına ulaştın' 
@@ -153,6 +165,7 @@ export class Flight {
   if(ground){this.pos.y=terrain;this.agl=0}
   if(!ground&&this.agl<=0){
    let rate=-this.vel.y
+   this.vel.x+=wx;this.vel.z+=wz // from here on the ground counts, not the air
    this.impact=rate;this.contactTime=this.time;this.touchSpeed=this.ias*kts;this.travelAtTouch=this.travel;this.touchPoint=this.pos.clone()
    const hit=stripAt(this.pos)
    this.touchdown=hit?byKey(hit.code+'-'+hit.ends[this.vel.x*hit.dx+this.vel.z*hit.dz<0?1:0]):null

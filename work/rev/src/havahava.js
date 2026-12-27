@@ -183,7 +183,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   return m
  }
  function incoming(id,at,vel,who,meta){
-  const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:PLANE[meta.kind]||'',toMe:who===f,bot:meta.bot,aim:meta.aim,seen:false,noticed:0,said:{}});foreign.push(m);fx?.launch(at.distanceTo(cam.position))
+  const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:meta.tank?'Tank':PLANE[meta.kind]||'',toMe:who===f,bot:meta.bot,aim:meta.aim,seen:false,noticed:0,said:{}});foreign.push(m);fx?.launch(at.distanceTo(cam.position))
   // The report took a moment to get here; let the missile make up for it.
   for(let i=0;i<30;i++)guide(m,.02,()=>-1e9)
  }

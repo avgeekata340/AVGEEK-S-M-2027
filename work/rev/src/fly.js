@@ -5,6 +5,7 @@ import {progress,summary} from './hasar.js'
 import {multiplayer} from './multiplayer.js'
 import {countermeasures} from './tedbir.js'
 import {items} from './stores.js'
+import {strips} from './airports.js'
 import {savas} from './savas.js'
 import {missions} from './gorev.js'
 import {payload} from './payload.js'
@@ -162,7 +163,7 @@ async function init(profile){
    }else f.reset(mode,field.value||dest.value,dest.value||null)
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
-   shield.reset();stores.reset()
+   shield.reset();stores.reset();provision()
    f.departure=war.active||gorev.active?'':field.value
    trail.reset();comms.reset(f)
    navigation.reset();view(0);until=0;acc=0;multi.begin()
@@ -182,6 +183,7 @@ async function init(profile){
   set('intro',Math.floor(f.time/60)+' dk '+Math.floor(f.time%60)+' sn   ·   '+(f.travel/1000).toFixed(2)+' km   ·   '+Math.round(f.peakSpeed)+' kt azami hız')
   const data=el('data');data.hidden=false;data.replaceChildren()
   const rows=[['En yüksek irtifa (AGL)',Math.round(f.maxAgl*feet)+' ft'],['G aralığı',f.minG.toFixed(1)+' / '+f.peak.toFixed(1)]]
+  if(f.burns)rows.push(['Yakıt','%'+Math.ceil(100*f.fuel/f.fuelMax)+' · '+Math.round(f.fuel)+' kg'],['Rüzgâr',f.windX||f.windZ?String(wind()).padStart(3,'0')+'° · '+Math.round(Math.hypot(f.windX,f.windZ)*.6*kts)+' kt':'Sakin'])
   if(f.touchdown)rows.push(['İniş pisti',f.touchdown.label])
   if(f.contactId)rows.push(['Temas',Math.round(f.touchSpeed)+' kt · '+f.impact.toFixed(1)+' m/s'],['Yerde alınan yol',Math.round(f.runout)+' m'])
   for(const [key,val] of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=val;d.append(key,b);data.append(d)}
@@ -208,6 +210,37 @@ async function init(profile){
   eye.set(Math.sin(ending.turn)*far,far*.3,Math.cos(ending.turn)*far).add(seen);eye.y=Math.max(eye.y,f.surface(eye.x,eye.z)+5)
   cam.position.lerp(eye,ending.t<dt*2?1:1-Math.exp(-dt*7));cam.position.y=Math.max(cam.position.y,f.surface(cam.position.x,cam.position.z)+3);cam.up.set(0,1,0);swing.copy(seen);if(cam.parent)swing.add(cam.parent.position);cam.lookAt(swing);cam.fov=46;cam.near=.6;cam.updateProjectionMatrix();cam.updateMatrixWorld()
   if(ending.over>4.2||ending.t>17||ending.skip&&ending.t>.8){ending=null;document.body.classList.remove('falling');ac.root.visible=false;multi.lost();if(war.active)war.bail();else stop(true)}
+ }
+ // Wind and fuel belong to free flights: matches, missions and the training
+ // field stay as they are. The runway in use always faces roughly into the wind.
+ let warned_=0,filling=false
+ const wind=()=>Math.round(((Math.atan2(-f.windX,f.windZ)*180/Math.PI+360)%360)/10)*10||360
+ function provision(){
+  warned_=0;filling=false;f.burns=!(war.active||gorev.active||f.training)
+  if(!f.burns)return
+  // Every drop tank brings about 1,100 kg.
+  f.fuelMax+=1130*(f.load||[]).filter(i=>items[i]?.type==='tank').length;f.fuel=f.fuelMax
+  // Friends flying close together all meet the same still air.
+  if(multi.active)return
+  const from=(f.origin.heading+Math.random()*90-45)*Math.PI/180,v=2+Math.random()*5
+  f.windX=-Math.sin(from)*v;f.windZ=Math.cos(from)*v
+  notify('Rüzgâr '+String(wind()).padStart(3,'0')+'° · '+Math.round(v*.6*kts)+' kt')
+ }
+ function tanks(dt){
+  if(!f.burns)return
+  const left=f.fuel/f.fuelMax
+  if(f.onGround&&f.speed<.6&&f.power<.1&&(filling||left<.9)){
+   if(!filling){filling=true;notify('Yakıt ikmali başladı')}
+   f.fuel=Math.min(f.fuelMax,f.fuel+dt*f.fuelMax/20)
+   if(f.fuel>=f.fuelMax){filling=false;warned_=0;notify('Yakıt tamam')}
+   return
+  }
+  filling=false
+  const say=left<=0?3:left<.1?2:left<.25?1:0
+  if(say<=warned_||f.onGround)return
+  warned_=say
+  const near=()=>{let best=null,least=1e12;for(const r of strips){const d=(r.x-f.pos.x)**2+(r.z-f.pos.z)**2;if(d<least){least=d;best=r}}return best?' · En yakın meydan '+best.name+', '+Math.round(Math.sqrt(least)/1000)+' km':''}
+  notify(['','Yakıt %25'+near(),'Yakıt çok az'+near(),'Yakıt bitti, motor durdu · Süzülerek in'][say])
  }
  const told={}
  let shown='',cruise=false,strain=false,hello=false
@@ -360,7 +393,8 @@ async function init(profile){
  canvas.onwheel=e=>{if(running)(war.out?war:stores.grip?stores:cams).closer(e.deltaY)}
  function readings(){
   set('ias',Math.round(f.ias*kts));set('alt',Math.round(f.agl*feet));set('nz',f.nz.toFixed(1))
-  set('clock',clock());el('clock').hidden=day.held
+  const fuel=f.burns?'Yakıt %'+Math.ceil(100*f.fuel/f.fuelMax):''
+  set('clock',[day.held?'':clock(),fuel].filter(Boolean).join(' · '));el('clock').hidden=day.held&&!fuel;el('clock').classList.toggle('low',!!fuel&&f.fuel<f.fuelMax*.1);document.body.classList.toggle('yakit',!!fuel)
   set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')
   const pct=Math.round(f.power*100);set('powerN',pct+'%');el('throttle').value=pct
   el('power').classList.toggle('hot',f.burner>.05);set('ab',f.burner>.05?'A/B':'GAZ')
@@ -402,7 +436,7 @@ async function init(profile){
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras()
+   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)

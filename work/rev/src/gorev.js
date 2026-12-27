@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {V,box,rod,group,mat} from './geo.js'
 import {items} from './stores.js'
+import {keepOut} from './orman.js'
 import {bots} from './botlar.js'
 import {rack} from './savas.js'
 const tilt=V(),at=(lat,lon)=>[(lon-35.2)*89040,(36.97-lat)*110970],named=n=>items.findIndex(o=>o.name===n)
@@ -12,7 +13,7 @@ const GROUND=[['AIM-9X Sidewinder','AGM-65 Maverick','GBU-12 Paveway','Kızılö
 const airKit=k=>rack(k,[named(AIR[k][0]),AIR[k][1],named(AIR[k][2]),AIR[k][3]])
 export const MISSIONS=[
  {id:'egitim',title:'Kısa eğitim',text:'Kalkış, dönüş, flare ve iniş hazırlığı. Adım adım, yaklaşık üç dakika.'},
- {id:'yer',title:'Yer hedefi',text:'Karapınar atış sahasındaki radarı ve üç aracı vur.'},
+ {id:'yer',title:'Yer hedefi',text:'Radarı, yakıt tankerini ve iki tankı vur. Tanklar sana füze atar, flare hazır olsun.'},
  {id:'onleme',title:'Önleme',text:'Ankara’ya yaklaşan uçağı şehre varmadan durdur. Yanında bir koruması var.'},
  {id:'eskort',title:'Eskort',text:'Silahsız F-4’ü Aksaray’a ulaştır. Yolda iki uçak saldıracak.'}
 ]
@@ -42,11 +43,41 @@ export function missions({scene,f,el,multi,notify,launch,finish,cams,key,pad,tou
   const y=f.surface(x,z),o={id:-101-targets.length,site:true,name,pos:V(x,y+1.6,z),vel:V(),att:new T.Quaternion(),ground:true,armed:true,foe:true,friend:false,side:1,kind:0,rank:-1,range:1e5}
   const g=group(camp,x,y,z);g.rotation.y=(x*7+z)%6;o.body=g
   const olive=mat(0x4d5138,0,.86),dark=mat(0x24261f,0,.9),sand=mat(0x6d6a4b,0,.9)
-  box(g,dark,0,.75,0,2.5,.5,8.2);for(const a of [-1,1])for(const b of [-3,-1.3,2.1,3.3])rod(g,dark,[a*.9,.55,b],[a*1.32,.55,b],.55,.55,14)
-  box(g,olive,0,1.95,-3.2,2.5,1.9,1.9);box(g,dark,0,2.3,-4.17,2.1,.7,.06)
-  if(kind){box(g,sand,0,1.9,1.2,2.5,1.8,5.2);rod(g,olive,[0,2.7,1.2],[0,4.6,1.2],.2,.2,10);const d=group(g,0,5.4,1.2);d.rotation.x=-.35;box(d,sand,0,0,0,4.4,2.5,.24);box(d,dark,0,0,.2,3.9,2.1,.06);o.dish=d}
-  else{rod(g,olive,[0,2.05,-1.7],[0,2.05,4.1],1.22,1.22,18);box(g,dark,0,3.3,1.2,.7,.14,4.8)}
-  g.traverse(q=>{if(q.isMesh)q.castShadow=true});targets.push(o)
+  if(kind===2){tank(g,o,olive,dark,sand)}
+  else{box(g,dark,0,.75,0,2.5,.5,8.2);for(const a of [-1,1])for(const b of [-3,-1.3,2.1,3.3])rod(g,dark,[a*.9,.55,b],[a*1.32,.55,b],.55,.55,14)
+  box(g,olive,0,1.95,-3.2,2.5,1.9,1.9);box(g,dark,0,2.3,-4.17,2.1,.7,.06)}
+  if(kind===1){box(g,sand,0,1.9,1.2,2.5,1.8,5.2);rod(g,olive,[0,2.7,1.2],[0,4.6,1.2],.2,.2,10);const d=group(g,0,5.4,1.2);d.rotation.x=-.35;box(d,sand,0,0,0,4.4,2.5,.24);box(d,dark,0,0,.2,3.9,2.1,.06);o.dish=d}
+  else if(!kind){rod(g,olive,[0,2.05,-1.7],[0,2.05,4.1],1.22,1.22,18);box(g,dark,0,3.3,1.2,.7,.14,4.8)}
+  g.traverse(q=>{if(q.isMesh)q.castShadow=true})
+  // Open ground: no tree grows around a target.
+  const bare=new T.Mesh(open,dark);bare.rotation.x=-Math.PI/2;bare.position.set(x,y+3,z);bare.layers.set(keepOut);camp.add(bare)
+  targets.push(o)
+ }
+ // A main battle tank with four missile tubes on its turret.
+ function tank(g,o,olive,dark,sand){
+  box(g,olive,0,1.05,.1,2.5,.75,6.9);const nose=box(g,olive,0,1.12,-3.5,3.3,.5,1.1);nose.rotation.x=.42;box(g,olive,0,1.42,.5,3.5,.22,6.3);box(g,dark,0,1.56,2.7,2.3,.1,1.7)
+  for(const a of [-1,1]){
+   box(g,dark,a*1.5,.62,.1,.62,.98,6.1);for(const e of [-3.05,3.2])rod(g,dark,[a*1.19,.72,e],[a*1.81,.72,e],.42,.42,14)
+   for(let i=0;i<7;i++)rod(g,sand,[a*1.5,.42,-2.4+i*.82],[a*1.86,.42,-2.4+i*.82],.35,.35,14)
+   box(g,olive,a*1.84,1.12,.1,.07,.5,6.2)
+  }
+  const t=o.turret=group(g,0,1.55,-.1);box(t,olive,0,.42,.35,2.5,.8,2.9);const face=box(t,olive,0,.4,-1.35,2.3,.66,1);face.rotation.x=.3
+  for(const a of [-1,1]){const side=box(t,olive,a*1.3,.4,-.2,.5,.62,2.6);side.rotation.y=a*-.16}
+  box(t,sand,0,.45,2.1,2.3,.55,.7);rod(t,olive,[0,.5,-1.6],[0,.54,-6.1],.1,.085,14);rod(t,dark,[0,.53,-5.6],[0,.54,-6.2],.13,.13,14);rod(t,olive,[0,.52,-3.3],[0,.53,-4],.15,.15,14)
+  rod(t,dark,[.55,.82,.2],[.55,1.02,.2],.34,.34,16);rod(t,dark,[-.95,.8,1.7],[-1.05,2.9,1.9],.018,.012,6)
+  const l=o.tubes=group(t,-.45,1.15,.7);for(const [a,b] of [[-.42,0],[-.14,0],[.14,0],[.42,0]])rod(l,sand,[a,b,.95],[a,b,-.95],.125,.125,14),rod(l,dark,[a,b,-.94],[a,b,-.97],.1,.1,14)
+  o.reload=9+Math.random()*7
+ }
+ const to=V(),heat=named('AIM-9M Sidewinder')
+ function turrets(dt){
+  for(const o of targets){
+   if(!o.turret)continue
+   to.subVectors(f.pos,o.pos);const d=to.length(),want=Math.atan2(-to.x,-to.z)-o.body.rotation.y,turn=((want-o.turret.rotation.y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
+   o.turret.rotation.y+=Math.max(-.7*dt,Math.min(.7*dt,turn));o.tubes.rotation.x=Math.min(1.1,Math.max(.12,Math.atan2(to.y,Math.hypot(to.x,to.z))))
+   if((o.reload-=dt)>0||d>7500||d<500||f.agl<45||f.crash||Math.abs(turn)>.12||air.to(multi.id).length)continue
+   // One missile at a time in the air, then a pause to answer it.
+   o.reload=17+Math.random()*9;to.normalize();multi.speak(o,'shot',[heat,o.pos.x+to.x*3,o.pos.y+2.4+to.y*3,o.pos.z+to.z*3,to.x*180,to.y*180+20,to.z*180,multi.id])
+  }
  }
  function clean(){
   crew.clear();targets=[];burnt=[]
@@ -56,6 +87,7 @@ export function missions({scene,f,el,multi,notify,launch,finish,cams,key,pad,tou
   if(o.over)return;o.over=true;o.armed=false;o.burning=true;targets=targets.filter(t=>t!==o);w.targets=targets;burnt.push(o);if(o.dish)o.dish.visible=false;o.body.scale.y=.55;o.body.rotation.z=.12
   o.body.traverse(q=>{if(q.isMesh)q.material=char});notify(o.name+' vuruldu'+(targets.length?' · '+targets.length+' hedef kaldı':''))
  }
+ const open=new T.CircleGeometry(230,28)
  const char=mat(0x151413,0,1)
  const yaw=new T.Quaternion(),axis=V(0,1,0)
  function pilot(seat,name,kind,rank,pos,to,height,speed,gun=true){
@@ -73,7 +105,7 @@ export function missions({scene,f,el,multi,notify,launch,finish,cams,key,pad,tou
   const kind=f.kind;w={id:-1,side:0,alone:true,able:()=>true,bots:crew,targets,plan:task.id==='yer'?GROUND[kind].map(named):airKit(kind),local:{fell},blast};multi.fight(w)
   if(task.id==='yer'){
    const c=at(37.87,33.78);camp=new T.Group();scene.add(camp);fly([c[0]-3000,c[1]-15000],c,1500,220)
-   site(c[0],c[1],1,'Radar');site(c[0]+190,c[1]+60,0,'Yakıt tankeri 1');site(c[0]+130,c[1]-210,0,'Yakıt tankeri 2');site(c[0]-240,c[1]+110,0,'Yakıt tankeri 3');w.targets=targets
+   site(c[0],c[1],1,'Radar');site(c[0]+190,c[1]+60,2,'Tank 1');site(c[0]+130,c[1]-210,0,'Yakıt tankeri');site(c[0]-240,c[1]+110,2,'Tank 2');w.targets=targets
   }else if(task.id==='onleme'){
    const goal=at(39.95,32.85),far=at(40.5,32.95);memo.goal=goal;fly(at(40.07,32.87),far,3000)
    bomber=pilot(4,'Kimliksiz uçak',1,1,far,goal,3400,225,false);bomber.route={x:goal[0],z:goal[1],h:3400,v:225}
@@ -109,7 +141,7 @@ export function missions({scene,f,el,multi,notify,launch,finish,cams,key,pad,tou
    return
   }
   crew.update(dt);for(const o of targets)o.range=o.pos.distanceTo(f.pos)
-  if(task.id==='yer'){if(!targets.length)end(true,'Dört hedef de vuruldu')}
+  if(task.id==='yer'){turrets(dt);if(!targets.length)end(true,'Dört hedef de vuruldu')}
   else if(bomber){if(Math.hypot(bomber.pos.x-memo.goal[0],bomber.pos.z-memo.goal[1])<6000)end(false,'Uçak Ankara’ya ulaştı')}
   else if(friend){if(Math.hypot(friend.pos.x-memo.goal[0],friend.pos.z-memo.goal[1])<4000)end(true,'Kartal 2 Aksaray’a ulaştı');else if(![...crew.crew.values()].some(b=>b.side===1))end(true,'İki saldırgan da düştü')}
  }

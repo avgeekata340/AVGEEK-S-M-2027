@@ -171,7 +171,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    if(shield&&(war||flying())){const k=d[0]&1?'chaff':'flare';visual('cm',k,shield.remote(k,at,V(d[4],d[5],d[6])),from,null,{worked:d[0]>1})}
   }else if(kind==='shot'){
    // Nothing is said here: the warning comes when this aircraft notices the missile.
-   visual('shot',d[0],at,V(d[4],d[5],d[6]),d[7]===mine?f:fleet.pilots.get(d[7]),{from,name,kind:fleet.pilots.get(from)?.kind||0,bot:!!war&&from<0&&war.able()&&(war.bots.has(from)),aim:d[7]})
+   visual('shot',d[0],at,V(d[4],d[5],d[6]),d[7]===mine?f:fleet.pilots.get(d[7]),{from,name,kind:fleet.pilots.get(from)?.kind||0,tank:!!war?.targets?.some(o=>o.id===from),bot:!!war&&from<0&&war.able()&&(war.bots.has(from)||!!war.targets?.some(o=>o.id===from)),aim:d[7]})
   }else if(kind==='blast'){
    visual('blast',d[0],at,null,null,{from})
    if(war?.bots.has(d[4])){war.bots.hit(d[4],from,d[0]);return}
