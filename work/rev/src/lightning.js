@@ -52,7 +52,9 @@ export function lightning(){
   mesh(lettering,geo,ink)
  }
  // Half breadth, keel, chine and crown at each longitudinal station.
- const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.764],[-2.32,1.425,1.12,2.16,2.774],[-1.32,1.525,1.108,2.15,2.759],[.6,1.565,1.123,2.13,2.582],[2.9,1.56,1.205,2.09,2.506],[3.86,1.47,1.297,2.04,2.59],[4.37,1.318,1.327,2.024,2.69],[4.61,1.094,1.318,2,2.701],[4.82,.905,1.302,2,2.711]]
+ const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.882,1.244,2.17,2.723],
+  [-2.32,1.197,1.263,2.149,2.657],[-1.32,1.261,1.25,2.127,2.636],
+  [.6,1.271,1.27,2.11,2.439],[2.9,1.318,1.316,2.09,2.415],[3.86,1.33,1.319,2.04,2.55],[4.37,1.318,1.327,2.024,2.69],[4.61,1.094,1.318,2,2.701],[4.82,.905,1.302,2,2.711]]
  function section([z,w,b,y,t]){
   const blend=smooth(z,-3.28,-1.4)*(1-smooth(z,2.8,4.65))
   const half=[[0,t],[.31-.072*blend,t-.035],[.59-.069*blend,y+(t-y)*(.69-.19*blend)],[.86,y+(t-y)*(.32-.113*blend)],[1,y],[.94,y-(y-b)*.28],[.81,b+.14*(y-b)],[.6,b+.02],[0,b]]
@@ -66,8 +68,48 @@ export function lightning(){
  function line(points,r=.006,m=seam){
   for(let i=1;i<points.length;i++)rod(fixed,m,points[i-1],points[i],r,r,6)
  }
+ // Low-visibility grey finish. Draw RAM borders in the UV space of
+ // each surface so the panel colour follows the wing and spine at all angles.
+ function skin(target,isWing){
+  const g=target.geometry,points=g.attributes.position,uv=[]
+  for(let i=0;i<points.count;i++){
+   const x=Math.abs(points.getX(i)),z=points.getZ(i)
+   uv.push(isWing?x/5.5:x/1.6,1-(z+(isWing?3.6:6))/(isWing?7.5:11))
+  }
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  target.material=isWing?wingSkin:bodySkin
+ }
+ function finishMap(isWing){
+  const map=paint(1024,2048,c=>{
+   c.fillStyle='#525862';c.fillRect(0,0,1024,2048)
+   c.scale(1024/(isWing?5.5:1.6),2048/(isWing?7.5:11));c.translate(0,isWing?3.6:6)
+   function tape(points,width=.044,tint='#69707b',fill){
+    c.beginPath();points.forEach(([x,z])=>c.lineTo(x,z))
+    if(fill){c.closePath();c.fillStyle=fill;c.fill()}
+    c.lineWidth=width;c.strokeStyle=tint;c.stroke()
+    c.lineWidth=.006;c.strokeStyle='#454d58';c.stroke()
+   }
+   if(isWing){
+    tape([[1.42,-.72],[1.56,-.24],[2.1,.143],[5.26,2.18],[5.34,2.26]],.107,'#737a84')
+    tape([[1.81,.313],[2.12,.51],[2.12,.598],[2.33,.735],[2.41,.708],[4.79,2.22],[4.87,2.17],[5.31,2.458]],.049)
+    tape([[1.87,3.656],[3.48,3.445],[3.58,3.33],[3.73,3.41],[5.31,3.19]],.056)
+    tape([[2.18,1.12],[2.65,1.418],[2.65,1.99],[2.12,2.058],[2.12,1.181]],.022,'#646c77','#4e555f')
+    tape([[1.55,-.15],[1.678,.2],[1.679,2.38],[1.556,2.5],[1.556,3.26],[1.775,3.68]],.06)
+   }else{
+    tape([[.43,-5.71],[.507,-5.62],[.51,-5.49],[.606,-5.387],[.612,-5.236],[.68,-5.162]],.034)
+    tape([[.48,-3.72],[.536,-3.201],[.74,-2.973],[.829,-2.96],[.915,-2.683],[1.264,-2.323]],.046)
+    tape([[0,-.414],[.408,-.414],[.606,-.212],[.606,.719],[.52,.818],[.52,1.266],[.392,1.393],[0,1.393]],.044,'#676f78','#4b525d')
+    tape([[0,-.212],[.258,-.212],[.41,-.06],[.41,.419],[0,.419]],.022)
+    tape([[.814,-1.13],[.85,-.304],[.948,-.205],[.948,1.93],[.801,2.096],[.801,3.16]],.05)
+    tape([[0,1.816],[.454,1.816],[.632,1.993],[.632,2.758],[.49,2.89],[0,2.89]],.033,'#656d79','#555c67')
+    for(const z of [-.056,2.033,2.602]){c.fillStyle='#414854';c.beginPath();c.arc(.246,z,.04,0,tau);c.fill()}
+   }
+  })
+  return mat(0xffffff,.29,.62,{map,side:T.DoubleSide})
+ }
+ const wingSkin=finishMap(true),bodySkin=finishMap(false)
  const hull=spline(body,6).map(section)
- shell(fixed,edge,hull.slice(0,19));const fuselage=shell(fixed,coat,hull.slice(18))
+ shell(fixed,edge,hull.slice(0,19));const fuselage=shell(fixed,coat,hull.slice(18));skin(fuselage,false)
  for(const i of [18,28,46,62])pipe(fixed,dark,hull[i],.008,60)
  const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.67,z]))
  shell(jet,glass,bow);glass.side=T.BackSide;for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
@@ -107,25 +149,25 @@ export function lightning(){
  }
  for(const s of [-1,1]){
   // Diverterless intakes with a raked lip and inset compressor shadow.
-  const mouth=[[.807,2.235,-4.125],[1.576,2.159,-3.75],[1.54,2.053,-3.687],[1.398,1.562,-3.445],[1.31,1.484,-3.433],[1.068,1.365,-3.46],[.861,1.487,-3.672],[.945,1.87,-3.87],[.807,2.235,-4.125]].map(([x,y,z])=>[s*x,y,z])
+  const mouth=[[.807,2.235,-4.125],[1.576,2.159,-3.75],[1.54,2.053,-3.687],[1.398,1.562,-3.445],[1.31,1.484,-3.433],[1.068,1.365,-3.46],[.861,1.487,-3.672],[.945,1.87,-3.87],[.807,2.235,-4.125]].map(([x,y,z])=>[s*(.8+(x-.8)*.754),2+(y-2)*.874,z])
   const throat=mouth.map(([x,y,z])=>[x*.947,1.87+(y-1.87)*.78,z+.396])
   shell(fixed,dark,[mouth,throat]);panel(fixed,rubber,throat)
-  const duct=[mouth,mouth.map(([x,y,z])=>[x*1.037,y,z+.59]),mouth.map(([x,y])=>[x*1.103,y,-2.22]),mouth.map(([x,y])=>[x*1.054,y,-.65])]
+  const duct=[mouth,mouth.map(([x,y,z])=>[x*1.037,y,z+.59]),mouth.map(([x,y])=>[x*1.06,y,-2.22]),mouth.map(([x,y])=>[x*.902,y,-.53])]
   const inlet=shell(fixed,coat,duct)
   for(let i=1;i<6;i++)rod(fixed,edge,mouth[i-1],mouth[i],.019)
   // A continuous low compression ramp leading into the inlet.
   shell(fixed,coat,[[.588,-4.91,.014],[.685,-4.633,.061],[.741,-4.42,.103],[.8,-4.107,.112],[.81,-3.91,.15]].map(([x,z,h])=>Array.from({length:13},(_,i)=>[s*(x+h*Math.sin(i*Math.PI/12)-.044*(1-i/12)),1.526+.688*i/12,z-.29*(i/12-.5)])))
   // Each span station carries its own camber. Blend into the chine inboard.
   const stations=[
-   [.67,2.134,-3.49,3.64,.285],[1.02,2.119,-3.39,3.673,.221],
-   [1.36,2.114,-3.15,3.728,.163],[1.57,2.108,-2.28,3.75,.141],
-   [1.69,2.104,-.718,3.754,.132],[1.83,2.094,-.245,3.75,.121],
+   [.51,2.121,-3.49,3.64,.224],[.888,2.11,-3.39,3.673,.166],
+   [1.155,2.105,-3.15,3.728,.141],[1.341,2.101,-2.28,3.75,.121],
+   [1.481,2.099,-.718,3.754,.12],[1.83,2.094,-.245,3.75,.121],
    [2.13,2.078,.058,3.715,.117],[3.66,2.03,1.027,3.506,.086],
    [5.23,1.979,2.047,3.291,.052],[5.31,1.975,2.104,3.28,.045],
    [5.343,1.973,2.161,3.275,.028],[5.35,1.973,2.205,3.274,.011]]
   const wingPoint=([x,y,l,r,h],k,t=1)=>[s*x,y+t*h*2*Math.sqrt(k*(1-k))*(1.36-.82*k),l+(r-l)*k]
   const frames=stations.map(q=>Array.from({length:49},(_,i)=>wingPoint(q,(1-Math.cos(i*tau/48))/2,i<=24?1:-1)))
-  const airfoil=shell(fixed,coat,frames);panel(fixed,coat,frames.at(-1).slice(0,-1))
+  const airfoil=shell(fixed,coat,frames);skin(airfoil,true);panel(fixed,coat,frames.at(-1).slice(0,-1))
   foil(fixed,coat,[s*.93,2.077,3.32,4.756,.157],[s*1.83,2.094,3.75,4.546,.048])
   const flap=group(jet,s*1.83,2.094,3.75)
   const axis=new T.Vector3(s*3.52,-.121,-.476).normalize()
@@ -194,9 +236,9 @@ export function lightning(){
   side(fuselage,'01',.605,2.303,-5.69,.199,.103)
   side(fuselage,'RESCUE',.54,2.439,-4.938,.435,.068)
   side(fuselage,'DANGER',.681,2.318,-4.478,.202,.171)
-  side(inlet,'INTAKE',1.592,1.884,-3.244,.348,.354)
-  side(inlet,'VMFA-242',1.655,1.926,-2.45,.696,.13)
-  side(inlet,'SERVICE',1.666,1.699,-2.51,.259,.063)
+  side(inlet,'INTAKE',1.393,1.908,-3.244,.348,.354)
+  side(inlet,'VMFA-242',1.408,1.941,-2.45,.696,.13)
+  side(inlet,'SERVICE',1.37,1.746,-2.51,.259,.063)
   side(fairing,'MARINES',1.598,2.026,4.432,1.06,.188)
   side(fairing,'F-35B',1.547,2.024,5.153,.24,.073)
   for(const x of [2.3,3.47,4.62]){
@@ -207,40 +249,46 @@ export function lightning(){
   stamp(fuselage,'SERVICE',s*.46,2.41,2.236,.243,.078,0)
  }
  // Lift fan, hinged upper door and lower louvers.
- const fan=group(jet,0,2.777,-1.62),rotor=group(fan),lid=group(jet,0,2.779,-.788)
+ const fan=group(jet,0,2.67,-1.62),rotor=group(fan),lid=group(jet,0,2.671,-.788)
  rod(fan,dark,[0,-.041,0],[0,0,0],.709,.709,56);ring(fan,metal,0,0,0,.737,.029,'y',64)
  for(let i=0;i<25;i++){const p=group(rotor);p.rotation.y=i*tau/25;panel(p,metal,[[.143,.013,0],[.681,.014,-.13],[.687,.018,-.026],[.158,.027,.063]])}
  bulb(rotor,metal,0,0,0,.163,.051,.163)
- // Rounded shoulders, shallow centre notch, boxed rim and inner seal.
- // A waisted hinge, bowed shoulders and twin lobes across the free edge.
- // Loft both faces so the raised cover has a convex skin and a recessed liner.
- const profile=spline([[.456,0],[.575,.114],[.687,.298],[.785,.556],[.83,.836],
-   [.814,1.094],[.755,1.304],[.659,1.481],[.505,1.642],[.371,1.683],[.193,1.65],[0,1.605]],4)
+ // Circular fan cover clipped only along the narrow hinge chord.
+ const profile=Array.from({length:49},(_,i)=>{
+  const angle=2.784*(1-i/48)
+  return [.817*Math.sin(angle),.812+.867*Math.cos(angle)]
+ })
  const lidPoint=([x,z],side,inset,outer)=>{
   const u=side*x*inset,v=.836+(z-.836)*inset
   return [u,(outer?.074:.015)-.06*u*u+.019*Math.sin(v*1.91),-v]
  }
  const perimeter=(inset,outer)=>[...profile.map(q=>lidPoint(q,1,inset,outer)),...profile.slice(0,-1).reverse().map(q=>lidPoint(q,-1,inset,outer))]
- const cover=mat(0xe3e2dd,.06,.74,{emissive:0x383934})
+ const cover=mat(0xf3f2ec,.04,.76,{emissive:0x535451}),outerCoat=mat(0x777e87,.21,.61)
  for(const outer of [true,false]){
   const face=profile.map(q=>Array.from({length:17},(_,i)=>lidPoint(q,i/8-1,1,outer)))
-  shell(lid,outer?coat:cover,face)
+  shell(lid,outer?outerCoat:cover,face)
  }
  const rim=perimeter(1,true),liner=perimeter(1,false)
  // Taper the lift fan surround into the spine, including the hinge recess.
- const seat=liner.map(([x,y,z])=>[x,2.778+y,z-.788])
+ const seat=liner.map(([x,y,z])=>[x,2.67+y,z-.788])
  const surround=seat.map(([x,y,z])=>[x*1.066,y-.022,(z+1.62)*1.064-1.62])
- const skirt=seat.map(([x,y,z])=>[x*1.264,2.456,(z+1.62)*1.31-1.62])
+ const skirt=seat.map(([x,y,z])=>[x*1.168,2.278,(z+1.62)*1.213-1.62])
  shell(fixed,coat,[seat,surround,skirt])
- shell(fixed,seam,[seat,seat.map(([x,y,z])=>[x*.975,2.694,z])])
+ shell(fixed,seam,[seat,seat.map(([x,y,z])=>[x*.975,2.573,z])])
  shell(lid,edge,[rim,liner])
  pipe(lid,edge,perimeter(.945,false).map(([x,y,z])=>[x,y-.007,z]),.012,108)
  pipe(lid,seam,rim,.009,108)
  for(const s of [-1,1]){
-  rod(lid,metal,[s*.31,.008,0],[s*.458,.008,0],.044)
-  pipe(lid,white,[[s*.397,0,0],[s*.475,-.006,-.213],[s*.56,.002,-.479],[s*.637,.005,-.852]],.018)
-  rod(lid,metal,[s*.392,-.025,-.031],[s*.489,-.022,-.339],.018)
+  rod(lid,metal,[s*.1,.008,0],[s*.287,.008,0],.044)
+  pipe(lid,white,[[s*.236,0,0],[s*.372,-.006,-.213],[s*.56,.002,-.479],[s*.637,.005,-.852]],.018)
+  rod(lid,metal,[s*.219,-.025,-.031],[s*.379,-.022,-.339],.018)
  }
+ const ribs=group(lid)
+ for(const [i,[x,y,z]] of perimeter(.898,false).entries()){
+  if(i%3===0)bulb(ribs,metal,x,y-.006,z,.008)
+ }
+ ring(ribs,white,0,-.006,-.758,.105,.008,'y')
+ batch(ribs)
  const bat=paint(512,224,c=>{
   c.fillStyle='#5b5a57'
   for(const a of [-1,1]){c.save();c.translate(256,24);c.scale(a,1);c.beginPath();c.moveTo(0,110);c.quadraticCurveTo(86,-24,236,16);c.quadraticCurveTo(109,5,0,181);c.lineTo(0,110);c.fill();c.restore()}
@@ -248,7 +296,7 @@ export function lightning(){
  const mark=mesh(lid,new T.PlaneGeometry(.716,.294),mat(0xffffff,.03,.76,{map:bat,transparent:true,depthWrite:false,side:T.DoubleSide}),0,.012,-1.182)
  mark.rotation.x=-Math.PI/2
  const vanes=[]
- for(let i=0;i<9;i++){const p=group(jet,0,1.046,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
+ for(let i=0;i<9;i++){const p=group(jet,0,1.225,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
  // Fixed dorsal heat shield wraps the swivel bearings. The underside
  // stays open for nozzle travel and is closed by the two ventral doors.
  const cowl=spline([[3.51,1.149,.616],[3.974,1.056,.68],[4.413,.971,.722],
