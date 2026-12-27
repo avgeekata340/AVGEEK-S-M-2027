@@ -8,7 +8,6 @@ import {sheet,facet,spline,lathe,blade,store,trolleys} from './f22.js'
 import {brakingChute} from './braking-chute.js'
 import {exhausts} from './plume.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {model} from './models.js'
 
 const LONG=1.03,at=d=>(d-7.95)*LONG,SIT=.26,deg=Math.PI/180,smooth=T.MathUtils.smoothstep
 // --- finish: one plain matt grey, no markings or lettering ------------------
@@ -128,9 +127,10 @@ export function arms(kind){
 }
 export const kindOf=o=>/Meteor/.test(o.name)?'meteor':/ASRAAM/.test(o.name)?'asraam':/AMRAAM/.test(o.name)?'amraam':/Paveway/.test(o.name)?'paveway':/Brimstone/.test(o.name)?'brimstone':/Storm/.test(o.name)?'storm':/tank/i.test(o.name)?'tank':/Sidewinder/.test(o.name)?'sidewinder':'paveway'
 
-// The wheels come out of the F-16's own model file.
+// The wheels come out of the F-16's own model file; fetched on first use, so that
+// the profile can be read outside a browser too.
 let wheelSet=null
-const wheels=()=>wheelSet||=model('teker').then(data=>new GLTFLoader().parseAsync(data,'')).then(({scene})=>{
+const wheels=()=>wheelSet||=import('./models.js').then(m=>m.model('teker')).then(data=>new GLTFLoader().parseAsync(data,'')).then(({scene})=>{
  scene.updateMatrixWorld(true);const set={WHEEL_MAIN:[],WHEEL_NOSE:[]}
  for(const root of scene.children)root.traverse(o=>{if(!o.isMesh)return;const name=o.name.startsWith('WHEEL_MAIN')||o.parent.name==='WHEEL_MAIN'?'WHEEL_MAIN':'WHEEL_NOSE',g=o.geometry.clone();for(const k of ['position','normal']){const a=g.attributes[k],f=new Float32Array(a.count*3);for(let i=0;i<a.count;i++)f.set([a.getX(i),a.getY(i),a.getZ(i)],i*3);g.setAttribute(k,new T.BufferAttribute(f,3))}g.applyMatrix4(o.matrixWorld);set[name].push({geometry:g,material:o.material})})
  return set

@@ -111,7 +111,7 @@ assert.ok(!valid(Array(7).fill(8)))
 assert.ok(!valid([8,-1,-1,-1,-1,-1,-1]))
 assert.ok(!valid([-1,-1,1,-1,1,-1,-1]))
 assert.ok(!valid([-1,-1,-1,gun,-1,-1,-1]))
-assert.equal(items.filter(x=>x.type==='air'&&!x.usable).length,9)
+assert.equal(items.filter(x=>x.type==='air'&&!x.usable).length,11) // Meteor and ASRAAM came with the Typhoon
 console.log('V4 yük, denge, donanım ve çevrimdışı kontrolü geçti',items.length)
 
 import {PerspectiveCamera,Quaternion} from 'three'
@@ -225,7 +225,9 @@ twin.phantom=true;twin.parking=true
 for(let i=0;i<240;i++)twin.step(1/120,{gas:1})
 assert.equal(twin.speed,0)
 checkpoint(twin)
-assert.equal(lastFlight(true).state.parking,true)
+assert.equal(lastFlight(twin).state.parking,true)
+// The Typhoon keeps a save of its own beside the other three.
+{const euro=new Flight();euro.typhoon=true;euro.smoke=false;assert.ok(!lastFlight(euro));checkpoint(euro);assert.ok(lastFlight(euro));assert.equal(lastFlight(twin).state.parking,true)}
 assert.ok(lastFlight().state.smoke)
 assert.equal(items[51].name,'AGM-65A Maverick')
 assert.ok(valid([51,13,0,1,0,13,51]))
