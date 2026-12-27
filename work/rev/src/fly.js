@@ -11,7 +11,7 @@ import {savas} from './savas.js'
 import {missions} from './gorev.js'
 import {payload} from './payload.js'
 import {displaySmoke} from './smoke.js'
-import {radio} from './radio.js'
+import {radio,CALLSIGNS} from './radio.js'
 import {checkpoint,lastFlight,restore,departure} from './departure.js'
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js'
 import {hangar} from './fleet.js'
@@ -245,23 +245,21 @@ async function init(profile){
   const near=()=>{let best=null,least=1e12;for(const r of strips){const d=(r.x-f.pos.x)**2+(r.z-f.pos.z)**2;if(d<least){least=d;best=r}}return best?' · En yakın meydan '+best.name+', '+Math.round(Math.sqrt(least)/1000)+' km':''}
   notify(['','Yakıt %25'+near(),'Yakıt çok az'+near(),'Yakıt bitti, motor durdu · Süzülerek in'][say])
  }
- const told={}
+ const told={},LIFT={lift:1,hover:1,forward:1,land:1}
  let shown='',cruise=false,strain=false,hello=false
  function extras(){
   const counts=f.flares+'/'+f.chaff
   if(counts!==shown){shown=counts;el('flare').textContent='Flare '+f.flares;el('chaff').textContent='Chaff '+f.chaff}
-  if(f.kind<2||f.lightning)return
-  const who=f.raptor?'raptor.':'typhoon.'
-  if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(who+'ready')}
-  if(f.typhoon){
-   // The Typhoon reports its own boards, chute and gear.
-   const now={brake:(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown}
-   for(const k in now){if(now[k]&&told[k]===false&&!f.training)comms.call('typhoon.'+k);told[k]=now[k]}
-  }
-  const fast=f.mach>1.02&&f.burner<.05&&!f.onGround
-  if(fast&&!cruise)comms.call(who+'cruise')
+  // Each aircraft reports for itself, by its own name.
+  const voice=CALLSIGNS[f.kind][0],raptor=f.raptor?'raptor.':'typhoon.'
+  if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(voice+'.ready')}
+  const now={brake:(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown,lift:!!f.vtol,hover:!!f.vtol&&f.liftMode===1&&f.agl>4,forward:!!f.exiting&&!f.onGround,land:!!f.vtol&&f.liftMode===1&&f.onGround}
+  for(const k in now){if(now[k]&&told[k]===false&&!f.training)comms.call((k in LIFT?'lightning.':'typhoon.')+k);told[k]=now[k]}
+  // Only the Raptor and the Typhoon hold it without reheat; the others announce the crossing itself.
+  const fast=f.mach>1.02&&(f.kind!==2&&f.kind!==3||f.burner<.05)&&!f.onGround
+  if(fast&&!cruise)comms.call(raptor+'cruise')
   cruise=fast||cruise&&f.mach>.98
-  if(Math.abs(f.nz)>7.6&&!strain){strain=true;comms.call(who+'g')}else if(Math.abs(f.nz)<5)strain=false
+  if(Math.abs(f.nz)>7.6&&!strain){strain=true;comms.call(raptor+'g')}else if(Math.abs(f.nz)<5)strain=false
   if(ac.hang){
    const next={amraam:0,sidewinder:0,bomb:0,sdb:0},items_=[]
    // AMRAAMs move to the centre line when bombs take the outer stations

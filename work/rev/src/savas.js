@@ -72,7 +72,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
    top.append(select([['bot','Bot'],...mates.map(p=>[p.id,p.name+(p.on?'':' (çevrimdışı)')])],s.who,v=>{s.who=v==='bot'?v:Number(v)},'Pilot'))
   }
   if(s.who==='bot')top.append(select(RANKS.map((r,n)=>[n,r]),s.rank,v=>{s.rank=Number(v)},'Rütbe, yani zorluk'))
-  top.append(select(PLANES.map((p,n)=>[n,p]),s.plane,v=>{s.plane=Number(v);s.load=kit(s.plane)},'Uçak'))
+  top.append(select(FILES.map((_,n)=>[n,PLANES[n]]),s.plane,v=>{s.plane=Number(v);s.load=kit(s.plane)},'Uçak'))
   if(i>0){const x=make('button','drop','✕');x.type='button';x.setAttribute('aria-label','Pilotu çıkar');x.onclick=()=>{draft()[side].splice(i,1);keep();draw()};top.append(x)}
   for(const [at,list,word] of [[0,SHORT[s.plane],'Isı güdümlü füze'],[2,LONG[s.plane],'Radar güdümlü füze']]){
    if(!list.includes(s.load[at]))s.load[at]=list[0]

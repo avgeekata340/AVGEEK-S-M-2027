@@ -5,11 +5,13 @@ const RATE=11025
 // Every tower and sector has its own voice from the same two speakers.
 const pitch={LTAG:1,LTAF:1.06,LTDB:.955,LTFG:1.04,LTAN:.975,adana:1,konya:.95,antalya:1.05,ankara:.98}
 const voiceOf=u=>pitch[u]??[1,1.05,.96,1.03,.98][(u.charCodeAt(u.length-1)+u.charCodeAt(u.length-2||0))%5]
+// Who is speaking, in the order of the aircraft: key of the recordings and the name on screen.
+export const CALLSIGNS=[['solo','SOLOTÜRK 21'],['fantom','FANTOM 303'],['raptor','RAPTOR 191'],['typhoon','TAYFUN 47'],['lightning','ŞİMŞEK 242']]
 export const unitName=u=>station(u).name
 export const unitFrequency=u=>{const f=station(u).f;return f+'0'.repeat(3-f.split('.')[1].length)}
 export function radio(profile,engine,source,el,prefs){
  const box=el('comms'),tag=el('speaker'),copy=el('words'),dial=el('dial')
- const phantom=!!profile.phantom,callsign=profile.raptor?'raptor':profile.typhoon?'typhoon':phantom
+ const [callsign,title]=CALLSIGNS[profile.kind]
  const file=fetch(source).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&new Uint8Array(b)).catch(()=>null)
  let bytes=null,amp=null,decoding=false,current=null,queue=[],crew=null,sources=[],inside=[]
  let lock=false,last=-1,remaining=0,waitUntil=0,tuned='',cache=new Map()
@@ -81,7 +83,7 @@ export function radio(profile,engine,source,el,prefs){
    current=item;remaining=.75;return
   }
   current=item;box.hidden=false
-  tag.textContent=item.pilot?(profile.raptor?'RAPTOR 191':profile.typhoon?'TAYFUN 47':phantom?'FANTOM 303':'SOLOTÜRK 21'):unitName(tuned).toLocaleUpperCase('tr-TR')
+  tag.textContent=item.pilot?title:unitName(tuned).toLocaleUpperCase('tr-TR')
   copy.textContent=item.body;box.classList.toggle('pilot',item.pilot)
   let length=item.body.length*.062
   if(ctx&&bytes){

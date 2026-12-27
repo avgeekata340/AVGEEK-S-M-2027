@@ -20,7 +20,7 @@ export function checkpoint(f){
   }))
  }catch{}
 }
-const named=f=>f.raptor?'.raptor':f.typhoon?'.typhoon':f.phantom?'.phantom':''
+const named=f=>f.raptor?'.raptor':f.typhoon?'.typhoon':f.phantom?'.phantom':f.lightning?'.lightning':''
 export function lastFlight(f={}){
  try{
   const v=JSON.parse(localStorage.getItem(key+named(f)))
