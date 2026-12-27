@@ -129,6 +129,8 @@ export function atmosphere(scene,r,tex,prefs){
   // Aloft only the aircraft itself casts, so the map can close in on it.
   const reach=own&&f.agl>48?10.4:13,view=key.shadow.camera
   if(view.right!==reach){Object.assign(view,{left:-reach,right:reach,top:reach,bottom:-reach});view.updateProjectionMatrix()}
+  // The Typhoon's long, plain curves show every step of a grazing shadow.
+  key.shadow.normalBias=f.typhoon?.1:.017
   key.shadow.needsUpdate=r.shadowMap.enabled&&(f.agl<48||own&&prefs.seen!==false);sky.position.copy(cam.position)
   scene.fog.density=.000082/(prefs.range*(1+Math.max(0,cam.position.y)*.00019))*mix(.8,1,light);u.tm.value=t
   key.target.position.copy(f.pos);key.position.copy(f.pos).addScaledVector(lamp,74)
