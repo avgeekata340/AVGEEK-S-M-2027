@@ -6,10 +6,16 @@ export function hangarAO(mobile){
  const value=readSettings().occlusion
  return Number.isFinite(value)&&value>=0&&value<=100?value/100:mobile?.55:.78
 }
+const gradeDefault=75
+export function hangarGrade(){
+ const value=readSettings().grading
+ return (Number.isFinite(value)&&value>=0&&value<=100?value:gradeDefault)/100
+}
 export function preferences(el,mobile){
  const spec=[
   ['sharpness','Çözünürlük',80,120,100],['range','Görüş mesafesi',65,145,100],
-  ['reflection','Yansıma',0,125,85],['occlusion','Ortam gölgesi (AO)',0,100,mobile?55:78],['shake','Kamera titreşimi',0,150,75],
+  ['reflection','Yansıma',0,125,85],['occlusion','Ortam gölgesi (AO)',0,100,mobile?55:78],
+  ['grading','Renk düzenleme',0,100,gradeDefault],['shake','Kamera titreşimi',0,150,75],
   ['sensitivity','Kumanda hassasiyeti',55,150,100],['motor','Motor sesi',0,100,86],['wind','Rüzgâr sesi',0,100,88],['radio','Telsiz sesi',0,100,91]
  ]
  const state={},dlg=el('prefDialog')

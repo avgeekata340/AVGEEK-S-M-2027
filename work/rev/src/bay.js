@@ -1,4 +1,4 @@
-import {hangarAO} from './preferences.js'
+import {hangarAO,hangarGrade} from './preferences.js'
 import {ambientOcclusion} from './occlusion.js'
 import {surfaces} from './finish.js'
 import * as T from 'three'
@@ -52,7 +52,7 @@ const floorShader={
 export function bay(canvas,report){
  const touch=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
- const ao=ambientOcclusion(r,touch),intensity=hangarAO(touch)
+ const ao=ambientOcclusion(r,touch),intensity=hangarAO(touch),grade=hangarGrade()
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.06
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.12,120);scene.background=new T.Color(0x0c0c0c)
@@ -172,7 +172,7 @@ export function bay(canvas,report){
   if(!drawn)return
   place()
   current.plane.update(f,0,false,cam,canvas.height)
-  ao.render(scene,cam,intensity)
+  ao.render(scene,cam,intensity,grade)
  }
  function size(){
   const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight,aspect=w/h

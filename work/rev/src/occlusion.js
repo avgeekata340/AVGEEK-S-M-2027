@@ -5,7 +5,7 @@ import * as T from 'three'
 export function ambientOcclusion(renderer,mobile=false){
  let target,failed=false
  const size=new T.Vector2()
- const u={frameRGB:{value:null},frameZ:{value:null},pixel:{value:new T.Vector2()},clipRange:{value:new T.Vector2()},focal:{value:0},strength:{value:0}}
+ const u={frameRGB:{value:null},frameZ:{value:null},pixel:{value:new T.Vector2()},clipRange:{value:new T.Vector2()},focal:{value:0},strength:{value:0},grade:{value:0}}
  const material=new T.ShaderMaterial({
   depthTest:false,depthWrite:false,blending:T.NoBlending,toneMapped:false,
   uniforms:u,defines:{DIRECTIONS:mobile?3:5},
@@ -15,7 +15,23 @@ export function ambientOcclusion(renderer,mobile=false){
    varying vec2 screen;
    uniform sampler2D frameRGB,frameZ;
    uniform vec2 pixel,clipRange;
-   uniform float focal,strength;
+   uniform float focal,strength,grade;
+   // Display-referred finish after each material's own tone mapper. The curve
+   // is anchored at black and white. Use luma to preserve saturated markings.
+   vec3 gradeRGB(vec3 rgb){
+    if(grade<=0.)return rgb;
+    float y=dot(rgb,vec3(.2126,.7152,.0722));
+    float spread=max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
+    float vivid=smoothstep(.18,.68,spread);
+    float body=smoothstep(.04,.24,y)*(1.-smoothstep(.68,.99,y));
+    float curve=.42*y*(1.-y)*(y-.45)*smoothstep(.03,.23,y);
+    float cool=smoothstep(.025,.22,y)*(1.-smoothstep(.24,.56,y));
+    float warm=smoothstep(.43,.79,y)*(1.-smoothstep(.8,1.,y));
+    vec3 split=vec3(-.014,.001,.018)*cool+vec3(.014,.002,-.017)*warm;
+    vec3 result=rgb+(curve+split)*(1.-.86*vivid);
+    result+=(rgb-y)*body*mix(.075,-.012,vivid);
+    return mix(rgb,clamp(result,0.,1.),grade);
+   }
    float distanceAt(vec2 pos){
     float d=texture2D(frameZ,pos).r;
     return clipRange.x/(1.-d*(1.-clipRange.x/clipRange.y));
@@ -28,7 +44,7 @@ export function ambientOcclusion(renderer,mobile=false){
    void main(){
     vec4 source=texture2D(frameRGB,screen);
     float z=distanceAt(screen);
-    if(z>380.||z<.12){gl_FragColor=source;return;}
+    if(strength<=0.||z>380.||z<.12){gl_FragColor=vec4(gradeRGB(source.rgb),source.a);return;}
     float reach=clamp(.043*z,.055,3.2);
     float pixels=clamp(reach*focal/z,2.,36.);
     float shade=0.;
@@ -49,7 +65,7 @@ export function ambientOcclusion(renderer,mobile=false){
     float fade=smoothstep(0.,pixels*.55,min(edge.x,edge.y))*(1.-smoothstep(125.,380.,z));
     float bright=max(source.r,max(source.g,source.b));
     float ao=min(.32,.77*shade/float(DIRECTIONS))*strength*fade*(1.-smoothstep(.78,1.,bright));
-    gl_FragColor=vec4(source.rgb*(1.-ao),source.a);
+    gl_FragColor=vec4(gradeRGB(source.rgb*(1.-ao)),source.a);
    }`
  })
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
@@ -58,8 +74,8 @@ export function ambientOcclusion(renderer,mobile=false){
  function release(){
   target?.dispose();target=null;u.frameRGB.value=u.frameZ.value=null
  }
- function render(scene,camera,amount){
-  if(!amount||failed){release();renderer.render(scene,camera);return}
+ function render(scene,camera,amount,grade=0){
+  if((!amount&&!grade)||failed){release();renderer.render(scene,camera);return}
   renderer.getDrawingBufferSize(size)
   const {x:w,y:h}=size
   if(!target||target.width!==w||target.height!==h){
@@ -83,6 +99,7 @@ export function ambientOcclusion(renderer,mobile=false){
   u.clipRange.value.set(camera.near,camera.far)
   u.focal.value=h*camera.projectionMatrix.elements[5]*.5
   u.strength.value=amount
+  u.grade.value=grade
   renderer.setRenderTarget(target)
   try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
   renderer.render(quad,ortho)

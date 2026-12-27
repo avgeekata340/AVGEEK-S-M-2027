@@ -83,6 +83,7 @@ Başlangıçta Ayarlar → Tuş düzeni veya duraklatınca Tuşlar ile PC tuşla
 değiştirebilirsin. Bir işlev seçip yeni tuşa bas, ardından Kaydet'i seç.
 Çakışan tuşlar yer değiştirir. Varsayılanlar ve Kaydet ile geri alabilirsin.
 Depolama izni olmayan tarayıcılarda değişiklikler yalnızca o sekmede kalır.
+Renk düzenleme, uçuş ve hangar görüntüsüne uygulanır. Eski renkler için %0 seç.
 Ortam gölgesi (AO) ayarını sıfıra indirerek ek gölgelendirmeyi kapatabilirsin.
 Ayarlar menüsünde çözünürlük, gölge, yansıma, görüş mesafesi, ses, titreşim ve kumanda hassasiyeti bulunur.
 Görüntü ayarları Akıcı, Dengeli ve Net. Takılma olursa Akıcı'yı seç.
