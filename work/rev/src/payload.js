@@ -40,7 +40,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  const sensor=gimbal(root,f,el)
  const rack=group(root),mounts=slots.map(n=>{
   const a=Math.abs(n)
-  if(f.lightning){const m=group(rack,Math.sign(n)*(a===3?4.47:a*.56),a===3?1.643:1.43,a===3?1.92:.3);if(a===3)box(m,mat(0x545963),0,.19,0,.071,.31,1.14);else group(m);return m}
+  if(f.lightning){const m=group(rack,Math.sign(n)*(a===3?4.47:a*.56),a===3?1.62:1.11,a===3?2.1:.3);if(a===3)box(m,mat(0x545963),0,.19,0,.071,.31,1.14);else group(m);return m}
   if(f.typhoon){const m=group(rack,Math.sign(n)*HOOKS[a][0],HOOKS[a][1],HOOKS[a][2]);m.add(group(m));return m} // its pylons belong to the airframe
   const y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
   const m=group(rack,n*(f.raptor?(a===3?.52:.34):f.phantom?1.4:1.29),y,f.raptor?(a===3?-1:.5):a?.32+a*.39:.38)

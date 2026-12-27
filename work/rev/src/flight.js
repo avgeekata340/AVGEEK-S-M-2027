@@ -221,8 +221,8 @@ export class Flight {
    this.frame.setFromAxisAngle(up,-this.heading*rad);this.rollRate=0
   }
   this.vertical=approach(this.vertical,this.vel.y,6,dt)
-  const mainRadius=this.lightning?.393:this.phantom?.394:this.raptor?.45:this.typhoon?.39:.338
-  const noseRadius=this.lightning?.275:this.phantom?.286:this.raptor?.31:this.typhoon?.3:.338*23.64/35.35
+  const mainRadius=this.lightning?.41:this.phantom?.394:this.raptor?.45:this.typhoon?.39:.338
+  const noseRadius=this.lightning?.3:this.phantom?.286:this.raptor?.31:this.typhoon?.3:.338*23.64/35.35
   this.wheelOmega=approach(this.wheelOmega,ground?v/mainRadius:0,ground?25:(this.gearDown?.5:4),dt)
   // Integrate front phase before wrapping. Multiplying the wrapped main
   // phase by the radius ratio produced a half-turn jump each revolution.

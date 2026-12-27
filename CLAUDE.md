@@ -42,6 +42,12 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Kendi telsiz konuşmaları var.
   - Manevrası F-16 ile F-22 arasında, F-22'ye bir tık daha yakın.
   - Flare, chaff ve bütün karşı tedbir sistemleri tam çalışır.
+- **F-35B**:
+  - Altın kanopi rengi ve kokpit içi beğenildi; dokunma.
+  - Dış ölçüler gerçek üç görünüş çizimiyle birebir (15,6 m boy, 10,7 m açıklık, 4,36 m yükseklik). Üstten görünüş çizimle aynı olmalı.
+  - İniş takımı kısa: uçak gerçek yüksekliğinde (`RIDE=1.76`), uzatma.
+  - Arka motor kısmı ince, egzoz kısa ve küçük; tombul olmaz. Kanat omuzdan başlar.
+  - Kontrol yüzeyleri ve dikey iniş kapakları kare durmaz: gerçek şekilde, testere dişli ve kalınlığı belli.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Bütün uçaklarda flare, chaff ve paraşüt var.
 - Tanklar oyuncuya füze atar (yer hedefi görevi).

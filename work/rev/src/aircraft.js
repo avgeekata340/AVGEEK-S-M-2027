@@ -29,9 +29,9 @@ export const typhoon={
 import {lightning,lightningFrame} from './lightning.js'
 export const f35={
  lightning:true,nation:'ABD',registration:'VMFA-242',name:'F-35B Lightning II',variant:'USMC    /    STOVL · DİKEY İNİŞ',file:'f35b',floor:'jet',far:22,
- build:lightning,frame:lightningFrame,wheels:[1.446,2.27],wing:{root:[1.83,-.245,4.546,2.094],tip:[5.35,2.205,3.738,1.973]},
- smokePorts:[[-5.33,1.97,3.18],[5.33,1.97,3.18]],engines:[{at:[0,2,6.44],yaw:-Math.PI/2,radius:.49,length:5.4,violet:true}],
- decoys:{flare:[1.29,1.62,4.12],chaff:[1.38,1.74,4.36]},gun:{at:[0,1,0],rounds:0,rate:55},seat:[0,3.02,-4.51],sight:-.107,look:[160,88,86],stick:[.465,-.64,-.485]
+ build:lightning,frame:lightningFrame,wheels:[2.245,1.97],wing:{root:[1.84,-.6,4.58,2.06],tip:[5.32,2.18,3.71,2.11]},
+ smokePorts:[[-5.32,2.11,3.3],[5.32,2.11,3.3]],engines:[{at:[0,1.86,5.9],yaw:-Math.PI/2,radius:.42,length:5.4,violet:true}],
+ decoys:{flare:[1.29,1.61,4.4],chaff:[1.38,1.66,4.7]},gun:{at:[0,1,0],rounds:0,rate:55},seat:[0,2.78,-4.5],sight:-.107,look:[160,88,86],stick:[.465,-.64,-.485]
 }
 // The number each aircraft has online, in Story Mode and in the hangar.
 for(const [i,p] of [solo,phantom,raptor,typhoon,f35].entries())p.kind=i
