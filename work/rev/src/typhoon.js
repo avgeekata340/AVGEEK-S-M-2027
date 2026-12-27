@@ -74,10 +74,10 @@ function rest(g){
 const plain=list=>mergeGeometries(list.map(g=>{const q=g.index?g.toNonIndexed():g.clone();for(const k of Object.keys(q.attributes))if(k!=='position'&&k!=='normal')q.deleteAttribute(k);return q}))
 // --- shapes ---------------------------------------------------------------------
 // Fuselage sections: [d, half width, top, widest at, bottom, squareness across, up]
-const BODY=[[0,.003,2.443,2.44,2.437,1,1],[.012,.028,2.47,2.44,2.41,1,1],[.05,.055,2.495,2.441,2.386,1,1],[.25,.135,2.6,2.465,2.33,1,1],[.7,.262,2.775,2.505,2.235,1,1],[1.15,.372,2.905,2.518,2.13,1,1],[1.6,.46,3.005,2.522,2.04,1,1],
- [2,.516,3.085,2.525,1.978,.98,.99],[2.45,.556,3.15,2.52,1.94,.95,.97],[3.2,.6,3.27,2.5,1.905,.91,.95],[4.2,.64,3.3,2.47,1.88,.88,.93],[5.2,.68,3.2,2.41,1.83,.85,.93],[5.7,.7,3.08,2.37,1.79,.83,.93],
- [6.2,.725,2.97,2.33,1.73,.82,.93],[7.2,.775,2.95,2.25,1.58,.8,.93],[8.1,.825,2.95,2.18,1.44,.78,.93],[9.2,.86,2.945,2.15,1.35,.77,.93],[10.6,.88,2.92,2.13,1.33,.77,.93],[12,.875,2.87,2.104,1.384,.79,.94],
- [13.2,.85,2.78,2.071,1.471,.8,.95],[14.05,.82,2.66,2.06,1.56,.8,.96]]
+const BODY=[[0,.003,2.453,2.45,2.447,1,1],[.012,.024,2.476,2.45,2.424,1,1],[.05,.048,2.5,2.452,2.404,1,1],[.25,.115,2.585,2.475,2.36,1,1],[.7,.222,2.755,2.52,2.278,1,1],[1.15,.308,2.9,2.54,2.195,1,1],
+ [1.6,.374,3.02,2.55,2.125,1,1],[2,.42,3.12,2.55,2.07,.98,.99],[2.45,.46,3.19,2.54,2.025,.95,.97],[3.2,.505,3.28,2.51,1.97,.91,.95],[4.2,.555,3.3,2.475,1.92,.88,.93],[5.2,.61,3.2,2.41,1.855,.85,.93],
+ [5.7,.64,3.08,2.37,1.81,.83,.93],[6.2,.682,2.97,2.33,1.745,.82,.93],[7.2,.755,2.95,2.25,1.59,.8,.93],[8.1,.818,2.95,2.18,1.445,.78,.93],[9.2,.86,2.945,2.15,1.35,.77,.93],[10.6,.88,2.92,2.13,1.33,.77,.93],
+ [12,.875,2.87,2.104,1.384,.79,.94],[13.2,.85,2.78,2.071,1.471,.8,.95],[14.05,.82,2.66,2.06,1.56,.8,.96]]
 const FINE=spline(BODY,5)
 const row=d=>{const i=Math.max(1,FINE.findIndex(r=>r[0]>=d)),a=FINE[i-1],b=FINE[i]||a,k=clamp((d-a[0])/(b[0]-a[0]||1));return a.map((v,n)=>v+(b[n]-v)*k)}
 const NOSE=40
@@ -139,7 +139,7 @@ export function typhoon(){
  const span=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)
 
  // Canopy and the spine that carries its line aft; one formula for both.
- const GLASS=spline([[2.18,.03,3.125,3.12],[2.44,.19,3.285,3.125],[2.89,.335,3.475,3.11],[3.33,.42,3.61,3.1],[3.73,.46,3.68,3.1],[4.11,.475,3.7,3.115],[4.55,.475,3.692,3.145],[5,.46,3.645,3.19],[5.5,.435,3.56,3.26],[5.9,.415,3.482,3.35],[6.2,.4,3.42,3.42]],6)
+ const GLASS=spline([[2.18,.03,3.16,3.15],[2.44,.17,3.275,3.15],[2.89,.305,3.462,3.13],[3.33,.385,3.632,3.12],[3.62,.415,3.702,3.115],[4,.435,3.73,3.125],[4.55,.44,3.722,3.155],[5,.43,3.675,3.2],[5.5,.413,3.58,3.28],[6.2,.4,3.42,3.42]],6)
    .map(([d,w,top,sill])=>{const y=deck(d,w)-.04;return [d,w,y,top-y,Math.min(top,Math.max(sill,y+.07))]})
  const SPINE=spline([[6.2,.4,2.85,.57,.45],[6.8,.4,2.85,.46,.5],[7.6,.39,2.85,.345,.6],[8.6,.37,2.855,.265,.7],[9.7,.34,2.85,.225,.75],[10.8,.305,2.835,.21,.75],[12,.25,2.8,.2,.75],[13.2,.17,2.75,.16,.75],[14,.1,2.69,.1,.75]],4)
  const dome=([d,w,y,h],n=40)=>Array.from({length:n+1},(_,i)=>{const a=Math.PI*(1-i/n),c=Math.cos(a);return [w*Math.sign(c)*Math.abs(c)**.82,y+h*Math.sin(a)**.9,at(d)]})
@@ -178,9 +178,9 @@ export function typhoon(){
  }
  // Measured on the photograph: the ramp leads at 4.2 m, the cheeks are cut back to 4.8.
  const mouth=(o=0)=>(u,part)=>o+(part===0?4.2:part===2?4.86:4.2+.5*smooth(u,0,.17)+.16*clamp((u-.1)/.4))
- const LIP=smile(4.2,.68,1.78,.62,1.2,.36,mouth()),trunk=[LIP,smile(5.15,.705,1.79,.62,1.19,.32,.2),smile(6.3,.76,1.84,.75,1.15,.26,.1),smile(7.6,.82,1.85,.35,1.14,.2,0),smile(9.2,.88,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
+ const LIP=smile(4.2,.6,1.78,.8,1.21,.42,mouth()),trunk=[LIP,smile(5.15,.64,1.79,.72,1.195,.36,.2),smile(6.3,.715,1.84,.8,1.15,.28,.1),smile(7.6,.8,1.85,.35,1.14,.2,0),smile(9.2,.875,1.95,.15,1.2,.1,0),smile(10.4,.83,2,.1,1.32,.1,0)]
  skin.push(sheet(trunk.slice(0,2).concat(trunk.slice(2)),true))
- const inside=[smile(4.2,.658,1.758,.62,1.222,.36,mouth(.012)),smile(5.2,.665,1.76,.6,1.215,.32,.2),smile(5.86,.67,1.77,.55,1.2,.28,0)]
+ const inside=[smile(4.2,.578,1.758,.8,1.232,.42,mouth(.012)),smile(5.2,.605,1.76,.7,1.218,.36,.2),smile(5.86,.63,1.77,.6,1.2,.3,0)]
  mesh(facet(inside[2].slice(0,-1)),black)
  mesh(sheet([LIP,inside[0]],true),light)
  {const duct=dark.clone();duct.onBeforeCompile=q=>{q.vertexShader='varying vec3 vAt;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt=position;');q.fragmentShader='varying vec3 vAt;\n'+q.fragmentShader.replace('#include <map_fragment>',`diffuseColor.rgb=mix(vec3(.34,.36,.38),diffuseColor.rgb,smoothstep(${at(4.7).toFixed(3)},${at(5.6).toFixed(3)},vAt.z));if(abs(vAt.x)<.26&&vAt.z>${at(5.9).toFixed(3)})discard;`)};duct.customProgramCacheKey=()=>'typhoon-duct';mesh(plain([sheet(inside)]),duct)}mesh(facet(inside[2].slice(0,-1)),black)
@@ -189,7 +189,7 @@ export function typhoon(){
   mesh(new T.ExtrudeGeometry(wall,{depth:.04,bevelEnabled:false}).rotateY(-Math.PI/2).translate(.02,0,0),dark)
   rod(jet,light,[0,1.205,at(4.855)],[0,1.775,at(4.335)],.022,.022,12)}
  // Wedge that keeps the slow air under the belly out of the ducts.
- {const wedge=new T.Shape([[0,4.5],[.56,5.35],[.56,6],[-.56,6],[-.56,5.35]].map(([x,d])=>new T.Vector2(x,-at(d))))
+ {const wedge=new T.Shape([[0,4.5],[.5,5.35],[.5,6],[-.5,6],[-.5,5.35]].map(([x,d])=>new T.Vector2(x,-at(d))))
   mesh(new T.ExtrudeGeometry(wedge,{depth:.42,bevelEnabled:false}).rotateX(-Math.PI/2).translate(0,1.8,0),dark)}
 
  // Wing: 53 degrees, low on the body, slats and two flaperons a side.
@@ -209,20 +209,20 @@ export function typhoon(){
   {const tilt=g=>g.rotateX(-4.4*deg).translate(s*5.36,wy(5.36)+.03,at(12.6))
    skin.push(tilt(lathe([[-1.5,0],[-1.44,.05],[-1.25,.095],[-.9,.128],[1.0,.13],[1.3,.105],[1.36,.085]],20)));mesh(tilt(new T.CircleGeometry(.09,16).translate(0,0,1.36)),dark);mesh(tilt(new T.SphereGeometry(.052,14,10).translate(0,0,-1.46)),dark)}
   // Canard: low on the nose sides, ten degrees down, all of it moves.
-  const hub=hinged(s*.5,2.42,3.3),down=10*deg,cp=(u,d,h)=>[s*(.5+u*Math.cos(down)+h*Math.sin(down)),2.42-u*Math.sin(down)+h*Math.cos(down),at(d)]
-  moving(foil([[0,2.3,3.88,.1],[1.36,3.72,4.27,.045],[1.43,3.82,4.29,.03],[1.46,3.92,4.27,.012]],cp,s<0),hub);hub.userData.axis=new T.Vector3(1,0,0);controls.canards.push(hub)
+  const hub=hinged(s*.42,2.42,3.3),down=10*deg,cp=(u,d,h)=>[s*(.42+u*Math.cos(down)+h*Math.sin(down)),2.42-u*Math.sin(down)+h*Math.cos(down),at(d)]
+  moving(foil([[0,2.3,3.88,.1],[1.42,3.72,4.27,.045],[1.49,3.82,4.29,.03],[1.52,3.92,4.27,.012]],cp,s<0),hub);hub.userData.axis=new T.Vector3(1,0,0);controls.canards.push(hub)
   // strake below the cockpit
-  skin.push(foil([[0,4.42,5.5,.045],[.1,4.8,5.5,.036],[.17,5.12,5.48,.026],[.2,5.3,5.45,.012]],(u,d,h)=>[s*(.62+u),2.68-.12*u+h,at(d)],s<0))
+  skin.push(foil([[0,4.42,5.5,.045],[.1,4.8,5.5,.036],[.17,5.12,5.48,.026],[.2,5.3,5.45,.012]],(u,d,h)=>[s*(.54+u),2.68-.12*u+h,at(d)],s<0))
   // pylons
   for(const [x,d,l] of [[2.7,10.05,1.7],[4.2,11.75,1.25]]){
    const sh=new T.Shape([[-l*.62,.3],[-l*.4,.06],[l*.5,.06],[l*.62,.3]].map(([a,b])=>new T.Vector2(a,b)));skin.push(new T.ExtrudeGeometry(sh,{depth:.09,bevelEnabled:true,bevelThickness:.012,bevelSize:.012,bevelSegments:2}).rotateY(-Math.PI/2).translate(s*x+.045,1.52,at(d)))
   }
  }
  // Fin with its rudder, fillet and the ram-air scoop at its foot.
- const FIN=[[-.12,10.8,14.6,.24],[.4,11.55,14.82,.2],[2.4,14.95,16.33,.09],[2.72,15.42,16.45,.06],[2.8,15.62,16.46,.035],[2.84,15.86,16.37,.012]],fp=(u,d,h)=>[h,2.72+u,at(d)],rc=u=>1.2-.2*u
+ const FIN=[[-.12,11.15,15.02,.36],[.4,11.93,15.18,.31],[2.25,14.73,16.2,.16],[2.5,15.13,16.34,.13],[2.62,15.38,16.41,.1],[2.69,15.62,16.42,.07],[2.72,15.86,16.36,.03]],fp=(u,d,h)=>[h,2.72+u,at(d)],rc=u=>.97-.17*u
  {const cut=u=>{const r=mixRow(FIN,u);return [...r.slice(0,4),0,1-rc(u)/(r[2]-r[1])]}
-  skin.push(foil([FIN[0],mixRow(FIN,.22)],fp,true),foil([cut(.22),cut(1.2),cut(2.5)],fp,true),foil([mixRow(FIN,2.5),FIN[3],FIN[4]],fp,true))
-  const tail=u=>{const r=cut(u);return [...r.slice(0,4),r[5]+.004,1]},A=cut(.235),B=cut(2.485),pa=new T.Vector3(...fp(.235,A[1]+(A[2]-A[1])*A[5],0)),pb=new T.Vector3(...fp(2.485,B[1]+(B[2]-B[1])*B[5],0)),pivot=new T.Group();pivot.position.copy(pa);jet.add(pivot);moving(foil([tail(.235),tail(1.2),tail(2.485)],fp,true),pivot);pivot.userData.axis=pb.sub(pa).normalize();controls.rudder=pivot
+  skin.push(foil([FIN[0],mixRow(FIN,.22)],fp,true),foil([cut(.22),cut(1.2),cut(2.3)],fp,true),foil([mixRow(FIN,2.3),...FIN.slice(3)],fp,true))
+  const tail=u=>{const r=cut(u);return [...r.slice(0,4),r[5]+.004,1]},A=cut(.235),B=cut(2.285),pa=new T.Vector3(...fp(.235,A[1]+(A[2]-A[1])*A[5],0)),pb=new T.Vector3(...fp(2.285,B[1]+(B[2]-B[1])*B[5],0)),pivot=new T.Group();pivot.position.copy(pa);jet.add(pivot);moving(foil([tail(.235),tail(1.2),tail(2.285)],fp,true),pivot);pivot.userData.axis=pb.sub(pa).normalize();controls.rudder=pivot
   skin.push(sheet([[11.05,.2,2.9,.36],[11.8,.17,2.86,.36],[12.9,.1,2.8,.26]].map(r=>dome(r,16)),true));mesh(facet(dome([11.06,.17,2.93,.29],16),false),black)}
  // Housing of the brake parachute under the rudder.
  skin.push(lathe([[-1.7,.02],[-1.1,.12],[-.4,.155],[.55,.145],[.95,.1]],22).translate(0,2.76,at(14.45)));mesh(lathe([[.95,.1],[1.07,.045],[1.08,0]],22).translate(0,2.76,at(14.45)),light)
@@ -272,7 +272,7 @@ export function typhoon(){
   mesh(plain([arch(3.55,.008,.075)]),trim)
   for(const s of [-1,1])pipe(jet,trim,GLASS.filter((_,i)=>i%4===0||i===GLASS.length-1).map(q=>pane(q,48,.004).at(s<0?0:-1)),.013,70,8)
  // PIRATE infrared ball left of the windscreen, and the probe door on the right.
- const eye=std(0x15191d,.7,.12);bulb(jet,trim,-.23,deck(2.2,.23)-.005,at(2.2),.1,.09,.22);bulb(jet,eye,-.23,deck(2.05,.23)+.055,at(2.05),.075,.075,.075)
+ const eye=std(0x15191d,.7,.12);bulb(jet,trim,-.17,deck(2.12,.17)-.01,at(2.12),.07,.07,.19);bulb(jet,eye,-.17,deck(2,.17)+.035,at(1.99),.052,.052,.052)
 
  // Aerials, probes, lights, wicks, gun port.
  const bits=group(jet)
@@ -299,7 +299,7 @@ export function typhoon(){
  const legs=[],links=[],liner=std(0xa9aeab,.1,.72,{side:T.DoubleSide}),deep=std(0x5f6564,.1,.8,{side:T.DoubleSide}),primer=std(0xd6d9d6,.25,.5)
  const wheel=(parent,name,r,x,y,z,turn=0)=>{const g=group(parent,x,y,z),hold=group(g);hold.rotation.y=turn;hold.scale.setScalar(r);wheels().then(set=>{for(const o of set[name])mesh(o.geometry,o.material,hold)}).catch(()=>{});return g}
  const low=(rows,d,x)=>{const i=Math.max(1,rows.findIndex(q=>q[0]>=d)),a=rows[i-1],b=rows[i],k=clamp((d-a[0])/(b[0]-a[0])),q=a.map((v,n)=>v+(b[n]-v)*k),R=corner(d),t=clamp((Math.abs(x)-(q[1]-R))/R);return Math.abs(x)>q[1]+.02?9:q[2]+q[3]*x*x+R*(1-Math.sqrt(1-t*t))}
- const TRUNK=[[5.2,.706,1.19,.32],[6.3,.76,1.15,.26],[7.6,.82,1.14,.2],[9.2,.88,1.2,.1],[10.4,.83,1.32,.1]]
+ const TRUNK=[[5.2,.642,1.195,.36],[6.3,.715,1.15,.28],[7.6,.8,1.14,.2],[9.2,.875,1.2,.1],[10.4,.83,1.32,.1]]
  const keel=(d,x)=>{const q=row(d),c=clamp(Math.abs(x)/q[1])**(1/q[5]),body=q[3]-(q[3]-q[4])*Math.sqrt(Math.max(0,1-c*c))**q[6];return Math.min(body,d<10.4?low(TRUNK,d,x):9)}
  const under=(d,x)=>Math.abs(x)>1.0?wy(Math.abs(x))-.118:Math.min(keel(d,x),1.78)
  const wells=group(jet)
@@ -388,7 +388,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
  const chute=brakingChute(root,profile,canopy),fire=exhausts(jet,profile),spark=blob('#ffffff')
  const lamp=canopy&&!matchMedia('(pointer:coarse)').matches?new T.PointLight(0xffb27a,0,9,1.7):null
  if(lamp){lamp.position.set(0,2.3,at(16.4));jet.add(lamp)}
- const nav=[-1,1].map(s=>glow(jet,s*5.38,1.79,at(10.95),s<0?0xff2e1a:0x00ffa3,.32,spark,.9)),strobe=glow(jet,0,5.6,at(16.2),0xff2710,.34,spark)
+ const nav=[-1,1].map(s=>glow(jet,s*5.38,1.79,at(10.95),s<0?0xff2e1a:0x00ffa3,.32,spark,.9)),strobe=glow(jet,0,5.48,at(16.2),0xff2710,.34,spark)
  const hot=new T.Color(),cold=new T.Color(0x090706),lit=new T.Color(0xffa24a),tip=new T.Vector3(),foot=new T.Vector3(),up=new T.Vector3(0,1,0)
  let open=0,canard=0
  return {root,reflections(k){for(const m of materials)m.envMapIntensity=k*(m===glass?1.7:.74)},
