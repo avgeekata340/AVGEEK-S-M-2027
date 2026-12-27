@@ -19,6 +19,8 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - **Eurofighter Typhoon**:
   - Boya, işaret, yazı, kod, bayrak yok; dümdüz mat gri.
   - Oranlar gerçek fotoğrafla birebir (15,96 m boy, 10,95 m açıklık, 5,28 m yükseklik). Gövde ince, köşesiz, oyuncak gibi değil.
+  - Sırt alçak: kanopiden kuyruğa giden yerde kabarıklık yok. Gövde, kullanıcının attığı fotoğrafla üst üste bindirilerek ölçüldü; kalınlaştırma.
+  - Kokpiti kullanıcı beğendi ("birebir olmuş"); düzenini değiştirme.
   - Kanopi koyu, fazla saydam değil.
   - Silahlar: Meteor, AIM-120, ASRAAM; Storm Shadow, Brimstone; Paveway IV, Enhanced Paveway II; Mauser BK-27. Kızılötesi kamera var.
   - Kokpit kuralı (yalnız Eurofighter için, öbür uçakların kokpitine uygulanmaz): tamamen dijital. Tuş YALNIZ HUD'un hemen altında var (otopilot tuşları). Başka hiçbir yerde tuş, düğme, gösterge yok: ekran çevresinde, konsolda, yan panellerde de yok. Geri kalan her yer ekran; yan yana üç kocaman ekran var.

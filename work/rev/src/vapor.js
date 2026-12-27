@@ -117,6 +117,16 @@ export function vapor(scene,body,wing,prefs={}){
   const m=new T.Mesh(g,ribbon);m.frustumCulled=false;m.renderOrder=4;m.visible=false;scene.add(m)
   return {mesh:m,hand:s,at:new T.Vector3(s*(tip[0]+.05),tip[3],tip[2]-.2),points:[],last:-9}
  })
+ // The cloud that stands around the body while it passes through the speed of sound:
+ // a thin skirt opening from the canopy back to the fin, with a sharp, flat rear edge.
+ const skirt={value:0},hood=new T.Mesh(new T.LatheGeometry([[.95,-2.2],[1.5,-1.2],[2.35,0],[3.3,1.15],[4.15,2.05],[4.75,2.6]].map(q=>new T.Vector2(...q)),72).rotateX(Math.PI/2),new T.ShaderMaterial({uniforms:{...uniforms,uSkirt:skirt},transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`varying vec2 vUv;varying float vRim;void main(){vUv=uv;vec4 p=modelViewMatrix*vec4(position,1.);vRim=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}`,
+  fragmentShader:noise+`uniform float uTime,uSkirt,uLight;varying vec2 vUv;varying float vRim;void main(){
+   float a=vUv.x*6.2832,m=fbm(vec2(cos(a)*3.+uTime*.7,sin(a)*3.+vUv.y*2.-uTime*5.)),streak=fbm(vec2(a*5.,vUv.y*1.5-uTime*7.));
+   float k=uSkirt*smoothstep(.02,.5,vUv.y)*(1.-smoothstep(.74,1.,vUv.y+.5*(m-.5)+.18*(streak-.5)))*smoothstep(.2,.85,m*.75+streak*.5)*(.55+.9*m)*mix(.8,1.,vRim);
+   if(k<.006)discard;gl_FragColor=vec4(vec3(.95,.965,1.)*uLight,min(k*.95,.86));}`}))
+ hood.position.set(0,2.2,.6);hood.renderOrder=4;hood.frustumCulled=false
+ const shell=new T.Group();shell.name='Ses hızı buharı';shell.add(hood);shell.visible=false;scene.add(shell)
  const side=new T.Vector3(),now=new T.Vector3(),along=new T.Vector3(),view=new T.Vector3(),power=[0,0]
  return {get power(){return Math.max(...power)},update(f,dt,inside,light=1,cam=null){
   const air=f.onGround||f.crash?0:clamp((f.ias-75)/55)*clamp((11500-f.pos.y)/3500)
@@ -129,6 +139,9 @@ export function vapor(scene,body,wing,prefs={}){
   const top=Math.max(...power);if(top>.03)uniforms.uSide.value+=((push>pull?-1:1)-uniforms.uSide.value)*(1-Math.exp(-dt*14))
   uniforms.uTime.value=f.time%64;uniforms.uPower.value.set(...power);uniforms.uLight.value=.25+.75*light
   group.visible=top>.02&&!inside;group.position.copy(body.position);group.quaternion.copy(body.quaternion)
+  // humid air only: strongest just under Mach 1, gone again a little above it
+  {const m=f.mach||0,want=f.typhoon&&!f.onGround&&!f.crash?clamp((m-.955)/.03)*clamp((1.075-m)/.045)*clamp((9000-f.pos.y)/3000):0
+   skirt.value+=(want-skirt.value)*(1-Math.exp(-dt*5));shell.visible=skirt.value>.02&&!inside;shell.position.copy(body.position);shell.quaternion.copy(body.quaternion);hood.scale.set(1,1,.8+.25*clamp((m-.95)/.1))}
   body.updateMatrixWorld()
   if(dt&&!inside&&top>.12){
    due+=dt*(prefs.level<2?45:prefs.fast?85:150)*top
