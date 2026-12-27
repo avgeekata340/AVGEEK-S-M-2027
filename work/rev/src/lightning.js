@@ -1,3 +1,4 @@
+import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js'
 // USMC F-35B. Metres, nose -Z. RAF Lightning dimensions 15.6 × 10.7 × 4.36.
 import * as T from 'three'
 import {group,mesh,mat,bulb,rod,pipe,ring,paint,batch,clamp,tau} from './geo.js'
@@ -12,14 +13,53 @@ export function lightning(){
   const g=facet(pts);m.side=T.DoubleSide
   return mesh(p,g,m)
  }
+ // Shared stencil atlas. Small service text is representative, not a serial record.
+ const labels=['star','01','RESCUE','DANGER','INTAKE','VMFA-242','SERVICE','MARINES','F-35B','NO STEP','CAUTION']
+ const atlas=paint(2048,1024,c=>{
+  for(const [i,id] of labels.entries()){
+   c.save();c.translate(i%4*512,Math.floor(i/4)*256)
+   c.fillStyle=c.strokeStyle='#afb2b1';c.textAlign='center';c.lineWidth=9
+   if(id==='star'){
+   c.fillStyle='#a5a8ac';c.fillRect(24,89,464,79);c.beginPath();c.arc(256,128,112,0,tau);c.fill()
+   c.fillStyle='#525861';c.fillRect(35,103,442,51);c.beginPath();c.arc(256,128,99,0,tau);c.fill()
+   c.fillStyle='#a5a8ac';c.fillRect(35,119,442,18);c.beginPath()
+   for(let i=0;i<10;i++){const a=i*tau/10,r=i%2?36:94;c.lineTo(256+r*Math.sin(a),128-r*Math.cos(a))}c.fill()
+   }else if(id==='DANGER'){
+    c.beginPath();c.moveTo(256,228);c.lineTo(445,28);c.lineTo(67,28);c.closePath();c.stroke()
+    c.font='bold 43px sans-serif';c.fillText('DANGER',256,85);c.font='bold 28px sans-serif';c.fillText('EJECTION',256,121);c.fillText('SEAT',256,153)
+   }else if(id==='INTAKE'){
+    c.lineWidth=23;c.beginPath();c.moveTo(56,38);c.lineTo(421,130);c.lineTo(56,218);c.stroke()
+    c.font='bold 36px sans-serif';c.fillText('JET INTAKE',168,141)
+   }else if(id==='RESCUE'){
+    c.strokeRect(108,49,371,158);c.beginPath();c.moveTo(17,128);c.lineTo(92,46);c.lineTo(92,210);c.fill()
+    c.font='bold 109px sans-serif';c.fillText(id,294,168,344)
+   }else if(id==='SERVICE'){
+    c.strokeRect(22,31,468,194);c.font='bold 88px sans-serif';c.fillText('SERVICE',256,113);c.fillText('ACCESS',256,201)
+   }else{
+    if(id==='VMFA-242'||id==='01')c.fillStyle='#c49c51'
+    c.font='bold 219px sans-serif';c.fillText(id,256,204,469)
+   }
+   c.restore()
+  }
+ })
+ const ink=mat(0xffffff,.14,.73,{map:atlas,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+ const lettering=group(jet)
+ function stamp(target,id,x,y,z,w,h,side){
+  const rotation=side?new T.Euler(0,side*Math.PI/2,0):new T.Euler(-Math.PI/2,0,0)
+  const geo=new DecalGeometry(target,new T.Vector3(x,y,z),rotation,new T.Vector3(w,h,.47))
+  const uv=geo.attributes.uv,n=labels.indexOf(id)
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(n%4+uv.getX(i))/4,(3-Math.floor(n/4)+uv.getY(i))/4)
+  mesh(lettering,geo,ink)
+ }
  // Half breadth, keel, chine and crown at each longitudinal station.
- const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.8],[-2.32,1.425,1.12,2.16,2.87],[-1.32,1.525,1.108,2.15,2.87],[.6,1.565,1.123,2.13,2.74],[2.9,1.56,1.205,2.09,2.605],[3.86,1.47,1.297,2.04,2.649],[4.37,1.318,1.327,2.024,2.69],[4.61,1.094,1.318,2,2.701],[4.82,.905,1.302,2,2.711]]
+ const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.764],[-2.32,1.425,1.12,2.16,2.774],[-1.32,1.525,1.108,2.15,2.759],[.6,1.565,1.123,2.13,2.582],[2.9,1.56,1.205,2.09,2.506],[3.86,1.47,1.297,2.04,2.59],[4.37,1.318,1.327,2.024,2.69],[4.61,1.094,1.318,2,2.701],[4.82,.905,1.302,2,2.711]]
  function section([z,w,b,y,t]){
-  const half=[[0,t],[.31,t-.035],[.59,y+(t-y)*.69],[.86,y+(t-y)*.32],[1,y],[.94,y-(y-b)*.28],[.81,b+.14*(y-b)],[.6,b+.02],[0,b]]
+  const blend=smooth(z,-3.28,-1.4)*(1-smooth(z,2.8,4.65))
+  const half=[[0,t],[.31-.072*blend,t-.035],[.59-.069*blend,y+(t-y)*(.69-.19*blend)],[.86,y+(t-y)*(.32-.113*blend)],[1,y],[.94,y-(y-b)*.28],[.81,b+.14*(y-b)],[.6,b+.02],[0,b]]
   return [...half,...half.slice(0,-1).reverse().map(([x,h])=>[-x,h])].map(([x,h])=>[x*w,h,z])
  }
  function shell(p,m,rows){
-  const g=sheet(rows,true);m.side=T.DoubleSide;mesh(p,g,m)
+  const g=sheet(rows,true);m.side=T.DoubleSide;return mesh(p,g,m)
  }
  const seam=mat(0x3d434b,.24,.68),fastener=mat(0x88909a,.48,.55)
  // Skin lines and flush fasteners are batched with the stationary airframe.
@@ -27,7 +67,7 @@ export function lightning(){
   for(let i=1;i<points.length;i++)rod(fixed,m,points[i-1],points[i],r,r,6)
  }
  const hull=spline(body,6).map(section)
- shell(fixed,edge,hull.slice(0,19));shell(fixed,coat,hull.slice(18))
+ shell(fixed,edge,hull.slice(0,19));const fuselage=shell(fixed,coat,hull.slice(18))
  for(const i of [18,28,46,62])pipe(fixed,dark,hull[i],.008,60)
  const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.67,z]))
  shell(jet,glass,bow);glass.side=T.BackSide;for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
@@ -71,29 +111,21 @@ export function lightning(){
   const throat=mouth.map(([x,y,z])=>[x*.947,1.87+(y-1.87)*.78,z+.396])
   shell(fixed,dark,[mouth,throat]);panel(fixed,rubber,throat)
   const duct=[mouth,mouth.map(([x,y,z])=>[x*1.037,y,z+.59]),mouth.map(([x,y])=>[x*1.103,y,-2.22]),mouth.map(([x,y])=>[x*1.054,y,-.65])]
-  shell(fixed,coat,duct)
+  const inlet=shell(fixed,coat,duct)
   for(let i=1;i<6;i++)rod(fixed,edge,mouth[i-1],mouth[i],.019)
   // A continuous low compression ramp leading into the inlet.
   shell(fixed,coat,[[.65,-5.25,.01],[.75,-4.56,.072],[.8,-4.107,.112],[.81,-3.91,.15]].map(([x,z,h])=>Array.from({length:13},(_,i)=>[s*(x+h*Math.sin(i*Math.PI/12)-.044*(1-i/12)),1.526+.688*i/12,z-.29*(i/12-.5)])))
-  const badge=paint(512,256,c=>{
-   c.fillStyle='#a5a8ac';c.fillRect(24,89,464,79);c.beginPath();c.arc(256,128,112,0,tau);c.fill()
-   c.fillStyle='#525861';c.fillRect(35,103,442,51);c.beginPath();c.arc(256,128,99,0,tau);c.fill()
-   c.fillStyle='#a5a8ac';c.fillRect(35,119,442,18);c.beginPath()
-   for(let i=0;i<10;i++){const a=i*tau/10,r=i%2?36:94;c.lineTo(256+r*Math.sin(a),128-r*Math.cos(a))}c.fill()
-  })
-  const insignia=mesh(jet,new T.PlaneGeometry(.61,.309),mat(0xffffff,0,.7,{map:badge,transparent:true,depthWrite:false}),s*.724,1.96,-5.13)
-  insignia.rotation.order='ZYX';insignia.rotation.z=-s*.19;insignia.rotation.y=s*1.475
   // Each span station carries its own camber. Blend into the chine inboard.
   const stations=[
-   [.74,2.158,-3.49,3.64,.46],[1.02,2.135,-3.39,3.673,.35],
-   [1.36,2.12,-3.15,3.728,.245],[1.57,2.113,-2.28,3.75,.178],
-   [1.69,2.104,-.718,3.754,.145],[1.83,2.094,-.245,3.75,.13],
+   [.67,2.134,-3.49,3.64,.285],[1.02,2.119,-3.39,3.673,.221],
+   [1.36,2.114,-3.15,3.728,.163],[1.57,2.108,-2.28,3.75,.141],
+   [1.69,2.104,-.718,3.754,.132],[1.83,2.094,-.245,3.75,.121],
    [2.13,2.078,.058,3.715,.117],[3.66,2.03,1.027,3.506,.086],
    [5.23,1.979,2.047,3.291,.052],[5.31,1.975,2.104,3.28,.045],
    [5.343,1.973,2.161,3.275,.028],[5.35,1.973,2.205,3.274,.011]]
   const wingPoint=([x,y,l,r,h],k,t=1)=>[s*x,y+t*h*2*Math.sqrt(k*(1-k))*(1.36-.82*k),l+(r-l)*k]
   const frames=stations.map(q=>Array.from({length:49},(_,i)=>wingPoint(q,(1-Math.cos(i*tau/48))/2,i<=24?1:-1)))
-  shell(fixed,coat,frames);panel(fixed,coat,frames.at(-1).slice(0,-1))
+  const airfoil=shell(fixed,coat,frames);panel(fixed,coat,frames.at(-1).slice(0,-1))
   foil(fixed,coat,[s*.93,2.077,3.32,4.756,.157],[s*1.83,2.094,3.75,4.546,.048])
   const flap=group(jet,s*1.83,2.094,3.75)
   const axis=new T.Vector3(s*3.52,-.121,-.476).normalize()
@@ -123,7 +155,7 @@ export function lightning(){
    const a=i*tau/32
    return [s*(x+w*Math.cos(a)),y+h*Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**.73,z]
   }))
-  shell(fixed,coat,rails);panel(fixed,seam,rails.at(-1).slice(0,-1))
+  const fairing=shell(fixed,coat,rails);panel(fixed,seam,rails.at(-1).slice(0,-1))
   line(rails.map(r=>r[4]),.007)
   for(const i of [9,20,25])line(rails[i].slice(0,16),.006)
   rod(fixed,metal,[s*1.39,2,5.525],[s*1.59,2,5.525],.1,.081)
@@ -156,17 +188,26 @@ export function lightning(){
   }
   fg.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   mesh(fin,fg,mat(0xffffff,.12,.69,{map:tex,transparent:true,depthWrite:false,side:T.DoubleSide}))
-  function stencil(parent,text,color,w,h,x,y,z,angle=0){
-   const map=paint(768,128,c=>{c.font='bold 108px sans-serif';c.textAlign='center';c.fillStyle=color;c.fillText(text,384,105,735)})
-   const label=mesh(parent,new T.PlaneGeometry(w,h),mat(0xffffff,.13,.76,{map,transparent:true,depthWrite:false}),s*x,y,z)
-   label.rotation.order='ZYX';label.rotation.z=s*angle;label.rotation.y=s*Math.PI/2
+  // Project onto the actual tapered surfaces, avoiding flat floating labels.
+  const side=(target,id,x,y,z,w,h)=>stamp(target,id,s*x,y,z,w,h,s)
+  side(fuselage,'star',.671,1.94,-5.26,.658,.329)
+  side(fuselage,'01',.605,2.303,-5.69,.199,.103)
+  side(fuselage,'RESCUE',.54,2.439,-4.938,.435,.068)
+  side(fuselage,'DANGER',.681,2.318,-4.388,.212,.171)
+  side(inlet,'INTAKE',1.592,1.884,-3.244,.348,.354)
+  side(inlet,'VMFA-242',1.655,1.926,-2.45,.696,.13)
+  side(inlet,'SERVICE',1.666,1.699,-2.51,.259,.063)
+  side(fairing,'MARINES',1.598,2.026,4.432,1.06,.188)
+  side(fairing,'F-35B',1.547,2.024,5.153,.24,.073)
+  for(const x of [2.3,3.47,4.62]){
+   const t=(x-1.83)/3.52
+   stamp(airfoil,'NO STEP',s*x,2.1,3.585-.396*t,.263,.061,0)
   }
-  stencil(jet,'VMFA-242','#bc9546',.737,.155,1.691,1.904,-2.52,-.235)
-  stencil(jet,'MARINES','#adaeaf',1.144,.223,1.669,1.982,4.47,-.09)
-  stencil(jet,'01','#c49c51',.253,.135,.66,2.262,-5.735,.3)
+  stamp(fuselage,'CAUTION',s*.419,2.512,.413,.316,.067,0)
+  stamp(fuselage,'SERVICE',s*.46,2.41,2.236,.243,.078,0)
  }
  // Lift fan, hinged upper door and lower louvers.
- const fan=group(jet,0,2.88,-1.62),rotor=group(fan),lid=group(jet,0,2.899,-.788)
+ const fan=group(jet,0,2.777,-1.62),rotor=group(fan),lid=group(jet,0,2.779,-.788)
  rod(fan,dark,[0,-.041,0],[0,0,0],.709,.709,56);ring(fan,metal,0,0,0,.737,.029,'y',64)
  for(let i=0;i<25;i++){const p=group(rotor);p.rotation.y=i*tau/25;panel(p,metal,[[.143,.013,0],[.681,.014,-.13],[.687,.018,-.026],[.158,.027,.063]])}
  bulb(rotor,metal,0,0,0,.163,.051,.163)
@@ -281,7 +322,7 @@ export function lightning(){
   batch(w);legs.push({leg,w,d,s})
  }
  for(const p of [fixed,nozzle,rotor])p.traverse(o=>{if(o.isMesh&&!o.material.map){o.geometry=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).deleteAttribute("uv")}})
- batch(fixed);batch(nozzle);batch(rotor)
+ batch(fixed);batch(nozzle);batch(rotor);batch(lettering,false)
  jet.userData.pose=(f)=>{
   const k=f.liftMode||0
   fan.visible=k>.025;lid.rotation.x=1.438*smooth(k,0,.68);nozzle.rotation.x=1.553*smooth(k,.16,1)
