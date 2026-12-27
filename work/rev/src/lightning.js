@@ -1,0 +1,137 @@
+// USMC F-35B. Metres, nose -Z. RAF Lightning dimensions 15.6 × 10.7 × 4.36.
+import * as T from 'three'
+import {group,mesh,mat,bulb,rod,pipe,ring,paint,batch,clamp,tau} from './geo.js'
+import {sheet,facet,spline} from './f22.js'
+import {exhausts} from './plume.js'
+import {aircraftFinish} from './finish.js'
+const smooth=T.MathUtils.smoothstep
+export function lightning(){
+ const jet=new T.Group(),fixed=group(jet),metal=mat(0x7d8187,.68,.35),coat=mat(0x525862,.29,.62),edge=mat(0x777e88,.23,.66),dark=mat(0x16191f,.3,.64),rubber=mat(0x121316,0,.88),white=mat(0xc3c6c7,.26,.45),glass=mat(0x493b36,.46,.18,{transparent:true,opacity:.68})
+ const parts=[],legs=[],surfaces=[]
+ function panel(p,m,pts){
+  const g=facet(pts);m.side=T.DoubleSide
+  return mesh(p,g,m)
+ }
+ // Half breadth, keel, chine and crown at each longitudinal station.
+ const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.8],[-2.32,1.49,1.08,2.16,2.87],[-1.32,1.65,1.07,2.15,2.87],[.6,1.73,1.06,2.13,2.8],[2.9,1.75,1.15,2.09,2.68],[4.1,1.53,1.3,2.04,2.6],[5.3,1.02,1.38,1.99,2.58],[5.95,.645,1.36,2,2.64]]
+ function section([z,w,b,y,t]){
+  const half=[[0,t],[.34,t-.026],[.63,y+(t-y)*.75],[.87,y+(t-y)*.36],[1,y],[.94,y-(y-b)*.28],[.81,b+.14*(y-b)],[.6,b+.02],[0,b]]
+  return [...half,...half.slice(0,-1).reverse().map(([x,h])=>[-x,h])].map(([x,h])=>[x*w,h,z])
+ }
+ function shell(p,m,rows){
+  const g=sheet(rows,true);m.side=T.DoubleSide;mesh(p,g,m)
+ }
+ const hull=spline(body,6).map(section)
+ shell(fixed,edge,hull.slice(0,19));shell(fixed,coat,hull.slice(18))
+ for(const i of [18,28,46,62])pipe(fixed,dark,hull[i],.008,60)
+ const bow=spline([[-5.99,.022,2.61,2.625],[-5.58,.292,2.61,2.91],[-4.93,.445,2.61,3.225],[-4.38,.463,2.61,3.295],[-3.76,.428,2.65,3.19],[-3.07,.277,2.72,2.938],[-2.87,.04,2.8,2.826]],6).map(([z,w,b,t])=>Array.from({length:25},(_,i)=>[w*Math.cos(i*Math.PI/24),b+(t-b)*Math.sin(i*Math.PI/24)**.74,z]))
+ shell(jet,glass,bow);for(const i of [6,28,32])pipe(fixed,coat,bow[i],i===6?.017:.031)
+ for(const i of [0,24])pipe(fixed,edge,bow.map(row=>row[i]),.04)
+ bulb(fixed,dark,0,2.75,-4.1,.31,.409,.203)
+ bulb(fixed,metal,0,2.991,-4.51,.149,.164,.163);bulb(fixed,dark,0,3,-4.605,.144,.097,.09)
+ bulb(fixed,glass,0,1.418,-6.02,.211,.166,.37)
+ function foil(p,m,a,b){
+  const rows=[a,b].map(([x,y,l,r,h])=>Array.from({length:33},(_,i)=>{const u=i*tau/32,k=(1-Math.cos(u))/2;return [x,y+h*Math.sin(u)*(1.3-k),l+(r-l)*k]}))
+  shell(p,m,rows);for(const row of rows)panel(p,m,row.slice(0,-1))
+ }
+ for(const s of [-1,1]){
+  // Diverterless intakes with a raked lip and inset compressor shadow.
+  const mouth=[[.79,2.25,-4.06],[1.61,2.148,-3.72],[1.443,1.54,-3.42],[1.08,1.36,-3.45],[.77,1.58,-3.84]].map(([x,y,z])=>[s*x,y,z])
+  mouth.push(mouth[0]);const throat=mouth.map(([x,y,z])=>[x*.88,1.87+(y-1.87)*.76,z+.42])
+  shell(fixed,dark,[mouth,throat]);panel(fixed,rubber,throat)
+  shell(fixed,coat,[mouth,mouth.map(([x,y])=>[x*1.08,y,-2.56]),mouth.map(([x,y])=>[x*1.05,y,-.4])])
+  for(let i=1;i<mouth.length;i++)rod(fixed,edge,mouth[i-1],mouth[i],.025)
+  bulb(fixed,coat,s*.79,1.89,-3.72,.25,.41,.85)
+  foil(fixed,coat,[s*1.06,2.086,-3.12,4.94,.23],[s*1.93,2.06,-1.97,4.84,.17])
+  foil(fixed,coat,[s*1.93,2.06,-1.97,3.76,.17],[s*5.35,1.968,1.377,2.776,.044])
+  const flap=group(jet,s*1.93,2.06,3.76)
+  foil(flap,coat,[0,0,.012,1.09,.068],[s*3.407,-.092,-.965,-.558,.029])
+  surfaces.push({s,flap})
+  rod(fixed,edge,[s*1.94,2.06,-1.965],[s*5.344,1.968,1.38],.023,.014)
+  rod(fixed,metal,[s*1.55,1.97,3.3],[s*1.52,2,6.41],.25,.098)
+  const tail=group(jet,s*1.49,2,5.5)
+  foil(tail,coat,[0,0,-1.39,1.48,.114],[s*1.988,-.158,.705,2.3,.044]);surfaces.at(-1).tail=tail
+  const fin=group(fixed,s*1.279,2.016,3.02)
+  fin.rotation.z=-s*.43633
+  const v=[[[0,0,0],[0,2.583,2.14],[0,2.583,3.149],[0,0,2.81]]]
+  for(const k of [-1,1])panel(fin,coat,v[0].map(([x,y,z])=>[k*(.096-.029*y),y,z]))
+  for(let i=0;i<4;i++){const a=v[0][i],b=v[0][(i+1)%4];panel(fin,edge,[-1,1].flatMap(k=>(k===1?[a,b]:[b,a]).map(([x,y,z])=>[k*(.096-.029*y),y,z])))}
+  rod(fin,dark,[s*.098,0,2.18],[s*.026,2.56,2.812],.009)
+  const tex=paint(512,512,c=>{c.fillStyle='#a2a7aa';c.textAlign='center';c.font='bold 134px sans-serif';c.fillText('DT',256,185);c.font='bold 52px sans-serif';c.fillText('VMFA-242',256,275);c.fillText('MARINES',256,364)})
+  const decal=mesh(fin,new T.PlaneGeometry(1.21,1.18),mat(0xffffff,0,.72,{map:tex,transparent:true,depthWrite:false}),s*.062,1.43,1.954)
+  decal.rotation.order='ZYX';decal.rotation.z=s*.029;decal.rotation.y=s*Math.PI/2
+  for(const z of [-1.3,1.2,3.4])rod(fixed,edge,[s*1.13,2.27,z],[s*1.51,2.133,z+.35],.008)
+ }
+ // Lift fan, hinged upper door and lower louvers.
+ const fan=group(jet,0,2.88,-1.62),rotor=group(fan),lid=group(jet,0,2.899,-.788)
+ rod(fan,dark,[0,-.041,0],[0,0,0],.709,.709,56);ring(fan,metal,0,0,0,.737,.029,'y',64)
+ for(let i=0;i<25;i++){const p=group(rotor);p.rotation.y=i*tau/25;panel(p,metal,[[.143,.013,0],[.681,.014,-.13],[.687,.018,-.026],[.158,.027,.063]])}
+ bulb(rotor,metal,0,0,0,.163,.051,.163)
+ const door=[[-.8,0,0],[.8,0,0],[.8,0,-1.38],[.59,0,-1.66],[0,0,-1.587],[-.59,0,-1.66],[-.8,0,-1.38]]
+ panel(lid,coat,door.map(([x,y,z])=>[x,.051,z]));panel(lid,white,door)
+ for(let i=0;i<door.length;i++)rod(lid,edge,door[i],door[(i+1)%door.length],.025)
+ for(const s of [-1,1])rod(lid,metal,[s*.68,0,-.03],[s*.54,-.01,-1.44],.025)
+ const vanes=[]
+ for(let i=0;i<9;i++){const p=group(jet,0,1.046,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
+ const nozzle=group(jet,0,2,5.92),hot=mat(0x231f28,.42,.49)
+ bulb(fixed,metal,0,2,5.92,.628,.634,.63)
+ rod(nozzle,metal,[0,0,0],[0,0,.785],.63,.66,48)
+ for(const z of [.21,.41,.648,.8])ring(nozzle,dark,0,0,z,.637+z*.03,.027)
+ rod(nozzle,hot,[0,0,.784],[0,0,.843],.62,.61,48)
+ for(let i=0;i<18;i++){
+  const p=group(nozzle);p.rotation.z=tau*i/18
+  panel(p,i%2?metal:edge,[[-.119,.658,.774],[.119,.658,.774],[.098,.538,1.583],[0,.53,1.754],[-.098,.538,1.583]])
+  panel(p,dark,[[-.116,.646,.805],[.116,.646,.805],[.095,.521,1.58],[-.095,.521,1.58]])
+ }
+ ring(nozzle,metal,0,0,.86,.44,.017)
+ // Oleo struts, torque links, brake lines, rims and inset hub bolts.
+ for(const s of [-1,0,1]){
+  const r=s?.393:.275,x=s*1.446,y=s?1.476:1.41,z=s?2.19:-4.28,leg=group(jet,x,y,z),w=group(leg,0,r-y,.08)
+  rod(leg,white,[0,0,0],[0,-.658,0],.099,.077)
+  rod(leg,metal,[0,-.52,0],[0,r-y,.08],.052)
+  rod(leg,white,[0,-.591,0],[-s*.42,-.128,.473],.039)
+  pipe(leg,dark,[[.066,0,0],[.09,-.722,0],[.064,r-y,.09]],.015)
+  for(const u of [-1,1]){
+   rod(leg,white,[.035*u,-.55,0],[.055*u,-.78,-.147],.024)
+   rod(leg,white,[.055*u,-.78,-.147],[.063*u,r-y,.08],.023)
+   rod(leg,white,[.072*u,r-y+.24,.055],[.146*u,r-y,.08],.033)
+   ring(w,rubber,.03*u,0,0,r*.732,r*.268,'x')
+   ring(w,metal,u*r*.325,0,0,r*.504,.014,'x')
+   for(let i=0;i<10;i++)bulb(w,dark,u*r*.34,Math.cos(i*tau/10)*r*.37,Math.sin(i*tau/10)*r*.37,r*.047)
+  }
+  rod(w,white,[-r*.33,0,0],[r*.33,0,0],r*.51,r*.51,36);rod(w,metal,[-r*.372,0,0],[r*.372,0,0],.073)
+  const d=group(jet,x+(s||1)*.237,s?1.348:1.251,z)
+  foil(d,coat,[0,0,-.34,.59,.028],[-(s||1)*.491,0,-.45,.421,.023])
+  batch(w);legs.push({leg,w,d,s})
+ }
+ batch(fixed);batch(nozzle);batch(rotor)
+ jet.userData.pose=(f)=>{
+  const k=f.liftMode||0
+  lid.rotation.x=1.438*smooth(k,0,.68);nozzle.rotation.x=1.553*smooth(k,.16,1)
+  rotor.rotation.y=f.time*29*k;hot.emissive.setRGB(.27,.135,.39).multiplyScalar(f.burner||0)
+  for(const v of vanes)v.rotation.x=k*1.17
+  for(const {leg,w,d,s} of legs){
+   const g=smooth(f.gear,.19,.98)
+   leg.visible=g>.01;leg.rotation[s?'z':'x']=(s?-s:-1)*(1-g)*1.52
+   w.rotation.x=-(s?f.spin:f.noseSpin)||0
+   d.rotation.z=(s||1)*smooth(f.gear,0,.23)*1.31;d.visible=f.gear>.005
+  }
+  for(const {s,flap,tail} of surfaces){
+   flap.rotation.x=(f.flap||0)*.016+s*(f.bank||0)*.29
+   tail.rotation.x=-(f.stick||0)*.34+s*(f.bank||0)*.19
+  }
+ }
+ return jet
+}
+export function lightningFrame(scene,jet,studio,profile){
+ const root=group(scene),materials=new Set()
+ root.add(jet)
+ jet.traverse(o=>{if(o.isMesh){o.material.envMap=studio;materials.add(o.material)}})
+ aircraftFinish(materials)
+ const fire=exhausts(jet,profile)
+ return {root,reflections(k){for(const m of materials)m.envMapIntensity=.78*k},update(f,dt,inside){
+  root.visible=!inside;root.position.copy(f.pos);root.quaternion.copy(f.att)
+  root.position.y+=2.19*Math.max(0,Math.sin(f.pitch))*clamp(1-f.agl/1.3)-f.touch*.045
+  jet.userData.pose(f);fire.update(f.time,f.liftMode?0:f.burner,f.speed,f.agl)
+ }}
+}
