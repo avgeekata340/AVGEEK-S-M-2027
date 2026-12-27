@@ -13,13 +13,18 @@ export function lightning(){
   return mesh(p,g,m)
  }
  // Half breadth, keel, chine and crown at each longitudinal station.
- const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.8],[-2.32,1.49,1.08,2.16,2.87],[-1.32,1.65,1.07,2.15,2.87],[.6,1.73,1.06,2.13,2.8],[2.9,1.75,1.15,2.09,2.68],[4.1,1.53,1.3,2.04,2.6],[5.3,1.02,1.38,1.99,2.58],[5.95,.645,1.36,2,2.64]]
+ const body=[[-7.8,.018,2.03,2.05,2.07],[-7.46,.22,1.9,2.08,2.29],[-6.7,.48,1.65,2.13,2.49],[-5.8,.64,1.42,2.17,2.65],[-4.9,.73,1.29,2.17,2.72],[-4,.81,1.23,2.17,2.73],[-3.28,.96,1.15,2.17,2.8],[-2.32,1.425,1.12,2.16,2.87],[-1.32,1.525,1.108,2.15,2.87],[.6,1.565,1.123,2.13,2.74],[2.9,1.56,1.205,2.09,2.605],[4.1,1.377,1.316,2.04,2.54],[5.3,1.02,1.38,1.99,2.58],[5.95,.645,1.36,2,2.64]]
  function section([z,w,b,y,t]){
-  const half=[[0,t],[.34,t-.026],[.63,y+(t-y)*.75],[.87,y+(t-y)*.36],[1,y],[.94,y-(y-b)*.28],[.81,b+.14*(y-b)],[.6,b+.02],[0,b]]
+  const half=[[0,t],[.31,t-.035],[.59,y+(t-y)*.69],[.86,y+(t-y)*.32],[1,y],[.94,y-(y-b)*.28],[.81,b+.14*(y-b)],[.6,b+.02],[0,b]]
   return [...half,...half.slice(0,-1).reverse().map(([x,h])=>[-x,h])].map(([x,h])=>[x*w,h,z])
  }
  function shell(p,m,rows){
   const g=sheet(rows,true);m.side=T.DoubleSide;mesh(p,g,m)
+ }
+ const seam=mat(0x3d434b,.24,.68),fastener=mat(0x88909a,.48,.55)
+ // Skin lines and flush fasteners are batched with the stationary airframe.
+ function line(points,r=.006,m=seam){
+  for(let i=1;i<points.length;i++)rod(fixed,m,points[i-1],points[i],r,r,6)
  }
  const hull=spline(body,6).map(section)
  shell(fixed,edge,hull.slice(0,19));shell(fixed,coat,hull.slice(18))
@@ -78,25 +83,77 @@ export function lightning(){
   })
   const insignia=mesh(jet,new T.PlaneGeometry(.61,.309),mat(0xffffff,0,.7,{map:badge,transparent:true,depthWrite:false}),s*.724,1.96,-5.13)
   insignia.rotation.order='ZYX';insignia.rotation.z=-s*.19;insignia.rotation.y=s*1.475
-  foil(fixed,coat,[s*1.06,2.086,-3.12,4.94,.23],[s*1.93,2.06,-1.97,4.84,.17])
-  foil(fixed,coat,[s*1.93,2.06,-1.97,3.76,.17],[s*5.35,1.968,1.377,2.776,.044])
-  const flap=group(jet,s*1.93,2.06,3.76)
-  foil(flap,coat,[0,0,.012,1.09,.068],[s*3.407,-.092,-.965,-.558,.029])
-  surfaces.push({s,flap})
-  rod(fixed,edge,[s*1.94,2.06,-1.965],[s*5.22,1.972,1.253],.023,.014)
-  rod(fixed,metal,[s*1.55,1.97,3.3],[s*1.52,2,6.41],.25,.098)
+  // Each span station carries its own camber. Blend into the chine inboard.
+  const stations=[
+   [.74,2.158,-3.49,3.64,.46],[1.02,2.135,-3.39,3.673,.35],
+   [1.36,2.12,-3.15,3.728,.245],[1.57,2.113,-2.28,3.75,.178],
+   [1.69,2.104,-.718,3.754,.145],[1.83,2.094,-.245,3.75,.13],
+   [2.13,2.078,.058,3.715,.117],[3.66,2.03,1.027,3.506,.086],
+   [5.23,1.979,2.047,3.291,.052],[5.31,1.975,2.104,3.28,.045],
+   [5.343,1.973,2.161,3.275,.028],[5.35,1.973,2.205,3.274,.011]]
+  const wingPoint=([x,y,l,r,h],k,t=1)=>[s*x,y+t*h*2*Math.sqrt(k*(1-k))*(1.36-.82*k),l+(r-l)*k]
+  const frames=stations.map(q=>Array.from({length:49},(_,i)=>wingPoint(q,(1-Math.cos(i*tau/48))/2,i<=24?1:-1)))
+  shell(fixed,coat,frames);panel(fixed,coat,frames.at(-1).slice(0,-1))
+  foil(fixed,coat,[s*.93,2.077,3.32,4.756,.157],[s*1.83,2.094,3.75,4.546,.048])
+  const flap=group(jet,s*1.83,2.094,3.75)
+  const axis=new T.Vector3(s*3.52,-.121,-.476).normalize()
+  foil(flap,coat,[0,0,.01,.796,.056],[s*3.516,-.121,-.465,-.012,.034])
+  surfaces.push({s,flap,axis})
+  // Slat outline, removable access panel seams, hinge line and fastener runs.
+  for(const k of [.14645,.69134]){
+   const path=stations.slice(5,10).map(q=>wingPoint(q,k))
+   line(path,.006)
+   for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],n=Math.ceil(Math.abs(a[0]-b[0])/.114)
+    for(let j=0;j<n;j++){
+     const [x,y,z]=a.map((v,k)=>v+(b[k]-v)*j/n)
+     bulb(fixed,fastener,x,y+.001,z,.009,.005,.009)
+    }
+   }
+  }
+  for(const i of [5,7,8])line(frames[i].slice(6,23),.005)
+  line(stations.slice(5).map(q=>wingPoint(q,0)),.011,edge)
+  line(stations.slice(5).map(q=>wingPoint(q,1)),.012,seam)
+  // Tapered fairings either side of the engine.
+  foil(fixed,coat,[s*1.01,1.989,2.5,6.05,.204],[s*1.57,2.018,3.176,6.384,.094])
+  rod(fixed,coat,[s*1.38,1.998,3.21],[s*1.465,2.002,6.377],.188,.054)
   const tail=group(jet,s*1.49,2,5.5)
-  foil(tail,coat,[0,0,-1.39,1.48,.114],[s*1.988,-.158,.705,2.3,.044]);surfaces.at(-1).tail=tail
+  foil(tail,coat,[0,0,-.91,2.272,.094],[s*2.094,-.104,.832,1.667,.042]);surfaces.at(-1).tail=tail
   const fin=group(fixed,s*1.279,2.016,3.02)
   fin.rotation.z=-s*.43633
   const v=[[[0,0,0],[0,2.509,2.071],[0,2.566,2.138],[0,2.583,2.202],[0,2.583,3.078],[0,2.561,3.128],[0,2.514,3.143],[0,0,2.81]]]
   for(const k of [-1,1])panel(fin,coat,v[0].map(([x,y,z])=>[k*(.096-.029*y),y,z]))
   for(let i=0;i<v[0].length;i++){const a=v[0][i],b=v[0][(i+1)%v[0].length];panel(fin,edge,[-1,1].flatMap(k=>(k===1?[a,b]:[b,a]).map(([x,y,z])=>[k*(.096-.029*y),y,z])))}
   rod(fin,dark,[s*.098,0,2.18],[s*.026,2.56,2.812],.009)
-  const tex=paint(512,512,c=>{c.fillStyle='#a2a7aa';c.textAlign='center';c.font='bold 134px sans-serif';c.fillText('DT',256,185);c.font='bold 52px sans-serif';c.fillText('VMFA-242',256,275);c.fillText('MARINES',256,364)})
-  const decal=mesh(fin,new T.PlaneGeometry(1.21,1.18),mat(0xffffff,0,.72,{map:tex,transparent:true,depthWrite:false}),s*.062,1.43,1.954)
-  decal.rotation.order='ZYX';decal.rotation.z=s*.029;decal.rotation.y=s*Math.PI/2
-  for(const z of [-1.3,1.2,3.4])rod(fixed,edge,[s*1.13,2.27,z],[s*1.51,2.133,z+.35],.008)
+  // VMFA-242 DT 01, Iwakuni, 2 April 2021. Low visibility port markings.
+  const tex=paint(768,768,c=>{
+   c.textAlign='center';c.fillStyle='#c09947';c.font='italic bold 62px serif'
+   c.fillText('01',672,78);c.font='italic 104px serif'
+   c.fillText('D',605,365);c.fillText('T',572,569)
+   c.save();c.translate(352,355);c.rotate(-.18)
+   c.beginPath();c.moveTo(-89,-100);c.lineTo(89,-100);c.lineTo(74,80);c.lineTo(0,122);c.lineTo(-74,80);c.closePath();c.clip()
+   c.fillStyle='#731f2e';c.fillRect(-110,-100,220,230)
+   c.fillStyle='#e3ded3'
+   for(let a=-1.33;a<1.4;a+=.41){c.beginPath();c.moveTo(0,93);c.lineTo(260*Math.sin(a),93-260*Math.cos(a));c.lineTo(260*Math.sin(a+.19),93-260*Math.cos(a+.19));c.fill()}
+   c.fillStyle='#292831';c.beginPath();c.moveTo(-76,-46);c.lineTo(-18,-12);c.lineTo(0,-85);c.lineTo(18,-12);c.lineTo(76,-46);c.lineTo(28,25);c.lineTo(0,76);c.lineTo(-28,25);c.fill();c.restore()
+  })
+  // Map artwork onto the actual fin polygon so it never floats off the skin.
+  const fg=facet(v[0].map(([x,y,z])=>[s*(.099-.029*y),y,z]))
+  const uv=[],positions=fg.attributes.position
+  for(let n=0;n<positions.count;n++){
+   const y=positions.getY(n),u=(positions.getZ(n)-.42*y-.51)/1.73
+   uv.push(s<0?u:1-u,y/2.583)
+  }
+  fg.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  mesh(fin,fg,mat(0xffffff,.12,.69,{map:tex,transparent:true,depthWrite:false,side:T.DoubleSide}))
+  function stencil(parent,text,color,w,h,x,y,z,angle=0){
+   const map=paint(768,128,c=>{c.font='bold 108px sans-serif';c.textAlign='center';c.fillStyle=color;c.fillText(text,384,105,735)})
+   const label=mesh(parent,new T.PlaneGeometry(w,h),mat(0xffffff,.13,.76,{map,transparent:true,depthWrite:false}),s*x,y,z)
+   label.rotation.order='ZYX';label.rotation.z=s*angle;label.rotation.y=s*Math.PI/2
+  }
+  stencil(jet,'VMFA-242','#bc9546',.737,.155,1.688,1.904,-2.52,-.235)
+  stencil(jet,'MARINES','#adaeaf',1.144,.223,1.593,1.962,4.474,-.09)
+  stencil(jet,'01','#c49c51',.253,.135,.66,2.262,-5.735,.3)
  }
  // Lift fan, hinged upper door and lower louvers.
  const fan=group(jet,0,2.88,-1.62),rotor=group(fan),lid=group(jet,0,2.899,-.788)
@@ -106,10 +163,10 @@ export function lightning(){
  // Rounded shoulders, shallow centre notch, boxed rim and inner seal.
  const halfLid=[[.642,0,0],[.725,0,-.102],[.809,0,-.494],[.831,0,-.942],[.796,0,-1.279],[.715,0,-1.49],[.606,0,-1.606],[.497,0,-1.654],[.34,0,-1.651],[.089,0,-1.592],[0,0,-1.57]]
  const door=[...halfLid,...halfLid.slice(0,-1).reverse().map(([x,y,z])=>[-x,y,z])]
- const rim=door.map(([x,y,z])=>[x,.049,z]),seal=door.map(([x,y,z])=>[x*.94,-.005,z*.94-.05])
+ const rim=door.map(([x,y,z])=>[x,.052-.022*x*x,z]),seal=door.map(([x,y,z])=>[x*.94,-.005,z*.94-.05])
  const close=a=>[...a,a[0]]
  shell(lid,coat,[close(door),close(rim)])
- for(const [outline,y,m] of [[rim,.049,coat],[door,0,white]]){
+ for(const [outline,y,m] of [[rim,.049,coat],[door,0,mat(0xe2e1dc,.09,.71,{emissive:0x383834})]]){
   for(let i=1;i<=10;i++)panel(lid,m,[outline[i-1],outline[i],outline[20-i],outline[21-i]])
  }
  pipe(lid,metal,close(seal),.012,72)
@@ -118,12 +175,6 @@ export function lightning(){
   rod(lid,white,[s*.557,-.012,-.3],[s*.662,-.012,-1.22],.021)
   rod(lid,metal,[s*.47,0,0],[s*.63,0,0],.052)
  }
- const bats=paint(512,256,c=>{
-  c.fillStyle='#343941'
-  for(const s of [-1,1]){c.save();c.translate(256,32);c.scale(s,1);c.beginPath();c.moveTo(0,135);c.quadraticCurveTo(100,-12,237,22);c.quadraticCurveTo(160,20,177,89);c.quadraticCurveTo(126,65,107,124);c.quadraticCurveTo(58,84,0,193);c.fill();c.restore()}
- })
- const wing=mesh(lid,new T.PlaneGeometry(.81,.445),mat(0xffffff,0,.72,{map:bats,transparent:true,depthWrite:false,side:T.DoubleSide}),0,-.008,-.978)
- wing.rotation.x=-Math.PI/2
  const vanes=[]
  for(let i=0;i<9;i++){const p=group(jet,0,1.046,-2.28+i*.162);vanes.push(p);foil(p,coat,[-.64,0,-.08,.08,.015],[.64,0,-.08,.08,.015])}
  const nozzle=group(jet,0,2,5.92),hot=mat(0x231f28,.42,.49)
@@ -209,8 +260,8 @@ export function lightning(){
    w.rotation.x=-(s?f.spin:f.noseSpin)||0
    d.rotation.z=(s||1)*smooth(f.gear,0,.23)*1.31;d.visible=f.gear>.005
   }
-  for(const {s,flap,tail} of surfaces){
-   flap.rotation.x=(f.flap||0)*.016+s*(f.bank||0)*.29
+  for(const {s,flap,tail,axis} of surfaces){
+   flap.quaternion.setFromAxisAngle(axis,s*(f.flap||0)*.016+(f.bank||0)*.29)
    tail.rotation.x=-(f.stick||0)*.34+s*(f.bank||0)*.19
   }
  }
