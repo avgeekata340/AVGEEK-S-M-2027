@@ -1,6 +1,8 @@
+import {surfaces} from './finish.js'
 import * as T from 'three'
 import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,paint,blob,glow,rng,poly,batch} from './geo.js'
 const zinc=mat(0x535558,.47,.55),ivory=mat(0xe1ddd0),cement=mat(0xa69a86),red=mat(0xd13d27),olive=mat(0x646353),shadow=mat(0x141617),windows=mat(0x213643,.65,.17),trim=mat(0x8a9092),yellow=mat(0xf5af1c)
+surfaces({cladding:[olive,trim],alloy:[zinc],masonry:[cement],glass:[windows],plaster:[ivory,red,yellow]})
 const rand=rng(187)
 function tower(g){
  box(g,cement,0,3.3,0,18,6.6,26)

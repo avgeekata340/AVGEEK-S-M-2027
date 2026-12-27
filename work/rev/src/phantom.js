@@ -1,3 +1,4 @@
+import {aircraftFinish} from './finish.js'
 import * as T from 'three'
 import {group,clamp} from './geo.js'
 import {exhausts} from './plume.js'
@@ -31,6 +32,7 @@ export function phantomFrame(scene,jet,studio,profile,mobileData,canopy){
    m.customProgramCacheKey=()=>'phantom-enamel'
   }
  })
+ aircraftFinish(materials)
  const legs=[-1,0,1].map(i=>jet.getObjectByName('Gear'+i))
  // Each door is hinged along the fuselage; closed, it lies flat over its well.
  const doors=[['Door-1',-1.5],['Door1',1.5],['Door2',-1.55],['Door3',1.55]].map(([name,shut])=>({obj:jet.getObjectByName(name),shut}))

@@ -1,3 +1,4 @@
+import {surfaces} from './finish.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -73,6 +74,16 @@ export function bay(canvas,report){
   const box=new T.Scene(),copy=room.clone(),slab=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshBasicMaterial({color:0x6b6b6b}))
   slab.rotation.x=-Math.PI/2;copy.position.y=slab.position.y=-2.4;box.add(copy,slab)
   const bake=new T.PMREMGenerator(r);env=bake.fromScene(box,.012,.1,90).texture;bake.dispose()
+  // Keep the baked lighting for the reflection capture. In the live room,
+  // the glTF carries no normals, so recover face normals from the mesh.
+  const hallFinish=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,metalness:.23,roughness:.62})
+  hallFinish.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+   vec3 bakedHall=vColor.rgb*vColor.rgb*4.;
+   diffuseColor.rgb=bakedHall*.68;
+   totalEmissiveRadiance+=bakedHall*.32+max(bakedHall-vec3(.65),vec3(0.))*.5;`)}
+  surfaces({alloy:[hallFinish]})
+  room.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();o.material=hallFinish;o.receiveShadow=true}})
+  skin.dispose()
   scene.environment=env;scene.environmentIntensity=.8;scene.add(room)
   stores=align(arms);stores.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=o.name!=='Logo'})
   scene.add(stores)

@@ -1,3 +1,4 @@
+import {aircraftFinish} from './finish.js'
 // Eurofighter Typhoon FGR4 in one plain grey, built in code. Scene axes:
 // nose -Z, right +X, up +Y, wheels on the ground at y=0. Stations are metres aft
 // of the nose tip: 15.96 m long, 10.95 m across the wing tips, 5.28 m to the fin top.
@@ -376,6 +377,7 @@ export function typhoon(){
  batch(wells)
  mesh(rest(mergeGeometries(skin.map(g=>{const q=g.index?g.toNonIndexed():g;for(const k of Object.keys(q.attributes))if(k!=='position'&&k!=='normal')q.deleteAttribute(k);return q}))),coat)
  jet.position.y=-SIT
+ tyre.name='Tread';chrome.name='Krom piston';burnt.name='Titanium';metal.name='Titanium'
  jet.userData={controls,legs,links,bayOpen,wells,brake,well,ram,nozzles,glass,cabin}
  return jet
 }
@@ -384,6 +386,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
  const root=group(scene),materials=new Set(),{controls,legs,links,bayOpen,wells,brake,well,ram,nozzles,glass}=jet.userData
  root.add(jet)
  jet.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial){materials.add(o.material);o.material.envMap=studio}})
+ aircraftFinish(materials)
  const chute=brakingChute(root,profile,canopy),fire=exhausts(jet,profile),spark=blob('#ffffff')
  const lamp=canopy&&!matchMedia('(pointer:coarse)').matches?new T.PointLight(0xffb27a,0,9,1.7):null
  if(lamp){lamp.position.set(0,2.3,at(16.4));jet.add(lamp)}

@@ -1,3 +1,4 @@
+import {surfaces} from './finish.js'
 import bridges from './bridges.json'
 import {campuses} from './settle.js'
 import {group,mat,box,bulb,rod,batch,pi} from './geo.js'
@@ -5,9 +6,11 @@ import {boxes} from './engel.js'
 // Fixed structures around Adana: schools, bridges and the central mosque.
 export function landscape(scene,t){
  const flatRoof=mat(0xb9b6ad,.04,.9),matWindow=mat(0x335365),yards=[]
+ surfaces({glass:[matWindow],masonry:[flatRoof]})
  for(const [x,z] of campuses){
   const g=group(scene,x,t.meshHeight(x,z),z)
   const paint=mat(0xf3cc8e),roof=mat(0xa4513e),yard=mat(0xa6a495),court=mat(0x597966)
+  surfaces({plaster:[paint],cladding:[roof],masonry:[yard]})
   box(g,yard,0,-1,0,91,2.7,81)
   box(g,paint,0,7,-21,68,14,17)
   box(g,roof,0,14.5,-21,70,1.3,19)
@@ -18,6 +21,7 @@ export function landscape(scene,t){
  }
  const monument=group(scene,11880,t.meshHeight(11880,-2250),-2250)
  const marble=mat(0xe5decd,.02,.8),lead=mat(0x546467,.37,.6),trim=mat(0xb3aa97)
+ surfaces({masonry:[marble,trim],alloy:[lead]})
  rod(monument,marble,[0,-2,0],[0,23,0],41,39,8)
  rod(monument,trim,[0,22,0],[0,30,0],26,22,16)
  bulb(monument,lead,0,29,0,22,20,22)

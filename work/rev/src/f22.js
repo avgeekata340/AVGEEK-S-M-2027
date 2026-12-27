@@ -1,3 +1,4 @@
+import {aircraftFinish} from './finish.js'
 import {brakingChute} from './braking-chute.js'
 // Lockheed Martin F-22A Raptor, built in code. Scene axes: nose -Z, right +X,
 // up +Y, wheels on the ground at y=0. Stations are given in metres aft of the
@@ -664,6 +665,7 @@ export function raptor(){
   jdam:[[-.62,1.68,at(10.5)],[.62,1.68,at(10.5)]],
   sdb:[-.74,-.46,.46,.74].flatMap(x=>[[x,1.7,at(9.45)],[x,1.7,at(11.5)]])
  }
+ tyre.name='Tread';chrome.name='Krom piston';burnt.name='Titanium'
  jet.userData={controls,bays,legs,tanks,loads,stations,gold,nozzle,flames,fire,petal,wells,lamps:fitted.lamps,details:{skin:surfaceDetails,parts:fitted.tally}}
  return jet
 }
@@ -710,6 +712,7 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
    m.customProgramCacheKey=()=>'raptor-'+m.name+(m.userData.both?'-both':'')
   }
  })
+ aircraftFinish(materials)
  const {controls,bays,legs,tanks,loads,gold,nozzle,flames,fire,petal,wells,lamps}=jet.userData
  const chute=brakingChute(root,profile,canopy)
  const spark=blob('#ffffff')

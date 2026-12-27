@@ -1,3 +1,4 @@
+import {surfaces} from './finish.js'
 import * as T from 'three'
 import {V,pi,group,mesh,mat,flat,box,rod,bulb,grid,paint,blob,glow,rng,batch,ring} from './geo.js'
 import {strips,routes,localPoint,worldPoint} from './airports.js'
@@ -7,6 +8,7 @@ import {airfield} from './airfield.js'
 import {day} from './daylight.js'
 const steel=mat(0x525c66,.53,.4),silver=mat(0xbec3be,.43,.46),roof=mat(0xdddcd2,.37,.55)
 const stone=mat(0xb9afa2,.03,.83),charcoal=mat(0x2b3035,.15,.67),glass=mat(0x214054,.56,.16)
+surfaces({alloy:[steel,silver],cladding:[roof],masonry:[stone],glass:[glass],plaster:[charcoal]})
 const stripe=mat(0xbd4329,.11,.53),amber=mat(0xeaa632),tyre=mat(0x1c1b1a,.04,.98)
 function terminal(root){
  const g=group(root)
