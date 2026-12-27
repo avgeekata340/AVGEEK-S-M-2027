@@ -48,7 +48,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  function pack(){
   if(!flying())return null
   const r=(v,n=2)=>+v.toFixed(n),p=f.pos,a=f.att,v=f.vel
-  return [Math.round(performance.now()-started),r(p.x),r(p.y),r(p.z),r(a.x,5),r(a.y,5),r(a.z,5),r(a.w,5),r(v.x),r(v.y),r(v.z),r(f.gear),r(f.speedbrake?1:0),r(f.burner),(f.smoke&&f.phase>=4?1:0)|(f.cord>.01?2:0)|(f.phase!==0?4:0)|(f.onGround?8:0)|(frozen()?16:0)|flags(f.harm),f.raptor?2:f.phantom?1:0]
+  return [Math.round(performance.now()-started),r(p.x),r(p.y),r(p.z),r(a.x,5),r(a.y,5),r(a.z,5),r(a.w,5),r(v.x),r(v.y),r(v.z),r(f.gear),r(f.speedbrake?1:0),r(f.burner),(f.smoke&&f.phase>=4?1:0)|(f.cord>.01?2:0)|(f.phase!==0?4:0)|(f.onGround?8:0)|(frozen()?16:0)|flags(f.harm),f.kind]
  }
  async function sync(){
   if(!me||busy)return

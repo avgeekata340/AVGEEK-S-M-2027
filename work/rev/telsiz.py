@@ -32,8 +32,8 @@ def fr(f):
 p,k,r,c={},{},{},{}
 # text shown, optional text spoken, trailing sign gives the intonation
 for role in (p,k,r):
- for key,name in (('solo','Solotürk 21'),('fantom','Fantom 303'),('raptor','Raptor 191')):
-  spoken=dict(solo='Solotürk yirmi bir',fantom='Fantom üç yüz üç',raptor='Raptır yüz doksan bir')[key]
+ for key,name in (('solo','Solotürk 21'),('fantom','Fantom 303'),('raptor','Raptor 191'),('typhoon','Tayfun 343')):
+  spoken=dict(solo='Solotürk yirmi bir',fantom='Fantom üç yüz üç',raptor='Raptır yüz doksan bir',typhoon='Tayfun üç yüz kırk üç')[key]
   role[key]=(name+',',spoken+',');role[key+'.']=(name+'.',spoken+'.')
 for a,n in ports.items():
  for role in (p,k):role['tower.'+a]=(n+' Kule,',)*2
@@ -87,7 +87,9 @@ for n in (1000,500,200,100,50,30,10):c['h.%d'%n]=('%d feet.'%n,say(n)+' fit.')
 for key,shown,spoken in (('flare','Flare.','Fleyr.'),('chaff','Chaff.','Çaf.'),('cm.empty','Karşı tedbir bitti.','Karşı tedbir bitti.'),
  ('missile','Füze! Füze!','Füze, füze!'),('fox2','Fox iki.','Foks iki.'),('fox3','Fox üç.','Foks üç.'),('rifle','Rifle.','Rayfıl.'),
  ('pickle','Bomba bırakıldı.','Bomba bırakıldı.'),('guns','Top ateşi.','Top ateşi.'),('raptor.ready','Raptor sistemleri hazır.','Raptır sistemleri hazır.'),
- ('raptor.bay','Silah yuvası açılıyor.','Silah yuvası açılıyor.'),('raptor.cruise','Süper seyir.','Süper seyir.'),('raptor.g','Yüksek G.','Yüksek ge.')):
+ ('raptor.bay','Silah yuvası açılıyor.','Silah yuvası açılıyor.'),('raptor.cruise','Süper seyir.','Süper seyir.'),('raptor.g','Yüksek G.','Yüksek ge.'),
+ ('typhoon.ready','Tayfun sistemleri hazır.','Tayfun sistemleri hazır.'),('typhoon.cruise','Ses üstü seyir.','Ses üstü seyir.'),('typhoon.g','Yüksek G.','Yüksek ge.'),
+ ('w.fire','Motor yangını!','Motor yangını, motor yangını!')):
  c[key]=(shown,spoken)
 CAST=dict(p=('fahrettin',.86,1,300,3300,3),k=('fettah',.88,1,320,3200,4),r=('fettah',.97,1.1,360,3000,7),c=('fahrettin',.84,1,110,4700,0))
 def record(job):
@@ -123,13 +125,16 @@ def encode(x):
   else:out.append(n)
  return bytes(out)
 if __name__=='__main__':
+ add='--add' in sys.argv # record only what is missing and append it
+ old=json.load(open('src/telsiz.json')) if add else {}
  jobs=[]
  for role,d in (('p',p),('k',k),('r',r),('c',c)):
-  items=list(d.items());half=len(items)//2 if role=='p' else 0
+  items=[(a,b) for a,b in d.items() if role+':'+a not in old];half=len(items)//2 if role=='p' and not add else 0
+  if not items:continue
   jobs+=[(role,items[:half],sys.argv[1]),(role,items[half:],sys.argv[1])] if half else [(role,items,sys.argv[1])]
  with ProcessPoolExecutor(4) as ex:clips=[v for part in ex.map(record,jobs) for v in part]
  with ProcessPoolExecutor(4) as ex:bodies=list(ex.map(encode,[v[2] for v in clips],chunksize=20))
- table={};data=b''
+ table=old;data=open('../../konya/telsiz.bin','rb').read() if add else b''
  for (key,shown,x),b in zip(clips,bodies):
   table[key]=[len(data),len(x),shown];data+=b
  open('../../konya/telsiz.bin','wb').write(data)

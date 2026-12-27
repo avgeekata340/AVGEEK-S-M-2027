@@ -8,7 +8,7 @@ import {direction} from './airports.js'
 import {kts,feet} from './flight.js'
 
 export function raptorPit(camera,profile){
- const cabin=group(camera),shell=group(cabin)
+ const cabin=group(camera),shell=group(cabin),euro=!!profile.typhoon // the Typhoon: three equal displays and a centre stick
  const graphite=mat(0x1c2024,.18,.74),rubber=mat(0x0a0c0e,.1,.84),edge=mat(0x3a4046,.3,.56),key=mat(0x4b4f54,.24,.6),metal=mat(0x7f848a,.6,.45)
  const glass=mat(0xc4cfae,.15,.4,{transparent:true,opacity:.05,depthWrite:false})
  const face=(g,x,y,z,w,h,m)=>mesh(g,new T.PlaneGeometry(w,h),m,x,y,z)
@@ -51,9 +51,9 @@ export function raptorPit(camera,profile){
   face(g,0,0,.001,w,h,flat(0xffffff,{map:tex,toneMapped:false}))
   return tex
  }
- const tsd=screen(0,-.482,-.97,.285,.285,512,512,0,true)
- const left=screen(-.355,-.448,-.965,.215,.215,384,384,.22,true)
- const right=screen(.355,-.448,-.965,.215,.215,384,384,-.22,true)
+ const tsd=screen(0,-.482,-.97,euro?.235:.285,euro?.235:.285,512,512,0,true)
+ const left=screen(-.355,-.448,-.965,euro?.235:.215,euro?.235:.215,384,384,.22,true)
+ const right=screen(.355,-.448,-.965,euro?.235:.215,euro?.235:.215,384,384,-.22,true)
  const low=screen(0,-.76,-.955,.19,.17,384,352,0,true)
  const ufdL=screen(-.215,-.258,-.962,.118,.082,320,224,.1,false)
  const ufdR=screen(.215,-.258,-.962,.118,.082,320,224,-.1,false)
@@ -85,7 +85,7 @@ export function raptorPit(camera,profile){
    box(shell,cap,x,-.785,z,.04,.012,.038);box(shell,lamps[(i+j)%3],x,-.778,z,.018,.001,.004)
   }
  }
- const stick=group(cabin,.5,-.775,-.5)
+ const stick=group(cabin,euro?0:.5,euro?-.86:-.775,-.5)
  box(stick,cap,0,.012,0,.11,.025,.13);rod(stick,metal,[0,.02,0],[0,.075,-.008],.018,.015,14)
  rod(stick,rubber,[0,.07,-.008],[0,.175,-.03],.028,.024,18);box(stick,rubber,0,.19,-.034,.052,.038,.058)
  box(stick,key,-.02,.214,-.04,.014,.012,.016);box(stick,flat(0xb42318),.014,.212,-.028,.012,.008,.012);box(stick,key,.002,.13,-.062,.016,.04,.01)

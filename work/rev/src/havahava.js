@@ -5,6 +5,7 @@ import {V,clamp} from './geo.js'
 import {items} from './stores.js'
 import {radarGuided,cloud} from './tedbir.js'
 import {store} from './f22.js'
+import {arms,kindOf} from './typhoon.js'
 
 // max: published longest range in km · cone: degrees off the nose the seeker can hold ·
 // mach: top speed · g: hardest turn · fool: how often a well-timed decoy works.
@@ -16,6 +17,7 @@ const SPEC=[
  [/GÖKDOĞAN/,{max:65,cone:60,mach:3.4,g:36,burn:8,fool:.24}],
  [/AGM-65/,{max:25,mach:.95}],[/AGM-88E/,{max:110,mach:2}],[/AGM-88/,{max:148,mach:2.4}],[/AGM-154/,{max:130,mach:.8}],[/SLAM/,{max:270,mach:.8}],[/AGM-84/,{max:124,mach:.85}],
  [/JASSM-ER/,{max:925,mach:.8}],[/JASSM/,{max:370,mach:.8}],[/SOM/,{max:250,mach:.85}],[/MALD/,{max:900,mach:.9}],
+ [/Meteor/,{max:200,cone:70,mach:4,g:40,burn:24,fool:.17}],[/ASRAAM/,{max:25,cone:90,mach:3,g:50,burn:5,fool:.2}],[/Brimstone/,{max:60,mach:1.3}],[/Storm Shadow/,{max:250,mach:.8}],
  [/AGM-12/,{max:19,mach:1.7}],[/AGM-45/,{max:40,mach:2}],[/AGM-78/,{max:90,mach:2.4}],[/AGM-142/,{max:78,mach:.85}]
 ]
 export const specOf=id=>SPEC.find(([r])=>r.test((items[id]?.name||'')+' '))?.[1]||{max:20,cone:30,mach:2,g:25,burn:5,fool:.35}
@@ -72,8 +74,8 @@ export function guide(m,dt,ground,t=m.target){
 }
 // What each aircraft carries to notice a missile: an all-round launch detector on
 // the Raptor, a modern radar warner on the F-16, an old one on the F-4.
-const WARNER=f=>f.raptor?{radar:90000,ir:60000,delay:.4}:f.phantom?{radar:9000,ir:3000,delay:1.5}:{radar:20000,ir:6000,delay:.8}
-const PLANE=['F-16','F-4','F-22']
+const WARNER=f=>f.raptor?{radar:90000,ir:60000,delay:.4}:f.typhoon?{radar:55000,ir:30000,delay:.45}:f.phantom?{radar:9000,ir:3000,delay:1.5}:{radar:20000,ir:6000,delay:.8}
+const PLANE=['F-16','F-4','F-22','Typhoon']
 const near=k=>(k<1000?Math.round(k/10)*10+' m':(k/1000).toFixed(1).replace('.',',')+' km')
 const clockOf=(f,pos)=>{r.subVectors(pos,f.pos).applyQuaternion(new T.Quaternion().copy(f.att).invert());const h=Math.round(Math.atan2(r.x,-r.z)*6/Math.PI);return (h+12)%12||12}
 
@@ -138,7 +140,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   const e=type==='air'||type==='dart'?envelope(id,f,t):null
   return {locked:lock.t>=1,target:t,ground:!!lock.ground,range:d,env:e,inRange:!e||d<=e.max&&d>=e.min,close:!!e&&d<e.min}
  }
- const quick=()=>(f.raptor?.7:f.phantom?1.5:1)
+ const quick=()=>(f.raptor?.7:f.typhoon?.75:f.phantom?1.5:1)
  function seek(dt){
   if(!lock){box.hidden=true;return}
   const id=weapon(),t=lock.target,type=items[id]?.type
@@ -167,8 +169,8 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  // --- missiles in the air ---------------------------------------------------
  const templates={}
  function body(id){
-  const kind=/AIM-9|BOZ|AIM-4 /.test(items[id].name+' ')?'sidewinder':'amraam'
-  const g=new T.Group();g.add((templates[kind]??=store(kind)).clone(true));const flame=spark();flame.position.z=1.9;g.add(flame);g.userData.flame=flame;scene.add(g);return g
+  const kind=/^İngiltere/.test(items[id].category)?kindOf(items[id]):/AIM-9|BOZ|AIM-4 /.test(items[id].name+' ')?'sidewinder':'amraam'
+  const g=new T.Group();g.add((templates[kind]??=/meteor|asraam|brimstone|storm|paveway/.test(kind)?arms(kind):store(kind)).clone(true));const flame=spark();flame.position.z=1.9;g.add(flame);g.userData.flame=flame;scene.add(g);return g
  }
  function place(m){
   m.o.position.copy(m.pos);m.o.quaternion.setFromUnitVectors(head.set(0,0,-1),r.copy(m.vel).normalize())

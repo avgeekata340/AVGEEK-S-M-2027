@@ -75,6 +75,7 @@ export class Flight {
   if(this.phantom)this.thrust*=1-.08*clamp((this.spool-.23)*2)
   // Two F119s: it climbs and cruises harder than either of the others.
   if(this.raptor)this.thrust*=1.24
+  if(this.typhoon)this.thrust*=1.2 // two EJ200s in a light airframe
   if(this.phase<5)this.thrust=0
   // Whatever has been shot away.
   const hurt=handling(this)
@@ -102,7 +103,7 @@ export class Flight {
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
   }else{
-   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?190:this.raptor?245:240)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:12,dt)
+   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?190:this.raptor?245:this.typhoon?250:240)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:12,dt)
    this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
   }
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
@@ -116,9 +117,9 @@ export class Flight {
   const snap=this.raptor&&!ground&&!this.gearDown?clamp((this.pull-.75)/.25)*clamp((230-this.ias)/90):0
   target+=snap*(.66-target)*clamp((this.ias-55)/35)
   if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
-  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:7.6):4.8,dt)
+  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:this.typhoon?8.4:7.6):4.8,dt)
   let cl=zero+slope*this.aoa
-  if(this.aoa>.32)cl-=(this.aoa-.32)*(this.raptor?1.1:3.6)
+  if(this.aoa>.32)cl-=(this.aoa-.32)*(this.raptor?1.1:this.typhoon?2.2:3.6)
   const normal=qS*cl+this.thrust*Math.sin(this.aoa)
   const cd=.019+.047*this.gear+.082*cl*cl+.033*clamp((m-.82)*4)+.01*clamp(m-1)+(.132*Math.sin(rad*this.speedBrakeAngle)**1.6)
   this.peak=Math.max(this.peak,this.nz);this.minG=Math.min(this.minG,this.nz);this.peakSpeed=Math.max(this.peakSpeed,this.ias*kts);this.maxAgl=Math.max(this.maxAgl,this.agl)
@@ -164,8 +165,8 @@ export class Flight {
    this.frame.setFromAxisAngle(up,-this.heading*rad);this.rollRate=0
   }
   this.vertical=approach(this.vertical,this.vel.y,6,dt)
-  const mainRadius=this.phantom?.394:this.raptor?.45:.338
-  const noseRadius=this.phantom?.286:this.raptor?.31:.338*23.64/35.35
+  const mainRadius=this.phantom?.394:this.raptor?.45:this.typhoon?.39:.338
+  const noseRadius=this.phantom?.286:this.raptor?.31:this.typhoon?.3:.338*23.64/35.35
   this.wheelOmega=approach(this.wheelOmega,ground?v/mainRadius:0,ground?25:(this.gearDown?.5:4),dt)
   // Integrate front phase before wrapping. Multiplying the wrapped main
   // phase by the radius ratio produced a half-turn jump each revolution.

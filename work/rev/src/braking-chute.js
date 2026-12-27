@@ -6,7 +6,7 @@ import {group,mat,rod,ring,clamp,batch} from './geo.js'
 // The Raptor installation is an optional simulator adaptation.
 export function brakingChute(root,profile,model){
  if(!model)return ()=>{} // hangar
- const anchor=group(root,0,profile.raptor?2.16:2.49,profile.raptor?6.98:8.58)
+ const anchor=group(root,...(profile.chute||(profile.raptor?[0,2.16,6.98]:[0,2.49,8.58])))
  const ferrule=group(anchor)
  const outer=mat(0x45484a,.68,.53),steel=mat(0x97968e,.68,.35),seal=mat(0x14161a,.18,.8)
  rod(ferrule,outer,[0,0,-.63],[0,0,-.045],.135,.097,24)

@@ -124,7 +124,7 @@ export function atmosphere(scene,r,tex,prefs){
   scene.environmentIntensity=mix(.055,.655,light)
   const c=day.uniforms.shadeDir.value.set(-lamp.x,-lamp.z).divideScalar(Math.max(.2,lamp.y)),n=c.length();if(n>1.9)c.multiplyScalar(1.9/n)
   // These two carry their own shadows aloft as well: fins on wings, intakes on flanks.
-  const own=(f.raptor||f.phantom)&&prefs.level>2,size=own&&prefs.level>3?(coarse?2048:3072):1024
+  const own=(f.raptor||f.phantom||f.typhoon)&&prefs.level>2,size=own&&prefs.level>3?(coarse?2048:3072):1024
   if(key.shadow.mapSize.x!==size){key.shadow.mapSize.setScalar(size);key.shadow.map?.dispose();key.shadow.map=null}
   // Aloft only the aircraft itself casts, so the map can close in on it.
   const reach=own&&f.agl>48?10.4:13,view=key.shadow.camera

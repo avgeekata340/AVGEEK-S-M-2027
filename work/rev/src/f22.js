@@ -41,7 +41,7 @@ function wrap(g){
 // --- shape helpers ------------------------------------------------------
 // A surface through rows of points. Tubes whose rows run aft, clockwise seen
 // from behind, need flip to face outwards: the paint is chosen by that side.
-function sheet(rows,flip=false){
+export function sheet(rows,flip=false){
  const pos=[],idx=[],n=rows[0].length
  for(const row of rows)for(const p of row)pos.push(...p)
  for(let j=0;j<rows.length-1;j++)for(let i=0;i<n-1;i++){
@@ -51,7 +51,7 @@ function sheet(rows,flip=false){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g
 }
 // A flat polygon given as [x,y,z] corners.
-function facet(pts,flip=false){
+export function facet(pts,flip=false){
  const pos=[]
  for(let i=1;i<pts.length-1;i++){const t=[pts[0],pts[i],pts[i+1]];if(flip)t.reverse();pos.push(...t.flat())}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g
@@ -71,7 +71,7 @@ function foil(sections,place,flip=false,from=0,to=1){
  return mergeGeometries(geo.map(g=>g.index?g.toNonIndexed():g))
 }
 // Catmull-Rom through equal-length points, n steps to a span.
-function spline(pts,n){
+export function spline(pts,n){
  const out=[],pick=i=>pts[Math.max(0,Math.min(pts.length-1,i))]
  for(let i=0;i<pts.length-1;i++)for(let k=0;k<n;k++){
   const t=k/n,a=pick(i-1),b=pick(i),c=pick(i+1),d=pick(i+2)
@@ -104,9 +104,9 @@ function carve(g,planes,facing=()=>true){
 }
 const merged=list=>mergeGeometries(list.map(g=>{const q=g.index?g.toNonIndexed():g;q.deleteAttribute('uv');return q}))
 // A body of revolution from [station, radius] pairs, nose towards -Z.
-const lathe=(pts,n=18)=>new T.LatheGeometry(pts.map(([z,r])=>new T.Vector2(r,z)),n).rotateX(Math.PI/2)
+export const lathe=(pts,n=18)=>new T.LatheGeometry(pts.map(([z,r])=>new T.Vector2(r,z)),n).rotateX(Math.PI/2)
 // A thin swept surface standing out of a body: root and tip chords.
-function blade(r,span,lead,trail,tipLead,tipTrail,angle,t=.014){
+export function blade(r,span,lead,trail,tipLead,tipTrail,angle,t=.014){
  const shape=new T.Shape([[r,lead],[r+span,tipLead],[r+span,tipTrail],[r,trail]].map(([x,z])=>new T.Vector2(x,z)))
  return new T.ExtrudeGeometry(shape,{depth:t,bevelEnabled:false}).translate(0,0,-t/2).rotateX(Math.PI/2).rotateZ(angle)
 }
@@ -784,13 +784,15 @@ export function raptorDisplay(jet){
  for(const b of bays)turn(b,1)
  for(const p of stations.amraam){const s=store('amraam');s.position.set(...p);loads.add(s)}
  for(const p of stations.side){const s=store('sidewinder');s.position.set(...p);s.scale.z=.83;loads.add(s)}
+ trolleys(jet,[['amraam',3,28],['sidewinder',2,47],['bomb',2,66],['sdb',4,85],['amraam',2,106],['tank',1,128]],store,tanks)
+}
+// Stores on their dollies, noses outwards, both sides of the aircraft.
+export function trolleys(jet,sets,make,tanks){
  const cart=new T.MeshStandardMaterial({color:0x6b6f4a,roughness:.7,metalness:.2}),steel=new T.MeshStandardMaterial({color:0x9aa0a3,roughness:.4,metalness:.7}),rubber=new T.MeshStandardMaterial({color:0x17181a,roughness:.9})
  const floor=new T.Group();jet.add(floor)
- // Stores on their dollies, noses outwards, both sides of the aircraft.
- const sets=[['amraam',3,28],['sidewinder',2,47],['bomb',2,66],['sdb',4,85],['amraam',2,106],['tank',1,128]]
  for(const side of [-1,1])for(const [kind,count,angle] of sets){
   const a=angle*deg,n=new T.Group();n.position.set(side*9.6*Math.sin(a),0,-12.4*Math.cos(a));n.rotation.y=-side*Math.atan2(Math.sin(a)/9.6,Math.cos(a)/12.4);floor.add(n)
-  const long={amraam:2.3,sidewinder:2,bomb:1.5,sdb:1.3,tank:3.4}[kind],gap={amraam:.42,sidewinder:.4,bomb:.55,sdb:.33,tank:0}[kind],wide=.3+gap*(count-1)/2
+  const long={amraam:2.3,meteor:2.4,asraam:2,sidewinder:2,bomb:1.5,paveway:1.6,brimstone:1.2,storm:3.2,sdb:1.3,tank:3.4}[kind],gap={amraam:.42,meteor:.5,asraam:.42,sidewinder:.4,bomb:.55,paveway:.5,brimstone:.62,storm:0,sdb:.33,tank:0}[kind],wide=.3+gap*(count-1)/2
   const add=(geo,m,x,y,z)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;n.add(o);return o}
   for(const q of [-1,1]){
    add(new T.BoxGeometry(.07,.07,long),cart,q*wide*.75,.32,0)
@@ -800,8 +802,8 @@ export function raptorDisplay(jet){
   add(new T.CylinderGeometry(.022,.022,.7,8).rotateX(Math.PI/2),steel,0,.34,long*.5+.3)
   for(let i=0;i<count;i++){
    const x=(i-(count-1)/2)*gap
-   if(kind==='tank'){const t=tanks[0].clone();t.visible=true;t.children.at(-1).visible=false;t.position.set(x,.8,0);n.add(t)}
-   else{const s=store(kind);s.position.set(x,{amraam:.55,sidewinder:.53,bomb:.66,sdb:.56}[kind],0);n.add(s)}
+   if(kind==='tank'&&tanks){const t=tanks[0].clone();t.visible=true;t.children.at(-1).visible=false;t.position.set(x,.8,0);n.add(t)}
+   else{const s=make(kind);s.position.set(x,{amraam:.55,meteor:.6,asraam:.53,sidewinder:.53,bomb:.66,paveway:.6,brimstone:.68,storm:.74,tank:.8,sdb:.56}[kind],0);n.add(s)}
   }
  }
 }

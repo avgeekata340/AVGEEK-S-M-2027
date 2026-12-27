@@ -1,4 +1,5 @@
 import {raptor as build,raptorFrame,raptorDisplay} from './f22.js'
+import {typhoon as assemble,typhoonFrame,typhoonDisplay} from './typhoon.js'
 // Anchors use the local axes of the exported airframe. Seat uses flight axes.
 export const solo={
  registration:'88-0021',smokePorts:[[-510/104.5,206/104.5,3.604],[510/104.5,206/104.5,3.604]],
@@ -18,4 +19,13 @@ export const raptor={
  engines:[-1,1].map(k=>({at:[k*.9,2.08,7.55],yaw:-Math.PI/2,radius:.33,length:2.7,squash:.62,violet:true})),
  gun:{at:[1.35,2.85,-2.4],rounds:480,rate:100},seat:[0,3.45,-4.9],sight:-.107,look:[112,71,67],stick:[.465,-.64,-.485]
 }
+// Built in code as well (typhoon.js).
+export const typhoon={
+ typhoon:true,nation:'İNGİLTERE',registration:'ZK343',name:'Typhoon FGR4',variant:'KRALİYET HAVA KUVVETLERİ    /    29. FİLO',file:'typhoon',floor:'jet',wheels:[2.05,2.05],wing:{root:[1.3,-1.1,5.3,2.05],tip:[5.3,4.2,4.85,1.9]},
+ build:assemble,frame:typhoonFrame,display:typhoonDisplay,smokePorts:[[-5.36,1.86,6.2],[5.36,1.86,6.2]],
+ engines:[-1,1].map(k=>({at:[k*.47,2.12,7.2],yaw:-Math.PI/2,radius:.36,length:4.7,tight:true})),chute:[0,2.72,7.3],
+ gun:{at:[1,2.16,-1.4],rounds:150,rate:28,weight:2.2,name:'27 mm Mauser BK-27'},seat:[0,3.34,-3.12],sight:-.107,look:[122,73,69],stick:[0,-.719,-.573]
+}
+// The number each aircraft has online, in Story Mode and in the hangar.
+for(const [i,p] of [solo,phantom,raptor,typhoon].entries())p.kind=i
 Object.assign(solo,{name:'F-16C SOLOTÜRK',variant:'GÖSTERİ EKİBİ    /    SOLOTÜRK',file:'jet',wheels:[1.3,1.2],wing:{root:[.95,-2.3,3.1,2.0],tip:[4.55,1.55,3.2,1.92]}})

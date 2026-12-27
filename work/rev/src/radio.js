@@ -9,7 +9,7 @@ export const unitName=u=>station(u).name
 export const unitFrequency=u=>{const f=station(u).f;return f+'0'.repeat(3-f.split('.')[1].length)}
 export function radio(profile,engine,source,el,prefs){
  const box=el('comms'),tag=el('speaker'),copy=el('words'),dial=el('dial')
- const phantom=!!profile.phantom,callsign=profile.raptor?'raptor':phantom
+ const phantom=!!profile.phantom,callsign=profile.raptor?'raptor':profile.typhoon?'typhoon':phantom
  const file=fetch(source).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&new Uint8Array(b)).catch(()=>null)
  let bytes=null,amp=null,decoding=false,current=null,queue=[],crew=null,sources=[],inside=[]
  let lock=false,last=-1,remaining=0,waitUntil=0,tuned='',cache=new Map()
@@ -81,7 +81,7 @@ export function radio(profile,engine,source,el,prefs){
    current=item;remaining=.75;return
   }
   current=item;box.hidden=false
-  tag.textContent=item.pilot?(profile.raptor?'RAPTOR 191':phantom?'FANTOM 303':'SOLOTÜRK 21'):unitName(tuned).toLocaleUpperCase('tr-TR')
+  tag.textContent=item.pilot?(profile.raptor?'RAPTOR 191':profile.typhoon?'TAYFUN 343':phantom?'FANTOM 303':'SOLOTÜRK 21'):unitName(tuned).toLocaleUpperCase('tr-TR')
   copy.textContent=item.body;box.classList.toggle('pilot',item.pilot)
   let length=item.body.length*.062
   if(ctx&&bytes){

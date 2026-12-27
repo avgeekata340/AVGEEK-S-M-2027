@@ -17,6 +17,9 @@ export const groups=[
  ['F-4 · ABD / Güdümlü','glide','AGM-62 Walleye'],
  ['F-4 · Türkiye','dart','AGM-142 Popeye'],
  ['F-4 · Maverick','dart','AGM-65A Maverick|AGM-65B Maverick|AGM-65D Maverick|AGM-65G Maverick'],
+ ['İngiltere · Hava-hava','air','Meteor|ASRAAM'],
+ ['İngiltere · Güdümlü','glide','Paveway IV|Enhanced Paveway II'],
+ ['İngiltere · Hava-yer','dart','Brimstone|Storm Shadow'],
  ['Dahili · Sabit','gun','20 mm M61A1 Vulcan']
 ]
 // Rounded game masses, including the mounting hardware.
@@ -25,8 +28,9 @@ const masses={
  drop:[150,300,450,600,300,300,450,300,450],
  glide:[450,300,600,450,300,300,150,600],gun:[0]
 }
+const own={'Paveway IV':300,'Enhanced Paveway II':600,Brimstone:150,'Storm Shadow':1300}
 export const items=groups.flatMap(([category,type,labels])=>labels.split('|').map((name,i)=>({
- category,type,name,kg:masses[type][i]??masses[type][0],cost:({tank:1,ir:1,air:1,dart:3,glide:2,drop:2,gun:0})[type],
+ category,type,name,kg:own[name]??masses[type][i]??masses[type][0],cost:({tank:1,ir:1,air:1,dart:3,glide:2,drop:2,gun:0})[type],
  scale:[.86,1.04,1.25][i%3],usable:['dart','glide','drop','gun'].includes(type)
 })))
 export const gun=items.length-1

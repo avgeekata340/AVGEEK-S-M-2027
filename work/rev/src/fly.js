@@ -41,7 +41,7 @@ async function init(profile){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,98000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
- f.phantom=!!profile.phantom;f.raptor=!!profile.raptor
+ f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind
  const fingers=new Map()
  const {action}=controls(el,clear)
  const navigation=chart(el,f,clear)
@@ -52,7 +52,7 @@ async function init(profile){
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
   profile.build?{scene:profile.build()}:model(profile.file,x=>{el('bar').value=x*85}).then(data=>new GLTFLoader().parseAsync(data,'')),
   touch&&!f.phantom&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
-  (f.phantom||f.raptor)?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
+  f.kind?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)
@@ -61,7 +61,7 @@ async function init(profile){
  const panel3D=cockpit(cam,profile)
  const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData,canopy),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
  const mist=vapor(scene,ac.root,profile.wing,prefs),rubber=tyreSmoke(scene,ac.root,profile.wheels)
- const audio=engineSound(prefs,f.phantom||f.raptor)
+ const audio=engineSound(prefs,!!f.kind)
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
  const fx=effects(audio),wreck=wrecks({scene,surface:(x,z)=>f.surface(x,z),solid:t.solids.hit,fx,touch,ear:()=>cam.position})
  let last=0,acc=0,notice='',until=0,dirty=true
@@ -70,7 +70,7 @@ async function init(profile){
  let savedAt=-10
  const resume=el('resumeLast')
  resume.onclick=()=>{
-  const save=lastFlight(f.raptor?'raptor':f.phantom)
+  const save=lastFlight(f)
   if(!save)return
   restore(f,save);f.surface=f.training?()=>0:t.ground;if(!f.training)env.prime(f.pos);shield.resume();stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
   field.value=f.departure||'';dest.value=f.hasRoute?f.target.key:''
@@ -95,7 +95,7 @@ async function init(profile){
  const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open})
  const war=savas({scene,cam,f,el,multi,notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
   launch:()=>{if(running)saveFree(f);start(true,false)},
-  leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f.raptor?'raptor':f.phantom)}})
+  leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f)}})
  navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
  const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),fx,share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
@@ -208,12 +208,13 @@ async function init(profile){
  function extras(){
   const counts=f.flares+'/'+f.chaff
   if(counts!==shown){shown=counts;el('flare').textContent='Flare '+f.flares;el('chaff').textContent='Chaff '+f.chaff}
-  if(!f.raptor)return
-  if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call('raptor.ready')}
+  if(f.kind<2)return
+  const who=f.raptor?'raptor.':'typhoon.'
+  if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(who+'ready')}
   const fast=f.mach>1.02&&f.burner<.05&&!f.onGround
-  if(fast&&!cruise)comms.call('raptor.cruise')
+  if(fast&&!cruise)comms.call(who+'cruise')
   cruise=fast||cruise&&f.mach>.98
-  if(Math.abs(f.nz)>7.6&&!strain){strain=true;comms.call('raptor.g')}else if(Math.abs(f.nz)<5)strain=false
+  if(Math.abs(f.nz)>7.6&&!strain){strain=true;comms.call(who+'g')}else if(Math.abs(f.nz)<5)strain=false
   if(ac.hang){
    const next={amraam:0,sidewinder:0,bomb:0,sdb:0},items_=[]
    // AMRAAMs move to the centre line when bombs take the outer stations
@@ -421,7 +422,7 @@ async function init(profile){
   }
  }
  size();addEventListener('resize',size);view(3);tick(0)
- el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;resume.hidden=!lastFlight(f.raptor?'raptor':f.phantom);set('planStart','Uçuşa başla  →');navigation.sync();war.ready()
+ el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;resume.hidden=!lastFlight(f);set('planStart','Uçuşa başla  →');navigation.sync();war.ready()
 }
 hangar(el,profile=>init(profile).catch(e=>{
  el('mapDialog').close();console.error(e);set('msg','Sahne yüklenemedi. WebGL 2 destekli güncel bir tarayıcıda tekrar dene.')

@@ -1,10 +1,10 @@
-import {solo,phantom,raptor} from './aircraft.js'
+import {solo,phantom,raptor,typhoon} from './aircraft.js'
 import {bay} from './bay.js'
 import {release} from './models.js'
 import {recalled} from './savas.js'
 export function hangar(el,launch){
  const straight=recalled() // Story Mode has just changed the aircraft: go on without stopping here
- const fleet=[solo,phantom,raptor],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
+ const fleet=[solo,phantom,raptor,typhoon],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
  let index=0,view=null
  try{index=Math.max(0,fleet.findIndex(p=>p.file===localStorage.getItem(storage)))}catch{}
  const hint=(matchMedia('(pointer:coarse)').matches?'SÜRÜKLE: DÖNDÜR　·　İKİ PARMAK: YAKINLAŞ':'SÜRÜKLE: DÖNDÜR　·　TEKERLEK: YAKINLAŞ')
@@ -27,8 +27,8 @@ export function hangar(el,launch){
   el('variant').textContent=p.variant
   el('serial').textContent=p.registration
   el('bayIndex').textContent='0'+(index+1)
-  el('flagUs').toggleAttribute('hidden',p.nation!=='ABD');el('flagTr').toggleAttribute('hidden',p.nation==='ABD')
-  el('nation').textContent=p.nation==='ABD'?'UNITED STATES AIR FORCE':'TÜRK HAVA KUVVETLERİ'
+  for(const [id,n] of [['flagTr',undefined],['flagUs','ABD'],['flagUk','İNGİLTERE']])el(id).toggleAttribute('hidden',p.nation!==n)
+  el('nation').textContent=({ABD:'UNITED STATES AIR FORCE',İNGİLTERE:'ROYAL AIR FORCE'})[p.nation]||'TÜRK HAVA KUVVETLERİ'
   el('bayLine').style.transform='translateX('+index*100+'%)'
   try{localStorage.setItem(storage,p.file)}catch{}
   view?.show(p).catch(fail)

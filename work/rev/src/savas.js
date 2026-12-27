@@ -10,10 +10,10 @@ import {routes,byKey} from './airports.js'
 import {request} from './account.js'
 import {RANKS,STEPS,PLANES,rankOf} from './ranks.js'
 import {bots,spot} from './botlar.js'
-const FILES=['jet','phantom','f22'],FLAG='avgeek.savas',rad=Math.PI/180
+const FILES=['jet','phantom','f22','typhoon'],FLAG='avgeek.savas',rad=Math.PI/180
 const id=name=>items.findIndex(o=>o.name===name)
-const SHORT=[['AIM-9X Sidewinder','AIM-9M Sidewinder','AIM-9L Sidewinder','BOZDOĞAN'],['AIM-9M Sidewinder','AIM-9L Sidewinder','AIM-4 Falcon'],['AIM-9X Sidewinder','AIM-9M Sidewinder']].map(l=>l.map(id))
-const LONG=[['AIM-120C AMRAAM','AIM-120B AMRAAM','AIM-7 Sparrow','GÖKDOĞAN'],['AIM-7 Sparrow'],['AIM-120C AMRAAM','AIM-120B AMRAAM']].map(l=>l.map(id))
+const SHORT=[['AIM-9X Sidewinder','AIM-9M Sidewinder','AIM-9L Sidewinder','BOZDOĞAN'],['AIM-9M Sidewinder','AIM-9L Sidewinder','AIM-4 Falcon'],['AIM-9X Sidewinder','AIM-9M Sidewinder'],['ASRAAM','AIM-9L Sidewinder']].map(l=>l.map(id))
+const LONG=[['AIM-120C AMRAAM','AIM-120B AMRAAM','AIM-7 Sparrow','GÖKDOĞAN'],['AIM-7 Sparrow'],['AIM-120C AMRAAM','AIM-120B AMRAAM'],['Meteor','AIM-120C AMRAAM']].map(l=>l.map(id))
 const kit=plane=>[SHORT[plane][0],2,LONG[plane][0],4]
 const seat=(who,plane,rank=0,load=kit(plane))=>({who,plane,rank,load:load.slice()})
 // The ready-made scenarios. Every one can be changed; the change is kept on this device.
@@ -22,7 +22,7 @@ const PRESETS=[
  {title:'Kol uçuşu',text:'İkiye iki · Bir binbaşı ve bir yüzbaşı',make:()=>({air:0,home:'LTAC',away:'LTAE',us:[seat('me',0),seat('bot',0,2)],them:[seat('bot',0,2),seat('bot',1,1)]})},
  {title:'Raptor baskını',text:'İki F-22, bir albay ve iki üsteğmene karşı',make:()=>({air:1,home:'LTBF',away:'LTBG',us:[seat('me',2),seat('bot',2,3)],them:[seat('bot',0,4),seat('bot',1,0),seat('bot',1,0)]})}
 ]
-// Airfields long enough for all three aircraft.
+// Airfields long enough for every aircraft.
 const fields=[...new Map(routes.filter(r=>r.length>=1700).map(r=>[r.name,r]).reverse()).values()].map(r=>({code:r.code,name:r.name,x:r.arp.x,z:r.arp.z,h:r.h})).sort((a,b)=>a.name.localeCompare(b.name,'tr'))
 const far=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 // The runway end that points most nearly at the other field.
@@ -38,7 +38,7 @@ export function rack(plane,[a,n,b,k]){
  return plan
 }
 export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,paused}){
- const mine=f.raptor?2:f.phantom?1:0,dialog=el('savas'),set=(e,t)=>{e=typeof e==='string'?el(e):e;if(e.textContent!==t)e.textContent=t}
+ const mine=f.kind,dialog=el('savas'),set=(e,t)=>{e=typeof e==='string'?el(e):e;if(e.textContent!==t)e.textContent=t}
  const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
  let air=null,match=null,w=null,view='build',pick=0,drafts=[],flag=0,busy=false,ended=0,before=0,quitting=0,joined=0
  const gone=new Map()

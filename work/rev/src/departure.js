@@ -1,3 +1,4 @@
+import {twinOf} from './hasar.js'
 import * as T from 'three'
 import {advance,sample,startup} from './taxi.js'
 import {routes} from './airports.js'
@@ -12,16 +13,17 @@ export function checkpoint(f){
   for(const [name,v] of Object.entries(f)){
    if(['number','boolean'].includes(typeof v))state[name]=v
   }
-  localStorage.setItem(f.raptor?key+'.raptor':f.phantom?key+'.phantom':key,JSON.stringify({
+  localStorage.setItem(key+named(f),JSON.stringify({
    state,load:f.load,plan:f.plan,mode:f.mode,origin:f.origin.key,departure:f.departure,target:f.hasRoute?f.target.key:null,
    pos:f.pos.toArray(),vel:f.vel.toArray(),frame:f.frame.toArray(),taxi:!!f.taxi,
    touchdown:f.touchdown?.key,point:f.touchPoint?.toArray()
   }))
  }catch{}
 }
-export function lastFlight(phantom=false){
+const named=f=>f.raptor?'.raptor':f.typhoon?'.typhoon':f.phantom?'.phantom':''
+export function lastFlight(f={}){
  try{
-  const v=JSON.parse(localStorage.getItem(phantom==='raptor'?key+'.raptor':phantom?key+'.phantom':key))
+  const v=JSON.parse(localStorage.getItem(key+named(f)))
   if(v&&routes.some(r=>r.key===v.origin)&&['apron','landing','runway'].includes(v.mode)&&
     [v.pos,v.vel,v.frame].every((a,i)=>a.length===(i===2?4:3)&&a.every(Number.isFinite)))return v
  }catch{}
@@ -58,14 +60,14 @@ export function departure(scene,f,el,set,notify){
   const p=f.phase,running=p===5
   set('rampCode',f.origin.code+'  /  '+f.origin.number)
   set('rampStep',running?'TAKSİ':'0'+(p+1)+' / 05')
-  set('engineN',(f.phantom||f.raptor?'2 × ':'')+Math.round(f.rpm+f.spool*48)+'%')
+  set('engineN',(twinOf(f)?'2 × ':'')+Math.round(f.rpm+f.spool*48)+'%')
   button.hidden=running;assist.hidden=!running
   el('engineBar').value=f.rpm+f.spool*48
   if(!running){
    const wait=p===3&&f.rpm<20||p===4&&f.rpm<59
    button.disabled=wait
    set('sequence',wait?'Devir yükseliyor…':startup[p]+'   →')
-   set('rampTitle',['Elektrik','Yakıt sistemi',f.phantom||f.raptor?'Çift motor marşı':'Motor marşı','Ateşleme','Park freni'][p])
+   set('rampTitle',['Elektrik','Yakıt sistemi',twinOf(f)?'Çift motor marşı':'Motor marşı','Ateşleme','Park freni'][p])
    set('rampNote',['Motor kapalı · Park freni çekili','Akü açık · Yakıt kapalı','Yakıt açık · Motor hazır','%20 devirde rölantiye al','Motor sabitlenince taksiye başla'][p])
    return
   }

@@ -1,7 +1,7 @@
 // Countermeasures: flares draw off heat seekers, chaff draws off radar missiles.
 import * as T from 'three'
 
-export const radarGuided=name=>/AIM-120|AIM-7|GÖKDOĞAN/.test(name)
+export const radarGuided=name=>/AIM-120|AIM-7|GÖKDOĞAN|Meteor/.test(name)
 export const carried=profile=>profile.phantom?{flare:60,chaff:90}:{flare:60,chaff:60}
 
 // One cloud of points is one draw call, however many sparks are in it.

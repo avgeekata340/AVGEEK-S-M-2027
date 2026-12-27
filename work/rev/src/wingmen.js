@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {V,group,glow,blob,clamp} from './geo.js'
-import {solo,phantom,raptor} from './aircraft.js'
+import {solo,phantom,raptor,typhoon} from './aircraft.js'
 import {asset} from './world.js'
 import {displaySmoke} from './smoke.js'
 // Other players' aircraft. Positions arrive a few times a second; each one is
 // carried forward along its own velocity and eased onto the newest report.
-const profiles=[solo,phantom,raptor]
+const profiles=[solo,phantom,raptor,typhoon]
 export function wingmen(scene,studio,touch){
  const models=[],pilots=new Map(),spark=blob('#ffffff')
  const load=k=>models[k]??=new GLTFLoader().loadAsync(asset('filo-'+profiles[k].file+'.glb')).then(({scene:g})=>{
@@ -32,7 +32,7 @@ export function wingmen(scene,studio,touch){
   const at=arrival-p.age
   want.set(s[1],s[2],s[3])
   const jump=o.fresh||want.distanceTo(o.pos)>900||s[15]!==o.kind
-  o.kind=s[15]===2?2:s[15]?1:0;o.last=s;o.at=at
+  o.kind=profiles[s[15]]?s[15]:0;o.last=s;o.at=at
   o.vel.set(s[8],s[9],s[10]);o.turn=new T.Quaternion(s[4],s[5],s[6],s[7]).normalize()
   o.gear=s[11];o.burner=s[13];o.smoke=!!(s[14]&1);o.stopped=!!(s[14]&16);o.lights=!!(s[14]&4);o.ground=!!(s[14]&8);o.hurt=!!(s[14]&32);o.burning=!!(s[14]&64)
   // Keep the picture where it was and let the difference fade out.
@@ -48,11 +48,12 @@ export function wingmen(scene,studio,touch){
  }
  function dress(o){
   if(o.shape===o.kind||o.loading)return
-  if(o.kind===2){
-   // The Raptor is built in code, so each pilot gets their own moving airframe.
-   o.root.clear();strip(o);o.frame=raptor.frame(scene,raptor.build(),studio,raptor);o.frame.reflections(glare)
+  const own=profiles[o.kind]
+  if(own.build){
+   // Built in code, so each pilot gets their own moving airframe.
+   o.root.clear();strip(o);o.frame=own.frame(scene,own.build(),studio,own);o.frame.reflections(glare)
    Object.assign(o,{pitch:0,agl:100,touch:0,yaw:0,bank:0,ias:200,stick:0,aoa:0,flap:0,pull:0,speedBrakeAngle:0,tanks:false})
-   o.shape=2;o.down=null;o.flames=[];lamps(o,raptor);return
+   o.shape=o.kind;o.down=null;o.flames=[];lamps(o,own);return
   }
   o.loading=true;const kind=o.kind
   load(kind).then(g=>{

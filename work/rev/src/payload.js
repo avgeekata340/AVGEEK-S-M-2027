@@ -1,3 +1,4 @@
+import {arms,kindOf} from './typhoon.js'
 import {inDropZone,releaseIn,fallTime} from './drop-zone.js'
 import {gimbal} from './gimbal.js'
 import * as T from 'three'
@@ -28,6 +29,8 @@ function model(type){
 }
 
 // The Raptor's published fit: everything inside, tanks under the wings.
+// What the Royal Air Force hangs under the Typhoon, and where: across, underside, aft.
+const TYPHOON=['Drop tank','Kızılötesi kamera','AIM-9L Sidewinder','AIM-120B AMRAAM','AIM-120C AMRAAM'],HOOKS=[[0,1.24,.6],[.62,1.3,.5],[2.7,1.575,1.9],[4.2,1.575,3.5]],GIRTH={meteor:.03,amraam:.03,asraam:.09,sidewinder:.08,paveway:.14,brimstone:.13,storm:.26,tank:.34}
 const RAPTOR=['AIM-120B AMRAAM','AIM-120C AMRAAM','AIM-9M Sidewinder','AIM-9X Sidewinder','GBU-32 JDAM','GBU-39 SDB','CBU-103','CBU-105']
 export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rivals,{audio,cam,fx,wreck,profile,solid}){
  // Weapons against other players work only while both sides have them switched on.
@@ -36,7 +39,9 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  let missileMenu=false
  const sensor=gimbal(root,f,el)
  const templates={},rack=group(root),mounts=slots.map(n=>{
-  const a=Math.abs(n),y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
+  const a=Math.abs(n)
+  if(f.typhoon){const m=group(rack,Math.sign(n)*HOOKS[a][0],HOOKS[a][1],HOOKS[a][2]);m.add(group(m));return m} // its pylons belong to the airframe
+  const y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
   const m=group(rack,n*(f.raptor?(a===3?.52:.34):f.phantom?1.4:1.29),y,f.raptor?(a===3?-1:.5):a?.32+a*.39:.38)
   box(m,mat(0x38434a),0,a?.23:.24,0,.11,a?.42:.32,1.12)
   return m
@@ -132,7 +137,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  air.extra=()=>active&&active.id!==gun&&!active.hit?seen:null
  const decoy=(kind,spark)=>air.decoy(kind,spark)
  // With weapons on and nothing chosen, nobody should meet an armed opponent empty-handed.
- const fighter=()=>(f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
+ const fighter=()=>(f.typhoon?['ASRAAM','Meteor','Meteor','','Meteor','Meteor','ASRAAM']:f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
   f.phantom?['AIM-9M Sidewinder','AIM-7 Sparrow','AIM-7 Sparrow','','AIM-7 Sparrow','AIM-7 Sparrow','AIM-9M Sidewinder']:
   ['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','Kızılötesi kamera','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']).map(n=>items.findIndex(o=>o.name===n))
  function setRack(){
@@ -141,8 +146,9 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
    const hidden=f.raptor // carried inside: the model is only needed at release
    if(m.children.length>1)m.remove(m.children[1])
    if(!m.visible)continue
-   const type=items[f.load[i]].type
-   templates[type]??=model(type);m.add(templates[type].clone())
+   const type=f.typhoon&&f.load[i]!==1?kindOf(items[f.load[i]]):items[f.load[i]].type
+   templates[type]??=f.typhoon&&type!=='ir'?arms(type):model(type);const hung=templates[type].clone();m.add(hung)
+   if(f.typhoon)hung.position.y=i>1&&i<5&&/meteor|amraam/.test(type)?.03:-(GIRTH[type]||.1)
    if(hidden)m.visible=false
   }
   f.loadBalance=inspect(f.load.map(id=>id===0||id===1?-1:id)).balance||0
@@ -176,7 +182,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   el('practice').hidden=locked;el('equip').textContent=locked?'İkmal et':'Yükü kaydet'
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
- const visible=(o,i)=>f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
+ const british=o=>o.category.startsWith('İngiltere')
+ const visible=(o,i)=>f.typhoon?i===gun||british(o)||TYPHOON.includes(o.name):british(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
  const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
@@ -189,7 +196,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   const q=el('filterLoad').value.toLocaleUpperCase('tr'),cat=el('categoryLoad').value
   el('catalog').innerHTML=items.map((o,i)=>{
    if(!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
-   if(i===gun)return '<button disabled>'+o.name+'<em>Sabit · '+profile.gun.rounds+' mermi</em></button>'
+   if(i===gun)return '<button disabled>'+(profile.gun.name||o.name)+'<em>Sabit · '+profile.gun.rounds+' mermi</em></button>'
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
    const label=next.error==='Denge bozuldu'?'Denge bozulur':next.error||'Dengeli'
@@ -207,7 +214,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=rivals.armed?fighter():f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=rivals.armed?fighter():f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){
