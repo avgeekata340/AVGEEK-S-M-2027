@@ -12,7 +12,7 @@ export function escort({scene,f,el,multi,air,notify}){
  function reset(){
   active=relay=false;delay=time=f.formation=selected=0;progress=-1
   for(const o of pair){o.ready=o.lost=o.started=false;o.rounds=2;if(o.model)o.model.visible=false}
-  call.disabled=false;call.textContent='Destek UAV çağır';call.style.removeProperty('--done')
+  delete call.dataset.count;call.disabled=false;call.textContent='Destek UAV çağır';call.style.removeProperty('--done')
   radar.hidden=order.hidden=track.hidden=box.hidden=true;radar.setAttribute('aria-pressed','false')
  }
  reset()
@@ -27,6 +27,11 @@ export function escort({scene,f,el,multi,air,notify}){
   call.disabled=active=true
   load().catch(()=>{loaded=null;reset();notify('KIZILELMA modeli yüklenemedi')})
   notify('İki KIZILELMA yolda · 1 dk 36 sn')
+ }
+ function readout(t){
+  const dx=t.pos.x-f.pos.x,dz=t.pos.z-f.pos.z
+  const bearing=Math.round(Math.atan2(dx,-dz)*180/Math.PI+360)%360
+  return t.name+' · '+String(bearing).padStart(3,'0')+'° · '+(f.pos.distanceTo(t.pos)/1000).toFixed(1)+' km'
  }
  const contacts=()=>multi.pilots.filter(t=>t.foe&&!t.over&&!t.burning&&(t.site||!t.ground))
  function pick(){
@@ -59,14 +64,14 @@ export function escort({scene,f,el,multi,air,notify}){
   if(f.crash&&active)reset()
   if(!active||!dt)return
   time+=dt;delay=Math.max(0,delay-dt)
-  const percent=Math.min(100,Math.floor(time/duration*100))
+  const percent=Math.min(100,Math.floor((time+1e-7)/duration*100))
   if(progress!==percent){
    progress=percent;call.style.setProperty('--done',percent+'%')
-   call.textContent='UAV · %'+percent+' · '+Math.ceil(duration-time)+' sn'
+   call.textContent='UAV · %'+percent+' · '+Math.ceil(duration-time-1e-7)+' sn'
   }
   for(const o of pair){
    if(!o.model||o.lost)continue
-   const s=o.sideSign,eta=s<0?90:duration,k=Math.min(time/eta,1),far=(1-k)**2
+   const s=o.sideSign,eta=s<0?90:duration,k=Math.min((time+1e-7)/eta,1),far=(1-k)**2
    // Carry the distant rendezvous in the horizontal frame, then ease into bank.
    const roll=ease(k,.68,1),a=f.att,forward=offset.set(0,0,1).applyQuaternion(a)
    q.setFromAxisAngle(correction.set(0,1,0),Math.atan2(forward.x,forward.z)).slerp(a,roll)
@@ -77,20 +82,30 @@ export function escort({scene,f,el,multi,air,notify}){
    offset.y=Math.max(offset.y,f.surface(f.pos.x+offset.x,f.pos.z+offset.z)+13-f.pos.y)
    if(!o.started){o.rel=offset.clone();o.started=true}
    correction.subVectors(offset,o.rel).multiplyScalar(1-Math.exp(-dt*4))
-   o.rel.add(correction);o.pos.copy(f.pos).add(o.rel);o.vel.copy(f.vel).addScaledVector(correction,1/dt)
+   // On a reversal the far aircraft should not swing across the whole sky.
+   if(k<.8)correction.clampLength(0,dt*(140+ease(k,.5,.8)*350))
+   o.rel.add(correction);o.pos.copy(f.pos).add(o.rel)
+   o.pos.y=Math.max(o.pos.y,f.surface(o.pos.x,o.pos.z)+13)
+   o.vel.copy(f.vel).addScaledVector(correction,1/dt)
    o.att.copy(o.frame).multiply(q.setFromEuler(rot.set(-far*.045+.009*drift,s*(.17*(1-k)+.009*drift),s*.08*(1-k)+.028*drift)))
+   if(k<.9&&o.vel.lengthSq()>1){
+    const pursuit=q.setFromUnitVectors(offset.set(0,0,-1),correction.copy(o.vel).normalize())
+    o.att.slerp(pursuit,1-ease(k,.6,.9))
+   }
    o.model.position.copy(o.pos);o.model.quaternion.copy(o.att);o.model.visible=true
    if(!o.ready&&k>=1){o.ready=true;notify(o.name+(s<0?' sol':' sağ')+' kolda')}
   }
   const live=alive(),local=multi.localSupport,rounds=live.reduce((n,o)=>n+o.rounds,0)
-  if(!live.length||!local)relay=false
+  if(!live.length||!local){
+   relay=false;radar.setAttribute('aria-pressed','false')
+  }
   f.formation=ease(time,82,96)*(live.length||time<duration?1:0)
-  if(time>=duration){call.textContent=live.length?'KIZILELMA · '+live.length+'/2':'UAV · Bağlantı kesildi'}
+  if(progress===100&&call.dataset.count!==String(live.length)){call.dataset.count=String(live.length);call.textContent=live.length?'KIZILELMA · '+live.length+'/2':'UAV · Bağlantı kesildi'}
   radar.hidden=order.hidden=track.hidden=!live.length||!local
   if(!radar.hidden){
    const t=pick()
    radar.textContent=relay?'Radar · UAV':'Radar · Uçak'
-   track.textContent=t?t.name+' · '+(f.pos.distanceTo(t.pos)/1000).toFixed(1)+' km':'Temas yok'
+   track.textContent=t?readout(t):'Temas yok'
    order.textContent='KIZILELMA · Görev ver × '+rounds+(delay?' · '+Math.ceil(delay)+' sn':'')
    order.disabled=!t||!rounds||delay>0
   }
