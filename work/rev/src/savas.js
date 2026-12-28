@@ -117,7 +117,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  const label=()=>set('openCareer','Story Mode')
  function draw(){
   label();if(!dialog.open)return
-  const me=multi.me;el('savasAccess').hidden=!!me;el('savasDesk').hidden=!me||view!=='build';el('lobby').hidden=!me||view!=='lobby';el('result').hidden=!me||view!=='result'
+  const me=multi.me;el('savasAccess').hidden=!!me;el('savasAccess').classList.toggle('wait',!!multi.asking);el('savasDesk').hidden=!me||view!=='build';el('lobby').hidden=!me||view!=='lobby';el('result').hidden=!me||view!=='result'
   dialog.classList.toggle('slim',!me||view!=='build')
   if(!me)return
   nudge()
@@ -282,7 +282,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
  el('openCareer').onclick=()=>{error('');if(view==='result')view='build';show()}
  el('savasClose').onclick=()=>{if(view==='lobby'&&match&&match.status===0)cancel();else dialog.close();if(view==='result')view='build'}
  dialog.addEventListener('cancel',e=>{if(view==='lobby'){e.preventDefault();cancel()}else if(view==='result')view='build'})
- access(el('savasAccess'),async(op,data)=>{const bad=await multi.account(op,data);error(bad);if(!bad)el('savasAccess').reset();draw();return bad},error)
+ access(el('savasAccess'),async(op,data)=>{const bad=await multi.account(op,data);error(bad);if(!bad)el('savasAccess').elements.pass.value='';draw();return bad},error)
  const nudge=reminder(el('savasDesk').querySelector('.guardForm'),()=>multi.me,m=>error(m))
  el('ranking').ontoggle=async()=>{
   if(!el('ranking').open)return
@@ -308,7 +308,7 @@ export function savas({scene,cam,f,el,multi,notify,clear,launch,leave,flying,pau
   const now=[multi.me?.id,multi.me?.career?.points,...multi.group.map(p=>p.id+':'+p.on)].join();if(now!==seen){seen=now;if(!dialog.querySelector('select:focus'))draw()}
  },1000)
  try{flag=Number(sessionStorage.getItem(FLAG))||0;sessionStorage.removeItem(FLAG)}catch{}
- const api={got,call,fell,left(){view='build';match=null;draw()},nameOf:id=>seatOf(id)?.name,get waiting(){return !!flag||view==='lobby'&&dialog.open}}
+ const api={got,call,fell,left(){view='build';match=null;draw()},nameOf:id=>seatOf(id)?.name,back(){draw()},get waiting(){return !!flag||view==='lobby'&&dialog.open}}
  multi.story(api)
  return {place,update,tick,camera,score,bail,arm(a){air=a},quit:desert,crew,
   orbit(dx,dy){az-=dx*.006;tilt=clamp(tilt+dy*.005,-.3,1.4)},closer(d){zoom=clamp(zoom*Math.exp(d*.001),.4,8)},tap:()=>next(),

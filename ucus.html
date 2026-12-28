@@ -374,7 +374,7 @@ body.min #unhide{display:block}
 #savas input,#savas select{width:100%;min-width:0;background:#000;border:1px solid #5a6062;color:#fff;border-radius:5px;font:16px Mono}#savas input{display:block;padding:12px}#savas select{height:38px;padding:0 6px;font-size:13px}
 #multiAccess label[hidden],#savasAccess label[hidden]{display:none!important}.forgot{background:none!important;border:0!important;text-decoration:underline;color:#b9bdbe!important;padding:12px 0 0!important;font-size:13px;width:auto!important}.guardForm{display:flex;gap:8px;align-items:end;margin:12px 0;padding:12px;border:1px solid #4a4f50;border-radius:4px}.guardForm[hidden]{display:none}.guardForm label{flex:1;font-size:13px}.guardForm input{margin-top:5px;width:100%;box-sizing:border-box}
 #ranking{margin:12px 0;border:1px solid #2c3031;border-radius:4px;padding:10px 12px}#ranking summary{cursor:pointer;font-weight:700}#rankList{list-style:none;margin:8px 0 0;padding:0;font:500 13px Mono}#rankList li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;padding:6px 0;border-top:1px solid #23272844}#rankList li.me{background:#ffffff14;font-weight:700}#rankList span{color:#a7acad}
-#savasAccess label{display:block;margin:14px 0}#savasAccess input{margin-top:5px}
+#savasAccess label{display:block;margin:14px 0}:is(#multiAccess,#savasAccess).wait>*{display:none!important}:is(#multiAccess,#savasAccess).wait::before{content:"Hesabın açılıyor…";display:block;padding:22px 0;color:#c3c8ca}#savasAccess input{margin-top:5px}
 #pilot{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;margin-bottom:14px}#pilot b{font:800 18px Head;margin-right:10px}#pilot span{color:#aab0b2}#pilot i{height:5px;background:#33383a;border-radius:3px;overflow:hidden}#pilot u{display:block;height:100%;background:#f7f7f7}#pilot small{font-size:12px;color:#c3c8ca}#pilotRecord{grid-column:1/-1}
 #presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}#presets button{display:block;text-align:left;padding:11px 13px;height:100%;white-space:normal;line-height:1.4}#presets small{display:block;font-size:11px;opacity:.75}#presets b{display:block;font:800 16px Head;margin:2px 0 4px}#presets span{font-size:12px;opacity:.82}
 #teams{display:grid;grid-template-columns:1fr 1fr;gap:12px}#teams section{min-width:0;border:1px solid #3a3f41;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px}#teams header{display:flex;justify-content:space-between;align-items:baseline;position:static;padding:0}#teams header span{font-size:12px;color:#aab0b2}
@@ -591,14 +591,14 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 <span id="eta"></span></div><div id="launchMode" hidden role="group" aria-label="Başlangıç"><button data-start="apron" aria-pressed="false">Apron + taksi</button><button data-start="runway" aria-pressed="true">Direkt kalkış</button></div><button id="openGorev" disabled>Eğitim ve görevler</button><button id="planStart"  disabled class="white">Yükleniyor…</button></div></dialog>
 <dialog id="multi" aria-labelledby="multiTitle">
 <div class="multiTop"><h2 id="multiTitle">Çok oyunculu</h2><button id="multiClose" aria-label="Kapat">✕</button></div>
-<form id="multiAccess"><p>Birlikte uçmak için AVGEEK Games hesabı gerekir. Hesabın yoksa daha önce alınmamış bir nick ve şifre yaz, Kaydol'a bas. Giriş bu cihazda hatırlanır, başka yerde kullandığın bir şifreyi yazma.</p>
+<form id="multiAccess"><p>Birlikte uçmak için AVGEEK Games hesabı gerekir. Hesabın yoksa daha önce alınmamış bir nick ve şifre yaz, Kaydol'a bas. Bir kez girince bu cihaz seni hatırlar. Başka yerde kullandığın bir şifreyi yazma.</p>
 <label>Nick<input id="multiNick" name="name" required minlength="3" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Harf, rakam veya _"></label>
 <label><span class="sifre">Şifre</span><input id="multiPass" name="pass" required type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="En az 8 karakter"></label>
 <label class="soru" hidden>Annenin kızlık soyadı neydi?<input name="answer" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Güvenlik sorusu"></label>
 <div class="pair"><button value="login" class="white">Giriş yap</button><button value="register">Kaydol</button></div><button type="button" class="forgot">Şifremi unuttum</button></form>
 <div id="multiDesk" hidden>
 <form class="guardForm" hidden><label>Güvenlik sorusu: annenin kızlık soyadı neydi?<input name="answer" required minlength="2" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Şifreni unutursan bununla yenilersin"></label><button>Kaydet</button></form>
-<div class="who"><b id="multiName"></b><button id="multiOut" hidden>Çıkış yap</button></div>
+<div class="who"><b id="multiName"></b><button id="multiOut" hidden>Çıkış yap</button></div><p id="multiLocal" hidden>Oyun şu an sunucuya ulaşamıyor. Hesabın ve rütben bu cihazda saklanıyor, Story Mode çalışır. Arkadaşınla uçmak için oyunu api klasörünün yüklü olduğu siteden aç.</p>
 <div class="pair cards"><button id="skyAll"><b>Herkesle uç</b><span>O an oynayan bütün pilotları gökyüzünde ve haritada görürsün.</span></button><button id="skyGroup"><b>Grubunla uç</b><span>Arkadaşlarını çağır. Sadece grubunu görürsün.</span></button></div>
 <div id="groupBox" hidden><form id="groupForm"><input id="groupNick" required minlength="3" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Arkadaşının nicki" aria-label="Arkadaşının nicki"><button>İstek gönder</button></form>
 <p id="groupState" role="status"></p><ul id="groupList"></ul><p id="groupEmpty"></p><button id="groupLeave" hidden>Gruptan ayrıl</button></div>
@@ -611,7 +611,7 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 <p>Hesap gerekmez. Seçtiğin uçakla, bilgisayar pilotlarına karşı uçarsın.</p><div id="gorevList"></div></dialog>
 <dialog id="savas" aria-labelledby="savasTitle">
 <div class="multiTop"><h2 id="savasTitle">Story Mode</h2><button id="savasClose" aria-label="Kapat">✕</button></div>
-<form id="savasAccess"><p>Savaşa girmek için çok oyunculu hesabın yeterli. Hesabın yoksa yeni bir nick ve şifre yaz, Kaydol'a bas. Puanın ve rütben bu hesapta kalır.</p>
+<form id="savasAccess"><p>Savaşa girmek için çok oyunculu hesabın yeterli. Hesabın yoksa yeni bir nick ve şifre yaz, Kaydol'a bas. Puanın ve rütben bu hesapta kalır, bu cihaz seni hatırlar.</p>
 <label>Nick<input id="savasNick" name="name" required minlength="3" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Harf, rakam veya _"></label>
 <label><span class="sifre">Şifre</span><input id="savasPass" name="pass" required type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="En az 8 karakter"></label>
 <label class="soru" hidden>Annenin kızlık soyadı neydi?<input name="answer" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Güvenlik sorusu"></label>
@@ -659,4 +659,4 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
-<script defer src="fly.js?v=06f1128d899c"></script></body></html>
+<script defer src="fly.js?v=c6062a3c35c5"></script></body></html>

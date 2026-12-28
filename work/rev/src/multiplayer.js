@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {V,clamp} from './geo.js'
-import {request,known} from './account.js'
+import {request} from './account.js'
 import {wingmen} from './wingmen.js'
 import {items,gun} from './stores.js'
 import {chat} from './sohbet.js'
@@ -24,7 +24,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  let nudge=()=>{}
  function draw(){
   nudge()
-  form.hidden=!!me;desk.hidden=el('multiOut').hidden=!me
+  el('multiLocal').hidden=!me?.local;form.hidden=!!me;desk.hidden=el('multiOut').hidden=!me
   if(me)set('multiName',me.name+' · '+RANKS[rankOf(me.career?.points||0)])
   for(const [id,on] of [['skyAll',mode==='all'],['skyGroup',mode==='group'],['armOff',!armed],['armOn',armed]])el(id).setAttribute('aria-pressed',String(on))
   el('groupBox').hidden=mode!=='group'
@@ -100,7 +100,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  async function enter(op,data={name:el('multiNick').value,pass:el('multiPass').value}){
   error('');let trouble=''
   const buttons=[...form.querySelectorAll('button')];for(const b of buttons)b.disabled=true
-  try{me=await request(op,data);if(!me.key)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.reset();after=-1;draw();soon();sync()}catch(e){error(trouble=e.message)}
+  try{me=await request(op,data);if(!me.key&&!me.local)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.elements.pass.value='';after=-1;notify('Hoş geldin '+me.name+' · Hesabın bu cihazda hatırlanır');draw();soon();sync()}catch(e){error(trouble=e.message)}
   for(const b of buttons)b.disabled=false
   return trouble
  }
@@ -230,7 +230,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  }
  document.addEventListener('visibilitychange',()=>{sync()})
  addEventListener('pagehide',()=>{if(me)request('sync',{mode,armed:false,s:null},true).catch(()=>{})})
- if(known())request('me').then(p=>{me=p;draw();sync()}).catch(()=>{});draw()
+ let asking=true;request('me').then(p=>{if(p&&!me){me=p;sync()}}).catch(()=>{}).finally(()=>{asking=false;form.classList.remove('wait');draw();story?.back?.()});form.classList.add('wait');draw()
  // Seen by everybody in the sky, armed or not.
  function countermeasure(kind,pos,vel,worked){
   if(active()){out.push(['cm',[(kind==='chaff'?1:0)+(worked?2:0),pos.x,pos.y,pos.z,vel.x,vel.y,vel.z].map(v=>+v.toFixed(2))]);soon()}
@@ -239,7 +239,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  return {speak,call,sync,account:enter,story(s){story=s},
   // Enter a match, or leave it with null.
   fight(w){war=w;fallen.clear();out=[];crowd.clear();fleet.clear();safe=performance.now()+8000;label();if(me)sync()},
-  get me(){return me},get group(){return group},get fleet(){return fleet},get plan(){return war?.plan},get match(){return !!war},
+  get me(){return me},get asking(){return asking},get group(){return group},get fleet(){return fleet},get plan(){return war?.plan},get match(){return !!war},
   // Who gets the credit when a damaged aircraft is lost later on.
   get blame(){return f.harm?blame:null},lost(){const b=f.harm&&blame;if(b&&!war){report('down',[b.from,b.id,f.pos.x,f.pos.y,f.pos.z]);sync()}blame=null},update,names,target,report,countermeasure,guard,chat:talk,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return war?.local?own():me?.id||0},
   get pilots(){return active()?[...fleet.pilots.values(),...war?.targets||[]]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn},set verdict(fn){verdict=fn}}

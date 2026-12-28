@@ -88,8 +88,9 @@ async function suite(base){
   const mine=[a.data.id,2,0,4,2,6,4],pal=[b.data.id,0,0,4,2,6,4],fighter=(who,m,o={})=>sync(who,{mode:'match',m,h:1,s:s(10),...o})
   assert.deepEqual((await call('me',{},a.cookie)).data.career,{points:0,wins:0,losses:0,kills:0,downs:0})
   assert.equal((await call('match',plan([mine],[bot(1,0)]))).status,401)
-  for(const bad of [plan([],[bot(1,0)]),plan([mine],[]),plan([mine],Array(5).fill(bot(1,0))),plan([bot(0,1)],[bot(1,0)]),plan([mine],[pal]),plan([mine],[bot(5,0)]),plan([mine],[bot(1,9)]),plan([mine],[[0,1,0,4,4,6,4]]),plan([mine],[bot(1,0)],{home:'x'}),plan([mine,mine],[bot(1,0)])])assert.equal((await start(bad)).status,400,JSON.stringify(bad))
-  assert.equal((await start(plan([mine,pal],[bot(1,0)]))).status,409) // not in the group any more
+  for(const bad of [plan([],[bot(1,0)]),plan([mine],[]),plan([mine],Array(5).fill(bot(1,0))),plan([bot(0,1)],[bot(1,0)]),plan([mine],[mine]),plan([mine],[bot(5,0)]),plan([mine],[],{yer:[[0,0,1,2,3]]}),plan([mine],[bot(1,0)],{yer:[[1,3,1,2,3]]}),plan([mine],[bot(1,0)],{yer:Array(9).fill([1,0,1,2,3])}),plan([mine],[[...bot(1,0),9,1]]),plan([mine],[bot(1,9)]),plan([mine],[[0,1,0,4,4,6,4]]),plan([mine],[bot(1,0)],{home:'x'}),plan([mine,mine],[bot(1,0)])])assert.equal((await start(bad)).status,400,JSON.stringify(bad))
+  {const far=await call('register',{name:'Uyuyan',pass});assert.equal((await start(plan([mine,[far.data.id,0,0,4,2,6,4]],[bot(1,0)]))).status,409)} // not in the game
+  {const r=await call('find',{name:'ışık_1'},a.cookie);assert.deepEqual([r.data.id,r.data.name,r.data.on],[b.data.id,'Işık_1',true]);assert.equal((await call('find',{name:'Yokboyle'},a.cookie)).status,404)}
   // Alone against two: a kill each, the last one ends it.
   let id=(await start(plan([mine],[bot(1,2),bot(4,4)]))).data.id,v=await sync(a,{mode:'off'})
   assert.equal(v.match.status,0);assert.equal(v.match.seats.length,3);await call('ready',{id},a.cookie)
@@ -121,6 +122,23 @@ async function suite(base){
   v=await fighter(a,id);assert.equal(v.match.status,1);assert.equal(v.match.seats.length,2);await call('quit',{id},a.cookie);assert.equal((await sync(a,{mode:'group'})).match,null)
   assert.equal((await call('me',{},a.cookie)).data.career.losses,2)
   id=(await start(plan([mine,pal],[bot(1,0)]))).data.id;await call('quit',{id},a.cookie);assert.equal((await sync(b,{mode:'group'})).match,null)
+  // A friend on the other side, with an aircraft of their own choice and no group at all.
+  await call('leave',{},b.cookie);const was=(await call('me',{},b.cookie)).data.career
+  id=(await start(plan([mine],[[b.data.id,0,1,4,2,6,4]]))).data.id;await call('ready',{id},a.cookie)
+  v=await sync(b,{mode:'off'});assert.equal(v.match.seats[1].d[1],1);await call('ready',{id,d:[4,1,4,2,6,2,16,2]},b.cookie)
+  v=await fighter(a,id);assert.equal(v.match.status,1);assert.deepEqual(v.match.seats[1].d,[4,1,4,2,6,2,16,2]);await fighter(b,id)
+  assert.equal((await fighter(a,id)).players[0].side,1);await fighter(a,id,{e:[['down',[b.data.id,4,1,2,3]]]});v=await fighter(b,id)
+  assert.equal(v.match.won,0);assert.equal(v.match.status,2);assert.deepEqual([v.match.career.wins,v.match.career.kills,v.match.seats[1].kills],[was.wins+1,was.kills+1,1])
+  // Forces on the ground: the side that loses all of them is beaten, although its aircraft still fly.
+  const land=[[0,0,100,200,90],[1,0,-300,400,270],[1,1,-350,450,0]],before=(await call('me',{},a.cookie)).data.career
+  id=(await start(plan([[...mine,16,0]],[bot(1,0)],{yer:land}))).data.id;await call('ready',{id},a.cookie);v=await fighter(a,id)
+  assert.deepEqual(v.match.seats.filter(s=>s.seat>7).map(s=>[s.seat,s.id,s.name,s.d]),[[8,-9,'Tank 1',[0,100,200,90]],[16,-17,'Tank 1',[0,-300,400,270]],[17,-18,'Hava savunma 2',[1,-350,450,0]]])
+  v=await fighter(a,id,{e:[['shot',[4,1,2,3,4,5,6,a.data.id],-18],['down',[-9,4,1,2,3],-17]]});v=await fighter(a,id);assert.equal(v.match.status,1)
+  v=await fighter(a,id,{e:[['down',[a.data.id,4,1,2,3],-18]]});assert.deepEqual([v.match.status,v.match.won,v.match.seats[0].score],[2,1,30+20+24+10]);assert.equal(v.match.career.kills,before.kills)
+  id=(await start(plan([mine],[],{yer:land.slice(1)}))).data.id;assert.ok(id);await call('quit',{id},a.cookie)
+  // An account the server had lost comes back with its rank, within reason.
+  const old=await call('register',{name:'Kayıp',pass,career:[900,4,2,9,3]});assert.deepEqual(old.data.career,{points:900,wins:4,losses:2,kills:9,downs:3})
+  assert.equal((await call('register',{name:'Uçuk',pass,career:[9e9,1,0,1,0]})).data.career.points,920)
  }
  await call('logout',{},a.cookie);assert.equal((await call('me',{},a.cookie)).data,null)
  assert.equal((await sync(b,{mode:'all'})).players.some(p=>p.name==='Taha'),false)
