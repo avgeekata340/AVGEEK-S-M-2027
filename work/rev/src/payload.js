@@ -118,7 +118,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  let callout=()=>{}
  rivals.show((kind,id,at,vel,who,meta={})=>{
   if(kind==='cm'){if(meta.worked)air.lured(id,at,vel);return}
-  if(kind==='down'){air.down(id);if(meta.body)wreck.down(meta.body,meta);else if(at)wreck.fireball(at,still,1.4);return}
+  if(kind==='down'){air.down(id);if(meta.body)wreck.down(meta.body,meta);else if(at&&!meta.land)wreck.fireball(at,still,1.4);return}
   if(kind==='hurt'){fx.hit(id===gun?.6:1.3);f.shake=Math.max(f.shake,id===gun?.4:1.4);return}
   if(id===gun){if(kind==='shot')gunner.remote(meta.from,at,who);else wreck.dust('spark',at,still);return}
   if(!items[id])return
@@ -161,7 +161,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  function reset(restore=false){
   sel=-1;missileMenu=false
   if(restore&&valid(f.plan,true))plan=f.plan.slice()
-  f.plan=(rivals.plan||(rivals.armed&&plan.every(i=>i<0)?fighter():plan)).slice()
+  f.plan=(rivals.plan||(rivals.armed&&plan.every(i=>i<0)?rivals.spare||fighter():plan)).slice()
   if(f.lightning)f.plan=f.plan.map((id,i)=>items[id]?.name===station(i)?id:-1)
   if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=profile.gun.rounds}
   if(!(f.rounds>6))f.rounds=profile.gun.rounds

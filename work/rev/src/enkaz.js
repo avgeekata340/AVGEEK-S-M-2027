@@ -133,6 +133,16 @@ export function wrecks({scene,surface,solid=()=>false,fx,ear,touch=false}){
    // Flames that lick along the rear fuselage and stay with the aircraft.
    if(fire){o.lick=Math.min(.3,(o.lick||0)+dt);while(o.lick>.016){o.lick-=.016;air.add(V(side*.8+rnd(.5),3+rnd(.35),1.2+3.6*Math.random()).applyQuaternion(att).add(pos),a.copy(vel).multiplyScalar(.93).add(b.set(rnd(2),2,rnd(2))),{life:.16+.22*Math.random(),drag:.1,from:.7,to:1.9+Math.random(),heat:1.25,cool:2.2,g:.1,alpha:.9})}}
   },
+  // A tank gun: flash, smoke along the barrel's line, dust thrown off the ground below it.
+  cannon(pos,dir,low){
+   if(far(pos)>9000)return
+   air.add(pos,a.copy(dir).multiplyScalar(30),{life:.12,drag:0,from:2,to:4.6,heat:1.6,cool:1,alpha:.9})
+   for(let i=0,n=16*many;i<n;i++){a.copy(dir).multiplyScalar(8+34*Math.random()).add(b.set(rnd(4),rnd(3),rnd(4)));air.add(pos,a,{life:1.6+1.8*Math.random(),drag:2.4,fall:-.5,from:1.2,to:6+4*Math.random(),heat:1.3,cool:4.5,g:.5,warm:.05,alpha:.42})}
+   for(let i=0,n=16*many;i<n;i++){const w=i/n*6.3;a.set(Math.cos(w)*(6+9*Math.random()),1+2*Math.random(),Math.sin(w)*(6+9*Math.random()));b.set(pos.x-dir.x*2,low+.4,pos.z-dir.z*2);air.add(b,a,{life:1.8+2*Math.random(),drag:1.7,fall:-.1,from:1,to:5+4*Math.random(),g:.4,warm:.14,alpha:.32,floor:low})}
+   fx.boom(far(pos),.3)
+  },
+  // Earth thrown up by a near miss, or by the tracks.
+  dirt(pos,size=1){for(let i=0,n=size>1?6:1;i<n;i++)air.add(pos,a.set(rnd(3*size),(2+7*Math.random())*size,rnd(3*size)),{life:1.3+1.4*Math.random(),drag:1.5,fall:size>1?4:.4,from:.8*size,to:(3.4+2.5*Math.random())*size,g:.34,warm:.14,alpha:.4,floor:pos.y})},
   dust(kind,pos,vel){
    if(kind==='muzzle'){air.add(pos,a.copy(vel),{life:.055,drag:0,from:1.1,to:.5,heat:1.7,cool:1,alpha:.95});air.add(pos,a.copy(vel).multiplyScalar(.7),{life:.5,drag:1.5,from:.4,to:2,g:.5,alpha:.2});return}
    if(kind==='spark')for(let i=0;i<7;i++)air.add(pos,a.set(rnd(16),rnd(16),rnd(16)).addScaledVector(vel,.92),{life:.22+.2*Math.random(),fall:6,from:1.1,to:.3,heat:1.4,cool:1,alpha:1})

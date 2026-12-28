@@ -1,6 +1,7 @@
 import {ambientOcclusion} from './occlusion.js'
 import {effects} from './efekt.js'
 import {wrecks} from './enkaz.js'
+import {forces} from './kara.js'
 import {progress,summary} from './hasar.js'
 import {multiplayer} from './multiplayer.js'
 import {countermeasures} from './tedbir.js'
@@ -107,10 +108,11 @@ async function init(profile){
  const notify=s=>{notice=s;until=f.time+2.25}
  function saveFree(f){if(!war.active&&!gorev.active)checkpoint(f)}
  const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open})
- const war=savas({scene,cam,f,el,multi,notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
+ const army=forces({scene,cam,f,wreck,speak:(...a)=>multi.speak(...a),touch})
+ const war=savas({scene,cam,f,el,multi,army,notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
   launch:()=>{if(running)saveFree(f);start(true,false)},
   leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f)}})
- const gorev=missions({scene,f,el,multi,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},finish:()=>stop(true)})
+ const gorev=missions({f,el,multi,army,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},finish:()=>stop(true)})
  navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
  const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),fx,share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
@@ -287,7 +289,6 @@ async function init(profile){
   const s=summary(f),text=s?'HASAR %'+(100-s.percent)+(s.list.length?' · '+s.list.join(' · '):''):'';harm.hidden=!s;if(harm.textContent!==text)harm.textContent=text;harm.classList.toggle('fire',!!s?.fire)
   if(s&&!f.crash){if(s.percent<92||s.fire)wreck.smoulder(clock_,f.pos,f.att,f.vel,s.fire,dt,f.harm.side);if(s.fire&&f.time-warned>5){warned=f.time;comms.call('w.fire')}}
   for(const o of multi.pilots)if((o.hurt||o.burning)&&o.range<9000)wreck.smoulder(o.haze??={},o.pos,o.att,o.vel,o.burning,dt)
-  for(const o of gorev.burnt)wreck.smoulder(o.haze??={},o.pos,o.att,o.vel,true,dt)
  }
  const violent=()=>!/^(Taksi hızı|Pist dışına çıktın|İrtifa|Bağlantı)/.test(f.crash)
  const actions={

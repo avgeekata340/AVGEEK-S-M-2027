@@ -53,12 +53,12 @@ function build(name,type){
  const triple=name==='Brimstone',eye=/Maverick|Popeye|Walleye|SLAM/.test(name)
  const pack=/JDAM|HGK|KGK|GÖKÇE/.test(name)
  const long=/Storm|JASSM|SOM$/.test(name),tube=/Harpoon|Bullpup|SLAM/.test(name)
- const darkBody=bomb||eye||triple
+ const darkBody=bomb||eye||triple,sam=/48N6|SİPER/.test(name)
  const body=darkBody?(cluster?0x777c62:olive):flat?0x889397:air?0xc1c8ca:white
- const length=triple?1.83:long?5.1:flat?3.56:small?1.82:kit?3.1:cluster?2.26:
+ const length=sam?7.4:triple?1.83:long?5.1:flat?3.56:small?1.82:kit?3.1:cluster?2.26:
   bomb?(/81|38/.test(name)?2.05:/84|31|109|NEB/.test(name)?2.69:2.4):
   short?2.85:air?3.65:wide?3.88:eye?2.48:tube?3.45:2.91
- const radius=triple?.089:flat?(long?.29:.215):small?.11:kit?.137:cluster?.185:
+ const radius=sam?.25:triple?.089:flat?(long?.29:.215):small?.11:kit?.137:cluster?.185:
   bomb?(/81|38/.test(name)?.121:/84|31|109|NEB/.test(name)?.201:.155):
   short?(name==='ASRAAM'?.083:.064):air?(wide?.104:.089):wide?.127:eye?.152:.16
  const parts=[],start=-length/2,z=t=>start+t*length,r=radius
@@ -162,7 +162,7 @@ function build(name,type){
     fairing(.096*s,-.055,.461,.061,.055,.028,black)
    }
   }
-  fins(.814,.975,.913,.977,flat?.54:.939,triple?.067:flat?.252:wide?.225:short?.146:.163,short||flat||triple?iron:body)
+  fins(.814,.975,.913,.977,flat?.54:.939,sam?.36:triple?.067:flat?.252:wide?.225:short?.146:.163,short||flat||triple?iron:body)
   if(!triple)fairing(0,r*(flat?.77:.99),.57,r*.36,r*.15,.41*length,slate)
  }
  const geom=mergeGeometries(parts)

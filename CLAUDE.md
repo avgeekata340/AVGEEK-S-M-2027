@@ -52,12 +52,14 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Kontrol yüzeyleri ve dikey iniş kapakları kare durmaz: gerçek şekilde, testere dişli ve kalınlığı belli.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Bütün uçaklarda flare, chaff ve paraşüt var.
-- Tanklar oyuncuya füze atar (yer hedefi görevi).
+- **Tanklar oyuncuya hiçbir şey yapmaz**: namlu en fazla 20° kalkar, gerçek top mermisiyle yalnız birbirlerine ve yer hedeflerine atarlar. Uçağa füzeyi yalnız **hava savunma sistemi** atar (büyük füze, dik fırlatma).
+- Story Mode'da iki takıma da tank ve hava savunma eklenebilir. Arkadaşla maç kolay olur: nick yaz, kendi uçağıyla katılsın.
+- Hesap tarayıcıda saklanır; kayıt ve giriş sunucu olmasa da, sunucu silinse de çalışır.
 
 ## Teknik
 - Kaynak `work/rev/src`, derleme `work` içinde `npm run -s build`.
 - Cihaz ayarları `kademe.js` içinde: telefon, bilgisayar, iyi bilgisayar ayrı tablolar; çözünürlük kare hızına göre kendini ayarlar.
 - Uçak modelleri `work/rev/paketle.py` ile kayıpsız paketlenir (`.glb` → `.bin`); bir `.glb` değişince yeniden çalıştır.
-- Eğitim, görevler ve füze atan tanklar `gorev.js`; oyun kolu `kol.js`; yakıt ve rüzgâr `flight.js` + `fly.js` (yalnız serbest uçuşta).
+- Eğitim ve görevler `gorev.js`; tank, hava savunma ve radar: davranış `kara.js`, modeller `zirhli.js`; hesabın tarayıcı kaydı `yerel.js`; oyun kolu `kol.js`; yakıt ve rüzgâr `flight.js` + `fly.js` (yalnız serbest uçuşta).
 - Testler: `fields-test`, `fields-test --phantom`, `country-test`, `savas-test`, `check-v3`, `games-test` (`work/rev`).
 - Siteye yüklenecekler: `index.html`, `ucus.html`, `fly.js`, `konya`, `api`. `avgeek-veri` ve `api/veri` silinmez.

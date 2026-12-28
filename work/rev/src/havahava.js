@@ -17,6 +17,8 @@ const SPEC=[
  [/AGM-65/,{max:25,mach:.95}],[/AGM-88E/,{max:110,mach:2}],[/AGM-88/,{max:148,mach:2.4}],[/AGM-154/,{max:130,mach:.8}],[/SLAM/,{max:270,mach:.8}],[/AGM-84/,{max:124,mach:.85}],
  [/JASSM-ER/,{max:925,mach:.8}],[/JASSM/,{max:370,mach:.8}],[/SOM/,{max:250,mach:.85}],[/MALD/,{max:900,mach:.9}],
  [/Meteor/,{max:200,cone:70,mach:4,g:40,burn:24,fool:.17}],[/ASRAAM/,{max:25,cone:90,mach:3,g:50,burn:5,fool:.2}],[/Brimstone/,{max:60,mach:1.3}],[/Storm Shadow/,{max:250,mach:.8}],
+ // Air defence: thrown out of the tube upright, lit some way up, then very fast.
+ [/48N6|SİPER/,{max:60,cone:180,mach:4.6,g:24,burn:7,fool:.3,cold:1.05}],
  [/AGM-12/,{max:19,mach:1.7}],[/AGM-45/,{max:40,mach:2}],[/AGM-78/,{max:90,mach:2.4}],[/AGM-142/,{max:78,mach:.85}]
 ]
 export const specOf=id=>SPEC.find(([r])=>r.test((items[id]?.name||'')+' '))?.[1]||{max:20,cone:30,mach:2,g:25,burn:5,fool:.35}
@@ -50,12 +52,13 @@ export function guide(m,dt,ground,t=m.target){
  const s=m.spec;m.age+=dt
  r.subVectors(t.pos,m.pos);const range=r.length()||1;before.copy(r)
  let speed=m.vel.length()
- if(m.age<.32)m.vel.y-=9.8*dt
+ const lit=s.cold||.32
+ if(m.age<lit)m.vel.y-=9.8*dt
  else{
   const burn=s.burn||4
-  if(m.age<.32+burn)speed+=(m.top-m.start)/burn*dt;else speed*=Math.exp(-speed*dt/m.reach)
+  if(m.age<lit+burn)speed+=(m.top-m.start)/burn*dt;else speed*=Math.exp(-speed*dt/m.reach)
   head.copy(m.vel).normalize();r.divideScalar(range);vr.copy(t.vel).sub(m.vel)
-  const most=(s.g||14)*9.81*(m.air?clamp((speed/620)**2,.1,1):1),closing=-vr.dot(r)
+  const most=(s.g||14)*9.81*(m.air?clamp((speed/620)**2,s.cold&&m.age<lit+3?.45:.1,1):1),closing=-vr.dot(r)
   if(head.dot(r)<.9||closing<60)turn.copy(r).addScaledVector(head,-head.dot(r)).setLength(most) // swing round first
   else{turn.copy(r).cross(vr).divideScalar(range).cross(r).multiplyScalar(4.2*closing);turn.addScaledVector(head,-turn.dot(head));if(turn.length()>most)turn.setLength(most)}
   m.vel.addScaledVector(turn,dt).setLength(Math.max(60,speed-(m.air?.11*turn.length()*dt:0)))
@@ -68,7 +71,7 @@ export function guide(m,dt,ground,t=m.target){
  if(m.age>.5&&miss<13)return 'hit'
  if(m.age>.4&&m.pos.y<ground(m.pos.x,m.pos.z))return 'ground'
  m.past=step.dot(r)>0&&m.age>1.5?m.past+dt:0
- if(m.past>1.4||m.air&&m.age>s.burn+.5&&speed<290||m.age>(m.air?100:420))return 'miss'
+ if(m.past>1.4||m.air&&m.age>s.burn+.5+(s.cold||0)&&speed<290||m.age>(m.air?100:420))return 'miss'
  return null
 }
 // What each aircraft carries to notice a missile: an all-round launch detector on
@@ -171,9 +174,10 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  }
  function place(m){
   m.o.position.copy(m.pos);m.o.quaternion.setFromUnitVectors(head.set(0,0,-1),r.copy(m.vel).normalize())
-  const lit=m.age>.32&&m.age<.32+(m.spec.burn||400);m.o.userData.flame.visible=lit;m.o.userData.flame.scale.setScalar((view?.w===m?.75:1.9)*(1+.2*Math.sin(m.age*61)))
+  const cold=m.spec.cold||.32,lit=m.age>cold&&m.age<cold+(m.spec.burn||400);m.o.userData.flame.visible=lit;m.o.userData.flame.scale.setScalar((view?.w===m?.75:1.9)*(1+.2*Math.sin(m.age*61)))
   if(lit)m.trail=(m.trail||0)+m.vel.length()*m.lastDt
-  while(lit&&m.trail>14){m.trail-=14;drift.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(2.4);p.copy(m.pos).addScaledVector(m.vel,-(m.trail+3)/Math.max(1,m.vel.length()));smoke.add(p,drift,{life:3.4,drag:.6,fall:-.15,from:1.3,to:5.6,rgb:[.93,.94,.96],alpha:.34,trail:null})}
+  if(lit&&m.spec.cold)m.o.userData.flame.scale.multiplyScalar(2.6)
+  const gap=m.spec.cold?Math.max(5,m.vel.length()*.011):14;while(lit&&m.trail>gap){m.trail-=gap;drift.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(2.4);p.copy(m.pos).addScaledVector(m.vel,-(m.trail+3)/Math.max(1,m.vel.length()));if(m.spec.cold)smoke.add(p,drift,{life:8,drag:.5,fall:-.1,from:7,to:26,rgb:[.95,.95,.96],alpha:.55,trail:null});else smoke.add(p,drift,{life:3.4,drag:.6,fall:-.15,from:1.3,to:5.6,rgb:[.93,.94,.96],alpha:.34,trail:null})}
  }
  function fire(id,pos,vel){
   const s=state(),t=lock.target,m=launch(id,pos,vel,t)
@@ -183,7 +187,9 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   return m
  }
  function incoming(id,at,vel,who,meta){
-  const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:meta.tank?'Tank':PLANE[meta.kind]||'',toMe:who===f,bot:meta.bot,aim:meta.aim,seen:false,noticed:0,said:{}});foreign.push(m);fx?.launch(at.distanceTo(cam.position))
+  const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:meta.land||PLANE[meta.kind]||'',toMe:who===f,bot:meta.bot,aim:meta.aim,seen:false,noticed:0,said:{}});foreign.push(m);fx?.launch(at.distanceTo(cam.position))
+  // The gas that throws it out of its tube.
+  if(m.spec.cold)for(let i=0;i<46;i++){const a=Math.random()*6.3,v=2+13*Math.random();drift.set(Math.cos(a)*v,1+5*Math.random(),Math.sin(a)*v);p.copy(at);p.y-=6*Math.random();smoke.add(p,drift,{life:4.5+3*Math.random(),drag:1.5,fall:-.4,from:2.2,to:13,rgb:[.86,.84,.8],alpha:.5,trail:null})}
   // The report took a moment to get here; let the missile make up for it.
   for(let i=0;i<30;i++)guide(m,.02,()=>-1e9)
  }

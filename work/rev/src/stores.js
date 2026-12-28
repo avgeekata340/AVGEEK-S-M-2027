@@ -34,13 +34,15 @@ export const items=groups.flatMap(([category,type,labels])=>labels.split('|').ma
  scale:[.86,1.04,1.25][i%3],usable:['dart','glide','drop','gun'].includes(type)
 })))
 export const gun=items.length-1
+// What air defence fires. Not in any catalogue: no aircraft carries it. Ours first, then theirs.
+export const SAM=['SİPER füzesi','48N6 füzesi'].map(name=>items.push({category:'Hava savunma',type:'air',name,kg:1800,cost:99,scale:1,usable:false,sam:true})-1)
 export const slots=[-3,-2,-1,0,1,2,3]
 export function inspect(plan){
  let total=0,balance=0,kg=0
  for(const [i,id] of plan.entries()){
   if(id===-1)continue
   const item=items[id]
-  if(!item||id===gun)return {error:'Geçersiz yük'}
+  if(!item||id===gun||item.sam)return {error:'Geçersiz yük'}
   total+=item.cost;kg+=item.kg;balance+=slots[i]*(item.kg/150)
  }
  const error=Math.abs(balance)>5?'Denge bozuldu':plan.filter(id=>id===1).length>1?'Tek kamera seçilebilir':total>14?'14 puan sınırı aşıldı':''
