@@ -7,14 +7,14 @@ import {V,clamp} from './geo.js'
 import {items,gun,SAM} from './stores.js'
 import {vehicle,burntSkin} from './zirhli.js'
 import {keepOut} from './orman.js'
-import towns from './towns.json'
-import villages from './yerler.json'
-import cities from './iller.json'
+import towns from './towns.json' with {type:'json'}
+import villages from './yerler.json' with {type:'json'}
+import cities from './iller.json' with {type:'json'}
 import {airports} from './airports.js'
 const STEP=.1,PI2=Math.PI*2,wrap=a=>((a+Math.PI)%PI2+PI2)%PI2-Math.PI
 const dice=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)}
-const MODELS=[['Leopard 2A4','T-72'],['SİPER rampası','S-300 rampası'],['Radar'],['Yakıt tankeri']]
-export const NAMES=['Tank','Hava savunma','Radar','Yakıt tankeri']
+const MODELS=[['Leopard 2A4','T-72'],['SİPER rampası','S-300 rampası'],['Radar'],['Yakıt tankeri'],['Hedef']]
+export const NAMES=['Tank','Hava savunma','Radar','Yakıt tankeri','Konteyner']
 // --- where the two forces meet: open, fairly level ground between two airfields -------
 export function plain(a,b,surface){
  let best=null
@@ -47,15 +47,15 @@ export function forces({scene,cam,f,wreck,speak,touch=false}){
  const streak=new T.CylinderGeometry(.11,.05,11,6).rotateX(Math.PI/2),hot=new T.MeshBasicMaterial({color:0xffb45a,transparent:true,opacity:.95,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
  const surface=(x,z)=>f.surface(x,z)
  function clear(){if(root)scene.remove(root);root=null;units=[];lost=[];tracers=[];later=[];time=sim=0}
- // list: {id,side,kind,x,z,to,name[,go,v]}: go metres ahead at v m/s.
+ // list: {id,side,kind,x,z,to,name[,go,v,loop]}: go metres ahead at v m/s, loop: and back again.
  // options: ours (side of the player), host(), air(side): aircraft it may fire at, busy(id): missiles on the way to id,
- // sideOf(id), drive, tame: shells never kill, odds, again: seconds until a wreck is replaced, quick, reach
+ // sideOf(id), see: how far air defence reaches, drive, tame: shells never kill, odds, again: seconds until a wreck is replaced, quick, reach
  function set(list,options={}){
   clear();opt=options;root=new T.Group();scene.add(root)
   for(const d of list){
    const y=surface(d.x,d.z),body=vehicle(d.kind,d.side),o={...d,site:true,unit:true,rank:-1,type:MODELS[d.kind][d.side]||MODELS[d.kind][0],at:d.kind,kind:0,pos:V(d.x,y+1.6,d.z),base:V(d.x,y,d.z),vel:V(),att:new T.Quaternion(),ground:true,armed:true,range:1e5,hp:1,body,yaw:d.to*Math.PI/180,gone:0,far:0,
     seed:Math.abs(d.id%97),aim:0,lift:.03,due:0,tubes:4,wait:9+7*dice(d.id,3),track:0}
-   o.friend=d.side===opt.ours;o.foe=!o.friend;o.gunner=body.getObjectByName('turret');o.barrel=body.getObjectByName('gun');o.dish=body.getObjectByName('dish')
+   o.friend=d.side===opt.ours;o.foe=!o.friend;o.gunner=body.getObjectByName('turret');o.barrel=body.getObjectByName('gun');o.dish=body.getObjectByName('dish');o.nearBody=body.getObjectByName('near');o.farBody=body.getObjectByName('far');o.farTurret=body.getObjectByName('farTurret')
    o.reach=d.go??(d.kind===0&&opt.drive!==false?430+260*dice(d.id,9):0);o.pace=d.v||6.2;o.next=(opt.quick||d.go!==undefined?3:o.reach/6+8)+9*dice(d.id,4)
    body.traverse(m=>{if(m.isMesh)m.castShadow=true});root.add(body)
    const lot=new T.Mesh(bare,blank);lot.layers.set(keepOut);lot.position.set(d.x,y+3,d.z);root.add(lot);for(let k=110;k<o.reach+60;k+=110){const l=lot.clone();l.position.x+=Math.sin(o.yaw)*k;l.position.z-=Math.cos(o.yaw)*k;l.position.y=surface(l.position.x,l.position.z)+3;root.add(l)}
@@ -73,7 +73,7 @@ export function forces({scene,cam,f,wreck,speak,touch=false}){
   sim+=dt
   for(const o of units){
    if(o.over){if(opt.again&&(o.gone+=dt)>opt.again)revive(o);continue}
-   if(o.reach>0&&sim>4+o.seed%7){const v=Math.min(o.pace,o.reach*.35+.4),d=Math.min(o.reach,v*dt);o.reach-=d;o.base.x+=Math.sin(o.yaw)*d;o.base.z-=Math.cos(o.yaw)*d;o.vel.set(Math.sin(o.yaw)*v,0,-Math.cos(o.yaw)*v);o.moved=true;if(o.reach<=.01){o.reach=0;o.vel.set(0,0,0)}}
+   if(o.reach>0&&sim>4+o.seed%7){const v=Math.min(o.pace,o.reach*.35+.4),d=Math.min(o.reach,v*dt);o.reach-=d;o.base.x+=Math.sin(o.yaw)*d;o.base.z-=Math.cos(o.yaw)*d;o.vel.set(Math.sin(o.yaw)*v,0,-Math.cos(o.yaw)*v);o.moved=true;if(o.reach<=.01){o.reach=0;o.vel.set(0,0,0);if(o.loop)o.yaw=wrap(o.yaw+Math.PI),o.reach=o.go}}
    if(o.at===0)tank(o,dt)
    else if(o.at===1&&opt.host?.())defend(o,dt)
   }
@@ -95,7 +95,7 @@ export function forces({scene,cam,f,wreck,speak,touch=false}){
  function defend(o,dt){
   o.wait-=dt;if(o.tubes<=0){if(o.wait<=0)o.tubes=4,lids(o);return}
   // Blind without its radar: then only what the crew can see themselves.
-  const eyes=units.some(e=>!e.over&&e.at===2&&e.side===o.side)||!units.concat(lost).some(e=>e.at===2&&e.side===o.side),reach=(eyes?38000:9000)*(opt.sharp||1)
+  const eyes=units.some(e=>!e.over&&e.at===2&&e.side===o.side)||!units.concat(lost).some(e=>e.at===2&&e.side===o.side),reach=opt.see||(eyes?38000:9000)
   let t=null,least=reach
   for(const a of opt.air(o.side)){
    if(a.ground||a.site)continue;const d=a.pos.distanceTo(o.pos);if(d>least||d<1700||a.pos.y-surface(a.pos.x,a.pos.z)<45||!sees(o,a.pos,d))continue;least=d;t=a
@@ -119,13 +119,14 @@ export function forces({scene,cam,f,wreck,speak,touch=false}){
  function show(dt){
   const glass=Math.tan(cam.fov*Math.PI/360)/.55 // a telescope brings them closer
   for(const o of units){
-   o.range=o.pos.distanceTo(f.pos);o.far=o.pos.distanceTo(cam.position)*glass;o.body.visible=o.far<(touch?5200:7500)*(o.at?1.5:1);const near=o.far<1600;if(near!==o.near){o.near=near;o.body.traverse(m=>{if(m.isMesh)m.castShadow=near})}
+   o.range=o.pos.distanceTo(f.pos);o.far=o.pos.distanceTo(cam.position)*glass;o.body.visible=o.far<(touch?5200:7500)*(o.at?1.5:1);const near=o.far<1600;const close=o.far<(touch?450:900);o.nearBody.visible=close;o.farBody.visible=!close
+   if(near!==o.near){o.near=near;o.body.traverse(m=>{if(m.isMesh)m.castShadow=near})}
    if(o.over||!o.body.visible)continue
    if(o.moved||(o.due-=dt)<0){o.moved=false;o.due=1.5+dice(o.id,sim);stand(o)}
    if(o.at===0){
     if(o.moved!==undefined&&o.vel.lengthSq()>1&&o.far<2600&&Math.random()<dt*9){p.set((Math.random()-.5)*3,.3,3.8).applyQuaternion(o.att).add(o.base);wreck.dirt(p,.5)}
     o.aim+=clamp(wrap((o.goal||0)-o.aim),-.62*dt,.62*dt);o.lift+=clamp((o.high||.02)-o.lift,-.2*dt,.2*dt);o.kick=Math.max(0,(o.kick||0)-dt*1.9)
-    o.gunner.rotation.y=-o.aim;o.barrel.rotation.x=o.lift;o.barrel.position.z=(o.body.userData.muzzle>5.3?-1.05:-1.55)+.42*o.kick**2
+    o.gunner.rotation.y=-o.aim;if(o.farTurret)o.farTurret.rotation.y=-o.aim;o.barrel.rotation.x=o.lift;o.barrel.position.z=(o.body.userData.muzzle>5.3?-1.05:-1.55)+.42*o.kick**2
    }else if(o.dish){const t=o.foe&&o.range<38000?wrap(o.yaw-Math.atan2(f.pos.x-o.pos.x,f.pos.z*-1+o.pos.z)-o.dish.rotation.y):.6;o.dish.rotation.y+=clamp(t,-.6*dt,.6*dt)}
   }
   for(let i=tracers.length-1;i>=0;i--){
@@ -153,7 +154,7 @@ export function forces({scene,cam,f,wreck,speak,touch=false}){
   return o
  }
  function revive(o){
-  o.over=o.told=o.burning=false;o.armed=true;o.hp=1;o.gone=0;o.haze=null;lost=lost.filter(u=>u!==o);o.body.scale.y=1;if(o.at===0){o.gunner.position.y+=.12;o.gunner.rotation.set(0,0,0)}
+  o.over=o.told=o.burning=false;o.armed=true;o.hp=1;o.gone=0;o.haze=null;o.aim=0;lost=lost.filter(u=>u!==o);o.body.scale.y=1;if(o.at===0){o.gunner.position.y+=.12;o.gunner.rotation.set(0,0,0)}
   o.body.traverse(m=>{if(m.isMesh&&m.userData.paint)m.material=m.userData.paint})
  }
  // A weapon of an aircraft came down somewhere: [weapon,x,y,z,victim].

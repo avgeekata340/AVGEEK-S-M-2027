@@ -88,7 +88,7 @@ async function init(profile){
   const save=lastFlight(f)
   if(!save)return
   gorev.leave()
-  restore(f,save);f.surface=f.training?()=>0:t.ground;if(!f.training)env.prime(f.pos);shield.resume();stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
+  restore(f,save);f.surface=f.training?()=>0:t.ground;if(f.training)gorev.range();else env.prime(f.pos);shield.resume();stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
   field.value=f.departure||'';dest.value=f.hasRoute?f.target.key:''
   el('launchMode').querySelector('[data-start="'+(mode==='apron'?'apron':'runway')+'"]').click()
   el('mapDialog').close();navigation.reset();view(0);acc=0;until=0;start(false)
@@ -112,7 +112,7 @@ async function init(profile){
  const war=savas({cam,f,el,multi,army,ground:(x,z)=>t.ground(x,z),notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
   launch:()=>{if(running)saveFree(f);start(true,false)},
   leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f)}})
- const gorev=missions({f,el,multi,army,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},finish:()=>stop(true)})
+ const gorev=missions({f,el,multi,army,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},train:()=>{gorev.leave();el('mapDialog').close('launch');start(true,true)},finish:()=>stop(true)})
  navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
  const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),fx,share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
@@ -122,7 +122,7 @@ async function init(profile){
  },saveFree,multi,{audio,cam,fx,wreck,profile,solid:t.solids.hit})
  hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
- war.arm(stores.air);gorev.arm(stores.air);el('openGorev').disabled=false;el('openCareer').disabled=false
+ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm());el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
  const profiles=levels[device.kind];quality.value=device.start;el('deviceKind').textContent=device.label+' ayarı'
@@ -162,13 +162,14 @@ async function init(profile){
  function clear(){release();fingers.clear();hold=false;keys.clear();hush.run?.()}
  function start(fresh,range=f.training){
   if(fresh){
+   if(!range)gorev.endRange(war.active||gorev.active)
    if(!war.active&&!gorev.active&&!range&&!field.value&&!dest.value)return
    mode=field.value?el('launchMode').value:'landing'
    f.surface=range?()=>0:t.ground
    if(war.active){mode='runway';war.place()}else if(gorev.active){mode='runway';f.surface=t.ground;gorev.place()}else if(range){
     mode='landing';f.reset(mode,'LTAG-05')
     f.training=true;f.hasRoute=false;f.pos.set(0,490,0);f.vel.set(0,0,-146)
-    f.frame.identity();f.aoa=.055;f.orient();f.agl=490;f.gearDown=false;f.gear=0;f.power=f.spool=.43
+    gorev.range();f.frame.identity();f.aoa=.055;f.orient();f.agl=490;f.gearDown=false;f.gear=0;f.power=f.spool=.43
    }else f.reset(mode,field.value||dest.value,dest.value||null)
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
@@ -459,7 +460,7 @@ async function init(profile){
    dirty=false
    if(!running||f.crash||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)
-   if(running&&gorev.active)gorev.tick()
+   if(running&&(gorev.active||gorev.drill))gorev.tick()
    if(running&&war.active)war.tick()
    else if(running&&!ending&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
   }

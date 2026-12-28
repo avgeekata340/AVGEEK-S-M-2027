@@ -3,6 +3,7 @@
 // T-72: hull 6.9 m, 3.6 m wide, 2.2 m high, cast round turret, six large wheels, 125 mm gun.
 // Air defence: MAZ-543 8×8, 13.1 m, with four 7.8 m tubes that stand upright; the radar has the same truck.
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {V,box,rod,group,mat,mesh,batch,paint,rng} from './geo.js'
 function cloth(base,spots,seed,dust){
  const map=paint(512,512,c=>{
@@ -15,7 +16,7 @@ function cloth(base,spots,seed,dust){
  })
  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(.13,.13);return map
 }
-const seq=g=>{g.setIndex([...Array(g.attributes.position.count).keys()]);return g} // joins with the indexed boxes and rods
+export const seq=g=>{g.setIndex([...Array(g.attributes.position.count).keys()]);return g} // joins with the indexed boxes and rods
 let kit=null
 function paints(){
  if(kit)return kit
@@ -141,9 +142,27 @@ function radar(){
 function tanker(){
  const k=paints(),m=k.green,root=new T.Group(),hull=group(root);truck(hull,k,m);rod(hull,m,[0,2.5,-3.2],[0,2.5,6.2],1.18,1.18,30);for(const z of [-2.6,-.5,1.6,3.7,5.8])rod(hull,k.steel,[0,2.5,z],[0,2.5,z+.1],1.21,1.21,30);box(hull,k.steel,0,3.72,1.5,.8,.1,7.4);for(const z of [-.8,2.8])rod(hull,k.steel,[0,3.7,z],[0,3.92,z],.34,.34,18);box(hull,k.lamp,0,2.5,6.24,1.2,.3,.02);batch(hull);return root
 }
+// Two or three steel boxes on each other: what is shot at on a training range.
+function boxes(){
+ const k=paints(),root=new T.Group(),hull=group(root),rust=mat(0x8a4a2c,.2,.8),blue=mat(0x3d5a6b,.2,.75),pale=mat(0xa7a496,.2,.7)
+ for(const [m,x,y,z] of [[rust,-1.35,0,0],[blue,1.35,0,.5],[pale,-.1,2.62,.2]]){box(hull,m,x,y+1.31,z,2.44,2.55,12.1);for(const s of [-1,1])for(let i=0;i<21;i++)box(hull,m,x+s*1.235,y+1.31,z-5.7+i*.57,.05,2.3,.26);for(const e of [-1,1])box(hull,k.dark,x,y+1.31,z+e*6.06,.05,2.3,.03)}
+ batch(hull);return root
+}
+// The same shape for a distance, in one or two draws: the colours sit in its corners.
+const tone={nato:0x5c6445,sand:0x9b8e67,green:0x5f6743,track:0x2c2823},plainSkin=new T.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:.05})
+function distant(root){
+ const k=paints(),out=new T.Group(),parts=[[],[]],turret=root.getObjectByName('turret');root.updateMatrixWorld(true);const back=turret?turret.matrixWorld.clone().invert():null
+ root.traverse(o=>{
+  if(!o.isMesh)return;let on=false;for(let q=o;q;q=q.parent)if(q===turret)on=true
+  const g=o.geometry.clone().applyMatrix4(on?back.clone().multiply(o.matrixWorld):o.matrixWorld);for(const n of Object.keys(g.attributes))if(n!=='position'&&n!=='normal')g.deleteAttribute(n)
+  const c=new T.Color(tone[Object.keys(k).find(n=>k[n]===o.material)]??o.material.color),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)c.toArray(a,i*3);g.setAttribute('color',new T.BufferAttribute(a,3));parts[on?1:0].push(g.index?g:seq(g))
+ })
+ parts.forEach((l,i)=>{if(!l.length)return;const m=new T.Mesh(mergeGeometries(l),plainSkin);if(i){m.position.copy(turret.position);m.name='farTurret'}out.add(m)});return out
+}
 const made={}
-// kind 0 tank, 1 air defence, 2 radar, 3 fuel truck; side 0 ours, 1 theirs.
+function dressed(o){const root=new T.Group(),near=new T.Group(),far=distant(o);near.name='near';far.name='far';near.add(...o.children);root.add(near,far);root.userData=o.userData;return root}
+// kind 0 tank, 1 air defence, 2 radar, 3 fuel truck, 4 containers; side 0 ours, 1 theirs.
 export function vehicle(kind,side){
- const key=kind?String(kind):'0/'+side,root=(made[key]||=kind===0?side?t72():leopard():kind===1?launcher():kind===2?radar():tanker()).clone();return root
+ const key=kind?String(kind):'0/'+side,root=(made[key]||=dressed([side?t72:leopard,launcher,radar,tanker,boxes][kind]())).clone();return root
 }
 export const burntSkin=()=>paints().char

@@ -10,6 +10,7 @@ import {airCombat} from './havahava.js'
 import {cannon} from './top.js'
 import {routes} from './airports.js'
 import {taxiRoute} from './taxi.js'
+import {range} from './saha.js'
 
 function model(item,typhoon=false){
  if(item.type==='tank'&&typhoon)return arms('tank')
@@ -52,15 +53,6 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  const empty=()=>Array(7).fill(-1)
  let plan=empty(),draft=[],slot=0,sel=0,locked=false,active=null
  const training=group(scene),fall=group(scene)
- const grid=paint(1024,1024,c=>{
-  c.fillStyle='#655c46';c.fillRect(0,0,1024,1024)
-  const rand=rng(13)
-  for(let i=0;i<17000;i++){c.fillStyle=i%2?'#e9bb7c14':'#412a1919';c.fillRect(rand()*1024,rand()*1024,rand()*23,rand()*9)}
-  c.strokeStyle='#d7c79477';c.lineWidth=2;c.strokeRect(0,0,1024,1024)
-  for(let i=0;i<3;i++){c.beginPath();c.arc(512,512,50+i*63,0,7);c.strokeStyle=i===1?'#ed7e44':'#ecdbbd';c.lineWidth=13;c.stroke()}
- })
- grid.wrapS=grid.wrapT=T.RepeatWrapping;grid.repeat.set(240,240)
- mesh(training,new T.PlaneGeometry(144000,144000),flat(0xffffff,{map:grid})).rotation.x=-Math.PI/2
  training.visible=false
  const rand=rng(77)
  const haze=blob('#ffffff'),glow=blob('#ffffff',21)
@@ -167,7 +159,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(!(f.rounds>6))f.rounds=profile.gun.rounds
   gunner.reset();wreck.clear()
   sensor.reset();active=null;air.reset();cool=-9;fall.clear();for(const fx of effects)fx.explosion.visible=false
-  panel.hidden=true;training.visible=!!f.training
+  panel.hidden=true;if(f.training&&!training.children.length)range(training,matchMedia('(pointer:coarse)').matches);training.visible=!!f.training
 
   el('mapLive').hidden=!!f.training
   el('fieldTag').hidden=!f.training
@@ -385,7 +377,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   refreshLamp()
   return visible
  }
- return {decoy,set onCallout(fn){callout=fn},get thermal(){return sensor.thermal},focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
+ return {decoy,rearm(){f.load=f.plan.slice();f.rounds=profile.gun.rounds;setRack()},set onCallout(fn){callout=fn},get thermal(){return sensor.thermal},focus:sensor.focus,track(point){if(sensor.enabled)sensor.anchor.copy(point)},menu,reset,update,training,fire,camera:sensor.toggle,atApron,get ir(){return sensor.enabled},
   get grip(){return sensor.enabled||air.filming},orbit:(x,y)=>(air.filming?air:sensor).orbit(x,y),closer:d=>(air.filming?air:sensor).closer(d),
   tap:(x,y,coarse)=>{if(!air.filming&&!air.tap(x,y,coarse)&&sensor.enabled)sensor.tap(x,y)},
   trigger,hush(){finger=false;gunner.held=false;fx.gun(false)},fly:air.fly,shoot:gunner.fly,chase:()=>air.chase(),lock:()=>air.lockNearest(),get threats(){return air.threats},air}

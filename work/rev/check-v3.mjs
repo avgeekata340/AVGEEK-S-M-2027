@@ -103,7 +103,7 @@ canisters(jet,solo)
 assert(jet.children[0].children.length>=3)
 console.log('İki kanat ucu, dumanı açma, kesme, dağılma, sıfırlama ve kayıt doğrulandı.')
 
-import {items,gun,inspect,valid} from './src/stores.js'
+import {items,gun,SAM,inspect,valid} from './src/stores.js'
 const preset=[8,13,0,1,0,13,8]
 assert.ok(valid(preset))
 assert.equal(inspect(preset).balance,0)
@@ -111,7 +111,8 @@ assert.ok(!valid(Array(7).fill(8)))
 assert.ok(!valid([8,-1,-1,-1,-1,-1,-1]))
 assert.ok(!valid([-1,-1,1,-1,1,-1,-1]))
 assert.ok(!valid([-1,-1,-1,gun,-1,-1,-1]))
-assert.equal(items.filter(x=>x.type==='air'&&!x.usable).length,11) // Meteor and ASRAAM came with the Typhoon
+assert.equal(items.filter(x=>x.type==='air'&&!x.usable&&!x.sam).length,11) // Meteor and ASRAAM came with the Typhoon
+assert.equal(items.filter(x=>x.sam).length,2);for(const i of SAM)assert.ok(!valid([-1,-1,-1,i,-1,-1,-1])) // only air defence fires these, no aircraft carries them
 console.log('V4 yük, denge, donanım ve çevrimdışı kontrolü geçti',items.length)
 
 import {PerspectiveCamera,Quaternion} from 'three'
