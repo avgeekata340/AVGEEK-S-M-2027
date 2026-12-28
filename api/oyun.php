@@ -144,7 +144,7 @@ function numbers($list, int $n): ?array {
 // Seats 0–3 are our side, 4–7 the opponents. A seat without an account is a bot,
 // known to everybody in the match as −(seat+1). One pilot's browser flies the bots.
 const BOTS = ['Doğan', 'Atmaca', 'Yıldırım', 'Bozkurt', 'Kartal', 'Şahin', 'Akbaba', 'Pençe'];
-const STEPS = [0, 150, 400, 800, 1400, 2200, 3200, 4500, 6000];
+const STEPS = [0, 300, 900, 1900, 3400, 5500, 8200, 11800, 16000];
 function rankOf(int $points): int { $r = 0; foreach (STEPS as $i => $p) if ($points >= $p) $r = $i; return $r; }
 function worth(int $rank): int { return 10 + 10 * $rank; }
 // Seats 8–15 and 16–23 are what the two sides have on the ground: [kind,x,z,heading].

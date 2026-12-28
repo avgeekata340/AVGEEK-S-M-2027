@@ -7,6 +7,9 @@ import {plain} from './kara.js'
 import {CAST,CIRCLES} from './saha.js'
 import {bots} from './botlar.js'
 import {rack} from './savas.js'
+import {ORDERS,PLACES,CAREER,UPTO,rankAt} from './seferler.js'
+import {landing} from './uyari.js'
+import {day,setTime} from './daylight.js'
 const tilt=V(),at=(lat,lon)=>[(lon-35.2)*89040,(36.97-lat)*110970],named=n=>items.findIndex(o=>o.name===n)
 const AIR=[['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['AIM-9M Sidewinder',2,'AIM-7 Sparrow',4],['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['ASRAAM',2,'Meteor',4]]
 // Stations from left to right, for F-16, F-4, F-22 and Typhoon. A Raptor has only its bays.
@@ -23,20 +26,17 @@ const airKit=k=>rack(k,[named(AIR[k][0]),AIR[k][1],named(AIR[k][2]),AIR[k][3]])
 export const MISSIONS=[
  {id:'egitim',title:'Kısa eğitim',text:'Kalkış, dönüş, flare ve iniş hazırlığı. Adım adım, yaklaşık üç dakika.'},
  {id:'saha',title:'Eğitim sahası',text:'Bomba daireleri, konteyner köyü, sahte havaalanı, çarpışan tanklar ve hava savunma. Vurulsan da hasar yok.'},
- {id:'yer',kit:'ground',title:'Yer hedefi',text:'Radarı, yakıt tankerini ve iki tankı vur. Başlarında hava savunma var: füze gelirse chaff at.'},
- {id:'tank',kit:'armour',title:'Tank savaşı',text:'Dört Leopard, altı T-72 ile çarpışıyor. Bizimkiler bitmeden havadan yetiş.'},
- {id:'hss',kit:'sead',title:'Hava savunmayı sustur',text:'İki S-300 rampası büyük füzeler atıyor. Önce radarı vurursan uzağı göremezler.'},
- {id:'konvoy',kit:'armour',title:'Konvoyu durdur',text:'Üç yakıt tankeri iki tankla cepheye gidiyor. Tankerler varmadan durdur.'},
- {id:'onleme',title:'Önleme',text:'Ankara’ya yaklaşan uçağı şehre varmadan durdur. Yanında bir koruması var.'},
- {id:'eskort',title:'Eskort',text:'Silahsız F-4’ü Aksaray’a ulaştır. Yolda iki uçak saldıracak.'}
 ]
-export function missions({f,el,multi,army,notify,launch,train,finish,cams,key,pad,touch}){
+export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,key,pad,touch}){
  const dialog=el('gorevler'),hud=el('gorevHud'),line=el('gorevText'),mark=el('gorevMark'),set=(e,t)=>{if(e.textContent!==t)e.textContent=t}
- let task=null,air=null,w=null,friend=null,bomber=null,step=0,memo={},closing=0,verdict='',clock=0
+ let task=null,air=null,asena=null,was=null,w=null,friend=null,bombers=[],step=0,memo={},closing=0,verdict='',clock=0
  const crew=bots({surface:(x,z)=>f.surface(x,z),emit:(b,kind,data)=>multi.speak(b,kind,data),now:()=>performance.now(),threats:id=>air.to(id),
   flying:(target,side)=>air.to(target).filter(m=>m.bot&&m.from>-100&&(m.from===-1)===!side).length,
   foes:side=>{const l=multi.pilots.filter(o=>o.side!==side&&!o.site);if(side===1&&!f.crash)l.push(...multi.contacts({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround,stopped:false}));return l}})
  const done=()=>{try{return JSON.parse(localStorage.getItem('avgeek.gorev'))||{}}catch{return {}}}
+ // How many orders have been flown; the next one is open.
+ const flown=()=>Math.max(0,Math.min(ORDERS.length,done().sefer|0))
+ const note=o=>{try{localStorage.setItem('avgeek.gorev',JSON.stringify({...done(),...o}))}catch{}}
  // --- the lesson ------------------------------------------------------------------
  const hint=(id,screen,stick)=>pad()?stick:touch?screen:key(id)
  const LESSON=[
@@ -70,48 +70,69 @@ export function missions({f,el,multi,army,notify,launch,train,finish,cams,key,pa
   const dx=to[0]-from[0],dz=to[1]-from[1],d=Math.hypot(dx,dz)||1
   f.reset('runway','LTAN-01');f.pos.set(from[0],f.surface(...from)+height,from[1]);f.vel.set(dx/d*speed,0,dz/d*speed);f.onGround=false;f.hasFlown=true;f.gear=0;f.gearDown=false;f.power=f.spool=.8;f.speed=speed;f.ias=200;f.aoa=.03;f.agl=height;f.frame?.identity?.();f.orient()
  }
+
+ // Open ground of an order: found once, the same every time.
+ const grounds={}
+ function open(name){
+  const [a,b]=PLACES[name],[ax,az]=at(...a),[bx,bz]=at(...b);return grounds[name]??=plain({x:ax,z:az},{x:bx,z:bz},f.surface)
+ }
+ const foesUp=()=>[...crew.crew.values()].filter(b=>b.side===1)
+ // Fighters of the other side near a place, coming for the player or for `prey`.
+ function raiders(x,z,seat=4,prey){
+  const [n=0,rank=0]=task.foes||[];for(let i=0;i<n;i++){const b=pilot(seat+i,'Düşman '+(i+1),(i+task.n)%2,rank,[x+(i-(n-1)/2)*1900,z+i*1300],[f.pos.x,f.pos.z],3200+i*250,235);if(prey)b.prey=prey}
+ }
  // The whole scene of a mission; called again when it is started over.
  function place(){
-  clean();closing=0;verdict='';step=0;memo={};friend=bomber=null;clock=0;hud.classList.remove('won','lost')
+  clean();closing=0;verdict='';step=0;memo={};friend=null;bombers=[];clock=0;hud.classList.remove('won','lost')
   if(task.id==='egitim'){multi.fight(null);w=null;f.reset('runway','LTAN-01');LESSON[0].begin?.();return}
-  const kind=f.lightning?2:f.kind;w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:task.kit?groundKit(kind,task.kit):airKit(kind),local:{fell},blast:army.strike};multi.fight(w)
-  // The Konya plain: open ground for everything that happens on it.
-  const [ax,az]=at(37.62,33.05),[bx,bz]=at(37.98,33.72),c=task.kit&&(memo.c=plain({x:ax,z:az},{x:bx,z:bz},f.surface));if(c)memo.goal=[c.x,c.z]
-  if(task.id==='yer'){
-   fly([c.x-3000,c.z-17000],memo.goal,1500,220)
-   camp([[1,2,c.x,c.z,150],[1,3,c.x+130,c.z-210,60],[1,0,c.x+210,c.z+70,200],[1,0,c.x-240,c.z+110,160],[1,1,c.x-90,c.z+420,190]],{drive:false})
-  }else if(task.id==='tank'){
-   fly([c.x-15000,c.z+2500],memo.goal,1500,220)
-   camp([...[-1.5,-.5,.5,1.5].map((k,i)=>[0,0,c.x-1250-60*(i%2),c.z+k*110,90]),...[-2.5,-1.5,-.5,.5,1.5,2.5].map((k,i)=>[1,0,c.x+1250+70*(i%2),c.z+k*95,270])],{odds:.09})
-  }else if(task.id==='hss'){
-   fly([c.x-4000,c.z-34000],memo.goal,2200,240)
-   camp([[1,2,c.x,c.z,0],[1,1,c.x-420,c.z+160,10],[1,1,c.x+430,c.z+120,350],[1,0,c.x-150,c.z-330,0],[1,0,c.x+190,c.z-350,0]],{drive:false,pause:20})
-  }else if(task.id==='konvoy'){
-   const way=[c.x-3200,c.z-900],to=[c.x+3200,c.z+900],deg=Math.atan2(to[0]-way[0],way[1]-to[1])*180/Math.PI,ux=(to[0]-way[0])/6648,uz=(to[1]-way[1])/6648;memo.goal=to;fly([c.x-6000,c.z+15000],[c.x,c.z],1500,220)
-   camp([0,3,3,3,0].map((k,i)=>[1,k,way[0]-ux*i*48,way[1]-uz*i*48,(deg+360)%360,6648-i*48,11]))
-  }else if(task.id==='onleme'){
+  if(task.hour!==undefined){was??=[day.minutes,day.speed];setTime(task.hour*60,0)}else home()
+  const kind=f.lightning?2:f.kind,t=task
+  const arm=()=>{w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:t.kit?groundKit(kind,t.kit==='sead'&&t.kind==='yer'?'ground':t.kit):airKit(kind),local:{fell},blast:army.strike};multi.fight(w)}
+  if(['rota','inis','hiz','ikmal'].includes(t.kind)){
+   multi.fight(null);w=null
+   if(t.kind==='inis'){f.reset('landing',t.where);return}
+   if(t.kind==='rota'){memo.way=t.where.map(p=>at(...p));const [a,b]=memo.way,d=Math.hypot(b[0]-a[0],b[1]-a[1]);fly([a[0]-(b[0]-a[0])/d*9000,a[1]-(b[1]-a[1])/d*9000],a,t.low?700:1500,210);return}
+   const c=open(t.where);fly([c.x-9000,c.z],[c.x+30000,c.z],t.kind==='hiz'?5200:2600,t.kind==='hiz'?270:200);return
+  }
+  arm()
+  if(t.kind==='hava'){const c=open(t.where);memo.goal=[c.x,c.z];fly([c.x-13000,c.z+9000],memo.goal,3000);raiders(c.x+12000,c.z-9000)}
+  else if(t.kind==='onleme'){
    const goal=at(39.95,32.85),far=at(40.5,32.95);memo.goal=goal;fly(at(40.07,32.87),far,3000)
-   bomber=pilot(4,'Kimliksiz uçak',1,1,far,goal,3400,225,false);bomber.route={x:goal[0],z:goal[1],h:3400,v:225}
-   pilot(5,'Koruma',0,1,[far[0]+1500,far[1]-900],goal,3700,235)
-  }else{
+   for(let i=0;i<t.bombers;i++){const b=pilot(4+i,t.bombers>1?'Hedef '+(i+1):'Kimliksiz uçak',1,1,[far[0]+i*2600,far[1]-i*1500],goal,3400+i*200,225,false);b.route={x:goal[0],z:goal[1],h:3400+i*200,v:225};bombers.push(b)}
+   raiders(far[0]+1500,far[1]-900,4+t.bombers)
+  }else if(t.kind==='eskort'){
    const from=at(38.62,34.71),goal=at(38.37,34.03);memo.goal=goal;fly([from[0]+500,from[1]+260],goal,2700,225)
-   friend=pilot(1,'Kartal 2',1,2,from,goal,2650,215,false);friend.route={x:goal[0],z:goal[1],h:2650,v:215}
-   const foe=[goal[0]-9000,goal[1]-14000];for(const [i,k,r] of [[0,1,1],[1,0,0]]){const b=pilot(4+i,'Saldırgan '+(i+1),k,r,[foe[0]+i*1800,foe[1]+i*2600],from,3300,235);b.prey=friend.id}
+   friend=pilot(1,'Kartal 2',1,2,from,goal,2650,215,false);friend.route={x:goal[0],z:goal[1],h:2650,v:215};raiders(goal[0]-9000,goal[1]-14000,4,friend.id)
+  }else{
+   const c=memo.c=open(t.where),n={tank:0,sam:0,radar:0,fuel:0,store:0,ours:0,...t};memo.goal=[c.x,c.z]
+   if(t.kind==='tank'){
+    fly([c.x-15000,c.z+2500],memo.goal,1500,220);const line=(k,side,x,step,to)=>Array.from({length:k},(_,i)=>[side,0,c.x+x+Math.sign(x)*65*(i%2),c.z+(i-(k-1)/2)*step,to])
+    camp([...line(n.ours,0,-1250,110,90),...line(n.tank,1,1250,95,270)],{odds:.09})
+   }else if(t.kind==='konvoy'){
+    const way=[c.x-3200,c.z-900],to=[c.x+3200,c.z+900],deg=Math.atan2(to[0]-way[0],way[1]-to[1])*180/Math.PI,ux=(to[0]-way[0])/6648,uz=(to[1]-way[1])/6648;fly([c.x-6000,c.z+15000],[c.x,c.z],1500,220)
+    camp([...[0,3,3,3,0].map((k,i)=>[1,k,way[0]-ux*i*48,way[1]-uz*i*48,(deg+360)%360,6648-i*48,t.speed||11]),...Array.from({length:n.sam},(_,i)=>[1,1,c.x+500+i*300,c.z-700,0])])
+   }else{
+    const deep=n.sam>1;fly(deep?[c.x-4000,c.z-34000]:[c.x-3000,c.z-17000],memo.goal,deep?2200:1500,deep?240:220)
+    const all=[],put=(k,kind,where)=>{for(let i=0;i<k;i++){const [x,z,to]=where(i);all.push([1,kind,c.x+x,c.z+z,to])}}
+    put(n.radar,2,i=>[i*700,-i*420,150]);put(n.fuel,3,i=>[130+i*70,-210+i*55,60]);put(n.store,4,i=>[-190+i*85,-150-i*30,20*i])
+    put(n.tank,0,i=>{const a=1.1+i*1.7;return [Math.cos(a)*(230+30*i),Math.sin(a)*(230+30*i),(160+i*47)%360]});put(n.sam,1,i=>{const a=.6+i*2*Math.PI/n.sam;return [Math.cos(a)*470,Math.sin(a)*470,190+i*20]})
+    camp(all,{drive:false,...(deep?{pause:20}:{})});raiders(c.x+3000,c.z+5000)
+   }
   }
  }
+ const home=()=>{if(was){setTime(...was);was=null}}
  function fell(id,by){
   const o=army.kill(id);if(closing||!task)return
-  if(o){
-   if(o.friend){if(!ours().length)end(false,'Bütün tanklarımız vuruldu')}
-   else if(task.id==='konvoy'){if(!foes().some(t=>t.at===3))end(true,'Tankerlerin hiçbiri cepheye varamadı')}
-   else if(!foes().length)end(true,task.id==='tank'?'Bütün T-72’ler vuruldu':'Bütün hedefler vuruldu')
-  }else if(friend&&id===friend.id)end(false,'Kartal 2 düştü')
-  else if(bomber&&id===bomber.id)end(true,'Uçak şehre varmadan durduruldu')
+  if(o){if(o.friend&&!ours().length)end(false,'Bütün tanklarımız vuruldu')}
+  else if(friend&&id===friend.id)end(false,'Kartal 2 düştü')
   else if(id<0&&by===multi.id)memo.kills=(memo.kills||0)+1
  }
  function end(won,why){
-  closing=5.5;verdict=(won?'Görev tamam':'Görev başarısız')+' · '+why;notify(verdict)
-  hud.classList.add(won?'won':'lost');if(won)try{localStorage.setItem('avgeek.gorev',JSON.stringify({...done(),[task.id]:1}))}catch{}
+  closing=5.5;verdict=(won?'Görev tamam':'Görev başarısız')+' · '+why
+  if(won&&task.n===flown()+1){
+   const up=rankAt(task.n)>rankAt(task.n-1);note({sefer:task.n});if(up){verdict='Terfi ettin! Yeni rütben: '+CAREER[rankAt(task.n)];speak('Tebrikler. Yeni rütben '+CAREER[rankAt(task.n)]+'.')}
+  }else if(won)note({[task.id]:1})
+  memo.won=won;notify(verdict);hud.classList.add(won?'won':'lost')
  }
  const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
  function update(dt){
@@ -123,15 +144,41 @@ export function missions({f,el,multi,army,notify,launch,train,finish,cams,key,pa
   }
   if(!task||f.crash)return
   clock+=dt;army.update(dt)
-  if(closing){closing-=dt;if(closing<=0){const v=verdict;if(task.id==='egitim'){leave();return}finish(v)}if(w)crew.update(dt);return}
+  if(closing){closing-=dt;if(closing<=0){const v=verdict,go=task.n&&memo.won;if(task.id==='egitim'){leave();return}finish(v);if(go)setTimeout(()=>{if(!dialog.open){draw();dialog.showModal()}},900)}if(w)crew.update(dt);return}
+  if(clock-dt<=.8&&clock>.8&&task.n)speak(task.text)
+  if(!w&&task.n){solo(dt);return}
   if(!w){
    const s=LESSON[step];if(s.ok()){step++;memo.at=clock;LESSON[step]?.begin?.();if(step>=LESSON.length)end(true,'Haritadan meydan seç, inişi dene')}
    return
   }
   crew.update(dt)
-  if(task.kit){if(task.id==='konvoy'&&foes().some(o=>o.at===3&&!o.reach))end(false,'Tankerler cepheye ulaştı')}
-  else if(bomber){if(Math.hypot(bomber.pos.x-memo.goal[0],bomber.pos.z-memo.goal[1])<6000)end(false,'Uçak Ankara’ya ulaştı')}
-  else if(friend){if(Math.hypot(friend.pos.x-memo.goal[0],friend.pos.z-memo.goal[1])<4000)end(true,'Kartal 2 Aksaray’a ulaştı');else if(![...crew.crew.values()].some(b=>b.side===1))end(true,'İki saldırgan da düştü')}
+  if(task.limit&&clock>task.limit)return end(false,'Süre doldu')
+  if(clock<1.5)return
+  if(task.kind==='konvoy'){const l=foes().filter(o=>o.at===3);if(!l.length)end(true,'Tankerlerin hiçbiri cepheye varamadı');else if(l.some(o=>!o.reach))end(false,'Tankerler cepheye ulaştı')}
+  else if(task.kind==='onleme'){
+   const l=bombers.filter(b=>crew.crew.has(b.id));if(!l.length)end(true,'Şehre hiçbir uçak ulaşamadı');else if(l.some(b=>Math.hypot(b.pos.x-memo.goal[0],b.pos.z-memo.goal[1])<6000))end(false,'Uçak Ankara’ya ulaştı')
+  }else if(task.kind==='eskort'){if(Math.hypot(friend.pos.x-memo.goal[0],friend.pos.z-memo.goal[1])<4000)end(true,'Kartal 2 Aksaray’a ulaştı');else if(!foesUp().length)end(true,'Saldırganların hepsi düştü')}
+  else if(task.kind==='hava'){if(!foesUp().length)end(true,'Gökyüzü bizim')}
+  else if(task.kind==='foto'){
+   const d=Math.hypot(f.pos.x-memo.goal[0],f.pos.z-memo.goal[1])
+   if(!memo.shot){if(d<800&&f.agl<(task.ceiling||1200)){memo.shot=true;notify('Fotoğraf çekildi · Şimdi uzaklaş')}else if(d<800)high()}else if(d>7000)end(true,'Fotoğraflar elimizde')
+  }else if(!foes().length&&!foesUp().length)end(true,'Bütün hedefler vuruldu')
+  // Empty racks and targets left: the armourers send a fresh load.
+  if(task.kit&&!closing){const has=l=>(l||[]).some(i=>['drop','glide','dart'].includes(items[i]?.type));if(has(f.load)||!has(f.plan))memo.empty=0;else if((memo.empty=(memo.empty||0)+dt)>18){memo.empty=0;refit();notify('Yeni yük takıldı')}}
+ }
+ const high=()=>{if(clock-(memo.high??-9)>7){memo.high=clock;notify('Çok yüksekten geçtin · Alçal ve tekrar geç')}}
+ // Orders without an enemy.
+ function solo(dt){
+  const t=task
+  if(t.kind==='rota'){
+   const p=memo.way[step],d=Math.hypot(p[0]-f.pos.x,p[1]-f.pos.z)
+   if(d<(t.low?1000:1500)){if(t.low&&f.agl>t.low)high();else if(++step>=memo.way.length)end(true,'Bütün noktalar geçildi');else notify(step+'. nokta tamam')}
+  }else if(t.kind==='hiz'){memo.fast=Math.max(0,(memo.fast||0)+(f.mach>1.2?dt:-dt));if(memo.fast>=20)end(true,'Ses duvarı aşıldı')}
+  else if(t.kind==='inis'){const g=f.onGround&&f.speed<28&&landing(f);if(g)end(g.mark>=t.mark,'İniş notun '+g.mark+(g.mark>=t.mark?' · '+g.name:', en az '+t.mark+' gerekiyordu'))}
+  else if(t.kind==='ikmal'){
+   if(!memo.called){memo.called=true;f.fuel=f.fuelMax*(t.left||.3);asena.call.onclick()}
+   else if(asena.state==='done')end(true,'Depolar dolu');else if(f.fuel<=0)end(false,'Yakıt bitti');else if(asena.state==='off'&&clock>12)memo.called=false
+  }
  }
  // The line at the top of the screen: what to do, and which way.
  function tick(){
@@ -141,15 +188,29 @@ export function missions({f,el,multi,army,notify,launch,train,finish,cams,key,pa
   if(!task){return}
   let text='',goal=null
   if(closing)text=verdict
+  else if(task.n&&clock<9)text=task.text
+  else if(!w&&task.n){
+   if(task.kind==='rota'){const p=memo.way[step];text=(step+1)+'/'+memo.way.length+'. nokta'+(task.low?' · '+task.low+' m altında geç · Şimdi '+Math.round(f.agl)+' m':'');goal={pos:tilt.set(p[0],f.pos.y,p[1])}}
+   else if(task.kind==='hiz')text='Mach '+f.mach.toFixed(2).replace('.',',')+' · '+Math.floor(memo.fast||0)+'/20 saniye'
+   else if(task.kind==='inis')text=f.onGround?'Yavaşla':'Takım açık, yumuşak ve ortaya · En az '+task.mark+' puan'
+   else{text='Asena 01’e yanaş ve yakıt al';if(asena.state!=='off')goal={pos:asena.pos}}
+  }
   else if(!w)text=(step+1)+'/'+LESSON.length+'   '+LESSON[step].say()
   else if(task.kit){
    const l=foes(),how=touch&&!pad()?'Dokunup kilitle, ateşle':hint('lock','','○ / B')+' kilitle, '+hint('fire','','✕ / A')+' ateşle'
-   if(task.id==='konvoy'){const t=l.filter(o=>o.at===3);text=t.length+' tanker · Cepheye '+(Math.min(...t.map(o=>o.reach))/1000).toFixed(1).replace('.',',')+' km'}
-   else text=(task.id==='tank'?ours().length+' Leopard – '+l.length+' T-72':l.length+' hedef')+' · '+how
+   if(task.kind==='konvoy'){const t=l.filter(o=>o.at===3);text=t.length+' tanker · Cepheye '+(Math.min(...t.map(o=>o.reach))/1000).toFixed(1).replace('.',',')+' km'}
+   else text=(task.kind==='tank'?ours().length+' Leopard – '+l.length+' T-72':l.length+' hedef'+(foesUp().length?' ve '+foesUp().length+' uçak':''))+' · '+how
+   if(!l.length)for(const b of foesUp())if(!goal||range(b.pos,f.pos)<range(goal.pos,f.pos))goal=b
    for(const o of l)if(!goal||o.range<goal.range)goal=o
   }
-  else if(bomber){text='Kimliksiz uçağı durdur · Ankara’ya '+Math.round(Math.hypot(bomber.pos.x-memo.goal[0],bomber.pos.z-memo.goal[1])/1000)+' km';goal=bomber}
-  else{text='Kartal 2’yi koru · Aksaray’a '+Math.round(Math.hypot(friend.pos.x-memo.goal[0],friend.pos.z-memo.goal[1])/1000)+' km';for(const b of crew.crew.values())if(b.side===1&&(!goal||range(b.pos,f.pos)<range(goal.pos,f.pos)))goal=b}
+  else{
+   const near=l=>{for(const b of l)if(!goal||range(b.pos,f.pos)<range(goal.pos,f.pos))goal=b},left=o=>Math.round(Math.hypot(o.pos.x-memo.goal[0],o.pos.z-memo.goal[1])/1000)
+   if(task.kind==='onleme'){const l=bombers.filter(b=>crew.crew.has(b.id));near(l);text=l.length?(l.length>1?l.length+' uçağı':'Kimliksiz uçağı')+' durdur · Ankara’ya '+Math.min(...l.map(left))+' km':''}
+   else if(task.kind==='hava'){const l=foesUp();near(l);text=l.length+' düşman uçağı'}
+   else if(task.kind==='foto'){text=memo.shot?'Fotoğraf tamam · Uzaklaş':'Üstünden '+(task.ceiling||1200)+' m altında geç · Şimdi '+Math.round(f.agl)+' m';if(!memo.shot)goal={pos:tilt.set(memo.goal[0],f.pos.y,memo.goal[1])}}
+   else{near(foesUp());text='Kartal 2’yi koru · Aksaray’a '+left(friend)+' km'}
+  }
+  if(task.limit&&!closing&&clock>=9){const s=Math.max(0,Math.ceil(task.limit-clock));text+=' · Kalan '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
   set(line,text);mark.hidden=!goal;if(goal)point(goal)
  }
  function point(goal){
@@ -169,15 +230,24 @@ export function missions({f,el,multi,army,notify,launch,train,finish,cams,key,pa
  }
  function endRange(taken){if(!drill)return;drill=null;army.clear();if(!taken)multi.fight(null),w=null;hud.hidden=true;document.body.classList.remove('gorev')}
  function begin(id){
-  task=MISSIONS.find(m=>m.id===id);dialog.close();hud.hidden=false;document.body.classList.add('gorev');launch()
+  task=MISSIONS.find(m=>m.id===id)||ORDERS.find(m=>m.id===id);dialog.close();hud.hidden=false;document.body.classList.add('gorev');launch()
   notify(task.title)
  }
- function leave(){if(drill){endRange();return}if(!task)return;clean();if(w)multi.fight(null);task=w=friend=bomber=null;closing=0;hud.hidden=true;document.body.classList.remove('gorev')}
+ function leave(){if(drill){endRange();return}if(!task)return;clean();if(w)multi.fight(null);task=w=friend=null;bombers=[];closing=0;home();hud.hidden=true;document.body.classList.remove('gorev')}
  function draw(){
-  const list=el('gorevList'),ok=done();list.replaceChildren(...MISSIONS.filter(m=>!f.lightning||!m.kit).map(m=>{
-   const b=document.createElement('button'),n=document.createElement('b'),t=document.createElement('span'),s=document.createElement('small');b.type='button'
-   s.textContent=ok[m.id]?'✓ Tamamlandı':m.id==='egitim'?'Buradan başla':m.id==='saha'?'Serbest atış':'Görev';n.textContent=m.title;t.textContent=m.text;b.append(s,n,t);b.onclick=()=>{if(m.id==='saha'){dialog.close();train()}else begin(m.id)};return b}))
+  const list=el('gorevList'),n=flown(),rank=rankAt(n),card=(small,title,text,go,off)=>{
+   const b=document.createElement('button'),h=document.createElement('b'),t=document.createElement('span'),s=document.createElement('small');b.type='button';b.disabled=!!off
+   s.textContent=small;h.textContent=title;t.textContent=text;b.append(s,h,t);b.onclick=go;return b}
+  const lesson=document.createElement('div');lesson.className='grid';lesson.append(...MISSIONS.map(m=>card(m.id==='saha'?'Serbest atış':done().egitim?'✓ Tamamlandı':'Buradan başla',m.title,m.text,()=>{if(m.id==='saha'){dialog.close();train()}else begin(m.id)})))
+  set(el('gorevRank'),CAREER[rank]);set(el('gorevCount'),n+' / '+ORDERS.length+(rank<UPTO.length?' · '+CAREER[rank+1]+' için '+(UPTO[rank]-n)+' görev':' · Bütün görevler tamam'));el('gorevBar').style.width=100*n/ORDERS.length+'%'
+  list.replaceChildren(lesson,...UPTO.map((to,i)=>{
+   const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div'),from=i?UPTO[i-1]:0;g.className='grid';d.open=i===Math.min(rank,UPTO.length-1)
+   h.textContent=CAREER[i]+' görevleri · '+Math.max(0,Math.min(n,to)-from)+' / '+(to-from)+(n<from?' · Kilitli':'')
+   g.append(...ORDERS.slice(from,to).map(o=>{
+    const locked=o.n>n+1,bare=f.lightning&&o.kit
+    return card(locked?o.n+' · Kilitli':o.n<=n?o.n+' · ✓ Tamamlandı':o.n+' · Sıradaki görev',o.title,locked?'Önce '+(o.n-1)+'. görevi bitir.':bare?o.text+' (F-35B’de yer silahı yok, başka uçakla uç.)':o.text,()=>begin(o.id),locked||bare)}))
+   d.append(h,g);return d}))
  }
  el('openGorev').onclick=()=>{draw();dialog.showModal()};el('gorevClose').onclick=()=>dialog.close()
- return {place,update,tick,leave,begin,range:openRange,endRange,arm(a,again){air=a;refit=again},get drill(){return !!drill},get active(){return !!task},get verdict(){return verdict},get title(){return task?.title},get step(){return step},get crew(){return crew},get army(){return army}}
+ return {place,update,tick,leave,begin,range:openRange,endRange,arm(a,again,tanker){air=a;refit=again;asena=tanker},get fuel(){return task?.kind==='ikmal'},get drill(){return !!drill},get active(){return !!task},get verdict(){return verdict},get title(){return task?.title},get step(){return step},get crew(){return crew},get army(){return army}}
 }

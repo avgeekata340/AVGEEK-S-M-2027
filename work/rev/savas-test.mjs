@@ -7,7 +7,7 @@ import {items,gun,valid} from './src/stores.js'
 import {RANKS,STEPS,rankOf} from './src/ranks.js'
 import {rack} from './src/savas.js'
 import {routes,byKey,stripAt} from './src/airports.js'
-assert.equal(RANKS.length,STEPS.length);assert.deepEqual([0,149,150,5999,6000,9e6].map(rankOf),[0,0,1,7,8,8])
+assert.equal(RANKS.length,STEPS.length);assert.deepEqual([0,299,300,15999,16000,9e6].map(rankOf),[0,0,1,7,8,8])
 const F16=[4,2,6,4],F4=[3,2,7,4]
 for(const [plane,l] of [[0,F16],[1,F4],[2,F16],[4,F16]]){const p=rack(plane,l);assert.ok(valid(p));assert.equal(p.filter(i=>items[i]?.type==='air').length,6)}
 assert.deepEqual(rack(1,[3,0,7,0]),Array(7).fill(-1))

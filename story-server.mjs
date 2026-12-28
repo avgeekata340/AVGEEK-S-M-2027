@@ -28,7 +28,7 @@ const members=(g,t)=>[...live.values()].filter(p=>g&&p.grp===g&&t-p.seen<600000)
 // Seats 0–3 are our side, 4–7 the opponents. A seat without an account is a bot, −(seat+1).
 // Seats 8–15 and 16–23 are what the two sides have on the ground: [kind,x,z,heading].
 const UNITS=['Tank','Hava savunma','Radar'],WORTH=[8,30,20],sideOf=seat=>(seat<8?seat>3:seat>15)?1:0
-const BOTS=['Doğan','Atmaca','Yıldırım','Bozkurt','Kartal','Şahin','Akbaba','Pençe'],STEPS=[0,150,400,800,1400,2200,3200,4500,6000]
+const BOTS=['Doğan','Atmaca','Yıldırım','Bozkurt','Kartal','Şahin','Akbaba','Pençe'],STEPS=[0,300,900,1900,3400,5500,8200,11800,16000]
 const matches=new Map(),rankOf=points=>STEPS.filter(p=>points>=p).length-1,worth=rank=>10+10*rank
 const career=uid=>{const c=sql('SELECT points,wins,losses,kills,downs FROM career WHERE uid=?').get(uid);return c?{...c}:{points:0,wins:0,losses:0,kills:0,downs:0}}
 const seatId=s=>s.uid||-s.seat-1,seatRank=s=>s.uid?rankOf(career(s.uid).points):s.seat>7?0:s.data[1],price=s=>s.seat>7?WORTH[s.data[0]]:worth(s.uid?seatRank(s):s.data[1])

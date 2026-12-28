@@ -10,7 +10,7 @@ import {strips} from './airports.js'
 import {windFor,windKnots} from './traffic-control.js'
 import {escort} from './escort.js'
 import {cockpit as warnings,landing} from './uyari.js'
-import {tanker} from './ikmal.js'
+import {tanker,orders} from './ikmal.js'
 import {savas} from './savas.js'
 import {missions} from './gorev.js'
 import {payload} from './payload.js'
@@ -121,7 +121,7 @@ async function init(profile){
  const war=savas({cam,f,el,multi,army,ground:(x,z)=>t.ground(x,z),notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
   launch:()=>{if(running)saveFree(f);start(true,false)},
   leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f)}})
- const gorev=missions({f,el,multi,army,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},train:()=>{gorev.leave();el('mapDialog').close('launch');start(true,true)},finish:()=>stop(true)})
+ const gorev=missions({speak:text=>orders(text,audio,prefs),f,el,multi,army,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},train:()=>{gorev.leave();el('mapDialog').close('launch');start(true,true)},finish:()=>stop(true)})
  navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
  const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),fx,touch,glow:wreck.glow,share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
@@ -134,7 +134,7 @@ async function init(profile){
  const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
  const asena=tanker({scene,f,el,ac,notify,audio,prefs,touch,cams})
- war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm());el('openGorev').disabled=false;el('openCareer').disabled=false
+ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
  const profiles=levels[device.kind];quality.value=device.start;el('deviceKind').textContent=device.label+' ayarı'
@@ -239,10 +239,11 @@ async function init(profile){
  let warned_=0,filling=false
  const wind=()=>Math.round(((Math.atan2(-f.windX,f.windZ)*180/Math.PI+360)%360)/10)*10||360
  function provision(){
-  warned_=0;filling=false;f.burns=!(war.active||gorev.active||f.training)
+  warned_=0;filling=false;f.burns=gorev.fuel||!(war.active||gorev.active||f.training)
   if(!f.burns)return
   // Every drop tank brings about 1,100 kg.
   f.fuelMax+=1130*(f.load||[]).filter(i=>items[i]?.type==='tank').length;f.fuel=f.fuelMax
+  if(gorev.active)return
   // Friends flying close together all meet the same still air.
   if(multi.active)return
   // The same wind that the airport reports on the radio.

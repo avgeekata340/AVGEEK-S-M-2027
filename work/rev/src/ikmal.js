@@ -10,6 +10,12 @@ const deg=Math.PI/180,name='ASENA 01'
 // Where each aircraft takes fuel, in its own axes: spine receptacle or probe.
 const SLIP={0:-.55,1:-1.2,2:-.2}
 const PROBE={3:{root:[.5,2.17,-5.65],tip:[.86,2.98,-7.15]},4:{root:[.72,2.02,-4.2],tip:[1.12,2.72,-6.15]}}
+// Spoken with the Turkish voice of the device, where there is one.
+export function orders(text,audio,prefs){
+ const s=globalThis.speechSynthesis;if(!s||!audio||audio.muted||!prefs.radio)return
+ const voice=s.getVoices().find(v=>v.localService&&/^tr/i.test(v.lang));if(!voice)return
+ const u=new SpeechSynthesisUtterance(text.replace('GİZLİ · ','').replace('ACİL · ',''));u.voice=voice;u.lang='tr-TR';u.volume=Math.min(1,prefs.radio)*.72;u.rate=1.05;s.speak(u)
+}
 export function tanker({scene,f,el,ac,notify,audio,prefs,touch,cams}){
  const call=el('tankerCall'),auto=el('tankerAuto'),lens=el('tankerCam'),pipe=el('probe'),hud=el('tankHud'),line=el('tankText'),bar=el('tankBar')
  const root=group(scene);root.visible=false
@@ -18,11 +24,7 @@ export function tanker({scene,f,el,ac,notify,audio,prefs,touch,cams}){
  let state='off',loaded=null,parts=null,heading=0,ext=0,arm=0,hold=0,flying=false,joined=false,time=0,hard=0,told='',height=0,dish=0,slip=null,probe=null,out=0,shown=''
  const q3=V(),q4=V(),end=V(),bias=V()
  const side=V(0,Math.sin(11*deg),Math.cos(11*deg)),look=side.clone()
- const radio=text=>{
-  const s=globalThis.speechSynthesis;if(!s||!audio||audio.muted||!prefs.radio)return
-  const voice=s.getVoices().find(v=>v.localService&&/^tr/i.test(v.lang));if(!voice)return
-  const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang='tr-TR';u.volume=Math.min(1,prefs.radio)*.72;u.rate=1.05;s.speak(u)
- }
+ const radio=text=>orders(text,audio,prefs)
  const say=(k,text)=>{if(told!==k){told=k;notify(name+' · '+text);radio(text)}}
  const load=()=>loaded??=model('tanker').then(d=>{release('tanker');return new GLTFLoader().parseAsync(d,'')}).then(({scene:g})=>{
   const spark=blob('#ffffff'),lamps={},fans=[]

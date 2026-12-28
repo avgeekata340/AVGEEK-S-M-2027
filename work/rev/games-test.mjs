@@ -1,9 +1,10 @@
 // The same account, group, weapon and progress checks against both backends.
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
+import {STEPS} from './src/ranks.js'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
-import {mkdtempSync,cpSync,rmSync,existsSync,mkdirSync} from 'node:fs'
+import {readFileSync,mkdtempSync,cpSync,rmSync,existsSync,mkdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 process.env.AVGEEK_DENEME='80'
@@ -103,11 +104,11 @@ async function suite(base){
   assert.deepEqual((await call('me',{},a.cookie)).data.career,{points:150,wins:1,losses:0,kills:2,downs:0})
   // Together: the friend has to agree, then both see the bots; ranks travel with the names.
   assert.equal((await call('invite',{name:'Işık_1'},a.cookie)).status,200);v=await sync(b,{mode:'off'});await call('answer',{id:v.invites[0].id,yes:true},b.cookie)
-  assert.equal((await sync(b,{mode:'group'})).group.find(p=>p.name==='Taha').r,1)
+  assert.equal((await sync(b,{mode:'group'})).group.find(p=>p.name==='Taha').r,0)
   id=(await start(plan([mine,pal,bot(0,3)],[bot(1,0)]))).data.id;await call('ready',{id},a.cookie)
   v=await sync(b,{mode:'group'});assert.equal(v.match.id,id);assert.equal(v.match.status,0);assert.equal((await call('go',{id},b.cookie)).status,403)
   await call('ready',{id},b.cookie);await fighter(a,id,{b:[fly(2,7),fly(4,8)],e:[['shot',[4,1,2,3,4,5,6,b.data.id],-5]]})
-  v=await fighter(b,id);assert.deepEqual(v.players.map(p=>[p.id,p.name,p.side,p.r]),[[a.data.id,'Taha',0,1],[-3,'Yıldırım',0,3],[-5,'Kartal',1,0]])
+  v=await fighter(b,id);assert.deepEqual(v.players.map(p=>[p.id,p.name,p.side,p.r]),[[a.data.id,'Taha',0,0],[-3,'Yıldırım',0,3],[-5,'Kartal',1,0]])
   assert.equal(v.match.host,false);assert.deepEqual(v.players[2].x,[2,4]);v=await fighter(b,id,{after:0,e:[['down',[a.data.id,4,1,2,3],-5]]})
   assert.deepEqual(v.events.filter(e=>e.kind==='shot').map(e=>[e.from,e.name,e.d[7]]).at(-1),[-5,'Kartal',b.data.id]);assert.equal(v.match.status,1) // only the host speaks for a bot
   assert.equal((await sync(c,{mode:'match',m:id,h:1})).players.length,0)
@@ -149,6 +150,8 @@ const wait=async url=>{for(let i=0;i<60;i++){try{await fetch(url);return}catch{a
 const node=spawn(process.execPath,[root+'story-server.mjs'],{env:{...process.env,PORT:'0',HOST:'127.0.0.1',STORY_DB:':memory:'}})
 try{const [d]=await once(node.stdout,'data');console.log('Node /Game/: hesap, grup, davet, silah, senaryo, bot ve rütbe geçti ·',(await suite('http://127.0.0.1:'+Number(d)+'/Game/')).toFixed(1),'ms/istek')}finally{node.kill()}
 // A shared-hosting layout: public_html/Game with the database outside the public folder.
+// The ladder is written down in four places and has to be the same in each.
+for(const file of ['story-server.mjs','api/oyun.php','work/rev/src/yerel.js'])assert.deepEqual(readFileSync(root+file,'utf8').match(/STEPS ?= ?\[([^\]]+)\]/)[1].split(',').map(Number),STEPS,file)
 const box=mkdtempSync(join(tmpdir(),'avgeek-'))
 mkdirSync(box+'/public_html/Game',{recursive:true});cpSync(root+'api',box+'/public_html/Game/api',{recursive:true})
 const php=spawn('php',['-S','127.0.0.1:3177','-t',box+'/public_html'],{env:{...process.env,PHP_CLI_SERVER_WORKERS:'8'},stdio:'ignore',detached:true})

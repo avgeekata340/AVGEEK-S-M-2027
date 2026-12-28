@@ -3,7 +3,7 @@
 // the account, its rank and whole matches against the computer live here instead.
 const BOTS=['Doğan','Atmaca','Yıldırım','Bozkurt','Kartal','Şahin','Akbaba','Pençe']
 export const UNITS=['Tank','Hava savunma','Radar'],WORTH=[8,30,20]
-const STEPS=[0,150,400,800,1400,2200,3200,4500,6000],rankOf=p=>STEPS.findLastIndex(s=>p>=s)
+const STEPS=[0,300,900,1900,3400,5500,8200,11800,16000],rankOf=p=>STEPS.findLastIndex(s=>p>=s)
 export const blank=()=>({points:0,wins:0,losses:0,kills:0,downs:0})
 // --- the safe: kept twice, because phones empty one of them now and then -------------
 const KEY='avgeek.kasa'
