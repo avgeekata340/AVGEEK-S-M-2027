@@ -9,7 +9,7 @@ def mat(name,c,metal=.22,r=.54):
  node.inputs['Base Color'].default_value=(*[(v/255)**2.2 for v in bytes.fromhex(c)],1)
  node.inputs['Metallic'].default_value=metal;node.inputs['Roughness'].default_value=r
  return a
-skin=mat('Antrasit','525c67');rim=mat('Kenar','72808b');dark=mat('Derz','272f3b');hot=mat('Egzoz','79695f',.8,.31);black=mat('Kanal','111621');white=mat('Baskı','d4dae0');red=mat('Al','bd1b29')
+skin=mat('Antrasit','393f47');rim=mat('Kenar','59636e');dark=mat('Derz','272f3b');hot=mat('Egzoz','79695f',.8,.31);black=mat('Kanal','111621');white=mat('Baskı','d4dae0');red=mat('Al','bd1b29')
 def obj(name,v,f,a,smooth=False):
  g=b.data.meshes.new(name);g.from_pydata(v,[],f);g.update();g.materials.append(a)
  for p in g.polygons:p.use_smooth=smooth
@@ -36,7 +36,7 @@ def foil(sections):
   for r,q in zip(rows,rows[1:]):tube(r[i],q[i],.014,rim if i==0 else dark)
 for s in [-1,1]:
  foil([(s*.83,-1.99,-.03,7,.32),(s*1.59,-1.05,.012,5.42,.19),(s*4.98,3.1,.08,.88,.048)])
- foil([(s*.7,-3.94,.12,1.04,.065),(s*2.13,-2.49,.19,.36,.027)])
+ foil([(s*.7,-4.03,.12,1.18,.07),(s*2.36,-2.46,.19,.412,.029)])
  for i in range(1,5):
   u=i/5;x=s*(1.59+3.39*u);y=-1.05+4.15*u;c=5.42-4.54*u
   tube((x,y+.77*c,.115-.01*u),(x,y+c,.012+.068*u),.012,dark)
