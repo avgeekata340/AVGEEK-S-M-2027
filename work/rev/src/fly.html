@@ -488,9 +488,9 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 #chatFeed p{display:inline-block;clear:both;float:right;padding:3px 8px;background:#000b;border-radius:3px}
 @media(max-width:620px){#aux button{flex:1 0 22%}}
 @media(max-width:620px){#dial,#clock{top:calc(108px + env(safe-area-inset-top))}}
-</style><style>
+@media(max-width:900px){#uyari{font-size:15px;top:24%;padding:5px 13px}}</style><style>
 #uav{position:absolute;left:0;top:calc(100% + 4px);display:flex;gap:4px;white-space:nowrap}
-#tankHud{position:absolute;left:50%;top:74px;transform:translateX(-50%);padding:8px 14px 10px;background:#0b0c0ed9;border:1px solid #ffffff2e;border-radius:4px;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none;text-align:center;font-variant-numeric:tabular-nums}#tankHud i{display:block;height:3px;margin-top:7px;background:#ffffff2b}#tankBar{display:block;height:100%;width:0;background:#fff}#tankHud[hidden],body.filming #tankHud,body.min #tankHud{display:none}@media(max-width:800px),(max-height:540px){#tankHud{top:52px;font-size:11px;padding:5px 9px 7px}}
+#uyari{position:absolute;left:50%;top:27%;transform:translateX(-50%);padding:7px 20px;border:2px solid #fff;background:#0a0c0ecc;color:#fff;font-weight:700;font-size:24px;letter-spacing:.12em;white-space:nowrap;pointer-events:none;animation:uyari .42s steps(2,jump-none) infinite}#uyari[hidden]{display:none}@keyframes uyari{50%{opacity:.25}}#tankHud{position:absolute;left:50%;top:74px;transform:translateX(-50%);padding:8px 14px 10px;background:#0b0c0ed9;border:1px solid #ffffff2e;border-radius:4px;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none;text-align:center;font-variant-numeric:tabular-nums}#tankHud i{display:block;height:3px;margin-top:7px;background:#ffffff2b}#tankBar{display:block;height:100%;width:0;background:#fff}#tankHud[hidden],body.filming #tankHud,body.min #tankHud{display:none}@media(max-width:800px),(max-height:540px){#tankHud{top:52px;font-size:11px;padding:5px 9px 7px}}
 #gearBar #uav #tankerAuto[aria-pressed=true],#gearBar #uav #probe[aria-pressed=true],#gearBar #uav #tankerCam[aria-pressed=true]{background:#fff;color:#111}
 #uavCall{background:linear-gradient(90deg,#275e50 var(--done,0%),#0c151bea var(--done,0%));border-color:#8dcdb9;color:#dcfff4;opacity:1}
 #gearBar #uavRadar[aria-pressed=true]{background:#184f42;color:#c5ffee;border-color:currentColor}
@@ -541,7 +541,7 @@ body:has(#weapons:not([hidden])) #uav,body.filming #uav,body.min #uav,#uav[hidde
  <g id="bankWings"><path d="M18 80h31v6m62 0v-6h31"/></g>
 </svg></div>
 <div id="fieldTag" hidden>EĞİTİM SAHASI</div><div id="irView" hidden></div>
-<div id="tankHud" hidden><span id="tankText"></span><i><b id="tankBar"></b></i></div><div id="gorevHud" hidden role="status"><b id="gorevText"></b><em id="gorevMark" hidden><svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2L20 21L12 16L4 21Z" fill="#ff5b4a"/></svg><s></s></em></div>
+<div id="uyari" hidden></div><div id="tankHud" hidden><span id="tankText"></span><i><b id="tankBar"></b></i></div><div id="gorevHud" hidden role="status"><b id="gorevText"></b><em id="gorevMark" hidden><svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2L20 21L12 16L4 21Z" fill="#ff5b4a"/></svg><s></s></em></div>
 <div id="savasHud" hidden aria-label="Kalan pilotlar"><span id="hudUs"></span><b id="hudCount"></b><span id="hudThem"></span><small id="hudLand" hidden></small><em id="hudNear" hidden><svg id="hudArrow" width="15" height="15" viewBox="0 0 24 24"><path d="M12 2L20 21L12 16L4 21Z" fill="#ff5b4a"/></svg><s id="hudRange"></s></em></div>
 <div id="izle" hidden><b id="izleText"></b><span id="izleName"></span><button id="izleUs">Takımım</button><button id="izleThem">Rakip</button><button id="izleQuit">Savaştan çık</button></div>
 <div id="weapons" hidden><b id="ammoTitle">YÜK SEÇİMİ</b><button id="uavOrder" hidden></button><div id="ammoList"></div></div>

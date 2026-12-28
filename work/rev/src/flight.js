@@ -11,7 +11,7 @@ export class Flight {
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
   this.liftMode=0;this.vtol=this.exiting=false
-  this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=0;this.harm=null
+  this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=0;this.harm=null;this.stall=0;this.landing=null
   // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
   // out of the way until a free flight switches them on.
   this.windX=this.windZ=0;this.burns=false
@@ -151,9 +151,17 @@ export class Flight {
   const snap=reach&&!ground&&!this.gearDown?clamp((this.pull-.75)/.25)*clamp((230-this.ias)/90):0
   target+=snap*Math.max(0,reach-target)*clamp((this.ias-55)/35)
   if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
+  // Too slow: first the airframe shakes, then the wing lets go, the nose drops
+  // and one wing goes with it. Speed brings it back.
+  const least=(66-7*this.flap/20)*(this.raptor?.66:this.lightning?.82:this.typhoon?.86:1)
+  const slow=!ground&&!this.vtol&&this.liftMode<=0&&this.ias<least&&(this.nz>.35||this.stall>.45)
+  this.stall=clamp(this.stall+dt*(slow?.42+1.1*clamp((least-this.ias)/22):this.ias>least+4||ground?-1.1:-.3))
+  const drop=clamp((this.stall-.5)*2.4)
+  if(drop){target=mix(target,Math.min(target,.1),drop);this.rollRate+=dt*drop*1.5*Math.sin(this.time*1.7+this.pos.x*.001)}
   this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.lightning?(agile?8.9:6):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:this.typhoon?8.8:7.6):4.8,dt)
   let cl=zero+slope*this.aoa
   if(this.aoa>.32)cl-=(this.aoa-.32)*(this.raptor?1.1:this.typhoon?1.9:3.6)
+  if(drop)cl*=1-.42*drop
   const normal=qS*cl+this.thrust*Math.sin(this.aoa)
   const cd=.019+.047*this.gear+.082*cl*cl+.033*clamp((m-.82)*4)+.01*clamp(m-1)+(.132*Math.sin(rad*this.speedBrakeAngle)**1.6)
   this.peak=Math.max(this.peak,this.nz);this.minG=Math.min(this.minG,this.nz);this.peakSpeed=Math.max(this.peakSpeed,this.ias*kts);this.maxAgl=Math.max(this.maxAgl,this.agl)
@@ -191,6 +199,7 @@ export class Flight {
   }else{
    this.vel.addScaledVector(fwd,force*dt/mass).addScaledVector(lift,normal*dt/mass).addScaledVector(right,this.yaw*clamp(this.ias/100)*4.5*dt)
    this.vel.y-=g*dt
+   if(this.stall)this.shake=Math.max(this.shake,.2*clamp(this.stall*2)*(1-.35*drop))
    this.shake=Math.max(this.shake,.14*clamp((this.aoa-.279)/.13)+.045*this.speedBrakeAngle/60)
    let dir=this.vel.clone().normalize()
    if(this.vel.lengthSq()>1)this.frame.premultiply(new Quaternion().setFromUnitVectors(fwd,dir)).normalize()

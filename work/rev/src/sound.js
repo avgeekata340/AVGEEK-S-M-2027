@@ -44,6 +44,24 @@ export function engineSound(prefs={motor:1,wind:1},twin=false){
    }
   }
  }
+ // The pilot's breath in the mask: short strained pulls while the aircraft turns
+ // hard, a few deep ones afterwards.
+ let effort=0,due=0,out=false
+ function puff(f,to,time,amp,q){
+  const s=ctx.createBufferSource(),w=ctx.createBiquadFilter(),m=ctx.createBiquadFilter(),g=ctx.createGain(),at=ctx.currentTime+.01
+  s.buffer=noise;s.loop=true;w.type='bandpass';w.Q.value=q;w.frequency.setValueAtTime(f,at);w.frequency.linearRampToValueAtTime(to,at+time)
+  m.type='peaking';m.frequency.value=2350;m.Q.value=2.4;m.gain.value=9
+  g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(amp,at+time*.3);g.gain.setValueAtTime(amp,at+time*.62);g.gain.linearRampToValueAtTime(.0001,at+time)
+  s.connect(w);w.connect(m);m.connect(g);g.connect(master);s.start(at,Math.random()*3);s.stop(at+time+.05)
+ }
+ function breathe(f,mode){
+  const now=ctx.currentTime,load=f.onGround?0:clamp((Math.abs(f.nz-1)-3.6)/3.4),dt=Math.min(.1,Math.max(0,now-(breathe.at||now)));breathe.at=now
+  effort+=(load-effort)*(1-Math.exp(-dt*(load>effort?1.3:.22)))
+  if(effort<.14||muted||now<due||mode===2)return
+  const hard=load>.25,level=(mode===1?.5:.24)*(.45+.55*effort)
+  if(out){puff(hard?1250:980,hard?820:560,hard?.42:.8,level*.9,.9);due=now+(hard?1.25:1.35);out=false}
+  else{puff(hard?1500:1150,hard?2350:1750,hard?.3:.62,level,1.25);due=now+(hard?.62:.8);out=true}
+ }
  function quiet(){if(ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.026)}
  function update(f,mode,range,toward){
   if(!ctx)return
@@ -65,7 +83,7 @@ export function engineSound(prefs={motor:1,wind:1},twin=false){
   tyres(f.onGround?.38*clamp(f.speed/65):0,54+Math.min(f.speed,120))
   hiss((c?.024:.098)*(.34+spool+burn)+f.chute*.15,2570*dop)
   if(f.contactId>lastTouch)hit()
-  lastTouch=f.contactId
+  lastTouch=f.contactId;breathe(f,mode)
  }
  // Thunder: a sharp crack when close, a long roll when far away.
  function thunder(d){

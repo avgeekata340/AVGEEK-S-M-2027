@@ -73,6 +73,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Kaynak `work/rev/src`, derleme `work` içinde `npm run -s build`.
 - Cihaz ayarları `kademe.js` içinde: telefon, bilgisayar, iyi bilgisayar ayrı tablolar; çözünürlük kare hızına göre kendini ayarlar.
 - Uçak modelleri `work/rev/paketle.py` ile kayıpsız paketlenir (`.glb` → `.bin`); bir `.glb` değişince yeniden çalıştır.
+- Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
 - Eğitim ve görevler `gorev.js`, eğitim sahası `saha.js`; tank, hava savunma ve radar: davranış `kara.js`, modeller `zirhli.js`; hesabın tarayıcı kaydı `yerel.js`; oyun kolu `kol.js`; yakıt ve rüzgâr `flight.js` + `fly.js` (yalnız serbest uçuşta).
 - Testler: `fields-test`, `fields-test --phantom`, `country-test`, `savas-test`, `check-v3`, `games-test` (`work/rev`).
 - Siteye yüklenecekler: `index.html`, `ucus.html`, `fly.js`, `konya`, `api`. `avgeek-veri` ve `api/veri` silinmez.

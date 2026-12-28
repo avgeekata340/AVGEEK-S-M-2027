@@ -9,6 +9,7 @@ import {items} from './stores.js'
 import {strips} from './airports.js'
 import {windFor,windKnots} from './traffic-control.js'
 import {escort} from './escort.js'
+import {cockpit as warnings,landing} from './uyari.js'
 import {tanker} from './ikmal.js'
 import {savas} from './savas.js'
 import {missions} from './gorev.js'
@@ -131,6 +132,7 @@ async function init(profile){
  hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
  const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
+ const alerts=warnings({f,el,comms,notify})
  const asena=tanker({scene,f,el,ac,notify,audio,prefs,touch,cams})
  war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm());el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
@@ -183,7 +185,7 @@ async function init(profile){
    }else f.reset(mode,field.value||dest.value,dest.value||null)
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
-   support.reset();asena.reset();shield.reset();stores.reset();provision()
+   support.reset();asena.reset();alerts.reset();shield.reset();stores.reset();provision()
    f.departure=war.active||gorev.active?'':field.value
    trail.reset();comms.reset(f)
    navigation.reset();view(0);until=0;acc=0;multi.begin()
@@ -205,6 +207,7 @@ async function init(profile){
   const rows=[['En yüksek irtifa (AGL)',Math.round(f.maxAgl*feet)+' ft'],['G aralığı',f.minG.toFixed(1)+' / '+f.peak.toFixed(1)]]
   if(f.burns)rows.push(['Yakıt','%'+Math.ceil(100*f.fuel/f.fuelMax)+' · '+Math.round(f.fuel)+' kg'],['Rüzgâr',f.windX||f.windZ?String(wind()).padStart(3,'0')+'° · '+Math.round(Math.hypot(f.windX,f.windZ)*.6*kts)+' kt':'Sakin'])
   if(f.touchdown)rows.push(['İniş pisti',f.touchdown.label])
+  {const g=!f.crash&&landing(f);if(g)rows.unshift(['İniş notu',g.mark+' · '+g.name],['Nasıldı',g.why])}
   if(f.contactId)rows.push(['Temas',Math.round(f.touchSpeed)+' kt · '+f.impact.toFixed(1)+' m/s'],['Yerde alınan yol',Math.round(f.runout)+' m'])
   for(const [key,val] of rows){const d=document.createElement('div'),b=document.createElement('b');b.textContent=val;d.append(key,b);data.append(d)}
   if(average)set('fps',Math.round(average)+' FPS')
@@ -293,12 +296,11 @@ async function init(profile){
  }
  // Smoke, warnings and repairs of a damaged aircraft, and the smoke of the others.
  const harm=el('harm'),clock_={}
- let warned=-9
  function damage(dt){
   const word=progress(f,dt)
   if(word==='yandi'){f.crash='Uçak yanarak düştü'}else if(word)notify(word)
   const s=summary(f),text=s?'HASAR %'+(100-s.percent)+(s.list.length?' · '+s.list.join(' · '):''):'';harm.hidden=!s;if(harm.textContent!==text)harm.textContent=text;harm.classList.toggle('fire',!!s?.fire)
-  if(s&&!f.crash){if(s.percent<92||s.fire)wreck.smoulder(clock_,f.pos,f.att,f.vel,s.fire,dt,f.harm.side);if(s.fire&&f.time-warned>5){warned=f.time;comms.call('w.fire')}}
+  if(s&&!f.crash){if(s.percent<92||s.fire)wreck.smoulder(clock_,f.pos,f.att,f.vel,s.fire,dt,f.harm.side);}
   for(const o of multi.pilots)if((o.hurt||o.burning)&&o.range<9000)wreck.smoulder(o.haze??={},o.pos,o.att,o.vel,o.burning,dt)
  }
  const violent=()=>!/^(Taksi hızı|Pist dışına çıktın|İrtifa|Bağlantı)/.test(f.crash)
@@ -449,7 +451,7 @@ async function init(profile){
     pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:clamp(kol.stick.yaw+key('rudderR')-key('rudderL'),-1,1),pull:p}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
-   stores.trigger(key('fire'));damage(dt)
+   stores.trigger(key('fire'));damage(dt);alerts.update(dt)
    if(!f.training&&!f.crash&&t.solids.update(f,profile.wing.tip[0]+.2))f.crash='Binaya çarptın'
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
