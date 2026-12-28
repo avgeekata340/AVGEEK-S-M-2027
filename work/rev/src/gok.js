@@ -49,6 +49,8 @@ export function heavens(scene,r,noise,coarse){
   fragmentShader:`varying vec3 dir;
   uniform vec3 moon,moonUp,disc,floor,glowUp,sunCol;uniform sampler2D moonMap,map2;uniform float moonlight,night,high,eyeY;uniform mat3 spin;uniform vec2 drift;
   ${skyCode}
+// Four readings that make a curve through the texels: no corners when it is magnified.
+  vec4 veil(vec2 p){vec2 f=fract(p*256.),c=(f*(f-1.)+.5)/256.,a=p-c,b=p+c;return .25*(texture2D(map2,a)+texture2D(map2,b)+texture2D(map2,vec2(a.x,b.y))+texture2D(map2,vec2(b.x,a.y)));}
   void main(){
    vec3 d=normalize(dir);
    // Beyond the last piece of land the haze simply goes on downwards.
@@ -84,10 +86,13 @@ export function heavens(scene,r,noise,coarse){
    // Fine high ice cloud, lit from below long after the ground is dark.
    if(d.y>.012&&high>.01&&eyeY<10800.){
     float far=(11000.-eyeY)/(d.y+.035);vec2 q=(d.xz*far+drift)/64000.;
-    vec4 w=texture2D(map2,q*1.35),w2=texture2D(map2,q*4.7+.21);
-    float ice=smoothstep(.55,1.35,w.b*.95+w2.b*.27)*smoothstep(.02,.16,d.y)*high;
-    vec3 shine=sunCol*(.17+.55*hazePhase(l)*4.)+clearSky(vec3(d.x,abs(d.y)*.4+.05,d.z))*.9+floor*2.;
-    c=mix(c,shine,min(.5,ice*.85));
+    vec4 w=veil(q*1.35),w2=veil(q*3.9+.21);
+    // Combed by the wind: long thin fibres inside soft-edged veils.
+    vec2 comb=vec2(q.x*.82+q.y*.57,q.y*.82-q.x*.57);
+    float fibre=veil(comb*vec2(1.7,8.)).a*.7+w2.a*.3;
+    float ice=pow(smoothstep(.36,1.42,w.b*.8+w2.b*.3+(fibre-.5)*.26),1.7)*(.62+.6*fibre)*smoothstep(.02,.2,d.y)*high;
+    vec3 shine=sunCol*(.17+.55*min(1.,hazePhase(l)*4.))+clearSky(vec3(d.x,abs(d.y)*.4+.05,d.z))*.9+floor*2.;
+    c=mix(c,shine,min(.42,ice*.62));
    }
    // Sun with a darker rim, flattened a little when it touches the horizon.
    float away=acos(clamp(l,-1.,1.))/${(.29*rad).toFixed(6)};

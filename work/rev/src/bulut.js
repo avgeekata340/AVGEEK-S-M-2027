@@ -44,8 +44,10 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    // A thunderstorm fills the layer to the top and shuts out the light.
    if(storm.w>0.){swell=storm.w*(1.-smoothstep(.5,1.,length(p.xz-eye.xz-storm.xy)/storm.z+(textureLod(cloudMap,p.xz/9000.,0.).a-.5)*.7));cov=max(cov,swell);}
    gloom=swell;if(cov<.01)return 0.;
-   float tall=mix(.34+.66*textureLod(cloudMap,at/${(sheet/2).toFixed(1)}+.13,0.).g*cov,1.,swell);
-   float shape=smoothstep(0.,.09,h)*(1.-smoothstep(tall*.35,tall,h));
+   // Only wide clouds grow into towers; a small one stays a low tuft.
+   float wide=smoothstep(.6,.93,textureLod(cloudMap,at/${sheet.toFixed(1)},3.).r);
+   float tall=mix(.3+.68*textureLod(cloudMap,at/${(sheet/2).toFixed(1)}+.13,0.).g*wide*(.3+.7*cov),1.,swell);
+   float shape=smoothstep(0.,.09,h)*(1.-smoothstep(tall*.52,tall*1.04,h));
    float want=cov*shape;if(want<.02)return 0.;
    if(fine>0.)puff=.62;
    // The reading point wanders inside one cell of the noise grid from frame to
@@ -54,8 +56,13 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    float d=clamp((a-(1.-want)*.86)/(.12+.42*want),0.,1.);
    if(fine>0.&&d>0.&&d<.95){// Two turned grids whose repeats never line up; the flat base stays smooth.
     vec3 v=vec3(p.x*.8-p.z*.6,p.y,p.x*.6+p.z*.8),q=vec3(p.x*.36+p.z*.93,p.y*1.1+p.x*.21,p.z*.36-p.x*.93);
-    float e=textureLod(solid,v/1130.+soft,0.).g*.7+mix(.52,textureLod(solid,q/410.+soft,0.).g,fine)*.3,bite;puff=e;bite=(1.-e)*.72*mix(.2,1.,smoothstep(.03,.3,h));d=clamp((d-bite)/(1.-bite),0.,1.);}
-   return min(1.,d*1.7)*(.5+.5*h);
+    float e=textureLod(solid,v/1130.+soft,0.).g*.7+mix(.52,textureLod(solid,q/410.+soft,0.).g,fine)*.3,bite;
+    #if STEPS>30
+    // Close by, the lumps carry smaller lumps.
+    if(fine>.35){float s=textureLod(solid,q.zxy/151.+soft*.5,0.).g;e+=(s-.5)*.34*smoothstep(.35,.9,fine);}
+    #endif
+    puff=e;bite=(1.-e)*.72*mix(.2,1.,smoothstep(.03,.3,h));d=clamp((d-bite)/(1.-bite),0.,1.);}
+   return min(1.,d*2.5)*(.5+.5*h);
   }
   float lobe(float c,float g){return (1.-g*g)/pow(max(1e-4,1.+g*g-2.*g*c),1.5);}
   void main(){
@@ -86,7 +93,7 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
     float den=thick(p,h,1.-smoothstep(3500.,11000.,s)+.001);
     if(den<.004)continue;
     // Bumps catch the light, the creases between them stay grey.
-    float crease=mix(.5,1.08,smoothstep(.3,.8,puff));crease=mix(crease,1.,T<.3?.6:0.);
+    float crease=mix(.34,1.16,smoothstep(.28,.78,puff));crease=mix(crease,1.,T<.3?.6:0.);
     float ext=den*.034,tr=exp(-ext*dt),od=0.,dl=mix(110.,62.,smoothstep(.02,.4,toLight.y))*(.75+.5*soft2),sl=0.;
     for(int k=0;k<TAPS;k++){sl+=dl;vec3 w=p+toLight*sl;float hh=(w.y-lo)/(hi-lo);if(hh>1.)break;// The nearest reading knows the puffs, so each one shades its neighbour.
     od+=thick(w,hh,k==0?1.:0.)*dl;dl*=2.5;}
@@ -122,7 +129,11 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    vec4 p=back*vec4(d*z+shift,1.);vec2 was=p.xy/p.w*.5+.5;
    float ok=keep*step(0.,p.w)*step(0.,min(was.x,was.y))*step(max(was.x,was.y),1.);
    vec4 h=clamp(texture(old,was),mean-loose,mean+loose);
-   colour=mix(mean*.55+c*.45,h,ok);deep=vec4(mix(z,texture(oldDeep,was).r,ok*.6),0.,0.,1.);
+   // Every spot counts its own samples: what has just come into view settles in a
+   // few frames instead of keeping its first rough guess for a quarter second.
+   vec2 od=texture(oldDeep,was).rg;float n=ok>0.?od.g:0.;ok*=min(1.,n/(n+1.)/.93);
+   vec4 fresh=mix(mean,c,.45*smoothstep(1.,7.,n));
+   colour=mix(fresh,h,ok);deep=vec4(mix(z,od.r,ok*.6),min(n+1.,40.),0.,1.);
   }`})
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),march);quad.frustumCulled=false
  const flatCam=new T.OrthographicCamera(-1,1,1,-1,0,1)
@@ -165,8 +176,8 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    u.eye.value.set(wrap(p.x+drift.x),p.y,wrap(p.z+drift.y))
    cam.updateMatrixWorld();u.frame.value.extractRotation(cam.matrixWorld);const e=cam.projectionMatrix.elements;u.slope.value.set(1/e[0],1/e[5])
    const g=sky.state,z=g.zenith,f=u.floor.value
-   u.toLight.value.copy(lamp);u.shine.value.copy(lampCol).multiplyScalar(.31*(1-.3*night))
-   u.above.value.set(z[0]*1.15+g.fog[0]*.36+f.x*2,z[1]*1.15+g.fog[1]*.36+f.y*2,z[2]*1.15+g.fog[2]*.36+f.z*2);u.below.value.copy(u.above.value).multiplyScalar(.6).addScaledVector(lampCol,.028*Math.max(0,lamp.y))
+   u.toLight.value.copy(lamp);u.shine.value.copy(lampCol).multiplyScalar(.4*(1-.3*night))
+   u.above.value.set(z[0]*1.15+g.fog[0]*.36+f.x*2,z[1]*1.15+g.fog[1]*.36+f.y*2,z[2]*1.15+g.fog[2]*.36+f.z*2);u.below.value.copy(u.above.value).multiplyScalar(.44).addScaledVector(lampCol,.026*Math.max(0,lamp.y))
    u.seed.value=turn%64
    w.px.value.set(1/W,1/H)
    const far=seen.at.distanceTo(p),cut=fresh||snap||far>900||Math.abs(seen.fov-cam.fov)>6
