@@ -165,6 +165,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  let visual=()=>{},shield=null,verdict=()=>null
  const talk=chat(el,{clear,notify,ready:active,send:text=>{out.push(['chat',[text]]);soon()}})
  function receive({from,name,kind,d}){
+  if(from<0)name=war?.targets?.find(o=>o.id===from)?.name||name
   if(kind==='chat'){if(typeof d[0]==='string')talk.add(name,d[0]);return}
   const mine=own(),at=V(d[1],d[2],d[3])
   if(kind==='cm'){

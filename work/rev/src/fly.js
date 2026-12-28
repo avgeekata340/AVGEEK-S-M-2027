@@ -109,7 +109,7 @@ async function init(profile){
  function saveFree(f){if(!war.active&&!gorev.active)checkpoint(f)}
  const multi=multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying:()=>(running||paused)&&!f.crash&&!f.training,frozen:()=>!running||document.hidden||el('mapDialog').open||el('loadout').open})
  const army=forces({scene,cam,f,wreck,speak:(...a)=>multi.speak(...a),touch})
- const war=savas({scene,cam,f,el,multi,army,notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
+ const war=savas({cam,f,el,multi,army,ground:(x,z)=>t.ground(x,z),notify,clear,flying:()=>running&&!document.hidden&&!el('mapDialog').open,
   launch:()=>{if(running)saveFree(f);start(true,false)},
   leave:()=>{running=true;stop(true);stores.camera(false);panel.hidden=true;paused=false;ac.root.visible=true;navigation.open();resume.hidden=!lastFlight(f)}})
  const gorev=missions({f,el,multi,army,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},finish:()=>stop(true)})
