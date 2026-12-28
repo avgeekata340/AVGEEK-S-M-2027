@@ -341,7 +341,19 @@ export function settlements(scene,t,prefs,r){
  const earth=new T.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
  const soils=[0x84734c,0x978a62,0x71703f,0x8d8460,0x5c6838].map(c=>new T.Color(c))
  const asphalt=new T.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,map:t.aerial_asphalt_01})
+ // At night every street lamp lays a warm pool on the road below it.
+ // 'lit' holds metres along the road, and is negative where there are no lamps.
+ const pools=s=>{
+  s.uniforms.night=day.uniforms.night
+  s.vertexShader='attribute float lit;varying float lamp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lamp=lit;')
+  s.fragmentShader='uniform float night;varying float lamp;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   if(night>.01&&lamp>0.){
+    float c=abs(fract(lamp/58.)-.5)*58.,wash=mix(.12+1.1*smoothstep(27.,2.,c),.5,smoothstep(14.,58.,fwidth(lamp)));
+    totalEmissiveRadiance+=night*wash*vec3(.34,.185,.066)*(.55+1.6*diffuseColor.r);
+   }`)
+ }
  asphalt.onBeforeCompile=s=>{
+  pools(s)
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
     float u=abs(vMapUv.x);
     vec3 base=texture2D(map,vMapUv*vec2(.63,.087)).rgb;
@@ -352,7 +364,8 @@ export function settlements(scene,t,prefs,r){
     diffuseColor.rgb+=vec3(.43)*(divider+border)*(1.-smoothstep(.02,.32,aa));`)
  }
  const plain=(color,k)=>new T.MeshLambertMaterial({color,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:k})
- const paving=[asphalt,plain(0x5d5c5b,-5),plain(0x6a5d50,-5),plain(0xb59c76,-4)]
+ const plainLit=(color,k)=>{const m=plain(color,k);m.onBeforeCompile=pools;m.customProgramCacheKey=()=>'lit-street';return m}
+ const paving=[asphalt,plainLit(0x5d5c5b,-5),plain(0x6a5d50,-5),plain(0xb59c76,-4)]
  const canopy=treesOf(r,mobile),leafShade=flat(0x171507,{map:blob('#ffffff',18),transparent:true,opacity:.57,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),leaf=new T.PlaneGeometry(1,1)
  // The exact shadow of a box on flat ground: a point is dark when the line
  // from it towards the sun meets the footprint before the roof is passed.
@@ -634,14 +647,16 @@ export function settlements(scene,t,prefs,r){
   })
   yield
   // Roads. Cut at every ground triangle so that ribbons follow the slope.
-  const buffers=paving.map(()=>({p:[],uv:[],idx:[]})),step=t.step;let work=0
+  const buffers=paving.map(()=>({p:[],uv:[],lit:[],idx:[]})),step=t.step;let work=0
   for(const [k,p] of strips){
    if(k<4&&p.length>1)z.main.push(p.map(([x,v])=>[x+ox,v+oz]))
    const out=buffers[k<5?0:k===5?1:k===rail?2:3],half=widths[k]/2
    if(mobile&&k===5&&strips.length>900&&work%2){work++;continue}
+   let gone=1
    for(let e=1;e<p.length;e++){
     const ax=p[e-1][0]+ox,az=p[e-1][1]+oz,dx=p[e][0]+ox-ax,dz=p[e][1]+oz-az,d=Math.hypot(dx,dz)
     if(d<.5)continue
+    const lamps=k<6&&(o.core||(t.coverAt(o.X+(ax-ox+dx/2)*o.fx,o.Z+(az-oz+dz/2)*o.fz)&3)>0||k<2),start=gone;gone+=d
     const cuts=[0,1]
     for(const [s,f] of [[ax,dx],[az,dz],[ax+az,dx+dz]]){
      if(Math.abs(f)<.01)continue
@@ -657,7 +672,7 @@ export function settlements(scene,t,prefs,r){
       const n=out.p.length/3
       for(const [u,extra] of [[from,-.6],[to,.6]])for(const s of [-1,1]){
        const x=ax+dx*u+dx/d*extra-s*dz/d*half,v=az+dz*u+dz/d*extra+s*dx/d*half
-       out.p.push(x-ox,t.meshHeight(x,v)+(k<5?.42:.34),v-oz);out.uv.push(s,u*d+extra)
+       out.p.push(x-ox,t.meshHeight(x,v)+(k<5?.42:.34),v-oz);out.uv.push(s,u*d+extra);out.lit.push(lamps?start+u*d:-9)
       }
       out.idx.push(n,n+1,n+2,n+1,n+3,n+2)
      }
@@ -670,7 +685,7 @@ export function settlements(scene,t,prefs,r){
   for(const [k,a] of buffers.entries()){
    if(!a.idx.length){lanes.push(null);continue}
    if(late())yield
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.idx);yield* normals(g)
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));if(k<2)g.setAttribute('lit',new T.Float32BufferAttribute(a.lit,1));g.setIndex(a.idx);yield* normals(g)
    const m=new T.Mesh(g,paving[k]);root.add(m);lanes.push(m)
   }
   z.roads=lanes

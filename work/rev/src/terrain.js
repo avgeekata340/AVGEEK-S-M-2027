@@ -154,6 +154,8 @@ export function terrain(scene,r,t,prefs){
   }
   // The clouds overhead throw their shade across the land.
   if(cloudShift.w>.01){vec2 at=vec2(wide.x,-wide.y)+cloudShift.xy-cloudLean*heightM*cloudShift.z;ground*=1.-cloudShift.w*cloudiness(at);}
+  // Open water mirrors the night sky, so it lies darker than the land around it.
+  ground*=1.-.86*night*wet;
   #ifdef LAMBERT
     // Approximate the cool sky contribution of the desktop environment map.
     // Vary reflectance slowly at grazing angles, preserving tyre and joint contrast.
@@ -165,11 +167,15 @@ export function terrain(scene,r,t,prefs){
   #endif
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(mix(.98,.74+gritFine*.57,blend),.27+.22*gritFine+.2*smoothstep(4000.,30000.,range),wet);`)
+  .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  #ifndef LAMBERT
+   reflectedLight.indirectSpecular*=1.-.72*night*wet;
+  #endif`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
   if(night>.01){
    // Distant towns shine beyond the last street lamp, and landing lights reach the runway.
    float blocks=speck(floor(wide/90.))*.55+speck(floor(wide/310.))*.45;
-   totalEmissiveRadiance+=night*vec3(1.,.62,.27)*smoothstep(.42,.95,land.r)*(1.-wet)*(1.-fenced)*(.012+.10*smoothstep(7000.,19000.,range)*smoothstep(.35,.95,blocks));
+   totalEmissiveRadiance+=night*vec3(1.,.62,.27)*smoothstep(.42,.95,land.r)*(1.-wet)*(1.-fenced)*(.03+.082*smoothstep(7000.,19000.,range)*smoothstep(.35,.95,blocks));
    if(beam.w>0.){
     vec2 v=plan-beam.xy;float along=dot(v,aim.xy),off=abs(dot(v,vec2(-aim.y,aim.x)));
     float reach=smoothstep(4.,30.,along)*(1.-smoothstep(90.,430.,along)),spread=1.-smoothstep(.10,.34,off/max(8.,along));
