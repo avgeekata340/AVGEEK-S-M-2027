@@ -432,7 +432,6 @@ async function init(profile){
   if(running&&!day.held){advance(dt);if(el('mapDialog').open)navigation.hours()}
   const flying=flyingNow()
   fx.inside=cams.mode===1&&!ending
-  support.update(flying?dt:0,flying&&!war.out)
   if(flying){war.update(dt);gorev.update(dt)}
   multi.update(dt);if(war.active?flying:running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   if(flying){
@@ -447,6 +446,7 @@ async function init(profile){
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
+  support.update(flying?dt:0,flying&&!war.out)
   if(flying||(dirty&&!el('mapDialog').open)){
    const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){

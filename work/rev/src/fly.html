@@ -491,8 +491,8 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 </style><style>
 #uav{position:absolute;left:0;top:calc(100% + 4px);display:flex;gap:4px;white-space:nowrap}
 #uavCall{background:linear-gradient(90deg,#275e50 var(--done,0%),#0c151bea var(--done,0%));border-color:#8dcdb9;color:#dcfff4;opacity:1}
-#uavRadar[aria-pressed=true]{color:#88ffda;border-color:currentColor}
-#uavTrack{max-width:185px;overflow:hidden;text-overflow:ellipsis}
+#gearBar #uavRadar[aria-pressed=true]{background:#184f42;color:#c5ffee;border-color:currentColor}
+#gearBar #uavTrack{position:absolute;top:calc(100% + 3px);left:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 body:has(#weapons:not([hidden])) #uav,body.filming #uav,body.min #uav,#uav[hidden]{display:none}
 @media(max-width:800px),(max-height:540px){#gearBar #uav button{font-size:10px;min-height:29px;padding:0 6px}#uav{max-width:88vw;flex-wrap:wrap}}
 </style></head>
