@@ -123,7 +123,7 @@ async function init(profile){
  },saveFree,multi,{audio,cam,fx,wreck,profile,solid:t.solids.hit})
  hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
- const support=escort({scene,f,el,multi,air:stores.air,notify});multi.support=support
+ const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm());el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')

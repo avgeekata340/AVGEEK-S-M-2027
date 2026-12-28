@@ -10,7 +10,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
  // Far from Adana the whole scene is shifted; lookAt works in world space.
  const world=V(),aim=()=>cam.lookAt(cam.parent?world.copy(target).add(cam.parent.position):target)
  function change(i=0){
-  mode=i;last=-1;az=tilt=0;zoom=1
+  glance=0;mode=i;last=-1;az=tilt=0;zoom=1
  }
  // Frame the actual silhouette in camera space rather than driving zoom by airspeed.
  const outline=[V(0,1.55,-7.98),V(0,5.24,6.65),V(0,5.19,5.45),V(0,1.12,6.75),V(0,2.54,6.7),V(0,3.4,-3.76)]
@@ -18,11 +18,11 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
  if(profile.phantom)outline.push(V(0,2,-10),V(0,5.2,8.96),V(5.9,2.1,3.6),V(-5.9,2.1,3.6),V(0,1.4,8.7))
  if(profile.typhoon)outline.push(V(0,2.3,-8.6),V(0,5.3,6.6),V(5.5,1.9,5.2),V(-5.5,1.9,5.2),V(0,2.1,7.4))
  const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,-2.73)
- let aperture=0
+ let aperture=0,glance=0
  const vibrationScale=matchMedia('(pointer:coarse)').matches?.32:.72
  const orbit=(dx,dy)=>{
   if(mode===1){
-   const sensitivity=.0043*Math.min(1,zoom)
+   glance=0;const sensitivity=.0043*Math.min(1,zoom)
    az=clamp(az-dx*sensitivity,-pan,pan)
    tilt=clamp(tilt-dy*sensitivity,-down,upLimit)
   }else if(mode===0||mode===3){az-=dx*.006;tilt=clamp(tilt+dy*.004,-.85,1.06)}}
@@ -38,6 +38,11 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
   if(mode===1){
    cam.position.copy(V(...profile.seat).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16)
    cam.quaternion.copy(f.att);if(!profile.lightning)cam.rotateX(profile.sight);cam.rotateZ(shake.x*.05)
+   if(glance){
+    const targetYaw=-glance*Math.min(pan,1.95)
+    az+=(targetYaw-az)*(1-Math.exp(-dt*8))
+    tilt+=(.14-tilt)*(1-Math.exp(-dt*8))
+   }
    head.setFromEuler(angles.set(profile.lightning?clamp(tilt+profile.sight,-89.5*rad,89.5*rad):tilt,az,0,'YXZ'))
    cam.quaternion.multiply(head)
    fov=2*Math.atan(Math.tan((portrait?42:37)*rad)*zoom)/rad;cam.near=.085
@@ -73,7 +78,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
    const theta=az+(rear?0:-.73+.22*Math.sin(.27*f.time))-.52*f.cord
    const phi=clamp((rear?.203:.31)+tilt+.057*Math.sin(f.time*.19)*(rear?0:1),-.97,1.31)
    // Maintain clearance for the tail, plume and wing tips during high-rate rolls.
-   const dist=(rear?19.65:21.3)*(1+(f.formation||0)*1.52)*(1+f.cord*.62)*fit
+   const dist=(rear?19.65:21.3)*(1+(f.formation||0)*(1.19+Math.max(0,1.7-cam.aspect)*.84))*(1+f.cord*.62)*fit
    cam.near=clamp((dist-10)*.28,.48,2.4)
    rel.set(Math.sin(theta)*Math.cos(phi),Math.sin(phi),Math.cos(theta)*Math.cos(phi)).multiplyScalar(dist).applyQuaternion(lag)
    target.copy(center).addScaledVector(axis,-.46+f.cord*6.1+f.burner*(rear?.55:1.1))
@@ -105,5 +110,5 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
   last=f.time
   return {rate,range}
  }
- return {update,change,orbit,closer,get mode(){return mode}}
+ return {update,change,orbit,closer,glance(side){if(mode===1){glance=side;if(!side)az=tilt=0}},get mode(){return mode}}
 }
