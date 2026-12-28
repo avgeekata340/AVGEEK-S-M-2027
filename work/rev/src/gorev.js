@@ -7,7 +7,7 @@ import {plain} from './kara.js'
 import {CAST,CIRCLES} from './saha.js'
 import {bots} from './botlar.js'
 import {rack} from './savas.js'
-import {ORDERS,PLACES,CAREER,UPTO,rankAt} from './seferler.js'
+import {DRILLS,HOURS,LEVELS,drillOf,ORDERS,PLACES,CAREER,UPTO,rankAt} from './seferler.js'
 import {landing} from './uyari.js'
 import {day,setTime} from './daylight.js'
 const tilt=V(),at=(lat,lon)=>[(lon-35.2)*89040,(36.97-lat)*110970],named=n=>items.findIndex(o=>o.name===n)
@@ -37,6 +37,8 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  // How many orders have been flown; the next one is open.
  const flown=()=>Math.max(0,Math.min(ORDERS.length,done().sefer|0))
  const note=o=>{try{localStorage.setItem('avgeek.gorev',JSON.stringify({...done(),...o}))}catch{}}
+ const choice={hour:0,level:0};{const c=done().secim;if(HOURS[c?.hour]&&LEVELS[c?.level])Object.assign(choice,{hour:c.hour,level:c.level})}
+ let drills=false
  // --- the lesson ------------------------------------------------------------------
  const hint=(id,screen,stick)=>pad()?stick:touch?screen:key(id)
  const LESSON=[
@@ -79,7 +81,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  const foesUp=()=>[...crew.crew.values()].filter(b=>b.side===1)
  // Fighters of the other side near a place, coming for the player or for `prey`.
  function raiders(x,z,seat=4,prey){
-  const [n=0,rank=0]=task.foes||[];for(let i=0;i<n;i++){const b=pilot(seat+i,'Düşman '+(i+1),(i+task.n)%2,rank,[x+(i-(n-1)/2)*1900,z+i*1300],[f.pos.x,f.pos.z],3200+i*250,235);if(prey)b.prey=prey}
+  const [n=0,rank=0]=task.foes||[];for(let i=0;i<n;i++){const b=pilot(seat+i,'Düşman '+(i+1),(i+(task.n||0))%2,rank,[x+(i-(n-1)/2)*1900,z+i*1300],[f.pos.x,f.pos.z],3200+i*250,235);if(prey)b.prey=prey}
  }
  // The whole scene of a mission; called again when it is started over.
  function place(){
@@ -112,7 +114,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
     const way=[c.x-3200,c.z-900],to=[c.x+3200,c.z+900],deg=Math.atan2(to[0]-way[0],way[1]-to[1])*180/Math.PI,ux=(to[0]-way[0])/6648,uz=(to[1]-way[1])/6648;fly([c.x-6000,c.z+15000],[c.x,c.z],1500,220)
     camp([...[0,3,3,3,0].map((k,i)=>[1,k,way[0]-ux*i*48,way[1]-uz*i*48,(deg+360)%360,6648-i*48,t.speed||11]),...Array.from({length:n.sam},(_,i)=>[1,1,c.x+500+i*300,c.z-700,0])])
    }else{
-    const deep=n.sam>1;fly(deep?[c.x-4000,c.z-34000]:[c.x-3000,c.z-17000],memo.goal,deep?2200:1500,deep?240:220)
+    const deep=n.sam>1&&t.kind!=='kac';fly(deep?[c.x-4000,c.z-34000]:[c.x-3000,c.z-17000],memo.goal,deep?2200:1500,deep?240:220)
     const all=[],put=(k,kind,where)=>{for(let i=0;i<k;i++){const [x,z,to]=where(i);all.push([1,kind,c.x+x,c.z+z,to])}}
     put(n.radar,2,i=>[i*700,-i*420,150]);put(n.fuel,3,i=>[130+i*70,-210+i*55,60]);put(n.store,4,i=>[-190+i*85,-150-i*30,20*i])
     put(n.tank,0,i=>{const a=1.1+i*1.7;return [Math.cos(a)*(230+30*i),Math.sin(a)*(230+30*i),(160+i*47)%360]});put(n.sam,1,i=>{const a=.6+i*2*Math.PI/n.sam;return [Math.cos(a)*470,Math.sin(a)*470,190+i*20]})
@@ -144,9 +146,9 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   }
   if(!task||f.crash)return
   clock+=dt;army.update(dt)
-  if(closing){closing-=dt;if(closing<=0){const v=verdict,go=task.n&&memo.won;if(task.id==='egitim'){leave();return}finish(v);if(go)setTimeout(()=>{if(!dialog.open){draw();dialog.showModal()}},900)}if(w)crew.update(dt);return}
-  if(clock-dt<=.8&&clock>.8&&task.n)speak(task.text)
-  if(!w&&task.n){solo(dt);return}
+  if(closing){closing-=dt;if(closing<=0){const v=verdict,go=task.kind&&memo.won;if(task.id==='egitim'){leave();return}finish(v);if(go)setTimeout(()=>{if(!dialog.open){draw();dialog.showModal()}},900)}if(w)crew.update(dt);return}
+  if(clock-dt<=.8&&clock>.8&&task.kind)speak(task.text)
+  if(!w&&task.kind){solo(dt);return}
   if(!w){
    const s=LESSON[step];if(s.ok()){step++;memo.at=clock;LESSON[step]?.begin?.();if(step>=LESSON.length)end(true,'Haritadan meydan seç, inişi dene')}
    return
@@ -159,7 +161,9 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    const l=bombers.filter(b=>crew.crew.has(b.id));if(!l.length)end(true,'Şehre hiçbir uçak ulaşamadı');else if(l.some(b=>Math.hypot(b.pos.x-memo.goal[0],b.pos.z-memo.goal[1])<6000))end(false,'Uçak Ankara’ya ulaştı')
   }else if(task.kind==='eskort'){if(Math.hypot(friend.pos.x-memo.goal[0],friend.pos.z-memo.goal[1])<4000)end(true,'Kartal 2 Aksaray’a ulaştı');else if(!foesUp().length)end(true,'Saldırganların hepsi düştü')}
   else if(task.kind==='hava'){if(!foesUp().length)end(true,'Gökyüzü bizim')}
-  else if(task.kind==='foto'){
+  else if(task.kind==='kac'){
+   if(!foes().length)end(true,'Hava savunma kalmadı');else if(Math.hypot(f.pos.x-memo.goal[0],f.pos.z-memo.goal[1])<16000){memo.safe=(memo.safe||0)+dt;if(memo.safe>=120)end(true,'İki dakika boyunca vurulmadın')}
+  }else if(task.kind==='foto'){
    const d=Math.hypot(f.pos.x-memo.goal[0],f.pos.z-memo.goal[1])
    if(!memo.shot){if(d<800&&f.agl<(task.ceiling||1200)){memo.shot=true;notify('Fotoğraf çekildi · Şimdi uzaklaş')}else if(d<800)high()}else if(d>7000)end(true,'Fotoğraflar elimizde')
   }else if(!foes().length&&!foesUp().length)end(true,'Bütün hedefler vuruldu')
@@ -188,8 +192,8 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   if(!task){return}
   let text='',goal=null
   if(closing)text=verdict
-  else if(task.n&&clock<9)text=task.text
-  else if(!w&&task.n){
+  else if(task.kind&&clock<9)text=task.text
+  else if(!w&&task.kind){
    if(task.kind==='rota'){const p=memo.way[step];text=(step+1)+'/'+memo.way.length+'. nokta'+(task.low?' · '+task.low+' m altında geç · Şimdi '+Math.round(f.agl)+' m':'');goal={pos:tilt.set(p[0],f.pos.y,p[1])}}
    else if(task.kind==='hiz')text='Mach '+f.mach.toFixed(2).replace('.',',')+' · '+Math.floor(memo.fast||0)+'/20 saniye'
    else if(task.kind==='inis')text=f.onGround?'Yavaşla':'Takım açık, yumuşak ve ortaya · En az '+task.mark+' puan'
@@ -207,6 +211,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    const near=l=>{for(const b of l)if(!goal||range(b.pos,f.pos)<range(goal.pos,f.pos))goal=b},left=o=>Math.round(Math.hypot(o.pos.x-memo.goal[0],o.pos.z-memo.goal[1])/1000)
    if(task.kind==='onleme'){const l=bombers.filter(b=>crew.crew.has(b.id));near(l);text=l.length?(l.length>1?l.length+' uçağı':'Kimliksiz uçağı')+' durdur · Ankara’ya '+Math.min(...l.map(left))+' km':''}
    else if(task.kind==='hava'){const l=foesUp();near(l);text=l.length+' düşman uçağı'}
+   else if(task.kind==='kac'){const inside=Math.hypot(f.pos.x-memo.goal[0],f.pos.z-memo.goal[1])<16000;text=(inside?'Vurulma':'Hava savunmaya yaklaş')+' · '+Math.floor(memo.safe||0)+'/120 saniye';goal={pos:tilt.set(memo.goal[0],f.pos.y,memo.goal[1])}}
    else if(task.kind==='foto'){text=memo.shot?'Fotoğraf tamam · Uzaklaş':'Üstünden '+(task.ceiling||1200)+' m altında geç · Şimdi '+Math.round(f.agl)+' m';if(!memo.shot)goal={pos:tilt.set(memo.goal[0],f.pos.y,memo.goal[1])}}
    else{near(foesUp());text='Kartal 2’yi koru · Aksaray’a '+left(friend)+' km'}
   }
@@ -230,7 +235,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  }
  function endRange(taken){if(!drill)return;drill=null;army.clear();if(!taken)multi.fight(null),w=null;hud.hidden=true;document.body.classList.remove('gorev')}
  function begin(id){
-  task=MISSIONS.find(m=>m.id===id)||ORDERS.find(m=>m.id===id);dialog.close();hud.hidden=false;document.body.classList.add('gorev');launch()
+  task=MISSIONS.find(m=>m.id===id)||ORDERS.find(m=>m.id===id)||drillOf(id,choice.hour,choice.level);drills=DRILLS.some(d=>d.id===id);dialog.close();hud.hidden=false;document.body.classList.add('gorev');launch()
   notify(task.title)
  }
  function leave(){if(drill){endRange();return}if(!task)return;clean();if(w)multi.fight(null);task=w=friend=null;bombers=[];closing=0;home();hud.hidden=true;document.body.classList.remove('gorev')}
@@ -240,8 +245,14 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    s.textContent=small;h.textContent=title;t.textContent=text;b.append(s,h,t);b.onclick=go;return b}
   const lesson=document.createElement('div');lesson.className='grid';lesson.append(...MISSIONS.map(m=>card(m.id==='saha'?'Serbest atış':done().egitim?'✓ Tamamlandı':'Buradan başla',m.title,m.text,()=>{if(m.id==='saha'){dialog.close();train()}else begin(m.id)})))
   set(el('gorevRank'),CAREER[rank]);set(el('gorevCount'),n+' / '+ORDERS.length+(rank<UPTO.length?' · '+CAREER[rank+1]+' için '+(UPTO[rank]-n)+' görev':' · Bütün görevler tamam'));el('gorevBar').style.width=100*n/ORDERS.length+'%'
-  list.replaceChildren(lesson,...UPTO.map((to,i)=>{
-   const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div'),from=i?UPTO[i-1]:0;g.className='grid';d.open=i===Math.min(rank,UPTO.length-1)
+  // Training scenarios: one row of choices for all of them.
+  const free=document.createElement('details'),head=document.createElement('summary'),picks=document.createElement('div'),cards=document.createElement('div')
+  head.textContent='Eğitim senaryoları · '+DRILLS.length+' seçenek, hepsi açık';picks.className='picks';cards.className='grid';free.open=drills||!n
+  const row=(title,names,k)=>{const d=document.createElement('div'),s=document.createElement('span');s.textContent=title;d.append(s,...names.map((name,i)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.setAttribute('aria-pressed',String(choice[k]===i));b.onclick=()=>{choice[k]=i;note({secim:choice});for(const o of d.querySelectorAll('button'))o.setAttribute('aria-pressed',String(o===b))};return b}));return d}
+  picks.append(row('Saat',HOURS.map(h=>h[0]),'hour'),row('Zorluk',LEVELS,'level'))
+  cards.append(...DRILLS.map(d=>{const bare=f.lightning&&d.kit;return card('Eğitim',d.title,bare?d.text+' (F-35B’de yer silahı yok, başka uçakla uç.)':d.text,()=>begin(d.id),bare)}));free.append(head,picks,cards)
+  list.replaceChildren(lesson,free,...UPTO.map((to,i)=>{
+   const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div'),from=i?UPTO[i-1]:0;g.className='grid';d.open=!!n&&!drills&&i===Math.min(rank,UPTO.length-1)
    h.textContent=CAREER[i]+' görevleri · '+Math.max(0,Math.min(n,to)-from)+' / '+(to-from)+(n<from?' · Kilitli':'')
    g.append(...ORDERS.slice(from,to).map(o=>{
     const locked=o.n>n+1,bare=f.lightning&&o.kit

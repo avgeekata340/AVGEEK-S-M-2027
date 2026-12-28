@@ -62,4 +62,23 @@ const rows=[
  ['hava','diyarbakir','Son pilotlar',A+'dört usta pilot. Bu iş bugün bitecek.',{foes:[4,6]}],
  ['yer','konya','Son görev',A+'elimizdeki her şeyi sana emanet ediyoruz. Radar, üç rampa, dört tank ve üstlerinde iki uçak. Sana güveniyoruz.',{radar:1,sam:3,tank:4,foes:[2,6]}]
 ]
-export const ORDERS=rows.map(([kind,where,title,text,more={}],i)=>({id:'s'+(i+1),n:i+1,rank:UPTO.filter(v=>i>=v).length,kind,where,title,text,...more,...(['yer','tank','hss','konvoy'].includes(kind)?{kit:{yer:'ground',konvoy:'armour',tank:'armour',hss:'sead'}[kind]}:{})}))
+const KIT={yer:'ground',konvoy:'armour',tank:'armour',hss:'sead'}
+export const ORDERS=rows.map(([kind,where,title,text,more={}],i)=>({id:'s'+(i+1),n:i+1,rank:UPTO.filter(v=>i>=v).length,kind,where,title,text,...more,kit:KIT[kind]}))
+
+// The training part: always open, chosen with an hour and a difficulty (0-2).
+export const HOURS=[['Gündüz',11.5],['Gün batımı',18.6],['Gece',22.5]],LEVELS=['Kolay','Orta','Zor']
+export const DRILLS=[
+ ['ikmal','konya','Havada yakıt ikmali','Asena 01’e yanaş, bağlan ve depoyu doldur. Otomatik yanaşma ve yakıt kamerası açık.',{left:[.5,.3,.12]}],
+ ['inis','LTAN-01','İniş','Konya’ya son yaklaşmadasın. İnince not alırsın.',{mark:[40,65,85]}],
+ ['kac','polatli','Füzeden kaçma','Hava savunmanın üstünde iki dakika hayatta kal. Dön, alçal, flare ve chaff at.',{sam:[1,2,4],radar:1}],
+ ['hava','konya','Teke tek','Tek düşman uçağı. Zorlaştıkça pilot ustalaşır.',{foes:[[1,0],[1,3],[1,7]]}],
+ ['hava','cukurova','Kalabalık hava savaşı','Birden fazla uçağa karşı.',{foes:[[2,0],[3,2],[4,5]]}],
+ ['yer','kayseri','Yer hedefi','Radar, yakıt tankeri ve tanklar. Zorda hava savunma var.',{radar:1,fuel:2,tank:[1,2,3],sam:[0,1,2]}],
+ ['hss','mus','Hava savunmayı susturma','Rampaları radarla birlikte vur.',{radar:1,sam:[1,2,4]}],
+ ['tank','konya','Tank savaşı','Leopard’lara havadan destek ver.',{ours:[5,4,3],tank:[3,5,8]}],
+ ['konvoy','konya','Konvoy','Hareketli hedef: tankerleri cepheye varmadan durdur.',{speed:[8,11,16],sam:[0,0,1]}],
+ ['eskort','aksaray','Eskort','Kartal 2’yi Aksaray’a götür.',{foes:[[1,0],[2,2],[4,3]]}],
+ ['rota',[[38.55,43.05],[38.35,43.25],[38.2,42.95],[38.4,42.6],[38.62,42.45]],'Alçak uçuş','Van’ın güneyinde vadilerin arasından beş nokta. Yükselirsen sayılmaz.',{low:[500,300,180]}],
+ ['foto','van','Keşif','Mevzinin üstünden alçak geç, fotoğrafla, çık.',{radar:1,sam:[0,1,2],ceiling:[1400,1000,700]}]
+].map(([kind,where,title,text,more],i)=>({id:'d'+(i+1),kind,where,title,text,more,kit:KIT[kind]}))
+export const drillOf=(id,hour,level)=>{const d=DRILLS.find(d=>d.id===id);if(!d)return null;const {more,...o}=d;for(const k in more)o[k]=Array.isArray(more[k])?more[k][level]:more[k];return {...o,hour:HOURS[hour][1]}}
