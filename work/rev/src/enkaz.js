@@ -36,20 +36,23 @@ export function shatter(object){
 }
 export function wrecks({scene,surface,solid=()=>false,fx,ear,touch=false}){
  const air=billow(scene,touch?800:2400),many=touch?.55:1,falling=[],columns=[],a=V(),b=V(),q=new T.Quaternion(),ahead=V(0,0,-1),spin=new T.Quaternion()
- const light=new T.PointLight(0xff9a4a,0,420,1.6);scene.add(light);light.visible=false;let lit=0
+ const light=new T.PointLight(0xff9a4a,0,420,1.6);scene.add(light);light.visible=!touch;light.intensity=0;let lit=0 // on computers it is always there, dark: switching it would rebuild every shader mid-fight
  const far=pos=>pos.distanceTo(ear())
  // size 1: a warhead in the air · 3: an aircraft into the ground.
  function fireball(pos,vel,size=1,ground=false){
   const wide=size**.62,quick=Math.sqrt(size),low=surface(pos.x,pos.z),floor=ground||pos.y-low<60?low:-1e9
   for(let i=0,n=Math.round((30+size*20)*many);i<n;i++){
    const far=Math.random();a.set(rnd(1),ground?.15+Math.random()*1.25:rnd(1),rnd(1)).normalize().multiplyScalar((5+30*far)*quick).addScaledVector(vel,.34)
-   air.add(pos,a,{life:(1.5+3.4*Math.random())*quick,drag:1.9,fall:-2.6,from:(2+2*Math.random())*wide,to:(9+11*Math.random())*wide,heat:1.25-.35*far,cool:(1.1+1.5*Math.random())/quick,g:.07+.1*Math.random(),alpha:.78,floor})
+   air.add(pos,a,{life:(1.5+3.4*Math.random())*quick,drag:1.9,fall:-2.6,from:(4+4*Math.random())*wide,to:(14+13*Math.random())*wide,heat:1.4-.35*far,cool:(.9+1.6*Math.random())/quick,g:.07+.1*Math.random(),alpha:.85,floor})
   }
   // Burning splinters, each with a short tail.
   for(let i=0,n=(9+size*5)*many;i<n;i++){
    a.set(rnd(1),ground?.3+Math.random():rnd(1),rnd(1)).normalize().multiplyScalar(26+58*Math.random()).addScaledVector(vel,.6)
-   air.add(pos,a,{life:.9+1.6*Math.random(),drag:.35,fall:9.8,from:.9,to:.3,heat:1.4,cool:.35,alpha:1,trail:i%2?null:p=>air.add(p.pos,b.set(rnd(1),rnd(1),rnd(1)),{life:.7,fall:-.4,from:.8,to:2.6,heat:.9,cool:2.6,g:.2,alpha:.24})})
+   air.add(pos,a,{life:.9+1.6*Math.random(),drag:.35,fall:9.8,from:.9,to:.3,heat:1.4,cool:.35,alpha:1,trail:i%2?null:p=>air.add(p.pos,b.set(rnd(1),rnd(1),rnd(1)),{life:.7,fall:-.4,from:1.7,to:3.4,heat:1,cool:2.8,g:.2,alpha:.3})})
   }
+  // Dust races away over the ground ahead of the fire, and earth is thrown up.
+  if(floor===low){for(let i=0,n=(16+10*size)*many;i<n;i++){const w=i/n*6.283+rnd(.1),v=(34+16*Math.random())*quick;b.set(Math.cos(w)*v,.6,Math.sin(w)*v);a.set(pos.x,low+.7,pos.z);air.add(a,b,{life:(1.7+1.3*Math.random())*quick,drag:2.4,fall:-.15,from:2*wide,to:(9+5*Math.random())*wide,g:.3,warm:.13,alpha:.34,floor:low})}
+   for(let i=0,n=(5+4*size)*many;i<n;i++){b.set(rnd(9),16+34*Math.random(),rnd(9)).multiplyScalar(quick*.8);a.set(pos.x+rnd(2),low+.5,pos.z+rnd(2));air.add(a,b,{life:(1.5+1.5*Math.random())*quick,drag:.8,fall:11,from:1.6*wide,to:8*wide,g:.2+.08*Math.random(),warm:.09,alpha:.36,floor:low})}}
   air.add(pos,vel,{life:.14,drag:0,from:30*wide,to:22*wide,heat:1.6,cool:1,alpha:.75,floor})
   light.position.copy(pos);light.position.y+=3;lit=1;light.visible=true;fx.boom(far(pos),size)
  }
@@ -123,10 +126,11 @@ export function wrecks({scene,surface,solid=()=>false,fx,ear,touch=false}){
    const c=columns[i];c.left-=dt;if(c.left<=0){columns.splice(i,1);continue}
    if(c.pos.distanceTo(ear())<26000){c.due+=dt;while(c.due>(touch?.16:.09)){c.due-=touch?.16:.09;const k=clamp(c.left/9,.3,1),g=surface(c.pos.x,c.pos.z);a.set(3+rnd(2.4),9+6*Math.random(),rnd(2.4));b.copy(c.pos).add(V(rnd(4),0,rnd(4)));air.add(b,a,{life:6.5,drag:.18,fall:-.7,from:5*k,to:26*k,heat:c.left>7?.95:0,cool:1.5+1.6*Math.random(),g:.07+.08*Math.random(),alpha:.62*k,floor:g})}}
   }
-  if(light.visible){lit*=Math.exp(-dt*5);light.intensity=9000*lit;if(lit<.01)light.visible=false}
+  if(light.visible){lit*=Math.exp(-dt*(lit>.05?2.4:9))*(.94+.12*Math.random());light.intensity=lit<.0008?0:9000*lit;if(touch&&lit<.01)light.visible=false}
   air.update(dt,day)
  }
  return {down,fireball,update,
+  glow(pos,k){if(k<lit)return;lit=k;light.position.copy(pos)},
   // Smoke from an aircraft that is still flying: `o` keeps its own clock.
   smoulder(o,pos,att,vel,fire,dt,side=0){
    o.fire=fire;burn(V(side*.8,2.7,4.8).applyQuaternion(att).add(pos),vel,dt,o,fire?.95:.6)

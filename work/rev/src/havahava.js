@@ -3,7 +3,8 @@
 import * as T from 'three'
 import {V,clamp} from './geo.js'
 import {items} from './stores.js'
-import {radarGuided,cloud} from './tedbir.js'
+import {radarGuided} from './tedbir.js'
+import {billow} from './alev.js'
 import {display} from './ordnance-art.js'
 
 // max: published longest range in km · cone: degrees off the nose the seeker can hold ·
@@ -82,7 +83,7 @@ const near=k=>(k<1000?Math.round(k/10)*10+' m':(k/1000).toFixed(1).replace('.','
 const clockOf=(f,pos)=>{r.subVectors(pos,f.pos).applyQuaternion(new T.Quaternion().copy(f.att).invert());const h=Math.round(Math.atan2(r.x,-r.z)*6/Math.PI);return (h+12)%12||12}
 
 export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,weapon,choose,spark,ready,fx}){
- const smoke=cloud(scene,false,900),mine=[],foreign=[],drift=V()
+ const coarse=!!globalThis.matchMedia?.('(pointer:coarse)').matches,smoke=billow(scene,coarse?900:3000),mine=[],foreign=[],drift=V()
  const box=el('lockBox'),note=el('lockNote'),danger=el('danger'),set=(e,t)=>{if(e.textContent!==t)e.textContent=t}
  // --- sounds -----------------------------------------------------------
  function beep(freq,length=.06,level=.16,kind='square',late=0){
@@ -177,7 +178,10 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   const cold=m.spec.cold||.32,lit=m.age>cold&&m.age<cold+(m.spec.burn||400);m.o.userData.flame.visible=lit;m.o.userData.flame.scale.setScalar((view?.w===m?.75:1.9)*(1+.2*Math.sin(m.age*61)))
   if(lit)m.trail=(m.trail||0)+m.vel.length()*m.lastDt
   if(lit&&m.spec.cold)m.o.userData.flame.scale.multiplyScalar(2.6)
-  const gap=m.spec.cold?Math.max(5,m.vel.length()*.011):14;while(lit&&m.trail>gap){m.trail-=gap;drift.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(2.4);p.copy(m.pos).addScaledVector(m.vel,-(m.trail+3)/Math.max(1,m.vel.length()));if(m.spec.cold)smoke.add(p,drift,{life:8,drag:.5,fall:-.1,from:7,to:26,rgb:[.95,.95,.96],alpha:.55,trail:null});else smoke.add(p,drift,{life:3.4,drag:.6,fall:-.15,from:1.3,to:5.6,rgb:[.93,.94,.96],alpha:.34,trail:null})}
+  const speed=Math.max(1,m.vel.length()),gap=m.spec.cold?Math.max(5,speed*.011):Math.max(coarse?9:3.2,speed*(coarse?.016:.0065))
+  // The motor lights: a flash and a ball of smoke that stays where the missile left.
+  if(lit&&!m.burst){m.burst=true;const n=coarse?7:18;for(let i=0;i<n;i++){drift.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(11).addScaledVector(m.vel,.55*Math.random());p.copy(m.pos).addScaledVector(m.vel,-(3+4*Math.random())/speed);smoke.add(p,drift,{life:1.4+1.4*Math.random(),drag:2.2,fall:-.2,from:1.1,to:5.5,rgb:[.84,.84,.86],heat:1.3,cool:9,alpha:.42})}}
+  while(lit&&m.trail>gap){m.trail-=gap;drift.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(2.4);p.copy(m.pos).addScaledVector(m.vel,-(m.trail+3)/Math.max(1,m.vel.length()));if(m.spec.cold)smoke.add(p,drift,{life:8,drag:.5,fall:-.1,from:7,to:26,rgb:[.88,.88,.9],heat:.8,cool:7,alpha:.55});else smoke.add(p,drift,{life:3+1.6*Math.random(),drag:.6,fall:-.15,from:1.8+speed*.003,to:8+4*Math.random(),rgb:[.98,.98,1],lit:.5,heat:.6,cool:60,alpha:.46})}
  }
  function fire(id,pos,vel){
   const s=state(),t=lock.target,m=launch(id,pos,vel,t)
@@ -189,7 +193,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
  function incoming(id,at,vel,who,meta){
   const m=launch(id,at,vel,who);Object.assign(m,{o:body(id),lastDt:0,from:meta.from,name:meta.name,plane:meta.land||PLANE[meta.kind]||'',toMe:who===f,bot:meta.bot,aim:meta.aim,seen:false,noticed:0,said:{}});foreign.push(m);fx?.launch(at.distanceTo(cam.position))
   // The gas that throws it out of its tube.
-  if(m.spec.cold)for(let i=0;i<46;i++){const a=Math.random()*6.3,v=2+13*Math.random();drift.set(Math.cos(a)*v,1+5*Math.random(),Math.sin(a)*v);p.copy(at);p.y-=6*Math.random();smoke.add(p,drift,{life:4.5+3*Math.random(),drag:1.5,fall:-.4,from:2.2,to:13,rgb:[.86,.84,.8],alpha:.5,trail:null})}
+  if(m.spec.cold)for(let i=0;i<46;i++){const a=Math.random()*6.3,v=2+13*Math.random();drift.set(Math.cos(a)*v,1+5*Math.random(),Math.sin(a)*v);p.copy(at);p.y-=6*Math.random();smoke.add(p,drift,{life:4.5+3*Math.random(),drag:1.5,fall:-.4,from:2.2,to:13,rgb:[.8,.78,.74],alpha:.5})}
   // The report took a moment to get here; let the missile make up for it.
   for(let i=0;i<30;i++)guide(m,.02,()=>-1e9)
  }
