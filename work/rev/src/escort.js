@@ -1,8 +1,21 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import data from './kizilelma.glb'
+import {display} from './ordnance-art.js'
 import {items} from './stores.js'
 
+const gok=items.findIndex(i=>i.name==='GÖKDOĞAN')
+const groundStore=items.findIndex(i=>i.name==='AGM-65 Maverick')
+export function mountPatrol(body){
+ const model=new T.Group()
+ body.rotation.y=Math.PI;model.add(body)
+ const rails=[-1,1].map(side=>{
+  const store=display(items[gok])
+  store.position.set(side*2.05,-.506,1.88)
+  model.add(store);return store
+ })
+ return {model,rails}
+}
 const duration=96, V=()=>new T.Vector3(), ease=T.MathUtils.smoothstep
 export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
  const call=el('uavCall'),box=el('uav'),radar=el('uavRadar'),order=el('uavOrder'),track=el('uavTrack')
@@ -28,7 +41,7 @@ export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
  const alive=()=>pair.filter(o=>o.ready&&!o.lost)
  function reset(){
   watch.hidden=true;glance=0;watch.textContent="Sola bak";cams?.glance(0);active=relay=false;delay=time=f.formation=selected=0;progress=-1
-  for(const o of pair){o.ready=o.lost=o.started=false;o.rounds=2;if(o.model)o.model.visible=false}
+  for(const o of pair){o.ready=o.lost=o.started=false;o.rounds=2;o.groundRounds=2;for(const store of o.rails||[])store.visible=true;if(o.model)o.model.visible=false}
   delete call.dataset.count;call.disabled=false;call.textContent='Destek UAV çağır';call.style.removeProperty('--done')
   radar.hidden=order.hidden=track.hidden=box.hidden=true;radar.setAttribute('aria-pressed','false')
  }
@@ -36,7 +49,7 @@ export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
  function load(){
   return loaded??=new GLTFLoader().parseAsync(data.buffer,'').then(({scene:base})=>{
    base.traverse(o=>{if(o.isMesh){o.material.side=T.DoubleSide;o.material.envMap=scene.environment}})
-   for(const o of pair){o.model=new T.Group();const body=base.clone();body.rotation.y=Math.PI;o.model.add(body);o.model.visible=false;scene.add(o.model)}
+   for(const o of pair){Object.assign(o,mountPatrol(base.clone()));o.model.visible=false;scene.add(o.model)}
   })
  }
  call.onclick=()=>{
@@ -68,14 +81,17 @@ export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
   notify(relay?'Radar devredildi · Yeni temaslar KIZILELMA üzerinden':'Uçak radarı açık')
  }
  order.onclick=()=>{
-  const t=pick(),o=alive().sort((a,b)=>b.rounds-a.rounds)[0]
-  if(!multi.localSupport||!o||!t||delay>0||!o.rounds)return
+  const t=pick(),slot=t?.site?"groundRounds":"rounds",o=alive().sort((a,b)=>b[slot]-a[slot])[0]
+  if(!multi.localSupport||!o||!t||delay>0||!o[slot])return
   // Use the existing game projectile and mission hit callbacks, with separate inventory.
-  const id=items.findIndex(i=>i.name===(t.site?'AGM-65 Maverick':'AIM-120C AMRAAM'))
+  const id=t.site?groundStore:gok
   if(id<0)return
-  const p=o.pos.clone();p.y-=1
+  const p=o.pos.clone()
+  const rail=t.site?null:o.rails[2-o.rounds]
+  if(rail)p.add(rail.position.clone().applyQuaternion(o.att))
+  else p.y-=1
   multi.speak(o,'shot',[id,...p.toArray(),...o.vel.toArray(),t.id])
-  radio("Görev alındı.");o.rounds--;delay=6;el('weapons').hidden=true;notify(o.name+' → '+t.name)
+  radio("Görev alındı.");o[slot]--;if(rail)rail.visible=false;delay=6;el('weapons').hidden=true;notify(o.name+' → '+t.name)
  }
  const offset=V(),correction=V(),q=new T.Quaternion(),rot=new T.Euler()
  function update(dt,show){
@@ -130,8 +146,9 @@ export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
    const t=pick()
    radar.textContent=relay?'Radar · UAV':'Radar · Uçak'
    track.textContent=t?readout(t):'Temas yok'
-   order.textContent='KIZILELMA · Görev ver × '+rounds+(delay?' · '+Math.ceil(delay)+' sn':'')
-   order.disabled=!t||!rounds||delay>0
+   const left=t?.site?live.reduce((n,o)=>n+o.groundRounds,0):rounds
+   order.textContent='KIZILELMA · '+(t?.site?'Yer desteği':'GÖKDOĞAN')+' × '+left+(delay?' · '+Math.ceil(delay)+' sn':'')
+   order.disabled=!t||!left||delay>0
   }
  }
  return {update,reset,find:id=>pair.find(o=>o.id===id&&o.ready&&!o.lost),

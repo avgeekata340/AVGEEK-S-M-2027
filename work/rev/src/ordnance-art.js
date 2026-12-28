@@ -30,8 +30,8 @@ function markings(name,light){
   c.save();c.translate(512,y);c.scale(1,-1)
   if(y===192)c.rotate(pi)
   c.fillStyle=light?'#384147':'#21221c'
-  c.font='bold 19px monospace';c.fillText(name,-145,5,163)
-  c.font='bold 9px monospace';c.fillText('AVGEEK   /   DISPLAY',-145,17)
+  c.font=name==='GÖKDOĞAN'?'bold 32px sans-serif':'bold 19px monospace';c.fillText(name,-145,5,163)
+  c.font='bold 9px monospace';c.fillText(name==='GÖKDOĞAN'?'TÜBİTAK SAGE   /   TÜRKİYE':'AVGEEK   /   DISPLAY',-145,17)
   c.fillRect(-181,-10,5,26);c.fillRect(-190,-10,3,26)
   for(let i=0;i<22;i++)c.fillRect(153+i*3,-7,1+(i%3===0),12+(i%2)*4)
   c.fillText('AV  •  07',153,18)
@@ -145,6 +145,14 @@ function build(name,type){
   spin([[t,1],[.33,1],[.72,1],[.9,flat?.95:1],[.965,flat?.75:.985],[.985,flat?.59:.904]],body,.13,.48,true)
   edge(t+.004,1);edge(.553,1);edge(.695,1);edge(.84,flat?.975:1)
   band(.274,1,.018,yellow);band(.624,1,.014,brown)
+  if(name==='GÖKDOĞAN'){
+   band(.235,1,.004,slate);band(.252,1,.006,iron)
+   band(.742,1,.016,grey);band(.755,1,.003,steel)
+   for(const side of [-1,1]){
+    fairing(side*r,.006,.795,.006,.037,.128,grey,.003)
+    for(let j=0;j<4;j++)fairing(side*r*1.035,.006,.783+j*.008,.004,.021,.008,iron,.001)
+   }
+  }
   const q=flat?.59:.91
   spin([[.983,q],[.993,q],[1,q*.93],[1,q*.79],[.99,q*.76]],steel,.82,.31)
   spin([[.992,q*.78],[.977,q*.57],[.976,0]],black,.24,.83)
