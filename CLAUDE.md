@@ -65,6 +65,8 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Vurulunca koltukla fırlama ve paraşütle iniş. Radar uyarı ekranı. Kol arkadaşına emir (saldır, beni koru, dön).
 - Son 1 dakikayı farklı kameralardan izleyip kaydetme.
 - Havada yakıt ikmali: hem görevlerde hem serbest uçuşta (oyuncu seçer). Tanker KC-135R, oyuncu uçakları kadar iyi modellenir; kol uçuşu mesafesinden bakınca hiçbir yeri tuhaf durmaz. Uçaklarda ikmal ağzı ya da borusu gerçekteki yerinde olur.
+- İkmal `ikmal.js` içinde: F-16, F-4, F-22 kolla (sırttaki ağız); Eurofighter ve F-35B hortumdaki sepetle. Eurofighter ve F-35B'nin yakıt borusu iniş takımı gibi düğmeyle (U) çıkıp girer; normal uçuşta hiç görünmez.
+- **Yakıt kamerası**: takip kamerasında tankere yaklaşınca düğmesi çıkar. Kolun ucunun biraz gerisinden, olabildiğince yukarıdan ve geniş açı; V kanatçıktaki ASENA yazısı ve uçağın tamamı görünür.
 - İlk giren için tuşları tek tek açan tanıtım istenmiyor.
 
 ## Teknik

@@ -9,6 +9,7 @@ import {items} from './stores.js'
 import {strips} from './airports.js'
 import {windFor,windKnots} from './traffic-control.js'
 import {escort} from './escort.js'
+import {tanker} from './ikmal.js'
 import {savas} from './savas.js'
 import {missions} from './gorev.js'
 import {payload} from './payload.js'
@@ -130,6 +131,7 @@ async function init(profile){
  hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
  const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
+ const asena=tanker({scene,f,el,ac,notify,audio,prefs,touch,cams})
  war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm());el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
@@ -181,7 +183,7 @@ async function init(profile){
    }else f.reset(mode,field.value||dest.value,dest.value||null)
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
-   support.reset();shield.reset();stores.reset();provision()
+   support.reset();asena.reset();shield.reset();stores.reset();provision()
    f.departure=war.active||gorev.active?'':field.value
    trail.reset();comms.reset(f)
    navigation.reset();view(0);until=0;acc=0;multi.begin()
@@ -303,7 +305,7 @@ async function init(profile){
  const actions={
   gear:()=>notify(f.toggleGear()),speed:()=>{f.speedbrake=!f.speedbrake},
   smoke:()=>{f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
-  chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
+  chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),probe:()=>asena.probe(),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
   map:liveMap,target:liveMap,restart:()=>{if(!war.active)start(true)},pause:()=>stop()
  }
@@ -452,9 +454,9 @@ async function init(profile){
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
-  support.update(flying?dt:0,flying&&!war.out)
+  asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out)
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
+   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)

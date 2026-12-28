@@ -325,7 +325,7 @@ def boomrow(d,w,h):return [(20+d,w*m.copysign(abs(m.sin(q))**.85,m.sin(q)),h*m.c
 outward(loft('BoomSkin',[boomrow(*r) for r in((-.1,.4,.2),(.3,.5,.3),(.9,.46,.32),(1.7,.36,.3),(2.7,.265,.255),(4,.205,.215),(5.4,.185,.2),(6.3,.19,.21),(6.9,.235,.255),(7.4,.29,.3),(7.9,.3,.305),(8.25,.25,.25),(8.45,.15,.15),(8.5,.09,.09))],PLAIN,True,None,(1,1)))
 for s in(-1,1): # the V vanes that fly it
  di=m.radians(42);vane=lambda y:(6.95+.55*y,7.78+.42*y);ys=[.15,.6,1.1,1.6,1.95,2.05,2.1]
- for o,top in surface('Ruddevator',ys,vane,lambda y:.11*max(.05,cap(y,2.1)),lambda d,y,z:(20+d,s*(y*m.cos(di)-z*m.sin(di)),y*m.sin(di)+z*m.cos(di)),lambda t,y,d:(3788+((y-.15) if (s>0)==bool(t) else (2.1-y))/1.95*300,FY0+(10 if s<0 else 220)+(d-6.95-.55*y)/.85*190)):face(o,Vector((-s*m.sin(di)*(1 if top else -1),0,m.cos(di)*(1 if top else -1))))
+ for o,top in surface('Ruddevator',ys,vane,lambda y:.11*max(.05,cap(y,2.1)),lambda d,y,z:(20+d,s*(y*m.cos(di)-z*m.sin(di)),y*m.sin(di)+z*m.cos(di)),lambda t,y,d:(3788+((2.1-y) if s>0 or t else (y-.15))/1.95*300,FY0+(10 if s<0 else 220)+(190-(d-6.95-.55*y)/.85*190 if s>0 and t else (d-6.95-.55*y)/.85*190))):face(o,Vector((-s*m.sin(di)*(1 if top else -1),0,m.cos(di)*(1 if top else -1))))
 boom=join('Boom',list(parts));boom.location=B(*HINGE)
 tube('T',TUBE,[(14.2,.062),(20-.12,.062),(20,.062)],(0,0),16,caps=(1,0));tube('T',STEEL,[(20,.075),(20.05,.1),(20.18,.1),(20.24,.075),(20.42,.07),(20.46,.045)],(0,0),18,caps=(1,1))
 for d,mt in((15.2,RED),(15.9,YELLOW),(16.6,GREEN),(17.3,GREEN),(18,YELLOW),(18.7,RED)):tube('T',mt,[(d,.0635),(d+.35,.0635)],(0,0),16,caps=(0,0))

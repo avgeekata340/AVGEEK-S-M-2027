@@ -490,6 +490,8 @@ body.filming #danger{top:calc(172px + env(safe-area-inset-top))}
 @media(max-width:620px){#dial,#clock{top:calc(108px + env(safe-area-inset-top))}}
 </style><style>
 #uav{position:absolute;left:0;top:calc(100% + 4px);display:flex;gap:4px;white-space:nowrap}
+#tankHud{position:absolute;left:50%;top:74px;transform:translateX(-50%);padding:8px 14px 10px;background:#0b0c0ed9;border:1px solid #ffffff2e;border-radius:4px;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none;text-align:center;font-variant-numeric:tabular-nums}#tankHud i{display:block;height:3px;margin-top:7px;background:#ffffff2b}#tankBar{display:block;height:100%;width:0;background:#fff}#tankHud[hidden],body.filming #tankHud,body.min #tankHud{display:none}@media(max-width:800px),(max-height:540px){#tankHud{top:52px;font-size:11px;padding:5px 9px 7px}}
+#gearBar #uav #tankerAuto[aria-pressed=true],#gearBar #uav #probe[aria-pressed=true],#gearBar #uav #tankerCam[aria-pressed=true]{background:#fff;color:#111}
 #uavCall{background:linear-gradient(90deg,#275e50 var(--done,0%),#0c151bea var(--done,0%));border-color:#8dcdb9;color:#dcfff4;opacity:1}
 #gearBar #uavRadar[aria-pressed=true]{background:#184f42;color:#c5ffee;border-color:currentColor}
 #gearBar #uavLook{position:absolute;top:calc(100% + 3px);left:0}#gearBar #uav:has(#uavLook:not([hidden])) #uavTrack{top:calc(100% + 39px)}#gearBar #uavTrack{position:absolute;top:calc(100% + 3px);left:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
@@ -525,7 +527,7 @@ body:has(#weapons:not([hidden])) #uav,body.filming #uav,body.min #uav,#uav[hidde
 <div id="rampNote"></div>
 <button id="sequence"></button><button id="assist" hidden></button>
 </section>
-<div id="gearBar"><button id="parking" hidden>Park freni</button><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button hidden id="missiles">Füzeler</button><button id="arm" hidden></button><div id="uav" hidden><button id="uavCall">Destek UAV çağır</button><button id="uavLook" hidden>Sola bak</button><button id="uavRadar" hidden></button><button id="uavTrack" hidden title="Sıradaki temas"></button></div></div>
+<div id="gearBar"><button id="parking" hidden>Park freni</button><button id="refill" hidden>İkmal</button><button id="ordnance" hidden>Yükler</button><button hidden id="missiles">Füzeler</button><button id="arm" hidden></button><div id="uav" hidden><button id="uavCall">Destek UAV çağır</button><button id="uavLook" hidden>Sola bak</button><button id="uavRadar" hidden></button><button id="uavTrack" hidden title="Sıradaki temas"></button><button id="tankerCall" hidden>Tanker çağır</button><button id="probe" hidden>Yakıt borusu</button><button id="tankerAuto" hidden>Otomatik yanaş</button><button id="tankerCam" hidden>Yakıt kamerası</button></div></div>
 <div id="lockBox" hidden><i></i><span id="lockNote"></span></div>
 <div id="harm" role="status" hidden></div><div id="gunSight" aria-hidden="true" hidden><i></i><span id="gunNote"></span></div>
 <div id="danger" role="alert" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M24 19l4 9-4-2-4 2z"/><g id="dangerDot"><path d="M24 0l6 11H18z"/></g></svg><div><b>FÜZE GELİYOR</b><span id="dangerName"></span><span id="dangerFrom"></span><em id="dangerDo"></em></div></div>
@@ -539,7 +541,7 @@ body:has(#weapons:not([hidden])) #uav,body.filming #uav,body.min #uav,#uav[hidde
  <g id="bankWings"><path d="M18 80h31v6m62 0v-6h31"/></g>
 </svg></div>
 <div id="fieldTag" hidden>EĞİTİM SAHASI</div><div id="irView" hidden></div>
-<div id="gorevHud" hidden role="status"><b id="gorevText"></b><em id="gorevMark" hidden><svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2L20 21L12 16L4 21Z" fill="#ff5b4a"/></svg><s></s></em></div>
+<div id="tankHud" hidden><span id="tankText"></span><i><b id="tankBar"></b></i></div><div id="gorevHud" hidden role="status"><b id="gorevText"></b><em id="gorevMark" hidden><svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2L20 21L12 16L4 21Z" fill="#ff5b4a"/></svg><s></s></em></div>
 <div id="savasHud" hidden aria-label="Kalan pilotlar"><span id="hudUs"></span><b id="hudCount"></b><span id="hudThem"></span><small id="hudLand" hidden></small><em id="hudNear" hidden><svg id="hudArrow" width="15" height="15" viewBox="0 0 24 24"><path d="M12 2L20 21L12 16L4 21Z" fill="#ff5b4a"/></svg><s id="hudRange"></s></em></div>
 <div id="izle" hidden><b id="izleText"></b><span id="izleName"></span><button id="izleUs">Takımım</button><button id="izleThem">Rakip</button><button id="izleQuit">Savaştan çık</button></div>
 <div id="weapons" hidden><b id="ammoTitle">YÜK SEÇİMİ</b><button id="uavOrder" hidden></button><div id="ammoList"></div></div>
@@ -665,4 +667,4 @@ body:has(#weapons:not([hidden])) #uav,body.filming #uav,body.min #uav,#uav[hidde
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
-<script defer src="fly.js?v=c88faa7945c2"></script></body></html>
+<script defer src="fly.js?v=c9799aa56bbf"></script></body></html>
