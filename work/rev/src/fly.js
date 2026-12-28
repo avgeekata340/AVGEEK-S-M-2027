@@ -30,6 +30,7 @@ import {engineSound} from './sound.js'
 import {Flight,kts,feet} from './flight.js'
 import {clamp} from './geo.js'
 import {device,recognise,pace,profiles as levels} from './kademe.js'
+import {refine,prepare,detail} from './incelt.js'
 import {controls} from './keys.js'
 import {gamepad} from './kol.js'
 import {day,advance,clock} from './daylight.js'
@@ -70,6 +71,9 @@ async function init(profile){
  studio.mapping=T.EquirectangularReflectionMapping
  const panel3D=cockpit(cam,profile)
  const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData,canopy),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
+ // The F-16 is the heaviest model; its light twin comes in after the start.
+ if(ac.far&&!mobileData)fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).then(d=>d&&ac.far(d)).catch(()=>{}).finally(()=>refine(ac.root,profile.file||'f'+profile.kind))
+ else refine(ac.root,profile.file||'f'+profile.kind)
  const mist=vapor(scene,ac.root,profile.wing,prefs),rubber=tyreSmoke(scene,ac.root,profile.wheels)
  const audio=engineSound(prefs,!!f.kind);day.onThunder=d=>{if(running&&!paused)audio.thunder(d)}
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
@@ -135,6 +139,7 @@ async function init(profile){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
   const [limit,budget,density,reach]=profiles[quality.value]
   const target=devicePixelRatio*density
+  detail.px=[1.2,1.1,1,.8,.65,.5][Object.keys(profiles).indexOf(quality.value)]??.8
   prefs.level=Object.keys(profiles).indexOf(quality.value);prefs.fast=prefs.level<3;prefs.reach=reach
   const shade=prefs.shadow&&prefs.level>1
   const ratio=speed.scale*Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
@@ -457,6 +462,7 @@ async function init(profile){
    if(running&&war.active)war.tick()
    else if(running&&!ending&&(f.crash||(f.onGround&&f.contactId&&f.speed<.55)))stop(true)
   }
+  prepare(flying?2:6)
   requestAnimationFrame(tick)
  }
  if(touch){

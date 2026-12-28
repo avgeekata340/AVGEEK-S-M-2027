@@ -250,9 +250,20 @@ export function settlements(scene,t,prefs,r){
   // Phones skip the small pieces: the facade shader already draws the shops.
   if(mobile)return []
   const meshes=[],share=1
-  function* add(geo,material,list,colors){
+  function* add(geo,material,list,colors,all){
    if(!list.length)return
    if(late())yield
+   if(!all&&list.length>400){
+    // Squares of about a kilometre: only those around the aircraft are drawn.
+    const parts=Array.from({length:25},()=>[])
+    for(const q of list)parts[clamp(Math.floor((q[0]/cell+.5)*5),0,4)*5+clamp(Math.floor((q[2]/cell+.5)*5),0,4)].push(q)
+    for(const [n,part] of parts.entries())if(part.length){
+     yield* add(geo,material,part,colors,true)
+     const m=meshes.at(-1),x=(Math.floor(n/5)-2)*cell/5,z=(n%5-2)*cell/5
+     m.boundingSphere=new T.Sphere(new T.Vector3(x,root.userData.sphere.center.y,z),cell*.142+260);m.userData.at=[x+root.position.x,z+root.position.z]
+    }
+    return
+   }
    const m=layer(root,geo,material,list.length,!!colors),a=m.instanceMatrix.array
    for(const [k,[x,y,z,w,h,d,c,s,tint]] of list.entries()){if(!(k&511)&&k&&late())yield;set(a,k,x,y,z,w,h,d,c,s);if(colors)tint.toArray(m.instanceColor.array,k*3)}
    meshes.push(m)
@@ -719,7 +730,7 @@ export function settlements(scene,t,prefs,r){
    const on=(m,limit)=>{if(m)m.visible=d<limit}
    on(z.wall,3400+17500*scale);on(z.roof,3500+9300*scale);on(z.pitch,3500+9300*scale);on(z.gear,3300+2850*scale);on(z.shade,3200+8900*scale)
    // Only the cell under the aircraft and its near edges carry the small pieces.
-   if(z.fittings){const close=flat<3000&&y<1100,part=(flat<2000?1:.45)*(device.good||prefs.level>4?1:prefs.level>3?.75:prefs.fast?.3:.5);for(const m of z.fittings){m.visible=close;m.count=Math.ceil(m.instanceMatrix.count*part)}}
+   if(z.fittings){const close=flat<(prefs.fast?4300:5200)&&y<1100,sharp=Math.min(2.2,35/cam.fov)*(prefs.fast?.62:prefs.level>3?1.15:.9),near=device.good||prefs.level>3?1:prefs.fast?.5:.8,part=.6*(device.good||prefs.level>4?1:prefs.level>3?.75:prefs.fast?.3:.5);for(const m of z.fittings){const a=m.userData.at,away=a?Math.hypot(p.x-a[0],p.z-a[1]):0;m.visible=close&&away<1350*sharp;m.count=Math.ceil(m.instanceMatrix.count*(a&&away<800?near:part))}}
    on(z.yards,3900+5800*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
    if(z.lamps)z.lamps.visible=day.night>.03
    on(z.trees,r+1800);on(z.leafShade,Math.min(r,prefs.fast?3150:6700)+1500)

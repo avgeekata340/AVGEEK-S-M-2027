@@ -4,6 +4,7 @@ import {V,group,glow,blob,clamp} from './geo.js'
 import {solo,phantom,raptor,typhoon,f35} from './aircraft.js'
 import {model,release} from './models.js'
 import {displaySmoke} from './smoke.js'
+import {refine} from './incelt.js'
 // Other players' aircraft. Positions arrive a few times a second; each one is
 // carried forward along its own velocity and eased onto the newest report.
 const profiles=[solo,phantom,raptor,typhoon,f35]
@@ -51,7 +52,7 @@ export function wingmen(scene,studio,touch){
   const own=profiles[o.kind]
   if(own.build){
    // Built in code, so each pilot gets their own moving airframe.
-   o.root.clear();strip(o);o.frame=own.frame(scene,own.build(),studio,own);o.frame.reflections(glare)
+   o.root.clear();strip(o);o.frame=own.frame(scene,own.build(),studio,own);refine(o.frame.root,own.file||o.kind);o.frame.reflections(glare)
    Object.assign(o,{pitch:0,agl:100,touch:0,yaw:0,bank:0,ias:200,stick:0,aoa:0,flap:0,pull:0,speedBrakeAngle:0,tanks:false})
    o.shape=o.kind;o.down=null;o.flames=[];lamps(o,own);return
   }

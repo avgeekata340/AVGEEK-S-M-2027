@@ -4,6 +4,7 @@ import {heavens,film} from './gok.js'
 import {device} from './kademe.js'
 import {storms} from './simsek.js'
 import {cloudscape,noises,shadeAt,sheet} from './bulut.js'
+import {detail} from './incelt.js'
 // Sun and moon for Adana in June, local clock time.
 export const presets=[[330,'Gün doğumu'],[480,'Sabah'],[780,'Öğle'],[1110,'Akşamüstü'],[1185,'Gün batımı'],[1380,'Gece']]
 export const speeds=[[60,'1 sn = 1 dk'],[1,'Gerçek zaman'],[0,'Sabit saat']]
@@ -104,6 +105,7 @@ export function atmosphere(scene,r,tex,prefs){
   // These two carry their own shadows aloft as well: fins on wings, intakes on flanks.
   const own=(f.raptor||f.phantom||f.typhoon)&&prefs.level>2,size=own&&prefs.level>3?(coarse?2048:device.good?4096:3072):1024
   if(key.shadow.mapSize.x!==size){key.shadow.mapSize.setScalar(size);key.shadow.map?.dispose();key.shadow.map=null}
+  detail.shadow=35/size
   // Aloft only the aircraft itself casts, so the map can close in on it.
   const reach=own&&f.agl>48?10.4:13,view=key.shadow.camera
   if(view.right!==reach){Object.assign(view,{left:-reach,right:reach,top:reach,bottom:-reach});view.updateProjectionMatrix()}

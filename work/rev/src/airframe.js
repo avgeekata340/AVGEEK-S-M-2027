@@ -159,7 +159,7 @@ export function airframe(scene,jet,studio=null,profile=solo,mobileData=null){
  const opening={value:0}
  const wells=finishHull(jet,opening)
  canisters(jet,profile)
- const lod=detailLevel(jet,mobileData)
+ let lod=detailLevel(jet,mobileData)
  const economical=matchMedia('(pointer:coarse)').matches
  const mats=new Set(),hairlines=[],painted=[]
  jet.traverse(o=>{
@@ -316,7 +316,7 @@ export function airframe(scene,jet,studio=null,profile=solo,mobileData=null){
   strobe.material.opacity=f.time%1.56<.124?.76:.065
   open(clamp(f.burner+.31*(1-smooth(f.spool,.02,.47))));flame.update(f.time,f.burner,f.ias,f.pos.y)
  }
- return {root,update,joints,gear,reflections(amount){for(const m of mats)if(m.envMapIntensity!==undefined){
+ return {root,update,joints,gear,far(data){lod=detailLevel(jet,data)},reflections(amount){for(const m of mats)if(m.envMapIntensity!==undefined){
    m.userData.sky??=m.envMapIntensity
    m.envMapIntensity=m.userData.sky*amount
   }}}
