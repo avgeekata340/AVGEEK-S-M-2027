@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {V,rad,tau,clamp,mix} from './geo.js'
+import {V,rad,tau,clamp,mix,dusk} from './geo.js'
 import {heavens,film} from './gok.js'
 import {device} from './kademe.js'
 import {storms} from './simsek.js'
@@ -74,7 +74,7 @@ export function atmosphere(scene,r,tex,prefs){
   // The range keeps the afternoon it was designed for.
   const m=day.held?1110:day.minutes,s=sunAt(m,day.sun),e=s.y,snap=was.distanceTo(cam.position)>2500;was.copy(cam.position)
   const light=day.light=ramp(-.13,.16,e),night=1-ramp(-.2,-.02,e),L=hourOf(m)+90*rad,a=Math.cos(L),b=Math.sin(L),p=Math.sin(lat),q=Math.cos(lat)
-  day.night=day.uniforms.night.value=night;day.uniforms.daylight.value=mix(.03,1,light)
+  day.night=day.uniforms.night.value=dusk.value=night;day.uniforms.daylight.value=mix(.03,1,light)
   moonAt(m,moon);u.moon.value.copy(moon);u.moonUp.value.copy(pole);u.spin.value.set(-b,a,0,q*a,q*b,p,p*a,p*b,-q)
   const moonlit=ramp(-.03,.25,moon.y)*night;u.moonlight.value=moonlit
   // Street lights below colour the lower sky of a town at night.
@@ -91,8 +91,10 @@ export function atmosphere(scene,r,tex,prefs){
   const F=u.floor.value.toArray(),G=u.glowUp.value.toArray()
   for(let k=0;k<3;k++)mixed[k]=g.fog[k]+F[k]*1.5+G[k]*.5
   film(mixed,scene.fog.color,r.toneMappingExposure)
-  const amb=[0,1,2].map(k=>g.zenith[k]*.9+g.fog[k]*.42+F[k]*3+G[k]*.4),lum=amb[0]*.25+amb[1]*.6+amb[2]*.15,peak=Math.max(...amb)
-  fill.color.setRGB(...amb.map(v=>mix(v/peak,1,.3)));fill.intensity=Math.min(.95,lum*2.3)*mix(.42,1,light)
+  // After sunset the burning horizon still lights the ground for half an hour.
+  const after=ramp(.09,-.03,e)*ramp(-.27,-.1,e)
+  const amb=[.27,.2,.22].map((v,k)=>g.zenith[k]*.9+g.fog[k]*.42+F[k]*3+G[k]*.4+v*after),lum=amb[0]*.25+amb[1]*.6+amb[2]*.15,peak=Math.max(...amb)
+  fill.color.setRGB(...amb.map(v=>mix(v/peak,1,.3)));fill.intensity=Math.min(.95,lum*2.3)*mix(.42,1,Math.max(light,.7*after))
   const strike=storm.update(cam,t,clouds.uniforms.floorTop.value.x,tex.ground,scene.fog.color);fill.intensity+=strike*mix(.9,.5,light)
   fill.groundColor.setRGB(.5*mix(.3,1,light),.43*mix(.3,1,light),.36*mix(.3,1,light))
   const U=day.uniforms,dim=mix(.42,1,light);U.sunDir.value.copy(lamp);U.sunLight.value.copy(lampCol);U.skyLight.value.set(amb[0],amb[1],amb[2]).multiplyScalar(2.9*dim).addScalar(strike*.8);U.landLight.value.set(amb[0]*.95+lampCol.x*.09*lamp.y,amb[1]*.85+lampCol.y*.08*lamp.y,amb[2]*.6+lampCol.z*.05*lamp.y).multiplyScalar(dim)
@@ -107,13 +109,16 @@ export function atmosphere(scene,r,tex,prefs){
   if(key.shadow.mapSize.x!==size){key.shadow.mapSize.setScalar(size);key.shadow.map?.dispose();key.shadow.map=null}
   detail.shadow=35/size
   // Aloft only the aircraft itself casts, so the map can close in on it.
-  const reach=own&&f.agl>48?10.4:13,view=key.shadow.camera
+  const reach=f.cord>.3?30:own&&f.agl>48?10.4:13,view=key.shadow.camera
   if(view.right!==reach){Object.assign(view,{left:-reach,right:reach,top:reach,bottom:-reach});view.updateProjectionMatrix()}
   // The Typhoon's long, plain curves show every step of a grazing shadow.
   key.shadow.normalBias=f.typhoon?.1:.017
   key.shadow.needsUpdate=r.shadowMap.enabled&&(f.agl<48||own&&prefs.seen!==false)
   scene.fog.density=.000082/(prefs.range*(1+Math.max(0,cam.position.y)*.00019))*mix(.8,1,light)
-  key.target.position.copy(f.pos);key.position.copy(f.pos).addScaledVector(lamp,74)
+  key.target.position.copy(f.pos)
+  // With the brake parachute out, the map covers the aircraft and the canopy behind it.
+  if(f.cord>.3){const h=f.heading*rad;key.target.position.x-=Math.sin(h)*13;key.target.position.z+=Math.cos(h)*13}
+  key.position.copy(key.target.position).addScaledVector(lamp,74)
   // Clouds still see the sun for a while after it has set on the ground.
   if(e>-.07&&u.sunCol.value.x>lampCol.x){lampCol.copy(u.sunCol.value);lamp.copy(s);lamp.y=Math.max(.02,lamp.y);lamp.normalize()}
   clouds.update(cam,t,ground,lamp,lampCol,night,snap)

@@ -7,7 +7,7 @@ import {brakingChute} from './braking-chute.js'
 import * as T from 'three'
 import {recess,baywork,belly} from './sidebay.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {paint,clamp,rng,group,glow,blob,batch,pipe,bulb} from './geo.js'
+import {paint,clamp,rng,group,glow,blob,flashes,batch,pipe,bulb} from './geo.js'
 import {surfaceMaps,TOP,SIDE,WIDE,LONG} from './f22skin.js'
 import {fittings} from './f22parts.js'
 import {flame,liner} from './f22fire.js'
@@ -742,7 +742,7 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
    controls.rudders.forEach((p,i)=>{const s=i?1:-1;p.quaternion.setFromAxisAngle(p.userData.axis,(-f.yaw*23+s*brake*.45)*deg)})
    tanks.forEach(t=>t.visible=!!f.tanks)
    for(const l of nav)l.visible=f.phase!==0
-   strobe.visible=f.phase!==0&&f.time%1.5<.12
+   strobe.visible=f.phase!==0&&flashes(f.time)
    // Vectoring is pitch only, up to 20 degrees, both engines together. The
    // flaps close up in dry power and open as reheat lights.
    const want=clamp(f.pull||0,-1,1)*.35

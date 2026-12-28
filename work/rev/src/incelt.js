@@ -46,7 +46,7 @@ export function refine(root,kind){
   if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!g.attributes.position||Object.hasOwn(o,'onBeforeRender'))return
   const total=(g.index?g.index.count:g.attributes.position.count)/3,k=o.matrixWorld.getMaxScaleOnAxis()||1
   if(!g.boundingSphere)g.computeBoundingSphere()
-  if(o.castShadow&&g.boundingSphere.radius*k<.045)o.castShadow=false
+  if(o.castShadow&&!o.userData.folded&&g.boundingSphere.radius*k<.045)o.castShadow=false
   if(total<260)return
   let e=known.get(g)
   if(!e){

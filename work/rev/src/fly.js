@@ -79,6 +79,12 @@ async function init(profile){
  const mist=vapor(scene,ac.root,profile.wing,prefs),rubber=tyreSmoke(scene,ac.root,profile.wheels)
  const audio=engineSound(prefs,!!f.kind);day.onThunder=d=>{if(running&&!paused)audio.thunder(d)}
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
+ // The landing light: a real beam on computers, so tarmac, markings, trees and
+ // walls ahead come out of the dark. It is always there and only dims.
+ const beam=touch?null:new T.SpotLight(0xfff1d8,0,900,.2,.85,1);if(beam){beam.castShadow=false;scene.add(beam,beam.target)}
+ function lamps(){if(!beam)return;beam.visible=prefs.level>2
+  const on=beam.visible&&f.phase!==0&&f.gearDown&&!f.crash&&ac.root.visible?f.gear*Math.max(0,1-f.agl/320)*day.night:0;beam.intensity=on<.01?0:1500*on
+  beam.position.set(0,1.1,-4.2).applyQuaternion(f.att).add(f.pos);beam.target.position.set(0,-3.2,-104).applyQuaternion(f.att).add(f.pos)}
  const fx=effects(audio),wreck=wrecks({scene,surface:(x,z)=>f.surface(x,z),solid:t.solids.hit,fx,touch,ear:()=>cam.position})
  let last=0,acc=0,notice='',until=0,dirty=true
  const updateRamp=departure(scene,f,el,set,msg=>notify(msg))
@@ -457,7 +463,7 @@ async function init(profile){
    if(running){if(!ending)stores.shoot(flying?dt:0);wreck.update(flying?dt:0,day.light)}
    if(ending)finale(dt)
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
-   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
+   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;lamps();env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:range+14})
    dirty=false

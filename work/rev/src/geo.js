@@ -65,7 +65,16 @@ export function ring(p,m,x,y,z,r,t,axis='z',n=40){
  if(axis==='y')o.rotation.x=pi/2
  return o
 }
+// How dark it is outside, for lamps: they bloom at night and stay visible far off.
+export const dusk={value:0}
+const bloom=s=>{s.uniforms.dusk=dusk
+ s.vertexShader='uniform float dusk;\n'+s.vertexShader.replace('vec2 alignedPosition','scale*=1.+1.3*dusk;scale+=min(9.,-mvPosition.z*.0052*(.25+dusk));vec2 alignedPosition')
+ s.fragmentShader='uniform float dusk;\n'+s.fragmentShader.replace('#include <opaque_fragment>','float hub=smoothstep(.55,1.,diffuseColor.a/max(.001,opacity));outgoingLight=mix(outgoingLight,vec3(1.),hub*.75);diffuseColor.a*=.8+.5*dusk;\n#include <opaque_fragment>')
+}
+// Two quick flashes, then dark, like the discharge lamps of real aircraft.
+export const flashes=t=>{const p=t%1.35;return p<.06||p>.17&&p<.23}
 export function glow(p,x,y,z,color,size,tex,opacity=1){
  let o=place(new T.Sprite(new T.SpriteMaterial({map:tex,color,transparent:true,depthWrite:false,opacity,blending:T.AdditiveBlending,toneMapped:false})),p,x,y,z)
+ o.material.onBeforeCompile=bloom;o.material.customProgramCacheKey=()=>'lamp'
  o.scale.set(size,size,1);return o
 }

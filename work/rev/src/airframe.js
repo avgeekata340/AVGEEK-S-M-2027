@@ -1,7 +1,8 @@
+import {canopy} from './braking-chute.js'
 import {aircraftFinish} from './finish.js'
 import {canisters} from './smoke.js'
 import * as T from 'three'
-import {V,up,rad,clamp,mix,approach,blob,glow,group,rod,mat,grid,mesh,pipe,batch} from './geo.js'
+import {V,up,rad,clamp,mix,approach,blob,glow,flashes,group,rod,mat,grid,mesh,pipe,batch} from './geo.js'
 import {nozzle} from './nozzle.js'
 import {detailLevel} from './detail.js'
 import {solo} from './aircraft.js'
@@ -131,7 +132,7 @@ function noseLinks(jet,leg){
 export function airframe(scene,jet,studio=null,profile=solo,mobileData=null){
  const root=group(scene),mount=group(root),lights=group(root),joints=[]
  mount.add(jet);jet.rotation.y=-Math.PI/2
- const chute=jet.getObjectByName('DRAG_CHUTE')
+ const chute=jet.getObjectByName('DRAG_CHUTE'),billowing=canopy(chute)
  const open=nozzle(jet)
  const glowMat=blob('#ffffff')
  const gear=[]
@@ -308,12 +309,10 @@ export function airframe(scene,jet,studio=null,profile=solo,mobileData=null){
   for(const drive of rods)drive()
   chute.visible=f.cord>.001
   if(chute.visible){
-   const inflate=Math.max(.018,f.chute)*(1+.012*Math.sin(f.time*8))
-   chute.scale.set(Math.max(.001,f.cord),inflate,inflate)
-   chute.rotation.set(.029*Math.sin(f.time*2.9),.018*Math.sin(f.time*2.21)+f.yaw*.095,clamp(f.pitch,-.14,.22)+.009*Math.sin(f.time*4.2))
+   billowing(f,chute)
   }
   for(const lamp of spots)lamp.visible=f.phase!==0&&g>.985&&f.gearDown
-  strobe.material.opacity=f.time%1.56<.124?.76:.065
+  strobe.material.opacity=flashes(f.time)?.95:.03
   open(clamp(f.burner+.31*(1-smooth(f.spool,.02,.47))));flame.update(f.time,f.burner,f.ias,f.pos.y)
  }
  return {root,update,joints,gear,far(data){lod=detailLevel(jet,data)},reflections(amount){for(const m of mats)if(m.envMapIntensity!==undefined){

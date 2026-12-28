@@ -4,7 +4,7 @@ import {aircraftFinish} from './finish.js'
 // of the nose tip: 15.96 m long, 10.95 m across the wing tips, 5.28 m to the fin top.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {paint,clamp,group,glow,blob,batch,pipe,bulb,rod,box} from './geo.js'
+import {paint,clamp,group,glow,blob,flashes,batch,pipe,bulb,rod,box} from './geo.js'
 import {sheet,facet,spline,lathe,blade,store,trolleys} from './f22.js'
 import {brakingChute} from './braking-chute.js'
 import {exhausts} from './plume.js'
@@ -445,7 +445,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
    fire.update(f.time,f.burner,f.speed??f.ias,f.agl)
    if(lamp)lamp.intensity=(f.burner||0)*(.6+.05*Math.sin(f.time*47))
    for(const l of nav)l.visible=f.phase!==0
-   strobe.visible=f.phase!==0&&f.time%1.5<.12
+   strobe.visible=f.phase!==0&&flashes(f.time)
   }}
 }
 export function typhoonDisplay(jet){

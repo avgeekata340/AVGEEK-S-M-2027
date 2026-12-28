@@ -128,7 +128,7 @@ export function ambientOcclusion(renderer,mobile=false){
   u.nd.value=nd;u.shutter.value=0
   const e=camera.matrixWorld.elements,p=camera.position,dt=o?o.time-was.time:0;look.set(-e[8],-e[9],-e[10])
   // In stops: a bright day, the sun in the picture, white haze above the clouds.
-  const day=o?.light??1,glare=sun*day,want=nd*(-.52*day-.85*glare-.16*day*Math.max(0,look.y)+.1*day*Math.max(0,-look.y)+.12*(1-day))
+  const day=o?.light??1,glare=sun*day,want=nd*(-.52*day-.85*glare-.16*day*Math.max(0,look.y)+.1*day*Math.max(0,-look.y)+.34*(1-day))
   stop=dt>0&&dt<1?stop+(want-stop)*(1-Math.exp(-dt*1.6)):want
   renderer.toneMappingExposure=base*2**stop
   rot.extractRotation(camera.matrixWorld)
