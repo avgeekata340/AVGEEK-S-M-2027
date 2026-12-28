@@ -41,21 +41,23 @@ function lunar(n){
 }
 const table=()=>{const t=new T.DataTexture(new Uint16Array(W*H*4),W,H,T.RGBAFormat,T.HalfFloatType);t.magFilter=t.minFilter=T.LinearFilter;return t}
 export function heavens(scene,r,noise,coarse){
- const u={airMap:{value:table()},hazeMap:{value:table()},sun:{value:V(0,1,0)},gain:{value:1},moon:{value:V(0,1,0)},moonUp:{value:V(0,1,0)},moonMap:{value:lunar(coarse?192:384)},moonlight:{value:0},
+ const u={airMap:{value:table()},hazeMap:{value:table()},sun:{value:V(0,1,0)},gain:{value:1},moon:{value:V(0,1,0)},mist:{value:V()},moonUp:{value:V(0,1,0)},moonMap:{value:lunar(coarse?192:384)},moonlight:{value:0},
   disc:{value:V()},night:{value:0},floor:{value:V()},spin:{value:new T.Matrix3()},map2:{value:noise},drift:{value:new T.Vector2()},high:{value:1},glowUp:{value:V()},pixel:{value:1},sunCol:{value:V()},eyeY:{value:0}}
  const dome=new T.Mesh(new T.SphereGeometry(92000,48,32),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms:u,
   vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec3 dir;
-  uniform vec3 moon,moonUp,disc,floor,glowUp,sunCol;uniform sampler2D moonMap,map2;uniform float moonlight,night,high,eyeY;uniform mat3 spin;uniform vec2 drift;
+  uniform vec3 mist,moon,moonUp,disc,floor,glowUp,sunCol;uniform sampler2D moonMap,map2;uniform float moonlight,night,high,eyeY;uniform mat3 spin;uniform vec2 drift;
   ${skyCode}
 // Four readings that make a curve through the texels: no corners when it is magnified.
   vec4 veil(vec2 p){vec2 f=fract(p*256.),c=(f*(f-1.)+.5)/256.,a=p-c,b=p+c;return .25*(texture2D(map2,a)+texture2D(map2,b)+texture2D(map2,vec2(a.x,b.y))+texture2D(map2,vec2(b.x,a.y)));}
   void main(){
    vec3 d=normalize(dir);
    // Beyond the last piece of land the haze simply goes on downwards.
+   // The table itself turns dark there, so the last bright row is kept.
    float dip=sqrt(2.*eyeY/6371000.);
-   vec3 c=clearSky(normalize(vec3(d.x,max(d.y,.004-dip),d.z)));
+   vec3 c=clearSky(normalize(vec3(d.x,max(d.y,.014-.004*smoothstep(0.,-dip-.01,d.y)),d.z)));
+   c=mix(c,mist,.9*(1.-smoothstep(-dip,.012,d.y)));
    float l=dot(d,sun);
    // Night air: a faint glow, brighter low down, and the lights of towns.
    float low=exp(-max(0.,d.y)*5.);
@@ -166,6 +168,7 @@ export function heavens(scene,r,noise,coarse){
    u.gain.value=jump?state.gain:u.gain.value+(state.gain-u.gain.value)*.12
    sunlight(h,s.y,light);for(let k=0;k<3;k++)state.sunlight[k]=light[k]*3.7*state.shine
    sunlight(3200,s.y,light);{const g=light[0]*.3+light[1]*.6+light[2]*.1;u.sunCol.value.set(...light.map(v=>mix(v,g,.16))).multiplyScalar(3.7*state.shine)}
+   u.mist.value.set(...state.fog)
    u.disc.value.set(...state.sunlight).multiplyScalar(20)
    root.position.copy(cam.position)
    const az=Math.atan2(s.z,s.x)

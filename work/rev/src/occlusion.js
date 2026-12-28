@@ -23,6 +23,7 @@ export function ambientOcclusion(renderer,mobile=false){
    // drawing, colours stay full, the corners fall off a little.
    vec3 glass(vec3 rgb){
     if(nd<=0.)return rgb;
+    rgb=clamp(rgb,0.,1.); // lamps and fire go beyond white; the curves below do not
     float y=dot(rgb,vec3(.2126,.7152,.0722));
     vec3 c=rgb-.05*nd*rgb*rgb*rgb*rgb;                         // soft shoulder
     c=mix(c,c*c*(3.-2.*c),.24*nd);                             // film contrast

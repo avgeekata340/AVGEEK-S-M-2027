@@ -59,6 +59,15 @@ function facade(glass,shade){
    float span=max(fwidth(vMapUv.x),fwidth(vMapUv.y));
    roughnessFactor=mix(.82,.155,mix(glassMask,${glass?'.76':'.28'},smoothstep(.01,.065,span)));
    #include <normal_fragment_begin>`)
+  // Glass shows the city low down and the bright sky higher up, broken by
+  // clouds; each pane sits a touch crooked and blinds hang in some of them.
+  if(glass)s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   {vec2 cell=floor(vMapUv*4.);float w1=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),w2=fract(sin(dot(floor(cell/vec2(7.,5.)),vec2(39.3,11.1)))*24634.6);
+    float high=smoothstep(.5,11.,vMapUv.y),cl=.5+.5*sin(vMapUv.x*.9+vMapUv.y*.55+2.2*sin(vMapUv.y*.31+vMapUv.x*.23)),fade=1.-smoothstep(.12,.6,max(fwidth(vMapUv.x),fwidth(vMapUv.y))*4.);
+    float grey=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey)*vec3(.93,1.,1.06),.42);
+    diffuseColor.rgb*=mix(.42,1.02,high)*(.78+.5*smoothstep(.45,.8,cl)*high)*(1.+fade*(.42*(w1-.5)+.12*(w2-.5)));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.29,.26),fade*.4*step(.9,w1));
+    if(fwidth(vMapUv.x)+fwidth(vMapUv.y)<1e-6)diffuseColor.rgb=vec3(.27,.265,.255);}`)
  }
  m.customProgramCacheKey=()=>glass?'office-glazing':'house-glazing'
  return m

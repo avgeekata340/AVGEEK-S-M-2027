@@ -128,11 +128,11 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    vec3 d=normalize((frame*vec4(q*slope,-1.,0.)).xyz);
    vec4 p=back*vec4(d*z+shift,1.);vec2 was=p.xy/p.w*.5+.5;
    float ok=keep*step(0.,p.w)*step(0.,min(was.x,was.y))*step(max(was.x,was.y),1.);
-   vec4 h=clamp(texture(old,was),mean-loose,mean+loose);
+   vec4 h=clamp(texture(old,was),mean-loose*1.35,mean+loose*1.35);
    // Every spot counts its own samples: what has just come into view settles in a
    // few frames instead of keeping its first rough guess for a quarter second.
-   vec2 od=texture(oldDeep,was).rg;float n=ok>0.?od.g:0.;ok*=min(1.,n/(n+1.)/.93);
-   vec4 fresh=mix(mean,c,.45*smoothstep(1.,7.,n));
+   vec2 od=texture(oldDeep,was).rg;float n=ok>0.?od.g:0.;ok*=min(1.,n/(n+1.)/.955);
+   vec4 fresh=mix(mean,c,.45*smoothstep(1.,7.,n)*smoothstep(.25,.9,mean.a));
    colour=mix(fresh,h,ok);deep=vec4(mix(z,od.r,ok*.6),min(n+1.,40.),0.,1.);
   }`})
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),march);quad.frustumCulled=false
@@ -181,7 +181,7 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
    u.seed.value=turn%64
    w.px.value.set(1/W,1/H)
    const far=seen.at.distanceTo(p),cut=fresh||snap||far>900||Math.abs(seen.fov-cam.fov)>6
-   if(cut)laid=0;w.keep.value=Math.min(.93,laid/(laid+1))*(1-.75*clamp(u.flash?.value.w*2||0));laid++;w.shift.value.subVectors(p,seen.at);w.back.value.copy(seen.frame)
+   if(cut)laid=0;w.keep.value=Math.min(.955,laid/(laid+1))*(1-.75*clamp(u.flash?.value.w*2||0));laid++;w.shift.value.subVectors(p,seen.at);w.back.value.copy(seen.frame)
    const kept=r.getRenderTarget(),clear=r.autoClear,shadow=r.shadowMap.autoUpdate;r.autoClear=true;r.shadowMap.autoUpdate=false
    const [a,b]=turn%2?[pair[0],pair[1]]:[pair[1],pair[0]]
    try{
