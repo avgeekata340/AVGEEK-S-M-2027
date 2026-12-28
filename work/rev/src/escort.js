@@ -19,7 +19,7 @@ export function escort({scene,f,el,multi,air,notify}){
  function load(){
   return loaded??=new GLTFLoader().parseAsync(data.buffer,'').then(({scene:base})=>{
    base.traverse(o=>{if(o.isMesh){o.material.side=T.DoubleSide;o.material.envMap=scene.environment}})
-   for(const o of pair){o.model=base.clone();o.model.visible=false;scene.add(o.model)}
+   for(const o of pair){o.model=new T.Group();const body=base.clone();body.rotation.y=Math.PI;o.model.add(body);o.model.visible=false;scene.add(o.model)}
   })
  }
  call.onclick=()=>{
