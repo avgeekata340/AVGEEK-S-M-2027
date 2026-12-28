@@ -9,7 +9,7 @@ def mat(n,c,met=0,rough=.8,alpha=1):
  k=bpy.data.materials.new(n);k.use_nodes=True;b=k.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*[(x/255)**2.2 for x in c],1);b.inputs['Metallic'].default_value=met;b.inputs['Roughness'].default_value=rough
  if alpha<1:b.inputs['Alpha'].default_value=alpha;k.blend_method='BLEND'
  return k
-SUIT=mat('Suit',(92,99,78));GSUIT=mat('GSuit',(70,76,60));VEST=mat('Vest',(58,62,50));BOOT=mat('Boot',(24,23,22),0,.55);GLOVE=mat('Glove',(104,110,88));HELMET=mat('Helmet',(150,154,156),0,.42);VISOR=mat('Visor',(12,13,16),.3,.08);MASK=mat('Mask',(38,41,40),0,.6);WEB=mat('Web',(124,126,112));STEEL=mat('Steel',(150,152,154),.8,.35)
+SUIT=mat('Suit',(122,130,102));GSUIT=mat('GSuit',(98,105,82));VEST=mat('Vest',(80,86,68));BOOT=mat('Boot',(24,23,22),0,.55);GLOVE=mat('Glove',(104,110,88));HELMET=mat('Helmet',(150,154,156),0,.42);VISOR=mat('Visor',(12,13,16),.3,.08);MASK=mat('Mask',(38,41,40),0,.6);WEB=mat('Web',(124,126,112));STEEL=mat('Steel',(150,152,154),.8,.35)
 FRAME=mat('Frame',(58,61,64),.4,.5);PAD=mat('Pad',(74,78,62),0,.95);YELLOW=mat('Yellow',(226,180,24),0,.6);BLACK=mat('Black',(20,20,21),0,.7);GLASS=mat('Lid',(150,120,60),.2,.08,.45)
 sc=bpy.context.scene;col=sc.collection
 def new(name,verts,faces,mt,edges=()):

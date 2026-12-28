@@ -128,11 +128,18 @@ export function bots({surface,emit,foes,threats,flying,now}){
  }
  function think(b,dt,list){
   const threat=danger(b,dt);let power=1,most=b.skill.g
+  if(b.order==='back'&&b.lead)list=[];else if(b.order==='cover'&&b.lead)list=list.filter(o=>o.pos.distanceTo(b.lead.pos)<11000)
   b.pick-=dt;if(b.pick<=0||!list.some(o=>o.id===b.target?.id)){b.pick=2.5;choose(b,list)}else b.target=list.find(o=>o.id===b.target.id)
   const o=b.target
   if(threat&&threat.left<15)defend(b,threat)
   else if(b.route){ // bound for a place, not for a fight
    const {x,z,h,v}=b.route;dir.set(x-b.pos.x,0,z-b.pos.z).normalize();dir.y=clamp((h+surface(b.pos.x,b.pos.z)*.5-b.pos.y)/4000,-.12,.14);dir.normalize();power=b.vel.length()<v?.86:.46;most=Math.min(most,3.5)
+  }
+  else if(!o&&b.order&&b.lead&&!b.lead.crash){ // beside the leader, a little behind
+   const l=b.lead,h=Math.atan2(l.vel.x,-l.vel.z),n=b.slot||0,s=n%2?-1:1,k=1+(n>>1),out=s*(55+45*k),aft=35+40*k,lv=Math.max(120,l.vel.length())
+   lead.set(l.pos.x+Math.cos(h)*out-Math.sin(h)*aft,l.pos.y-6*k,l.pos.z+Math.sin(h)*out+Math.cos(h)*aft);if(l.onGround){const a=time*.05+n;lead.set(l.pos.x+Math.cos(a)*3500,l.pos.y+1500,l.pos.z+Math.sin(a)*3500)}
+   dir.subVectors(lead,b.pos);const d=dir.length(),v=b.vel.length(),along=(dir.x*Math.sin(h)-dir.z*Math.cos(h));dir.addScaledVector(l.vel,l.onGround?0:clamp(2.6-d/3000,1.2,2.6)).normalize()
+   const want=l.onGround?200:lv+clamp(along*.14,-45,110);power=v<want?clamp(.5+(want-v)*.04,.5,1):.12;most=Math.min(most,d<900?5:7)
   }
   else if(!o){dir.copy(b.vel).setY(0).normalize();power=.7}
   else{

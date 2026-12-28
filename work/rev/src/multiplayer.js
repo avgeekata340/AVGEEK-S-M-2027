@@ -254,7 +254,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  return {set support(v){support=v},get localSupport(){return localSupport()},contacts:p=>support?.contacts(p)||[p],speak,call,sync,account:enter,story(s){story=s},
   // Enter a match, or leave it with null.
   fight(w){war=w;fallen.clear();out=[];crowd.clear();fleet.clear();safe=performance.now()+8000;label();if(me)sync()},
-  get me(){return me},get asking(){return asking},get group(){return group},get fleet(){return fleet},get plan(){return war?.plan},get spare(){return war?.spare},get match(){return !!war},
+  get me(){return me},get asking(){return asking},get group(){return group},get fleet(){return fleet},get plan(){return war?.plan},get spare(){return war?.spare},get match(){return !!war},get bots(){return war?.bots?.crew},get side(){return war?.side??0},
   // Who gets the credit when a damaged aircraft is lost later on.
   get blame(){return f.harm?blame:null},lost(){const b=f.harm&&blame;if(b&&!war){report('down',[b.from,b.id,f.pos.x,f.pos.y,f.pos.z]);sync()}blame=null},update,names,target,report,countermeasure,guard,chat:talk,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return war?.local?own():me?.id||0},
   get pilots(){return active()?[...fleet.pilots.values(),...war?.targets||[]]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn},set verdict(fn){verdict=fn}}

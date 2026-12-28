@@ -19,6 +19,8 @@ import {radio,CALLSIGNS} from './radio.js'
 import {checkpoint,lastFlight,restore,departure} from './departure.js'
 import {EXRLoader} from 'three/addons/loaders/EXRLoader.js'
 import {hangar} from './fleet.js'
+import {ejection} from './koltuk.js'
+import {warner,wingman} from './emir.js'
 import {model} from './models.js'
 import {phantomFrame} from './phantom.js'
 import {vapor,tyreSmoke} from './vapor.js'
@@ -134,7 +136,8 @@ async function init(profile){
  const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
- war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev').disabled=false;el('openCareer').disabled=false
+ const rwr=warner({f,el,multi,crew:()=>multi.bots,threats:()=>stores.threats||[],audio}),wing=wingman({f,el,multi,crew:()=>multi.bots,notify,audio,prefs})
+war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
  const profiles=levels[device.kind];quality.value=device.start;el('deviceKind').textContent=device.label+' ayarı'
@@ -185,12 +188,12 @@ async function init(profile){
    }else f.reset(mode,field.value||dest.value,dest.value||null)
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
-   support.reset();asena.reset();alerts.reset();shield.reset();stores.reset();provision()
+   support.reset();asena.reset();rwr.reset();alerts.reset();shield.reset();stores.reset();provision()
    f.departure=war.active||gorev.active?'':field.value
    trail.reset();comms.reset(f)
    navigation.reset();view(0);until=0;acc=0;multi.begin()
   }
-  savedAt=f.time-5;updateRamp();clear();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
+  savedAt=f.time-5;updateRamp();clear();seat.load();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
   try{audio.start()}catch{set('audio','Ses yok')}
   comms.resume()
@@ -199,13 +202,14 @@ async function init(profile){
   if(!running)return
   if(el('mapDialog').open)el('mapDialog').close()
   if(!end)saveFree(f)
-  running=false;paused=!end;ending=null;clear();comms.pause();audio.quiet();ui(false)
+  running=false;paused=!end;ending=null;seat.clear();clear();comms.pause();audio.quiet();ui(false)
   panel.hidden=false;el('flightui').hidden=true
   set('title',end?f.crash||gorev.active&&gorev.verdict||'İniş tamamlandı':'Uçuş duraklatıldı')
   set('intro',Math.floor(f.time/60)+' dk '+Math.floor(f.time%60)+' sn   ·   '+(f.travel/1000).toFixed(2)+' km   ·   '+Math.round(f.peakSpeed)+' kt azami hız')
   const data=el('data');data.hidden=false;data.replaceChildren()
   const rows=[['En yüksek irtifa (AGL)',Math.round(f.maxAgl*feet)+' ft'],['G aralığı',f.minG.toFixed(1)+' / '+f.peak.toFixed(1)]]
   if(f.burns)rows.push(['Yakıt','%'+Math.ceil(100*f.fuel/f.fuelMax)+' · '+Math.round(f.fuel)+' kg'],['Rüzgâr',f.windX||f.windZ?String(wind()).padStart(3,'0')+'° · '+Math.round(Math.hypot(f.windX,f.windZ)*.6*kts)+' kt':'Sakin'])
+  if(f.crash&&f.safe)rows.unshift(['Pilot','Paraşütle sağ indi'])
   if(f.touchdown)rows.push(['İniş pisti',f.touchdown.label])
   {const g=!f.crash&&landing(f);if(g)rows.unshift(['İniş notu',g.mark+' · '+g.name],['Nasıldı',g.why])}
   if(f.contactId)rows.push(['Temas',Math.round(f.touchSpeed)+' kt · '+f.impact.toFixed(1)+' m/s'],['Yerde alınan yol',Math.round(f.runout)+' m'])
@@ -220,19 +224,32 @@ async function init(profile){
  // Going down: the aircraft burns, breaks up and hits the ground while the
  // camera stays with it. Small mistakes on the ground end the flight at once.
  let ending=null
+ const seat=ejection({scene,surface:(x,z)=>f.surface(x,z),touch,fx,light:()=>day.light}),glasses=[]
+ // Out by the seat: hit in the air, with enough height for the canopy to open.
+ function leave(){
+  if(!/^(Vuruldun|Uçak yanarak)/.test(f.crash)||f.onGround||f.agl<35||!seat.start({body:ac.root,vel:f.vel,cockpit:profile.seat,wind:{x:f.windX,z:f.windZ}}))return false
+  // The glass of the cockpit has flown off.
+  const at=new T.Vector3(...profile.seat).applyQuaternion(ac.root.quaternion).add(ac.root.position),box=new T.Box3(),mid=new T.Vector3()
+  ac.root.traverseVisible(o=>{if(o.isMesh&&!Array.isArray(o.material)&&o.material.transparent&&o.material.blending===T.NormalBlending&&box.setFromObject(o).getCenter(mid).distanceTo(at)<1.6)glasses.push(o)});for(const o of glasses)o.visible=false
+  return true
+ }
  const eye=new T.Vector3(),seen=new T.Vector3(),swing=new T.Vector3()
  function collapse(){
   const ground=f.onGround||f.agl<4;audio.quiet();fx.gun(false);stores.camera(false);ui(false);ac.root.visible=true;if(ground&&f.vel.y>-2)f.vel.y=2
-  ending={t:0,skip:false,turn:Math.atan2(-f.vel.x,-f.vel.z)+.5,w:wreck.down(ac.root,{pos:ac.root.position,vel:f.vel,att:ac.root.quaternion,own:true,keep:true,ground,intact:Math.random()<.6})}
+  ending={t:0,skip:false,turn:Math.atan2(-f.vel.x,-f.vel.z)+.5,w:wreck.down(ac.root,{pos:ac.root.position,vel:f.vel,att:ac.root.quaternion,own:true,keep:true,ground,intact:leave()||Math.random()<.6})}
   seen.copy(ending.w.pos);f.burner=0;f.smoke=f.deployed=false;document.body.classList.add('falling')
  }
  function finale(dt){
+  if(seat.on){seat.update(dt);seat.view(cam,dt);f.pos.copy(ending.w.pos);f.time+=dt;ending.t+=dt;f.agl=Math.max(5,cam.position.y-f.surface(cam.position.x,cam.position.z));f.safe=true;if(seat.done||ending.skip&&ending.t>.8)over();return}
   const {w}=ending;ending.t+=dt;ending.turn+=dt*.16;if(w.down)ending.over=(ending.over||0)+dt
   f.pos.copy(w.pos);f.time+=dt;f.agl=f.pos.y-f.surface(f.pos.x,f.pos.z)
   seen.lerp(w.pos,1-Math.exp(-dt*(w.down?3:12)));const far=w.down?74:w.pieces?58:36
   eye.set(Math.sin(ending.turn)*far,far*.3,Math.cos(ending.turn)*far).add(seen);eye.y=Math.max(eye.y,f.surface(eye.x,eye.z)+5)
   cam.position.lerp(eye,ending.t<dt*2?1:1-Math.exp(-dt*7));cam.position.y=Math.max(cam.position.y,f.surface(cam.position.x,cam.position.z)+3);cam.up.set(0,1,0);swing.copy(seen);if(cam.parent)swing.add(cam.parent.position);cam.lookAt(swing);cam.fov=46;cam.near=.6;cam.updateProjectionMatrix();cam.updateMatrixWorld()
-  if(ending.over>4.2||ending.t>17||ending.skip&&ending.t>.8){ending=null;document.body.classList.remove('falling');ac.root.visible=false;multi.lost();if(war.active)war.bail();else stop(true)}
+  if(ending.over>4.2||ending.t>17||ending.skip&&ending.t>.8)over()
+ }
+ function over(){
+  ending=null;seat.clear();for(const o of glasses)o.visible=true;glasses.length=0;document.body.classList.remove('falling');ac.root.visible=false;multi.lost();if(war.active)war.bail();else stop(true)
  }
  // Wind and fuel belong to free flights: matches, missions and the training
  // field stay as they are. The runway in use always faces roughly into the wind.
@@ -308,7 +325,7 @@ async function init(profile){
  const actions={
   gear:()=>notify(f.toggleGear()),speed:()=>{f.speedbrake=!f.speedbrake},
   smoke:()=>{f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
-  chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),probe:()=>asena.probe(),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
+  chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),probe:()=>asena.probe(),wing:()=>wing.press(),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
   map:liveMap,target:liveMap,restart:()=>{if(!war.active)start(true)},pause:()=>stop()
  }
@@ -452,12 +469,12 @@ async function init(profile){
     pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:clamp(kol.stick.yaw+key('rudderR')-key('rudderL'),-1,1),pull:p}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
-   stores.trigger(key('fire'));damage(dt);alerts.update(dt)
+   stores.trigger(key('fire'));wing.update(dt,true,()=>stores.air.target?.target.id);damage(dt);alerts.update(dt)
    if(!f.training&&!f.crash&&t.solids.update(f,profile.wing.tip[0]+.2))f.crash='Binaya çarptın'
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
-  asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out)
+  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out)
   if(flying||(dirty&&!el('mapDialog').open)){
    const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){

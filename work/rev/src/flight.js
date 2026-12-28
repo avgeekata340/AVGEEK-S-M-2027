@@ -14,7 +14,7 @@ export class Flight {
   this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=0;this.harm=null;this.stall=0;this.landing=null
   // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
   // out of the way until a free flight switches them on.
-  this.windX=this.windZ=0;this.burns=false
+  this.windX=this.windZ=0;this.safe=false;this.burns=false
   this.fuelMax=this.fuel=this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
   const final=mode==='landing'
   this.mode=mode

@@ -87,7 +87,8 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   const [n=0,rank=0]=task.foes||[];for(let i=0;i<n;i++){const b=pilot(seat+i,'Düşman '+(i+1),(i+(task.n||0))%2,rank,[x+(i-(n-1)/2)*1900,z+i*1300],[f.pos.x,f.pos.z],3200+i*250,235);if(prey)b.prey=prey}
  }
  // The whole scene of a mission; called again when it is started over.
- function place(){
+ function place(){scene();pair()}
+ function scene(){
   clean();closing=0;verdict='';step=0;memo={};friend=null;bombers=[];clock=0;hud.classList.remove('won','lost')
   if(task.id==='egitim'){multi.fight(null);w=null;f.reset('runway','LTAN-01');LESSON[0].begin?.();return}
   if(task.hour!==undefined){was??=[day.minutes,day.speed];setTime(task.hour*60,0)}else home()
@@ -148,6 +149,12 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   if(s.tanker&&!memo.called&&(s.air?clock>1.2:!f.onGround&&f.agl>500)){memo.called=true;asena.escort(s.mates,3+s.mate);if(asena.state==='off')asena.call.onclick()}
   if(s.limit&&clock>s.limit*60)return end(!memo.enemies||!foes().length&&!foesUp().length,'Süre doldu')
   if(memo.enemies&&!memo.clear&&clock>2&&!foes().length&&!foesUp().length){memo.clear=true;notify('Düşman kalmadı · İstediğin kadar uçabilirsin')}
+ }
+ // From captain on nobody flies alone: a wingman who covers until told otherwise.
+ function pair(){
+  if(!task.n||task.rank<1||!w||task.kind==='eskort')return
+  const h=Math.atan2(f.vel.x,-f.vel.z),x=f.pos.x+Math.cos(h)*110-Math.sin(h)*90,z=f.pos.z+Math.sin(h)*110+Math.cos(h)*90
+  const b=pilot(60,'Kol 2',f.lightning?2:f.kind,task.rank+1,[x,z],[x+f.vel.x*99,z+f.vel.z*99],f.pos.y-f.surface(x,z),f.speed,true,0);b.lead=f;b.order='cover';b.slot=0
  }
  const home=()=>{if(was){setTime(...was);was=null}}
  function fell(id,by){
