@@ -9,7 +9,7 @@ def mat(name,c,metal=.22,r=.54):
  node.inputs['Base Color'].default_value=(*[(v/255)**2.2 for v in bytes.fromhex(c)],1)
  node.inputs['Metallic'].default_value=metal;node.inputs['Roughness'].default_value=r
  return a
-skin=mat('Antrasit','393f47');rim=mat('Kenar','59636e');dark=mat('Derz','272f3b');hot=mat('Egzoz','79695f',.8,.31);black=mat('Kanal','111621');white=mat('Baskı','d4dae0');red=mat('Al','bd1b29')
+skin=mat('Antrasit','393f47');rim=mat('Kenar','59636e');dark=mat('Derz','272f3b');hot=mat('Egzoz','79695f',.8,.31);black=mat('Kanal','111621');white=mat('Mat baskı','a3aab0',.04,.82);flag=mat('Düşük görünürlük','232931',.05,.8)
 def obj(name,v,f,a,smooth=False):
  g=b.data.meshes.new(name);g.from_pydata(v,[],f);g.update();g.materials.append(a)
  for p in g.polygons:p.use_smooth=smooth
@@ -37,16 +37,35 @@ def ring(y,w,h,l):
  return [(w*x,y,z) for x,z in half+[(-x,z) for x,z in half[-2:0:-1]]]
 loft([ring(*s) for s in stations],skin)
 tube((0,-7.25,0),(0,-6.66,0),.003,rim,.026)
+# Stencil coordinates are projected onto the actual skin triangles.
+from mathutils.bvhtree import BVHTree
+def project(o):
+ g=o.data;g.calc_loop_triangles()
+ return BVHTree.FromPolygons([v.co for v in g.vertices],[t.vertices[:] for t in g.loop_triangles],all_triangles=True)
+def insignia(pos,r,ring=True):
+ if ring:
+  for j in range(48):
+   plate([pos(k*r*m.cos(i*m.pi/24),k*r*m.sin(i*m.pi/24)) for i,k in [(j,1),(j+1,1),(j+1,.8),(j,.8)]],white)
+ # Crescent as a single cutout silhouette; no overlaid disc.
+ a,b,d=.55*r,.433*r,.164*r
+ x=(a*a-b*b+d*d)/(2*d)
+ alpha,beta=m.acos(x/a),m.acos((x-d)/b)
+ def arc(radius,off,theta,i):
+  t=theta+(2*m.pi-2*theta)*i/36
+  return pos(off-.205*r+radius*m.cos(t),radius*m.sin(t))
+ plate([arc(a,0,alpha,i) for i in range(37)]+[arc(b,d,beta,i) for i in range(35,0,-1)],white)
+ plate([pos(r*(.464+(.26 if i%2==0 else .1)*m.cos(i*m.pi/5)),r*(.26 if i%2==0 else .1)*m.sin(i*m.pi/5)) for i in range(10)],white)
 def foil(sections):
  rows=[]
  for x,y,z,c,t in sections:
   rows.append([(x,y+c*k,z+t*h) for k,h in [(0,0),(.12,.68),(.38,1),(.77,.54),(1,0),(.77,-.47),(.38,-.8),(.12,-.68)]])
- loft(rows,skin);plate(rows[-1],rim)
+ shell=loft(rows,skin);plate(rows[-1],rim)
  for i in [0,3,4]:
   for r,q in zip(rows,rows[1:]):tube(r[i],q[i],.014,rim if i==0 else dark)
+ return shell
 for s in [-1,1]:
  # Planform traced against the overhead Baykar photograph, scaled to ten metres.
- foil([(s*.83,-.54,-.03,5.54,.29),(s*1.59,.47,.012,4.33,.19),(s*4.986,3.46,.08,.72,.048)])
+ wing=foil([(s*.83,-.54,-.03,5.54,.29),(s*1.59,.47,.012,4.33,.19),(s*4.986,3.46,.08,.72,.048)])
  foil([(s*.73,-3.27,.12,2.38,.084),(s*2.67,-1.4,.19,.58,.031)])
  for i in range(1,5):
   u=i/5;x=s*(1.59+3.396*u);y=.47+2.99*u;c=4.33-3.61*u
@@ -75,18 +94,25 @@ for s in [-1,1]:
  rows=[]
  for z,y,c,t in [(-.08,2.95,4.25,.11),(.36,3.56,3.62,.091),(2.49,6.01,1.21,.029)]:
   rows.append([tail(y+c*u,z,t*v) for u,v in [(0,0),(.19,1),(.76,.6),(1,0),(.76,-.6),(.19,-1)]])
- loft(rows,skin);plate(rows[-1],rim)
+ shell=loft(rows,skin);plate(rows[-1],rim)
+ fin=project(shell)
  for i in [0,2,4]:tube(rows[1][i],rows[2][i],.012,dark if i else rim)
  for z in [1.05,1.32,1.59]:
   plate([tail(4.22+z*.91,z,-.094),tail(7.14,z,-.094),tail(7.14,z+.14,-.094),tail(4.35+z*.91,z+.14,-.094)],rim)
- plate([tail(y,z,.068) for y,z in [(5.72,1.67),(6.49,1.67),(6.49,2.12),(5.72,2.12)]],red)
- def disk(y,z,r,d,a):
-  plate([tail(y+r*m.cos(i*m.pi/14),z+r*m.sin(i*m.pi/14),d) for i in range(28)],a)
- disk(6.01,1.9,.154,.072,white);disk(6.068,1.9,.122,.075,red)
- plate([tail(6.24+(.084 if i%2==0 else .036)*m.cos(i*m.pi/5),1.9+(.084 if i%2==0 else .036)*m.sin(i*m.pi/5),.078) for i in range(10)],white)
- for text,y,z,size in [('BAYRAKTAR',4.92,.85,.158),('KIZILELMA',5.02,.67,.147),('TC-ÖZB',5.71,1.4,.185)]:
-  b.ops.object.text_add(location=tail(y if s>0 else y+len(text)*size*.69,z,.114),rotation=(m.pi/2+s*0+.455,0,s*m.pi/2))
-  o=b.context.object;o.data.body=text;o.data.resolution_u=4;o.data.size=size;o.data.materials.append(white);b.ops.object.convert(target='MESH')
+ def ink(y,z,lift=.004):
+  hit=fin.ray_cast((s*4,y,z),(-s,0,0))[0]
+  return (hit.x+s*lift,y,z)
+ # Monochrome game livery; the photographed prototype carries a red flag.
+ plate([ink(y,z,.003) for y,z in [(5.84,1.65),(6.38,1.65),(6.38,1.973),(5.84,1.973)]],flag)
+ insignia(lambda u,v:ink(6.11+u,1.812+v/1.11,.009),.171,False)
+ for text,y,z,size,squeeze in [('BAYRAKTAR',5.72,.894,.084,.9),('KIZILELMA',5.72,.756,.137,.91),('TC-ÖZB',6.11,1.484,.121,.76)]:
+  b.ops.object.text_add()
+  o=b.context.object;o.data.body=text;o.data.align_x='CENTER';o.data.size=size;o.data.resolution_u=5;o.data.space_character=1.08;o.data.materials.append(white)
+  b.ops.object.convert(target='MESH')
+  for v in o.data.vertices:
+   u,h,_=v.co
+   v.co=ink(y+s*u*squeeze,z+h/1.11)
+  o.data.update()
  for j in range(5):tube((s*(.32+.05*j),3.75,.675-.036*j),(s*(.32+.05*j),4.43,.65-.036*j),.016,dark)
  # Faint dorsal panel edges with flush captive screws
  for a,d in zip(stations[5:9],stations[6:10]):
@@ -99,14 +125,13 @@ for s in [-1,1]:
    x,y,z=crown((j+.5)/5,.214)
    tube((x,y,z-.004),(x,y,z+.005),.014,rim,n=6)
   tube(crown(0,0),crown(0,.235),.006,dark,n=5)
- # Wing inspection circle and spine service strips
- if s==1:
-  def upper(u,k):
-   x=1.59+3.396*u
-   return (x,.47+2.99*u+(4.33-3.61*u)*k,.012+.068*u+(.19-.142*u)*(1-.46*(k-.38)/.39)+.004)
-  for radius in [.193,.147]:
-   arc=[upper(.86+radius*m.cos(j*m.pi/16)/3.396,.58+radius*m.sin(j*m.pi/16)/1.23) for j in range(33)]
-   for a,d in zip(arc,arc[1:]):tube(a,d,.011,rim,n=6)
+ # Baykar overhead reference: a pale annular crescent and star at the tip.
+ surface=project(wing)
+ def roundel(u,v):
+  x,y=s*(4.32-v),3.55+u
+  hit=surface.ray_cast((x,y,s),(0,0,-s))[0]
+  return (x,y,hit.z+s*.006)
+ insignia(roundel,.202)
  # Flush access hatches follow the aircraft keel rather than floating below it.
  def deck(y):
   for a,d in zip(stations,stations[1:]):
@@ -133,10 +158,10 @@ for s in [-1,1]:
   for j in range(4):bolt(x+.068*m.cos(j*m.pi/2),y+.068*m.sin(j*m.pi/2),deck(y)-.016)
  # Stacked chevrons above the maker inscription
  for i in range(3):
-  z=1.01+i*.064
+  z=1.012+i*.048
   for sign in [-1,1]:
-   width=.27+.088*i
-   plate([tail(5.72+sign*u,z+h,.099) for u,h in [(.035,0),(width,0),(width+.072,.04),(.035,.04)]],rim)
+   width=.196+.065*i
+   plate([ink(5.72+sign*u,z+h) for u,h in [(.035,0),(width,0),(width+.052,.029),(.035,.029)]],rim)
  # Rudder hinge and restrained exposed fasteners.
  tube(tail(.48+3.1,.42,.098),tail(6.12,2.35,.048),.009,dark)
  for j in range(10):
