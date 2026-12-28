@@ -158,7 +158,12 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   if(kind==='blast')war?.blast?.(data,own())
  }}
  // What a computer pilot does is told to the others and happens here in the same way.
+ let support
+ const localSupport=()=>!!(war?.local||war?.alone&&war.able())
  function speak({id,name},kind,data){
+  if(localSupport()&&(support?.find(id)||support?.find(kind==='shot'?data[7]:data[4]))){
+   receive({from:id,name,kind,d:data});return
+  }
   data=data.map(v=>+v.toFixed(2));out.push([kind,data,id]);soon();receive({from:id,name,kind,d:data})
  }
  const nameOf=id=>id===own()?me?.name||'Sen':story?.nameOf(id)||fleet.pilots.get(id)?.name||''
@@ -172,9 +177,12 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    if(shield&&(war||flying())){const k=d[0]&1?'chaff':'flare';visual('cm',k,shield.remote(k,at,V(d[4],d[5],d[6])),from,null,{worked:d[0]>1})}
   }else if(kind==='shot'){
    // Nothing is said here: the warning comes when this aircraft notices the missile.
-   visual('shot',d[0],at,V(d[4],d[5],d[6]),d[7]===mine?f:fleet.pilots.get(d[7]),{from,name,kind:fleet.pilots.get(from)?.kind||0,land:war?.targets?.find(o=>o.id===from)?.type,bot:!!war&&from<0&&war.able()&&(war.bots.has(from)||war.host!==false&&!!war.targets?.some(o=>o.id===from)),aim:d[7]})
+   visual('shot',d[0],at,V(d[4],d[5],d[6]),d[7]===mine?f:(localSupport()&&(support?.find(d[7])||war.targets?.find(t=>t.id===d[7])))||fleet.pilots.get(d[7]),{from,name,kind:fleet.pilots.get(from)?.kind||0,land:war?.targets?.find(o=>o.id===from)?.type,bot:!!war&&from<0&&war.able()&&(!!support?.find(from)||war.bots.has(from)||war.host!==false&&!!war.targets?.some(o=>o.id===from)),aim:d[7]})
   }else if(kind==='blast'){
-   visual('blast',d[0],at,null,null,{from});war?.blast?.(d,from)
+   visual('blast',d[0],at,null,null,{from})
+   if(localSupport()&&support?.hit(d[4]))return
+   if(localSupport()&&support?.find(from))from=mine
+   war?.blast?.(d,from)
    if(war?.bots.has(d[4])){war.bots.hit(d[4],from,d[0]);return}
    if(war?.mock&&d[4]===mine){war.mock(from,d[0]);return}
    if(!can()||!flying()||!war&&frozen()||f.crash||fleet.pilots.get(from)?.friend||performance.now()<safe||!items[d[0]]||d[0]===gun&&d[4]!==mine)return
@@ -242,7 +250,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   if(active()){out.push(['cm',[(kind==='chaff'?1:0)+(worked?2:0),pos.x,pos.y,pos.z,vel.x,vel.y,vel.z].map(v=>+v.toFixed(2))]);soon()}
  }
  function guard(s){shield=s}
- return {speak,call,sync,account:enter,story(s){story=s},
+ return {set support(v){support=v},get localSupport(){return localSupport()},contacts:p=>support?.contacts(p)||[p],speak,call,sync,account:enter,story(s){story=s},
   // Enter a match, or leave it with null.
   fight(w){war=w;fallen.clear();out=[];crowd.clear();fleet.clear();safe=performance.now()+8000;label();if(me)sync()},
   get me(){return me},get asking(){return asking},get group(){return group},get fleet(){return fleet},get plan(){return war?.plan},get spare(){return war?.spare},get match(){return !!war},

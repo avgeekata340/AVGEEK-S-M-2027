@@ -1,0 +1,103 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import data from './kizilelma.glb'
+import {items} from './stores.js'
+
+const duration=96, V=()=>new T.Vector3(), ease=T.MathUtils.smoothstep
+export function escort({scene,f,el,multi,air,notify}){
+ const call=el('uavCall'),box=el('uav'),radar=el('uavRadar'),order=el('uavOrder'),track=el('uavTrack')
+ const pair=[-1,1].map((side,i)=>({id:-9101-i,sideSign:side,name:'KIZILELMA '+(i+1),pos:V(),vel:V(),att:new T.Quaternion(),ground:false,stopped:false}))
+ let loaded,active=false,delay=0,time=0,relay=false,progress=-1,selected=0
+ const alive=()=>pair.filter(o=>o.ready&&!o.lost)
+ function reset(){
+  active=relay=false;delay=time=f.formation=selected=0;progress=-1
+  for(const o of pair){o.ready=o.lost=o.started=false;o.rounds=2;if(o.model)o.model.visible=false}
+  call.disabled=false;call.textContent='Destek UAV çağır';call.style.removeProperty('--done')
+  radar.hidden=order.hidden=track.hidden=box.hidden=true;radar.setAttribute('aria-pressed','false')
+ }
+ reset()
+ function load(){
+  return loaded??=new GLTFLoader().parseAsync(data.buffer,'').then(({scene:base})=>{
+   base.traverse(o=>{if(o.isMesh){o.material.side=T.DoubleSide;o.material.envMap=scene.environment}})
+   for(const o of pair){o.model=base.clone();o.model.visible=false;scene.add(o.model)}
+  })
+ }
+ call.onclick=()=>{
+  if(active||f.onGround||f.crash)return
+  call.disabled=active=true
+  load().catch(()=>{loaded=null;reset();notify('KIZILELMA modeli yüklenemedi')})
+  notify('İki KIZILELMA yolda · 1 dk 36 sn')
+ }
+ const contacts=()=>multi.pilots.filter(t=>t.foe&&!t.over&&!t.burning&&(t.site||!t.ground))
+ function pick(){
+  const list=contacts()
+  return list.find(t=>t.id===air.target?.target.id)||list.find(t=>t.id===selected)||list.sort((a,b)=>a.pos.distanceToSquared(f.pos)-b.pos.distanceToSquared(f.pos))[0]
+ }
+ track.onclick=()=>{
+  const list=contacts()
+  if(air.target)return notify('Hedef değiştirmek için mevcut kilidi bırak')
+  selected=list[(list.findIndex(t=>t.id===(selected||pick()?.id))+1)%list.length]?.id||0
+ }
+ radar.onclick=()=>{
+  if(!alive().length||!multi.localSupport)return
+  relay=!relay;radar.setAttribute('aria-pressed',String(relay))
+  notify(relay?'Radar devredildi · Yeni temaslar KIZILELMA üzerinden':'Uçak radarı açık')
+ }
+ order.onclick=()=>{
+  const t=pick(),o=alive().sort((a,b)=>b.rounds-a.rounds)[0]
+  if(!multi.localSupport||!o||!t||delay>0||!o.rounds)return
+  // Use the existing game projectile and mission hit callbacks, with separate inventory.
+  const id=items.findIndex(i=>i.name===(t.site?'AGM-65 Maverick':'AIM-120C AMRAAM'))
+  if(id<0)return
+  const p=o.pos.clone();p.y-=1
+  multi.speak(o,'shot',[id,...p.toArray(),...o.vel.toArray(),t.id])
+  o.rounds--;delay=6;el('weapons').hidden=true;notify(o.name+' → '+t.name)
+ }
+ const offset=V(),correction=V(),q=new T.Quaternion(),rot=new T.Euler()
+ function update(dt,show){
+  box.hidden=!show||f.onGround||!!f.crash
+  if(f.crash&&active)reset()
+  if(!active||!dt)return
+  time+=dt;delay=Math.max(0,delay-dt)
+  const percent=Math.min(100,Math.floor(time/duration*100))
+  if(progress!==percent){
+   progress=percent;call.style.setProperty('--done',percent+'%')
+   call.textContent='UAV · %'+percent+' · '+Math.ceil(duration-time)+' sn'
+  }
+  for(const o of pair){
+   if(!o.model||o.lost)continue
+   const s=o.sideSign,eta=s<0?90:duration,k=Math.min(time/eta,1),far=(1-k)**2
+   // Carry the distant rendezvous in the horizontal frame, then ease into bank.
+   const roll=ease(k,.68,1),a=f.att,forward=offset.set(0,0,1).applyQuaternion(a)
+   q.setFromAxisAngle(correction.set(0,1,0),Math.atan2(forward.x,forward.z)).slerp(a,roll)
+   if(!o.started)o.frame=q.clone()
+   o.frame.slerp(q,1-Math.exp(-dt*(2.6+roll*3)))
+   const drift=Math.sin(time*.67+s)
+   offset.set(s*(15+far*830+.42*drift),2.6+far*245+.46*Math.sin(time*.91+s*2),6+far*4250+1.1*Math.cos(time*.39+s)).applyQuaternion(o.frame)
+   offset.y=Math.max(offset.y,f.surface(f.pos.x+offset.x,f.pos.z+offset.z)+13-f.pos.y)
+   if(!o.started){o.rel=offset.clone();o.started=true}
+   correction.subVectors(offset,o.rel).multiplyScalar(1-Math.exp(-dt*4))
+   o.rel.add(correction);o.pos.copy(f.pos).add(o.rel);o.vel.copy(f.vel).addScaledVector(correction,1/dt)
+   o.att.copy(o.frame).multiply(q.setFromEuler(rot.set(-far*.045+.009*drift,s*(.17*(1-k)+.009*drift),s*.08*(1-k)+.028*drift)))
+   o.model.position.copy(o.pos);o.model.quaternion.copy(o.att);o.model.visible=true
+   if(!o.ready&&k>=1){o.ready=true;notify(o.name+(s<0?' sol':' sağ')+' kolda')}
+  }
+  const live=alive(),local=multi.localSupport,rounds=live.reduce((n,o)=>n+o.rounds,0)
+  if(!live.length||!local)relay=false
+  f.formation=ease(time,82,96)*(live.length||time<duration?1:0)
+  if(time>=duration){call.textContent=live.length?'KIZILELMA · '+live.length+'/2':'UAV · Bağlantı kesildi'}
+  radar.hidden=order.hidden=track.hidden=!live.length||!local
+  if(!radar.hidden){
+   const t=pick()
+   radar.textContent=relay?'Radar · UAV':'Radar · Uçak'
+   track.textContent=t?t.name+' · '+(f.pos.distanceTo(t.pos)/1000).toFixed(1)+' km':'Temas yok'
+   order.textContent='KIZILELMA · Görev ver × '+rounds+(delay?' · '+Math.ceil(delay)+' sn':'')
+   order.disabled=!t||!rounds||delay>0
+  }
+ }
+ return {update,reset,find:id=>pair.find(o=>o.id===id&&o.ready&&!o.lost),
+  contacts:player=>relay&&multi.localSupport&&alive().length?alive():[player],
+  hit(id){const o=pair.find(o=>o.id===id);if(!o)return false
+   if(!o.lost){o.lost=true;o.model.visible=false;notify(o.name+' kaybedildi'+(!alive().length?' · Uçak radarı açık':''))}
+   return true}}
+}

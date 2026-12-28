@@ -59,7 +59,7 @@ export function savas({cam,f,el,multi,army,ground,notify,clear,launch,leave,flyi
   threats:id=>air.to(id),flying:(target,side)=>air.to(target).filter(m=>{const s=m.bot&&seatOf(m.from);return s&&s.seat<8&&sideOf(s.seat)===side}).length,
   foes:side=>{
    const list=multi.pilots.filter(o=>o.side!==side&&!o.site)
-   if(w&&w.side!==side&&!f.crash)list.push({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround,stopped:false})
+   if(w&&w.side!==side&&!f.crash)list.push(...multi.contacts({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround,stopped:false}))
    return list
   }})
  const seatOf=id=>match?.seats.find(s=>s.id===id),mySeat=()=>match?.seats.find(s=>s.uid===multi.id)
@@ -234,7 +234,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
   notify(match.air?'Savaş başladı · '+match.seats.filter(x=>x.seat<8&&sideOf(x.seat)!==w.side).length+' rakip uçak':'Kalk ve rakibi bul · Shift veya gaz kolu ile tam gaz')
  }
  // The aircraft air defence of one side may fire at.
- const hostile=side=>{const l=multi.pilots.filter(o=>!o.site&&o.side!==side);if(w&&w.side!==side&&!f.crash&&!out)l.push({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround});return l}
+ const hostile=side=>{const l=multi.pilots.filter(o=>!o.site&&o.side!==side);if(w&&w.side!==side&&!f.crash&&!out)l.push(...multi.contacts({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround}));return l}
  // The aircraft at its place on the runway, or already flying.
  function place(){
   const at=spot(w.side?match.away:match.home,w.seat%4);f.reset('runway',at.r.key);f.pos.set(at.x,f.surface(at.x,at.z),at.z)

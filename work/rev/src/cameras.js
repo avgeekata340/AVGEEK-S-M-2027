@@ -73,7 +73,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
    const theta=az+(rear?0:-.73+.22*Math.sin(.27*f.time))-.52*f.cord
    const phi=clamp((rear?.203:.31)+tilt+.057*Math.sin(f.time*.19)*(rear?0:1),-.97,1.31)
    // Maintain clearance for the tail, plume and wing tips during high-rate rolls.
-   const dist=(rear?19.65:21.3)*(1+f.cord*.62)*fit
+   const dist=(rear?19.65:21.3)*(1+(f.formation||0)*1.52)*(1+f.cord*.62)*fit
    cam.near=clamp((dist-10)*.28,.48,2.4)
    rel.set(Math.sin(theta)*Math.cos(phi),Math.sin(phi),Math.cos(theta)*Math.cos(phi)).multiplyScalar(dist).applyQuaternion(lag)
    target.copy(center).addScaledVector(axis,-.46+f.cord*6.1+f.burner*(rear?.55:1.1))

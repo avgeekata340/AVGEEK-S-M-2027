@@ -35,7 +35,7 @@ export function missions({f,el,multi,army,notify,launch,train,finish,cams,key,pa
  let task=null,air=null,w=null,friend=null,bomber=null,step=0,memo={},closing=0,verdict='',clock=0
  const crew=bots({surface:(x,z)=>f.surface(x,z),emit:(b,kind,data)=>multi.speak(b,kind,data),now:()=>performance.now(),threats:id=>air.to(id),
   flying:(target,side)=>air.to(target).filter(m=>m.bot&&m.from>-100&&(m.from===-1)===!side).length,
-  foes:side=>{const l=multi.pilots.filter(o=>o.side!==side&&!o.site);if(side===1&&!f.crash)l.push({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround,stopped:false});return l}})
+  foes:side=>{const l=multi.pilots.filter(o=>o.side!==side&&!o.site);if(side===1&&!f.crash)l.push(...multi.contacts({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround,stopped:false}));return l}})
  const done=()=>{try{return JSON.parse(localStorage.getItem('avgeek.gorev'))||{}}catch{return {}}}
  // --- the lesson ------------------------------------------------------------------
  const hint=(id,screen,stick)=>pad()?stick:touch?screen:key(id)
@@ -58,7 +58,7 @@ export function missions({f,el,multi,army,notify,launch,train,finish,cams,key,pa
   const n={};army.set(rows.map(([side,kind,x,z,to,go,v,loop],i)=>{const name=side||kind?TYPES[kind]:'Leopard',k=n[side+name]=(n[side+name]||0)+1;return {id:-101-i,side,kind,x,z,to,go,v,loop,name:name+(rows.filter(r=>r[1]===kind&&r[0]===side).length>1?' '+k:'')}}),
    {ours:0,host:()=>true,air:hostile,busy:id=>air.to(id).filter(m=>m.from<-100).length,sideOf:id=>id===multi.id?0:-1,...options})
  }
- const hostile=side=>{const l=multi.pilots.filter(o=>!o.site&&o.side!==side);if(side===1&&!f.crash)l.push({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround});return l}
+ const hostile=side=>{const l=multi.pilots.filter(o=>!o.site&&o.side!==side);if(side===1&&!f.crash)l.push(...multi.contacts({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround}));return l}
  const foes=()=>army.alive.filter(o=>o.foe),ours=()=>army.alive.filter(o=>o.friend)
  function clean(){crew.clear();army.clear()}
  const yaw=new T.Quaternion(),axis=V(0,1,0)

@@ -8,6 +8,7 @@ import {countermeasures} from './tedbir.js'
 import {items} from './stores.js'
 import {strips} from './airports.js'
 import {windFor,windKnots} from './traffic-control.js'
+import {escort} from './escort.js'
 import {savas} from './savas.js'
 import {missions} from './gorev.js'
 import {payload} from './payload.js'
@@ -122,6 +123,7 @@ async function init(profile){
  },saveFree,multi,{audio,cam,fx,wreck,profile,solid:t.solids.hit})
  hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
+ const support=escort({scene,f,el,multi,air:stores.air,notify});multi.support=support
  war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm());el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
@@ -173,7 +175,7 @@ async function init(profile){
    }else f.reset(mode,field.value||dest.value,dest.value||null)
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
-   shield.reset();stores.reset();provision()
+   support.reset();shield.reset();stores.reset();provision()
    f.departure=war.active||gorev.active?'':field.value
    trail.reset();comms.reset(f)
    navigation.reset();view(0);until=0;acc=0;multi.begin()
@@ -430,6 +432,7 @@ async function init(profile){
   if(running&&!day.held){advance(dt);if(el('mapDialog').open)navigation.hours()}
   const flying=flyingNow()
   fx.inside=cams.mode===1&&!ending
+  support.update(flying?dt:0,flying&&!war.out)
   if(flying){war.update(dt);gorev.update(dt)}
   multi.update(dt);if(war.active?flying:running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   if(flying){
