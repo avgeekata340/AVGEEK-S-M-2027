@@ -58,7 +58,7 @@ Model kaynağı `work/rev/F4E.blend`. Boya için `python3 work/rev/phantom_paint
 
 ## Story Mode · Takım savaşı
 
-Bire birden dörde dört savaşa kadar kendi senaryonu kur: pilotlar, rakip rütbesi, uçaklar, füzeler ve havalimanları. Hazır 1, 2 ve 3 hiç uğraşmadan başlar, istersen değiştirirsin. Çok oyunculu hesabınla girilir, puan ve rütbe hesapta kalır. [Oyun ve sunucu kılavuzu](STORY.md).
+Bire birden dörde dört savaşa kadar kendi senaryonu kur: pilotlar, rakip rütbesi, uçaklar, füzeler ve havalimanları. Sekiz hazır senaryo hiç uğraşmadan başlar, istersen değiştirirsin. İki takıma da tank ve hava savunma eklenir, arkadaşın nickiyle kendi uçağında katılır. Çok oyunculu hesabınla girilir, puan ve rütbe hesapta kalır. [Oyun ve sunucu kılavuzu](STORY.md).
 
 ## Kamera ve yük menüsü
 
@@ -66,7 +66,7 @@ Bire birden dörde dört savaşa kadar kendi senaryonu kur: pilotlar, rakip rüt
 - Takip görünümü uçağın önüne ve aşağı bakar. Uçak ilerlerken arazi akar. Sürükleme bakış açısını değiştirir. Kilitle ile nokta takibi açılır. Kilidi aç, yakınlaştırmayı koruyarak ileri takibe döner. Ortala, yakınlaştırmayı da sıfırlar.
 - Kartlardaki kg değerleri oyuna özeldir. Seçili yuvaya takılacak yükün denge sonucu kart üzerinde önceden gösterilir. Her 150 kg, yuvanın merkezden uzaklığı kadar denge puanı getirir.
 
-Haritadan Yük menüsünü aç. Yuva seçip katalogdan ekle veya Örnek yük düğmesini kullan. Yedi yuvada toplam 14 puan ve ±5 denge sınırı var. Yükü kaydet normal haritaya döner. Eğitim uçuşu ise ayrı bir sahada havada başlar.
+Haritadan Yük menüsünü aç. Yuva seçip katalogdan ekle veya Örnek yük düğmesini kullan. Yedi yuvada toplam 14 puan ve ±5 denge sınırı var. Yükü kaydet normal haritaya döner. Eğitim uçuşu ise ayrı bir sahada havada başlar: bomba daireleri, sahte havaalanı, konteyner köyü, çarpışan tanklar, konvoy ve hava savunma. Vurulan hedef yenilenir, sana gelen füze hasar vermez, yükün bitince yenisi takılır. Haritadaki **Eğitim ve görevler** ekranından da açılır.
 
 - Uçuşta mühimmat menüsünden türü seç. Seçilen yükün adıyla görünen düğme bir adet tüketir. Sabit top altı seriyle sınırlı. Görsel efekt kalıcı hasar bırakmaz. Eğitimde tekrar başlatmak stoğu yeniler.
 - Normal uçuşta ve eğitimde Kızılötesi kamera yükü ön gövdeye hareketli bir sensör ekler. Havada Kızılötesi kamera düğmesiyle görüntüyü aç. Görüntüye dokunarak veya sürükleyerek bir nokta seç. Ortala yeni bir bakış noktası belirler. IR ile filtreli ve renkli görüntü arasında geçiş yap. İki parmak, tekerlek veya +/− düğmeleriyle 1–160× yakınlaştır.

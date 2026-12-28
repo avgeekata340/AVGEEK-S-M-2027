@@ -213,11 +213,13 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   const show=p.z<1&&Math.abs(p.x)<1.02&&Math.abs(p.y)<1.02&&o.range<(o.site?o.at===0?12000:30000:60000)&&!document.body.classList.contains('min')
   e.hidden=!show;if(!show)return
   // Names that would lie on each other are stacked.
-  let x=(p.x+1)*w/2,y=(1-p.y)*h/2-10;for(const [a,b] of placed)if(Math.abs(a-x)<84&&Math.abs(b-y)<40)y=b-41
+  // The nearest come first; ground units that would end high above their place stay unnamed.
+  let x=(p.x+1)*w/2,y=(1-p.y)*h/2-10,up=0;for(const [a,b] of placed)if(Math.abs(a-x)<(o.site?112:84)&&Math.abs(b-y)<40)y=b-41,up++
+  if(o.site&&up>1){e.hidden=true;return}
   placed.push([x,y]);e.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-100%)'
   const range=(o.stopped?'bekliyor · ':'')+(o.range<1000?Math.round(o.range/10)*10+' m':(o.range/1000).toFixed(1).replace('.',',')+' km')
   if(e.firstChild.textContent!==o.name)e.firstChild.textContent=o.name
-  const kind=o.site?o.type:PLANES[o.kind]+(o.rank<0?'':' · '+RANKS[o.rank]);if(e.children[1].textContent!==kind)e.children[1].textContent=kind
+  const kind=o.site?o.name.startsWith(o.type)?'':o.type:PLANES[o.kind]+(o.rank<0?'':' · '+RANKS[o.rank]);if(e.children[1].textContent!==kind)e.children[1].textContent=kind
   if(e.lastChild.textContent!==range)e.lastChild.textContent=range
   e.classList.toggle('armed',o.foe||!o.friend&&o.armed&&can());e.classList.toggle('friend',!!o.friend)
  }

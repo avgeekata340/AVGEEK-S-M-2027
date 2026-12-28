@@ -162,8 +162,8 @@ async function init(profile){
  function clear(){release();fingers.clear();hold=false;keys.clear();hush.run?.()}
  function start(fresh,range=f.training){
   if(fresh){
-   if(!range)gorev.endRange(war.active||gorev.active)
    if(!war.active&&!gorev.active&&!range&&!field.value&&!dest.value)return
+   if(!range)gorev.endRange(war.active||gorev.active)
    mode=field.value?el('launchMode').value:'landing'
    f.surface=range?()=>0:t.ground
    if(war.active){mode='runway';war.place()}else if(gorev.active){mode='runway';f.surface=t.ground;gorev.place()}else if(range){
