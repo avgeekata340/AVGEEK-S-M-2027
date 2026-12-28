@@ -90,7 +90,7 @@ export function atmosphere(scene,r,tex,prefs){
   const top=Math.max(lampCol.x,lampCol.y,lampCol.z,1e-6);key.color.setRGB(lampCol.x/top,lampCol.y/top,lampCol.z/top);key.intensity=top*(1-.62*under)
   const F=u.floor.value.toArray(),G=u.glowUp.value.toArray()
   for(let k=0;k<3;k++)mixed[k]=g.fog[k]+F[k]*1.5+G[k]*.5
-  film(mixed,scene.fog.color)
+  film(mixed,scene.fog.color,r.toneMappingExposure)
   const amb=[0,1,2].map(k=>g.zenith[k]*.9+g.fog[k]*.42+F[k]*3+G[k]*.4),lum=amb[0]*.25+amb[1]*.6+amb[2]*.15,peak=Math.max(...amb)
   fill.color.setRGB(...amb.map(v=>mix(v/peak,1,.3)));fill.intensity=Math.min(.95,lum*2.3)*mix(.42,1,light)
   const strike=storm.update(cam,t,clouds.uniforms.floorTop.value.x,tex.ground,scene.fog.color);fill.intensity+=strike*mix(.9,.5,light)

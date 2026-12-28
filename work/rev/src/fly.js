@@ -459,7 +459,7 @@ async function init(profile){
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
    const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;env(f,f.time,cam)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
-   ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null)
+   ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:range+14})
    dirty=false
    if(!running||f.crash||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)

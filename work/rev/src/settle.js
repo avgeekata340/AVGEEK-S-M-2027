@@ -170,6 +170,18 @@ export function settlements(scene,t,prefs,r){
    vec3 wash=own3<.2?vec3(1.):own3<.34?vec3(1.02,.93,.75):own3<.46?vec3(1.,.8,.66):own3<.56?vec3(.86,.93,.76):own3<.66?vec3(.8,.89,.98):own3<.78?vec3(1.05,.98,.86):own3<.88?vec3(.98,.84,.8):vec3(.8,.79,.77);
    float plaster=smoothstep(.3,.55,min(wallTone.r,min(wallTone.g,wallTone.b)));
    if(works<.5)wallTone.rgb*=mix(vec3(1.),wash,plaster);
+   // People live here: net curtains, blinds at every height, a window left open.
+   if(works<.5&&facing<.5){
+    vec2 wq=vec2(pane.x*2.,pane.y),wi=floor(wq),wf=fract(wq);float far1=smoothstep(.3,1.,max(fwidth(wq.x),fwidth(wq.y)));
+    float isGlass=smoothstep(.004,.03,wallTone.b-wallTone.r)*(1.-smoothstep(.25,.4,wallTone.r)),d1=lot(wi.x*3.7+wi.y*17.3+homeId+house*5.),d2=lot(wi.x*9.1+wi.y*5.9+homeId*2.);
+    float drawn=d1<.3?step(abs(wf.x-.5),.08+.3*d2)<.5?1.:0.:d1<.62?step(.79-.43*d2,wf.y):0.;
+    vec3 cloth=(d2<.5?vec3(.62,.6,.55):d2<.75?vec3(.5,.42,.32):vec3(.42,.46,.5))*(.86+.14*sin(wf.x*95.));
+    wallTone.rgb=mix(wallTone.rgb,cloth,isGlass*mix(drawn*.72,.2,far1));
+    if(d1>.93)wallTone.rgb*=1.-.65*isGlass*(1.-far1);
+    // Streaks below sills and long dry stains, different on every front.
+    float run1=lot(floor(vMapUv.x*23.)+homeId*3.+house),fall1=lot(floor(vMapUv.x*7.)+homeId+house*2.);
+    wallTone.rgb*=1.-plaster*(1.-far1)*(.13*step(.6,run1)*smoothstep(.0,.3,wf.y)*(1.-smoothstep(.3,.36,wf.y))+.12*step(.72,fall1)*smoothstep(tallM*.35,tallM,up));
+   }
    // Rain marks under the eaves, splashes at the foot, and the joint between houses.
    float aaR=fwidth(runs)+1e-4,joint=parts>1.5&&facing<.5?1.-smoothstep(.006,.012+aaR,min(fract(runs),1.-fract(runs))):0.;
    wallTone.rgb*=(1.-.5*joint*step(.5,runs)*step(runs,parts-.5))*mix(.72,1.,smoothstep(0.,1.7,up))*mix(1.,.86,smoothstep(tallM-1.3,tallM,up));
@@ -218,12 +230,20 @@ export function settlements(scene,t,prefs,r){
    diffuseColor.rgb*=mix(vec3(.78,.74,.72),vec3(1.22,1.1,1.02),own1);
    float course=abs(fract(roofM.z*1.25)-.5)*2.,rib=abs(fract(roofM.x*2.1)-.5)*2.,near=1.-smoothstep(.12,.5,aa);
    diffuseColor.rgb*=1.-near*(.26*(1.-smoothstep(0.,.35,course))+.16*(1.-smoothstep(0.,.5,rib)));
+   // Round ridge tiles, moss on the old ones, and a gutter along the eaves.
+   float crown=smoothstep(roofD.y*.5-.45,roofD.y*.5,abs(roofM.z));
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.3+.02,(1.-smoothstep(.14,.24+aa,abs(roofM.z)))*(1.-smoothstep(.3,1.,aa)));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.105,.07),.5*smoothstep(.55,1.2,sin(roofM.x*.7+homeId)*sin(roofM.z*.9+own2*9.)+own2*.7));
+   diffuseColor.rgb*=1.-.55*step(.6,crown)*(1.-smoothstep(.4,1.4,aa));
    diffuseColor.rgb*=.86+.28*lot(floor(roofM.x/1.9)+floor(roofM.z/1.6)*17.+homeId)*(1.-smoothstep(1.,3.,aa));
    `:`
-   vec3 felt=own1<.3?vec3(.46,.45,.43):own1<.5?vec3(.62,.6,.56):own1<.66?vec3(.5,.27,.2):own1<.82?vec3(.72,.71,.68):vec3(.36,.37,.39);
+   vec3 felt=own1<.3?vec3(.3,.29,.275):own1<.5?vec3(.4,.38,.35):own1<.66?vec3(.36,.19,.14):own1<.82?vec3(.5,.49,.47):vec3(.2,.21,.225);
    vec2 rim=roofD*.5-abs(roofM.xz);float edge=min(rim.x,rim.y),part1=min(fract(runs),1.-fract(runs))*roofD.x/parts;if(parts>1.5)edge=min(edge,part1);
    if(flatTop>.5){
     vec3 top=felt*(.8+.4*lot(floor(roofM.x/3.)+floor(roofM.z/3.)*13.+homeId)*(1.-smoothstep(1.5,6.,aa))+.0);
+    // Rain dries last in the low places and leaves its dirt there; patched seams.
+    float damp=sin(roofM.x*.61+homeId)*sin(roofM.z*.83+homeId*1.7)+.5*sin(roofM.x*1.7+roofM.z*1.3);top*=1.-.28*smoothstep(.2,1.1,damp);
+    top*=1.-.3*(1.-smoothstep(.02,.06+aa,abs(fract(roofM.z*.5+.5)-.5)*2.))*(1.-smoothstep(.1,.5,aa));
     // Panels, tanks and vents on a loose grid, with their shade beside them.
     vec2 q=vec2(roofM.x,roofM.z)/vec2(5.2,4.4),i=floor(q),f=(fract(q)-.5)*vec2(5.2,4.4);float pick=lot(i.x*3.+i.y*19.+homeId+house*2.);
     float clear1=step(1.8,edge)*(1.-smoothstep(1.,4.,aa));
@@ -243,7 +263,7 @@ export function settlements(scene,t,prefs,r){
  const stack=joined([.62,1.7,.62,0,.85,0]),dish=new T.CylinderGeometry(.55,.55,.07,6).rotateX(1.05).translate(0,.75,0)
  const doorway=joined([1.5,2.3,.16,0,1.15,0],[2.3,.14,1.1,0,2.55,.5]),signboard=joined([1,.72,.16,0,0,0],[1,.1,1.1,0,-.55,.5])
  const sill=mat(0xd8d2c4,0,.8),panel=new T.MeshStandardMaterial({color:0x1d2c44,metalness:.55,roughness:.3}),zinc=new T.MeshStandardMaterial({color:0xc9ced1,metalness:.5,roughness:.4}),brick=mat(0x8a4a36,0,.8),wood=mat(0x4a3426,0,.8),paintwork=mat(0xffffff,0,.8)
- const shops=[0xc0272d,0x1d5fa8,0x1f7a46,0xe4771d,0x7b2f6b,0xf0c020].map(c=>new T.Color(c))
+ const shops=[0xc0272d,0x1d5fa8,0x1f7a46,0xe4771d,0x2f3437,0xd9b23a].map(c=>new T.Color(c))
  // Balconies, doors, shop fronts, chimneys and rooftop fittings of the homes
  // of one cell. Only drawn from close by.
  function* fit(root,houses,pitched,level,rand){
@@ -289,7 +309,7 @@ export function settlements(scene,t,prefs,r){
      for(let f=1;f<floors&&f<9;f++){const item=[px,y+f*3.15+.05,pz,wide,1,1.3,side*c,side*s];balconies.push(item);rails.push(item)}
     }
    }
-   if(floors>=4&&rand()<.34*share){const [px,pz]=at(x,v,c,s,0,d/2+.08);signs.push([px,y+3.1,pz,w*.86,1,1,c,s,shops[Math.floor(rand()*6)]])}
+   if(floors>=4&&rand()<.34*share){const [px,pz]=at(x,v,c,s,0,d/2+.08);const n=Math.max(1,Math.round(w/8.5));for(let k=0;k<n;k++){if(rand()<.3)continue;const [sx,sz]=at(x,v,c,s,((k+.5)/n-.5)*w*.92,d/2+.08);signs.push([sx,y+3.1,sz,(.55+.35*rand())*w/n,1,1,c,s,shops[Math.floor(rand()*6)]])}}
   }
   for(const [x,v,w,d,h,,,y,c,s] of level){
    if(!(++count&127)&&late())yield
@@ -565,8 +585,10 @@ export function settlements(scene,t,prefs,r){
     z.pitch=R
    }
    if(tall.length){
-    const G=layer(root,cube,gear,tall.length),a=G.instanceMatrix.array
-    for(const [k,[x,v,w,d,h,,,y,c,s]] of tall.entries())set(a,k,x+w*.13*c,y+h+1.92,v+w*.13*s,w*.34,2.8,d*.32,c,s)
+    // A stair head for every house of a row, as large as a stair and no larger.
+    const heads=[];for(const [x,v,w,d,h,,,y,c,s] of tall){const n=w>28?Math.floor((w-1)/17+.5):1;for(let k=0;k<n;k++){const u=((k+.5)/n-.5)*w+w/n*.13;heads.push([x+u*c,y+h+1.7,v+u*s,Math.min(5.4,w/n*.36),2.4,Math.min(4.6,d*.36),c,s])}}
+    const G=layer(root,cube,gear,heads.length),a=G.instanceMatrix.array
+    for(const [k,q] of heads.entries())set(a,k,...q)
     z.gear=G
    }
    yield

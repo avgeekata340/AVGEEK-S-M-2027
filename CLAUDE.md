@@ -18,6 +18,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - **Gökyüzü fotoğraf değil**: bulut, güneş, ay, yıldız, gün doğumu, gün batımı ve gece tamamen kodla yapılır, gerçeğe benzer. Gece gerçekten gece gibi olur.
 - Fırtına ve şimşek nadiren olur, sabahları hiç olmaz.
 - Efektlerden yalnız gerçekçilik için şart olanlar eklenir; FPS düşüren ya da uçarken görülmeyen eklenmez.
+- **ND filtre** ayarı (ayarlarda sürgü, `occlusion.js`): pozlamayı güneşe göre kısar, renkleri doyurur, alçakta yer akarken hareket bulanıklığı verir; uçağın kendisi hep net kalır. Bilgisayarda %65, telefonda %50 başlar.
 - Ağaçlar ve binalar bütün Türkiye'de gerçekçi; oyunu yapay gösteren her şey değiştirilir.
 
 ## Uçaklar
