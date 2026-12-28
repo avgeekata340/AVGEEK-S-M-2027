@@ -88,6 +88,25 @@ for s in [-1,1]:
   b.ops.object.text_add(location=tail(y if s>0 else y+len(text)*size*.69,z,.114),rotation=(m.pi/2+s*0+.455,0,s*m.pi/2))
   o=b.context.object;o.data.body=text;o.data.resolution_u=4;o.data.size=size;o.data.materials.append(white);b.ops.object.convert(target='MESH')
  for j in range(5):tube((s*(.32+.05*j),3.75,.675-.036*j),(s*(.32+.05*j),4.43,.65-.036*j),.016,dark)
+ # Faint dorsal panel edges with flush captive screws
+ for a,d in zip(stations[5:9],stations[6:10]):
+  def crown(u,h):
+   y,w,r,_=[v+(w-v)*u for v,w in zip(a,d)]
+   return (s*h*w,y,r*(1-h/6))
+  for h in [.19,.235]:
+   tube(crown(0,h),crown(1,h),.005,dark,n=5)
+  for j in range(5):
+   x,y,z=crown((j+.5)/5,.214)
+   tube((x,y,z-.004),(x,y,z+.005),.014,rim,n=6)
+  tube(crown(0,0),crown(0,.235),.006,dark,n=5)
+ # Wing inspection circle and spine service strips
+ if s==1:
+  def upper(u,k):
+   x=1.59+3.396*u
+   return (x,.47+2.99*u+(4.33-3.61*u)*k,.012+.068*u+(.19-.142*u)*(1-.46*(k-.38)/.39)+.004)
+  for radius in [.193,.147]:
+   arc=[upper(.86+radius*m.cos(j*m.pi/16)/3.396,.58+radius*m.sin(j*m.pi/16)/1.23) for j in range(33)]
+   for a,d in zip(arc,arc[1:]):tube(a,d,.011,rim,n=6)
  # Flush access hatches follow the aircraft keel rather than floating below it.
  def deck(y):
   for a,d in zip(stations,stations[1:]):
@@ -112,6 +131,12 @@ for s in [-1,1]:
   tube((x,y,deck(y)+.009),(x,y,deck(y)-.012),.109,dark,n=20)
   tube((x,y,deck(y)-.013),(x,y,deck(y)-.016),.094,skin,n=20)
   for j in range(4):bolt(x+.068*m.cos(j*m.pi/2),y+.068*m.sin(j*m.pi/2),deck(y)-.016)
+ # Stacked chevrons above the maker inscription
+ for i in range(3):
+  z=1.01+i*.064
+  for sign in [-1,1]:
+   width=.27+.088*i
+   plate([tail(5.72+sign*u,z+h,.099) for u,h in [(.035,0),(width,0),(width+.072,.04),(.035,.04)]],rim)
  # Rudder hinge and restrained exposed fasteners.
  tube(tail(.48+3.1,.42,.098),tail(6.12,2.35,.048),.009,dark)
  for j in range(10):

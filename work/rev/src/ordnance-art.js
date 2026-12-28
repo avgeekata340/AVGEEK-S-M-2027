@@ -30,11 +30,13 @@ function markings(name,light){
   c.save();c.translate(512,y);c.scale(1,-1)
   if(y===192)c.rotate(pi)
   c.fillStyle=light?'#384147':'#21221c'
-  c.font=name==='GÖKDOĞAN'?'bold 32px sans-serif':'bold 19px monospace';c.fillText(name,-145,5,163)
-  c.font='bold 9px monospace';c.fillText(name==='GÖKDOĞAN'?'TÜBİTAK SAGE   /   TÜRKİYE':'AVGEEK   /   DISPLAY',-145,17)
+  const gok=name==='GÖKDOĞAN',anchor=gok?(y===192?20:-166):-145
+  c.font=gok?'bold 32px sans-serif':'bold 19px monospace';c.fillText(name,anchor,5,gok?144:163)
+  c.font='bold 9px monospace';c.fillText(name==='GÖKDOĞAN'?'TÜBİTAK SAGE   /   TÜRKİYE':'AVGEEK   /   DISPLAY',anchor,17,150)
   c.fillRect(-181,-10,5,26);c.fillRect(-190,-10,3,26)
-  for(let i=0;i<22;i++)c.fillRect(153+i*3,-7,1+(i%3===0),12+(i%2)*4)
-  c.fillText('AV  •  07',153,18)
+  const code=gok&&y===192?-104:153
+  for(let i=0;i<22;i++)c.fillRect(code+i*3,-7,1+(i%3===0),12+(i%2)*4)
+  c.fillText('AV  •  07',code,18)
   c.strokeStyle=c.fillStyle;c.lineWidth=1.6;c.strokeRect(234,-13,54,26)
   for(let i=0;i<3;i++)c.fillRect(242,i*6-7,35-i*5,2)
   c.restore()
