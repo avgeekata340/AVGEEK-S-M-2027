@@ -284,13 +284,14 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(!s.inRange){notify(s.close?'Hedef çok yakın':'Menzil dışı · Hedef '+(s.range/1000).toFixed(1).replace('.',',')+' km, menzil '+(s.env.max/1000).toFixed(1).replace('.',',')+' km');return}
   if(i<0||f.time-cool<.6)return
   cool=f.time;const start=V().copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
-  f.load[i]=-1;if(f.raptor)openBay(id)
+  f.load[i]=-1;if(f.raptor||f.lightning)openBay(id)
   air.fire(id,start,f.vel);callout(items[id].name==='Meteor'?'typhoon.meteor':items[id].type==='air'?radarGuided(items[id].name)?'w.fox3':'w.fox2':'rifle')
   panel.hidden=true;setRack();checkpoint(f)
  }
  // Stores leave from inside: the bay that holds them opens first.
  function openBay(id){
-  if(/AIM-9/.test(items[id].name)){f.sideUntil=f.time+2.4;f.sideOpen=Math.max(f.sideOpen||0,.75)}else{f.bayUntil=f.time+2.4;f.bayOpen=Math.max(f.bayOpen||0,.75)}
+  if(f.lightning){if(!/AIM-9/.test(items[id].name)){if(!(f.time<f.armsUntil))f.armsFrom=f.time-.1;f.armsUntil=f.time+2.4}return}
+  if(/AIM-9/.test(items[id].name)){f.sideUntil=f.time+2.4;f.sideOpen=Math.max(f.sideOpen||0,.45)}else{f.bayUntil=f.time+2.4;f.bayOpen=Math.max(f.bayOpen||0,.45)}
  }
  function fire(){
   if(f.onGround||dialog.open)return

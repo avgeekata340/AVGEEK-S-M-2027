@@ -717,7 +717,7 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
    if(inside)return
    for(const [now,until] of [['bayOpen','bayUntil'],['sideOpen','sideUntil']]){
     const want=f.time<(f[until]||0)&&f.time>(f[until]||0)-3?1:0
-    f[now]=dt?(f[now]||0)+clamp(want-(f[now]||0),-dt*3,dt*3):f[now]||0
+    f[now]=dt?(f[now]||0)+clamp(want-(f[now]||0),-dt*1.7,dt*5):f[now]||0
    }
    const g=T.MathUtils.smoothstep(f.gear,.22,.985),door=T.MathUtils.smoothstep(f.gear,.01,.24)
    for(const leg of legs){
@@ -731,7 +731,7 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
     for(const d of leg.doors){d.visible=door>.01;d.rotation.z=d.userData.closed*(1-door)+d.userData.open*door;d.userData.trim.visible=door>.02;d.children.forEach((o,i)=>{if(i>1)o.visible=door>.02})}
    }
    wells.visible=door>.02
-   for(const b of bays)turn(b,b.side?f.sideOpen||0:f.bayOpen||0)
+   for(const b of bays){const k=(b.side?f.sideOpen:f.bayOpen)||0;turn(b,k*k*(3-2*k)*(1+.012*Math.sin(f.time*67+b.open)*clamp((f.ias||0)/200)))}
    loads.visible=(f.bayOpen||0)>.02||(f.sideOpen||0)>.02
    const brake=f.speedBrakeAngle||0,stick=(f.stick*18+(f.aoa||0)*16)*deg
    controls.stabs.forEach((p,i)=>{const s=i?1:-1;p.quaternion.copy(base[i]);p.rotateX(-clamp(stick+s*f.bank*5*deg,-.42,.42))})

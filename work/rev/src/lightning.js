@@ -168,7 +168,7 @@ export function lightning(){
  const bow=[];for(let i=-9;i<=9;i++)bow.push(on(i/9*.505,-4.86-.03*(1-(i/9)**2)));mesh(fixed,ribbon(polyline(bow),.055,.004),mat(0x3a2c12,.7,.42))
  // Hinged skin panels with real thickness, a pale inside and a rim.
  const links=[],vents=[],V=a=>new T.Vector3(...a)
- const well=group(air)
+ const well=group(air),arsenal=group(air),darts=[]
  function actuator(parent,base,tip){
   const ram=group(air,...base);rod(ram,metal,[0,0,0],[0,1,0],.012);rod(ram,white,[0,0,0],[0,.54,0],.022);links.push({parent,ram,tip:V(tip)})
  }
@@ -179,7 +179,7 @@ export function lightning(){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();mesh(pivot,g,rimMat)
   // Seam around the closed door and the lip of the opening.
   lines.push(ribbon(rim,.012,.002));const lip=[];for(let i=0;i<rim.length;i+=2){const p=rim[i],q=rim[i+1],h=(v,k)=>[0,1,2].map(d=>v[d]-v[d+3]*k);lip.push(...h(p,.002),...h(q,.002),...h(p,.07),...h(q,.002),...h(q,.07),...h(p,.07))}
-  const e=new T.BufferGeometry();e.setAttribute('position',new T.Float32BufferAttribute(lip,3));e.computeVertexNormals();mesh(well,e,rimMat)
+  const e=new T.BufferGeometry();e.setAttribute('position',new T.Float32BufferAttribute(lip,3));e.computeVertexNormals();mesh(drive==='arms'?arsenal:well,e,rimMat)
   vents.push({pivot,axis,angle,from,to,drive});return pivot
  }
  const rimMat=side2(mat(0x8f949a,.25,.6))
@@ -215,15 +215,28 @@ export function lightning(){
   // Main wheel bay, along the belly.
   const main=[[1.2,.5],[1.34,.4],[1.46,.5],[1.56,.42],[1.58,.6],[1.58,1.7],[1.48,1.86],[1.36,1.76],[1.24,1.86],[1.2,1.74]]
   panelDoor(low,flat(main),lowSkin,[s*1.2,on(1.2,.5,true)[1],.5],[s*1.2,on(1.2,1.7,true)[1],1.7],-s*1.35,0,.4,'gear',.024)
+  // Weapon bay: two saw-toothed doors on each side, one swinging in and one out.
+  const inside=[...teeth([.2,-1.4],[.56,-1.34],2,.07),[.56,2.56],...teeth([.56,2.56],[.2,2.62],2,.07),[.2,-1.4]].slice(0,-1),outside=[...teeth([.56,-1.34],[.92,-1.28],2,.07),[.92,2.5],...teeth([.92,2.5],[.56,2.56],2,.07),[.56,-1.34]].slice(0,-1)
+  panelDoor(low,flat(inside),lowSkin,[s*.2,on(.2,-1.2,true)[1],-1.2],[s*.2,on(.2,2.4,true)[1],2.4],-s*1.5,0,1,'arms',.03)
+  panelDoor(low,flat(outside),lowSkin,[s*.92,on(.92,-1.2,true)[1],-1.2],[s*.92,on(.92,2.4,true)[1],2.4],s*1.9,.05,1,'arms',.03)
+  {
+   const y=.02,A=-1.42,B=2.64,foot=x=>on(x,.6,true)[1]+.03,a=s*.18,b=s*.94,fa=foot(.18),fb=foot(.94)
+   panel(arsenal,bay,[[a,y,A],[b,y,A],[b,y,B],[a,y,B]]);panel(arsenal,bay,[[a,y,A],[a,fa,A],[a,fa,B],[a,y,B]]);panel(arsenal,bay,[[b,y,A],[b,fb,A],[b,fb,B],[b,y,B]])
+   for(const z of [A,B])panel(arsenal,bay,[[a,y,z],[b,y,z],[b,fb,z],[a,fa,z]])
+   for(let i=0;i<7;i++)rod(arsenal,metal,[a,y-.02,A+.3+i*.58],[b,y-.02,A+.3+i*.58],.02)
+   for(const x of [.3,.82])rod(arsenal,dark,[s*x,y-.05,A+.1],[s*x,y-.05,B-.1],.014)
+   // One AMRAAM on its ejector.
+   const dart=group(air),x=s*.56,h=-.17,paint1=mat(0xb4b7b8,.12,.5);rod(dart,paint1,[x,h,-.72],[x,h,2.42],.089,.089,20);rod(dart,paint1,[x,h,-1.24],[x,h,-.72],.012,.089,20);rod(dart,dark,[x,h,2.42],[x,h,2.44],.07,.07,16)
+   for(const z of [-.2,-.12])rod(dart,mat(0xb08a2a,.1,.6),[x,h,z],[x,h,z+.03],.0905,.0905,20)
+   for(const [z,l,w] of [[.45,.34,.19],[2.12,.28,.2]])for(let i=0;i<4;i++){const q=i*Math.PI/2+Math.PI/4,c=Math.cos(q),d=Math.sin(q);panel(dart,paint1,[[x+c*.085,h+d*.085,z],[x+c*(.085+w),h+d*(.085+w),z+l*.75],[x+c*(.085+w),h+d*(.085+w),z+l],[x+c*.085,h+d*.085,z+l]])}
+   for(const z of [.1,1.3])rod(dart,metal,[x,h+.08,z],[x,y,z],.03)
+   darts.push({dart,slots:s<0?[1,2]:[4,5]})
+  }
  }
  const deck=mesh(fixed,top.geometry(),bodySkin),fuselage=mesh(fixed,low.geometry(),side2(lowSkin))
  plan(deck.geometry,1.9,13.8,8);for(const v of vents)for(const m of v.pivot.children)if(m.material===bodySkin)plan(m.geometry,1.9,13.8,8,v.pivot.position)
  for(const g of lines)mesh(fixed,g,seam)
- // Belly: weapon bay doors and joints, from the drawing.
- const under=(pts,w=.013)=>mesh(fixed,ribbon(polyline(pts.flatMap((p,i)=>{if(!i)return [p];const q=pts[i-1],n=Math.max(1,Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1])/.22));return Array.from({length:n},(_,k)=>[q[0]+(p[0]-q[0])*(k+1)/n,q[1]+(p[1]-q[1])*(k+1)/n])}).map(([x,z])=>on(x,z,true))),w,.003),seam)
- for(const s of halves){
-  under([[s*.2,-1.4],...teeth([.2,-1.4],[.92,-1.28],3,.07).map(([x,z])=>[s*x,z]),[s*.92,2.5],...teeth([.92,2.5],[.2,2.62],3,.07).map(([x,z])=>[s*x,z]),[s*.2,-1.4]]);under([[s*.56,-1.3],[s*.56,2.55]])
- }
+
  // Intake: raked lip, a short visible throat and darkness behind it.
  for(const s of halves){
   const lipRow=aft[0].slice(5*FINE-1,10*FINE+2).map(([x,y,z])=>[s*x,y,z]),pull=(k,dz,j=0)=>lipRow.map(([x,y,z])=>[s*(1.08+(Math.abs(x)-1.08)*k),-.08+(y+.08)*k,z+(dz-z*j)])
@@ -429,7 +442,7 @@ export function lightning(){
  const wheelWell=group(air);panel(wheelWell,side2(mat(0x23262a,.2,.8)),[[-.3,-.3,-5.92],[.3,-.3,-5.92],[.32,-.36,-4.1],[-.32,-.36,-4.1]])
  for(const s of halves){panel(wheelWell,dark,[[s*1.66,.12,.02],[s*2.34,.12,.02],[s*2.34,.12,2.4],[s*1.66,.12,2.4]]);panel(wheelWell,dark,[[s*1.16,-.5,.36],[s*1.6,-.2,.36],[s*1.6,-.2,1.92],[s*1.16,-.5,1.92]]);for(const z of [.35,.9,1.45,2])rod(wheelWell,bay,[s*1.7,.1,z],[s*2.32,.1,z],.022)}
  const vector=new T.Vector3(),axisY=new T.Vector3(0,1,0)
- for(const p of [fixed,nozzle,rotor,well])pack(p)
+ for(const p of [fixed,nozzle,rotor,well,arsenal,...darts.map(d=>d.dart)])pack(p)
  // In reheat the flame fills the pipe and hides the hardware behind it.
  const heat={uStage:{value:0},uTime:{value:0}},flame=new T.Mesh(new T.CircleGeometry(.6,48),new T.ShaderMaterial({toneMapped:false,uniforms:heat,
   vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -444,7 +457,10 @@ export function lightning(){
  jet.userData.pose=(f)=>{
   const k=f.liftMode||0,turn=smooth(k,.16,1)*1.62,air1=clamp((f.agl??0)/1.2)
   fan.visible=well.visible=k>.002
-  for(const v of vents){const t=v.drive==='gear'?f.gear:k;v.pivot.quaternion.setFromAxisAngle(v.axis,v.angle*smooth(t,v.from,v.to))}
+  // Doors snap open, stay while the missile leaves, and close more gently.
+  const arms=smooth(f.time-(f.armsFrom??1e9),0,.4)*(1-smooth(f.time-(f.armsUntil??-1),-1,0)),shiver=arms*.012*Math.sin(f.time*71)*clamp((f.ias||0)/200)
+  arsenal.visible=arms>.004;for(const d of darts)d.dart.visible=arsenal.visible&&d.slots.some(i=>(f.load?.[i]??0)>=0)
+  for(const v of vents){const t=v.drive==='gear'?f.gear:v.drive==='arms'?arms+shiver:k;v.pivot.quaternion.setFromAxisAngle(v.axis,v.angle*smooth(t,v.from,v.to))}
   rotor.rotation.y=f.time*29*k;hot.emissive.setRGB(.27,.135,.39).multiplyScalar(f.burner||0);holder.emissive.copy(hot.emissive).multiplyScalar(.4);blade.emissive.copy(holder.emissive);heat.uStage.value=Math.min(1,(f.burner||0)*1.4);heat.uTime.value=(f.time||0)%256;flame.visible=f.burner>.08
   let y=CORE,z=BASE
   for(const [i,joint] of bearings.entries()){
