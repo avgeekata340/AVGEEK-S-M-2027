@@ -88,10 +88,10 @@ async function suite(base){
   const mine=[a.data.id,2,0,4,2,6,4],pal=[b.data.id,0,0,4,2,6,4],fighter=(who,m,o={})=>sync(who,{mode:'match',m,h:1,s:s(10),...o})
   assert.deepEqual((await call('me',{},a.cookie)).data.career,{points:0,wins:0,losses:0,kills:0,downs:0})
   assert.equal((await call('match',plan([mine],[bot(1,0)]))).status,401)
-  for(const bad of [plan([],[bot(1,0)]),plan([mine],[]),plan([mine],Array(5).fill(bot(1,0))),plan([bot(0,1)],[bot(1,0)]),plan([mine],[pal]),plan([mine],[bot(4,0)]),plan([mine],[bot(1,9)]),plan([mine],[[0,1,0,4,4,6,4]]),plan([mine],[bot(1,0)],{home:'x'}),plan([mine,mine],[bot(1,0)])])assert.equal((await start(bad)).status,400,JSON.stringify(bad))
+  for(const bad of [plan([],[bot(1,0)]),plan([mine],[]),plan([mine],Array(5).fill(bot(1,0))),plan([bot(0,1)],[bot(1,0)]),plan([mine],[pal]),plan([mine],[bot(5,0)]),plan([mine],[bot(1,9)]),plan([mine],[[0,1,0,4,4,6,4]]),plan([mine],[bot(1,0)],{home:'x'}),plan([mine,mine],[bot(1,0)])])assert.equal((await start(bad)).status,400,JSON.stringify(bad))
   assert.equal((await start(plan([mine,pal],[bot(1,0)]))).status,409) // not in the group any more
   // Alone against two: a kill each, the last one ends it.
-  let id=(await start(plan([mine],[bot(1,2),bot(0,4)]))).data.id,v=await sync(a,{mode:'off'})
+  let id=(await start(plan([mine],[bot(1,2),bot(4,4)]))).data.id,v=await sync(a,{mode:'off'})
   assert.equal(v.match.status,0);assert.equal(v.match.seats.length,3);await call('ready',{id},a.cookie)
   v=await fighter(a,id);assert.equal(v.match.status,1);assert.ok(v.match.host)
   const fly=(seat,x)=>[seat,...s(x),2,4]

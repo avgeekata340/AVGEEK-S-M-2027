@@ -217,7 +217,7 @@ function arrange(int $uid, array $in): array {
    $s = numbers($raw, 7);
    if (!$s) refuse(400, 'Senaryo geçersiz.');
    $s = array_map('intval', $s);
-   if ($s[1] < 0 || $s[1] > 3 || $s[2] < 0 || $s[2] > 8 || $s[3] < -1 || $s[3] > 99 || $s[5] < -1 || $s[5] > 99 || $s[4] < 0 || $s[6] < 0 || $s[4] + $s[6] > 6) refuse(400, 'Senaryo geçersiz.');
+   if ($s[1] < 0 || $s[1] > 4 || $s[2] < 0 || $s[2] > 8 || $s[3] < -1 || $s[3] > 99 || $s[5] < -1 || $s[5] > 99 || $s[4] < 0 || $s[6] < 0 || $s[4] + $s[6] > 6) refuse(400, 'Senaryo geçersiz.');
    $who = $s[0];
    if ($first === 0 && $i === 0 && $who !== $uid || $first && $who || $who < 0) refuse(400, 'Senaryo geçersiz.');
    if ($who && $who !== $uid) {

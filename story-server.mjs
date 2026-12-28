@@ -58,7 +58,7 @@ function arrange(uid,input){
   for(const [i,raw] of list.entries()){
    // account, aircraft, rank, short missile, how many, long missile, how many
    const s=numbers(raw,7)?.map(Math.trunc),[who,plane,rank,a,n,b,k]=s||[]
-   if(!s||plane<0||plane>3||rank<0||rank>8||a<-1||a>99||b<-1||b>99||n<0||k<0||n+k>6)no(400,'Senaryo geçersiz.')
+   if(!s||plane<0||plane>4||rank<0||rank>8||a<-1||a>99||b<-1||b>99||n<0||k<0||n+k>6)no(400,'Senaryo geçersiz.')
    if(!first&&!i&&who!==uid||first&&who||who<0)no(400,'Senaryo geçersiz.')
    if(who&&who!==uid){
     const p=live.get(who),busy=fight(who,t)

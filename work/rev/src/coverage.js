@@ -79,10 +79,11 @@ export function coverage(r,t,mobile){
    if(!jobs.length)return
    if(jobs.length>300)return whole(cx,cy)
    jobs.sort((a,b)=>a[2]-b[2])
-   const todo=jobs.slice(0,limit)
+   const todo=jobs.slice(0,limit),rest=jobs.length>todo.length
    for(const [n,[i,j]] of todo.entries()){
     compose(patch.image.data,i*length,j*length,block,block,res)
-    map.generateMipmaps=n===todo.length-1
+    // The new squares lie at the far edge; their small copies can wait a few frames.
+    map.generateMipmaps=n===todo.length-1&&(!rest||jobs.length%8===0)
     r.copyTextureToTexture(patch,map,null,new T.Vector2(mod(i)*block,mod(j)*block))
     slots[mod(j)*32+mod(i)]=i+':'+j
    }
@@ -91,5 +92,5 @@ export function coverage(r,t,mobile){
   return {map,win,update}
  }
  const fine=mobile?clip(2048,60):clip(4096,30),far=clip(1024,480)
- return {fine,far,update(p,limit=5){fine.update(p,limit);far.update(p,limit)}}
+ return {fine,far,update(p,limit=1){fine.update(p,limit);far.update(p,limit)}}
 }

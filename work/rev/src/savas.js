@@ -10,10 +10,10 @@ import {routes,byKey} from './airports.js'
 import {request} from './account.js'
 import {RANKS,STEPS,PLANES,rankOf} from './ranks.js'
 import {bots,spot} from './botlar.js'
-const FILES=['jet','phantom','f22','typhoon'],FLAG='avgeek.savas',rad=Math.PI/180
+const FILES=['jet','phantom','f22','typhoon','f35b'],FLAG='avgeek.savas',rad=Math.PI/180
 const id=name=>items.findIndex(o=>o.name===name)
-const SHORT=[['AIM-9X Sidewinder','AIM-9M Sidewinder','AIM-9L Sidewinder','BOZDOĞAN'],['AIM-9M Sidewinder','AIM-9L Sidewinder','AIM-4 Falcon'],['AIM-9X Sidewinder','AIM-9M Sidewinder'],['ASRAAM']].map(l=>l.map(id))
-const LONG=[['AIM-120C AMRAAM','AIM-120B AMRAAM','AIM-7 Sparrow','GÖKDOĞAN'],['AIM-7 Sparrow'],['AIM-120C AMRAAM','AIM-120B AMRAAM'],['Meteor','AIM-120C AMRAAM']].map(l=>l.map(id))
+const SHORT=[['AIM-9X Sidewinder','AIM-9M Sidewinder','AIM-9L Sidewinder','BOZDOĞAN'],['AIM-9M Sidewinder','AIM-9L Sidewinder','AIM-4 Falcon'],['AIM-9X Sidewinder','AIM-9M Sidewinder'],['ASRAAM'],['AIM-9X Sidewinder']].map(l=>l.map(id))
+const LONG=[['AIM-120C AMRAAM','AIM-120B AMRAAM','AIM-7 Sparrow','GÖKDOĞAN'],['AIM-7 Sparrow'],['AIM-120C AMRAAM','AIM-120B AMRAAM'],['Meteor','AIM-120C AMRAAM'],['AIM-120C AMRAAM']].map(l=>l.map(id))
 const kit=plane=>[SHORT[plane][0],2,LONG[plane][0],4]
 const seat=(who,plane,rank=0,load=kit(plane))=>({who,plane,rank,load:load.slice()})
 // The ready-made scenarios. Every one can be changed; the change is kept on this device.

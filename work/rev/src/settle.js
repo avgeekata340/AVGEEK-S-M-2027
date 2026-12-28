@@ -246,14 +246,15 @@ export function settlements(scene,t,prefs,r){
  const shops=[0xc0272d,0x1d5fa8,0x1f7a46,0xe4771d,0x7b2f6b,0xf0c020].map(c=>new T.Color(c))
  // Balconies, doors, shop fronts, chimneys and rooftop fittings of the homes
  // of one cell. Only drawn from close by.
- function fit(root,houses,pitched,level,rand){
+ function* fit(root,houses,pitched,level,rand){
   // Phones skip the small pieces: the facade shader already draws the shops.
   if(mobile)return []
   const meshes=[],share=1
-  function add(geo,material,list,colors){
+  function* add(geo,material,list,colors){
    if(!list.length)return
+   if(late())yield
    const m=layer(root,geo,material,list.length,!!colors),a=m.instanceMatrix.array
-   for(const [k,[x,y,z,w,h,d,c,s,tint]] of list.entries()){set(a,k,x,y,z,w,h,d,c,s);if(colors)tint.toArray(m.instanceColor.array,k*3)}
+   for(const [k,[x,y,z,w,h,d,c,s,tint]] of list.entries()){if(!(k&511)&&k&&late())yield;set(a,k,x,y,z,w,h,d,c,s);if(colors)tint.toArray(m.instanceColor.array,k*3)}
    meshes.push(m)
   }
   // A point given in the home's own axes: along the front, and out from it.
@@ -263,7 +264,9 @@ export function settlements(scene,t,prefs,r){
   let wanted=0
   for(const [,,w,,h,kind] of houses){const floors=Math.round((h-.6)/3.15);if(kind!==2&&floors>=3&&w>9)wanted+=(Math.min(9,floors)-1)*1.5*(w>17?2:1)}
   const some=Math.min(1,22000*share/(wanted||1))
+  let count=0
   for(const [x,v,w,d,h,kind,,y,c,s] of houses){
+   if(!(++count&127)&&late())yield
    if(kind===2)continue
    const floors=Math.max(1,Math.round((h-.6)/3.15))
    if(rand()<share){const [px,pz]=at(x,v,c,s,(rand()-.5)*w*.4,d/2+.06);doors.push([px,y-.1,pz,1,1,1,c,s])}
@@ -278,6 +281,7 @@ export function settlements(scene,t,prefs,r){
    if(floors>=4&&rand()<.34*share){const [px,pz]=at(x,v,c,s,0,d/2+.08);signs.push([px,y+3.1,pz,w*.86,1,1,c,s,shops[Math.floor(rand()*6)]])}
   }
   for(const [x,v,w,d,h,,,y,c,s] of level){
+   if(!(++count&127)&&late())yield
    const top=y+h+.86
    if(h<40&&rand()<.7*share){const [px,pz]=at(x,v,c,s,-w*.22,-d*.16);solar.push([px,top,pz,1,1,1,1,0]);tanks.push([px,top,pz,1,1,1,1,0])
     if(w>13){const [qx,qz]=at(x,v,c,s,w*.02,-d*.16);solar.push([qx,top,qz,1,1,1,1,0]);tanks.push([qx,top,qz,1,1,1,1,0])}}
@@ -287,7 +291,7 @@ export function settlements(scene,t,prefs,r){
    if(rand()<.75*share){const [px,pz]=at(x,v,c,s,w*.2*(rand()<.5?-1:1),d*.14);chimneys.push([px,y+h+.2,pz,1,1,1,c,s])}
    if(rand()<.18*share){const [px,pz]=at(x,v,c,s,w*.1,-d*.2);solar.push([px,y+h+.9,pz,1,1,1,1,0]);tanks.push([px,y+h+.9,pz,1,1,1,1,0])}
   }
-  add(balcony,sill,balconies);add(rail,iron,rails);add(doorway,wood,doors);add(signboard,paintwork,signs,true);add(heater,panel,solar);add(tank,zinc,tanks);add(stack,brick,chimneys);add(dish,zinc,dishes)
+  for(const a of [[balcony,sill,balconies],[rail,iron,rails],[doorway,wood,doors],[signboard,paintwork,signs,true],[heater,panel,solar],[tank,zinc,tanks],[stack,brick,chimneys],[dish,zinc,dishes]])yield* add(...a)
   return meshes
  }
  const cube=new T.BoxGeometry(),gable=hip(),arch=vault(),sheet=new T.PlaneGeometry().rotateX(-pi/2),shrine=mosque(mobile)
@@ -351,11 +355,25 @@ export function settlements(scene,t,prefs,r){
  function set(a,i,x,y,z,w,h,d,c,s){
   i*=16;a[i]=w*c;a[i+2]=w*s;a[i+5]=h;a[i+8]=-d*s;a[i+10]=d*c;a[i+12]=x;a[i+13]=y;a[i+14]=z;a[i+15]=1
  }
+ let until=Infinity
+ const late=()=>performance.now()>until
  function layer(root,geo,material,n,colors){
-  const m=new T.InstancedMesh(geo,material,n)
+  // Every place is written by the caller, so none is filled in beforehand.
+  const m=new T.InstancedMesh(geo,material,0);m.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(n*16),16);m.count=n
   if(colors)m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3)
   if(material.transparent)m.renderOrder=-2000 // the ground's own shade lies under the clouds
   m.frustumCulled=true;m.boundingSphere=root.userData.sphere;root.add(m);return m
+ }
+ // Vertex normals like those of three.js, in slices.
+ function* normals(g){
+  const p=g.attributes.position.array,q=g.index.array,n=new Float32Array(p.length)
+  for(let i=0;i<q.length;i+=3){
+   const a=q[i]*3,b=q[i+1]*3,c=q[i+2]*3,ux=p[c]-p[b],uy=p[c+1]-p[b+1],uz=p[c+2]-p[b+2],vx=p[a]-p[b],vy=p[a+1]-p[b+1],vz=p[a+2]-p[b+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,w=ux*vy-uy*vx
+   n[a]+=x;n[a+1]+=y;n[a+2]+=w;n[b]+=x;n[b+1]+=y;n[b+2]+=w;n[c]+=x;n[c+1]+=y;n[c+2]+=w
+   if(!(i%3072)&&late())yield
+  }
+  for(let i=0;i<n.length;i+=3){const l=Math.hypot(n[i],n[i+1],n[i+2])||1;n[i]/=l;n[i+1]/=l;n[i+2]/=l}
+  g.setAttribute('normal',new T.BufferAttribute(n,3))
  }
  function* build(z){
   const {i,j}=z,o=origin(i,j),ox=(i+.5)*cell,oz=(j+.5)*cell,rand=rng(hash(i,j)),root=z.root=group(scene,ox,0,oz)
@@ -379,6 +397,7 @@ export function settlements(scene,t,prefs,r){
   const road=new Set(),spot=(x,v)=>(Math.floor(x/20)+500)*1000+Math.floor(v/20)+500
   for(const [k,p] of strips){
    if(k>4)continue
+   if(late())yield
    for(let e=1;e<p.length;e++){
     const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)||1
     for(let q=0;q<=d;q+=9)for(const side of [-9,0,9])road.add(spot(x+dx*q/d-dz/d*side,v+dz*q/d+dx/d*side))
@@ -481,8 +500,12 @@ export function settlements(scene,t,prefs,r){
   }
   // A long block has to be clear at both ends, too.
   const free=l=>open(l[0],l[1])&&(l[2]<26||[-.5,.5].every(u=>open(l[0]+l[2]*u*Math.cos(l[6]),l[1]+l[2]*u*Math.sin(l[6]))))&&!halls.some(([x,v,s])=>Math.hypot(l[0]-x,l[1]-v)<14*s+l[2]*.4)
-  const list=lots.filter(free),houses=list.filter(l=>l[5]!==3),glass=list.filter(l=>l[5]===3)
-  for(const l of list)l.push(t.meshHeight(l[0]+ox,l[1]+oz),Math.cos(l[6]),Math.sin(l[6]))
+  const list=[];let looked=0
+  for(const l of lots){
+   if(!(++looked&31)&&late())yield
+   if(free(l)){l.push(t.meshHeight(l[0]+ox,l[1]+oz),Math.cos(l[6]),Math.sin(l[6]));list.push(l)}
+  }
+  const houses=list.filter(l=>l[5]!==3),glass=list.filter(l=>l[5]===3)
   yield
   if(houses.length){
    // Red tiles on most houses of the north and west; flat roofs with heaters
@@ -491,11 +514,11 @@ export function settlements(scene,t,prefs,r){
    for(const l of houses)l.red=l[5]===0&&(l[4]<8.5&&l[2]<26||l[4]<23&&l[3]<17&&(Math.abs(Math.sin(l[0]*12.9+l[1]*7.7))*917)%1<red)
    const pitched=houses.filter(l=>l.red),level=houses.filter(l=>!l.red),tall=level.filter(l=>l[5]!==2)
    const W=layer(root,cube,walls,houses.length,true),A=W.instanceMatrix.array
-   for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries()){set(A,k,x,y+h*.5-1,v,w,h+2,d,c,s);if(houses[k][5]===2)A[k*16+1]=1e-4;glaze[Math.floor(rand()*8)].toArray(W.instanceColor.array,k*3)}
+   for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries()){if(!(k&255)&&late())yield;set(A,k,x,y+h*.5-1,v,w,h+2,d,c,s);if(houses[k][5]===2)A[k*16+1]=1e-4;glaze[Math.floor(rand()*8)].toArray(W.instanceColor.array,k*3)}
    z.wall=W
    if(level.length){
     const R=layer(root,cube,roofs,level.length,true),a=R.instanceMatrix.array
-    for(const [k,[x,v,w,d,h,q,,y,c,s]] of level.entries()){set(a,k,x,y+h+.42,v,w+1.1,.92,d+1.1,c,s);(q===2?metal:slab)[Math.floor(rand()*5)].toArray(R.instanceColor.array,k*3)}
+    for(const [k,[x,v,w,d,h,q,,y,c,s]] of level.entries()){if(!(k&255)&&late())yield;set(a,k,x,y+h+.42,v,w+1.1,.92,d+1.1,c,s);(q===2?metal:slab)[Math.floor(rand()*5)].toArray(R.instanceColor.array,k*3)}
     z.roof=R
    }
    if(pitched.length){
@@ -512,13 +535,14 @@ export function settlements(scene,t,prefs,r){
    }
    yield
    const S=layer(root,sheet,shade,houses.length),a=S.instanceMatrix.array
-   for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries())set(a,k,x,y+.19,v,w,h,d,c,s)
+   for(const [k,[x,v,w,d,h,,,y,c,s]] of houses.entries()){if(!(k&511)&&late())yield;set(a,k,x,y+.19,v,w,h,d,c,s)}
    z.shade=S
    yield
-   z.fittings=fit(root,houses,pitched,level,rand)
+   const small=yield* fit(root,houses,pitched,level,rand);z.fittings=small;if(late())yield
    // A short driveway and an irregular garden fit each rural home.
    const pts=[],col=[],idx=[]
    for(const [x,v,w,d,h] of houses){
+    if(!(++looked&63)&&late())yield
     // Town streets are paved by the ground itself.
     if(w>=18||h>=9||pts.length>(mobile?90000:190000))continue
     const n=pts.length/3,c=soils[Math.floor(rand()*5)],ext=4+rand()*8
@@ -529,7 +553,7 @@ export function settlements(scene,t,prefs,r){
     for(let q=1;q<6;q++)idx.push(n,n+q+1,n+q)
    }
    if(pts.length){
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals()
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);if(late())yield;yield* normals(g)
     z.yards=new T.Mesh(g,earth);root.add(z.yards)
    }
   }
@@ -579,17 +603,21 @@ export function settlements(scene,t,prefs,r){
      }
      from=to
     }
-    if(++work%700===0)yield
+    if(!(++work&31)&&late())yield
    }
   }
-  z.roads=buffers.map((a,k)=>{
-   if(!a.idx.length)return null
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.idx);g.computeVertexNormals()
-   const m=new T.Mesh(g,paving[k]);root.add(m);return m
-  })
+  const lanes=[]
+  for(const [k,a] of buffers.entries()){
+   if(!a.idx.length){lanes.push(null);continue}
+   if(late())yield
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));g.setIndex(a.idx);yield* normals(g)
+   const m=new T.Mesh(g,paving[k]);root.add(m);lanes.push(m)
+  }
+  z.roads=lanes
   const posts=[],heads=new Set()
   for(const [k,p] of strips){
    if(k>5||mobile&&k===5&&posts.length>2400)continue
+   if(late())yield
    const gap=k<2?54:k<4?62:k===4?95:88;let left=gap*.5
    for(let e=1;e<p.length;e++){
     const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)
@@ -616,12 +644,12 @@ export function settlements(scene,t,prefs,r){
    for(const [x,v] of town.yards.get(o.id)||[])tree(X(x),Z(v),5+rand()*8)
    for(const [x,v] of town.woods.get(o.id)||[]){const a=rand()*pi;for(let k=0;k<14;k++)tree(X(x)+7*k*Math.cos(a)+rand()*21,Z(v)+7*k*Math.sin(a)+rand()*17,5+rand()*14)}
   }else{
-   for(let k=0;k<houses.length&&trees.length<900;k+=3)if(houses[k][2]<20)tree(houses[k][0]+houses[k][2]*.6+5,houses[k][1]+7,4+rand()*7)
+   for(let k=0;k<houses.length&&trees.length<900;k+=3){if(late())yield;if(houses[k][2]<20)tree(houses[k][0]+houses[k][2]*.6+5,houses[k][1]+7,4+rand()*7)}
   }
   if(o.far){
    // Squares and gardens of the town, and trees along its streets.
    const most=mobile?900:prefs.fast?2200:device.good?9000:prefs.level>3?6000:4200,cut=Math.min(1,(most-trees.length)/(parks.length*(mobile?7:20)+1))
-   for(const [x,v,a] of parks){if(rand()>cut)continue;const c=Math.cos(a),s=Math.sin(a);for(let k=0;k<(mobile?7:20);k++){const p=(rand()-.5)*104,q=(rand()-.5)*34;tree(x+p*c-q*s,v+p*s+q*c,5+rand()*8,false,rand()<.16?5:rand()<.2?1:0)}}
+   for(const [x,v,a] of parks){if(late())yield;if(rand()>cut)continue;const c=Math.cos(a),s=Math.sin(a);for(let k=0;k<(mobile?7:20);k++){const p=(rand()-.5)*104,q=(rand()-.5)*34;tree(x+p*c-q*s,v+p*s+q*c,5+rand()*8,false,rand()<.16?5:rand()<.2?1:0)}}
   }
   z.streets=strips.filter(([k])=>k>2&&k<6&&k!==4||k===4&&!o.far).map(([k,p])=>[k,p,!o.far&&o])
   // Poplars in rows along the field edges of the plateau.
@@ -633,6 +661,7 @@ export function settlements(scene,t,prefs,r){
   if(trees.length){
    const C=layer(root,leaf,canopy,trees.length,true),a=C.instanceMatrix.array,S=layer(root,leaf,leafShade,trees.length),q=S.instanceMatrix.array,c=Math.cos(.59),s=Math.sin(.59)
    for(let [k,[x,v,h,pine,kind]] of trees.entries()){
+    if(!(k&127)&&k&&late())yield
     const y=t.meshHeight(x+ox,v+oz),n=rand()
     kind??=pine?1:y<420&&shore&&rand()<.45?3:y>600&&rand()<.3?2:0
     if(kind===3)h=Math.min(h,4+n*3)
@@ -668,6 +697,7 @@ export function settlements(scene,t,prefs,r){
  let next=null
  function prime(p){
   plan(p,Math.min(15000,reach()))
+  until=Infinity
   for(const [,z] of queue)while(!run(z));
   next=null
  }
@@ -679,8 +709,8 @@ export function settlements(scene,t,prefs,r){
  function update(cam,time){
   const p=cam.position
   if(!next||Math.hypot(p.x-next.x,p.z-next.z)>700){next=p.clone();plan(p,reach())}
-  const until=performance.now()+(mobile?3.5:5)
-  while(queue.length&&performance.now()<until)if(run(queue[0][1]))queue.shift()
+  until=performance.now()+(mobile?2.5:3.5)
+  while(queue.length&&!late())if(run(queue[0][1]))queue.shift()
   const scale=(prefs.fast?.54:1)*prefs.range*Math.min(2.5,35/cam.fov),r=2200+Math.min(2,42/cam.fov)*(prefs.fast?4300:8200)*prefs.range,road=6200+(prefs.fast?8200:17700)*prefs.range
   for(const z of active.values()){
    const flat=Math.hypot(p.x-z.x,p.z-z.z),y=p.y-z.root?.userData.sphere?.center.y,d=Math.hypot(flat,y)

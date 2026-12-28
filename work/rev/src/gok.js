@@ -26,15 +26,15 @@ function lunar(n){
  const rand=rng(2402),d=new Uint8Array(n*n*4)
  const seas=[[-18,33,19],[-8,38,10],[18,28,11],[31,9,12],[25,18,7],[59,17,7.5],[51,-8,10],[34,-15,6.5],[-17,-21,11],[-39,-24,7],[-56,18,17],[-47,4,13],[-45,40,10],[-62,30,8],[0,57,6],[-24,57,6],[24,56,6],[-23,-10,8],[4,13,5],[-32,-8,9]]
  const rays=[[-11,-43,2.2,24],[-20,10,2.4,12],[-38,8,1.4,8],[-47,24,1.6,9],[61,-9,1.6,7],[16,-11,1.2,5]],pits=Array.from({length:150},()=>[(rand()-.5)*170,-15-rand()*70+(rand()<.3?85:0),.7+rand()**2*3.4])
- const vec=(lon,lat)=>[Math.cos(lat*rad)*Math.sin(lon*rad),Math.sin(lat*rad),Math.cos(lat*rad)*Math.cos(lon*rad)],S=seas.map(([a,b,r])=>[...vec(a,b),r]),Q=rays.map(([a,b,r,l])=>[...vec(a,b),r,l]),P=pits.map(([a,b,r])=>[...vec(a,b),r])
+ const vec=(lon,lat)=>[Math.cos(lat*rad)*Math.sin(lon*rad),Math.sin(lat*rad),Math.cos(lat*rad)*Math.cos(lon*rad)],near=a=>Math.cos(Math.min(179,a)*rad),S=seas.map(([a,b,r])=>[...vec(a,b),r,near(r*1.42+3.9)]),Q=rays.map(([a,b,r,l])=>[...vec(a,b),r,l,near(l*1.6)]),P=pits.map(([a,b,r])=>[...vec(a,b),r,near(r*1.3)])
  const g=Array.from({length:1024},rand),noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,at=(i,j)=>g[((j&31)*32+(i&31))];return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b}
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const x=(i+.5)/n*2-1,y=(j+.5)/n*2-1,q=x*x+y*y,z=Math.sqrt(Math.max(0,1-q)),k=(j*n+i)*4;let v=.86+.1*(noise(x*17+40,y*17+40)-.5)+.08*(noise(x*41+9,y*41+9)-.5),dark=0
   const wob=(noise(x*9+20,y*9+20)-.5)*9+(noise(x*23+3,y*23+3)-.5)*5
-  for(const s of S){const a=Math.acos(clamp(x*s[0]+y*s[1]+z*s[2],-1,1))/rad+wob*.55;dark=Math.max(dark,1-clamp((a-s[3]*.8)/(s[3]*.62)))}
+  for(const s of S){const c=x*s[0]+y*s[1]+z*s[2];if(c<s[4])continue;const a=Math.acos(Math.min(1,c))/rad+wob*.55;dark=Math.max(dark,1-clamp((a-s[3]*.8)/(s[3]*.62)))}
   v-=dark*(.36+.08*(noise(x*13+60,y*13)-.5))
-  for(const s of P){const a=Math.acos(clamp(x*s[0]+y*s[1]+z*s[2],-1,1))/rad/s[3];if(a<1.3)v+=a<.8?-.07:.08*(1.3-a)}
-  for(const s of Q){const c=x*s[0]+y*s[1]+z*s[2],a=Math.acos(clamp(c,-1,1))/rad;if(a<s[4]*1.6){const t=Math.atan2(y-s[1],x-s[0]);v+=(a<s[3]?.16:.13*Math.max(0,1-a/(s[4]*1.6))*(.35+.65*Math.max(0,Math.sin(t*7+s[4]))**2))}}
+  for(const s of P){const c=x*s[0]+y*s[1]+z*s[2];if(c<s[4])continue;const a=Math.acos(Math.min(1,c))/rad/s[3];if(a<1.3)v+=a<.8?-.07:.08*(1.3-a)}
+  for(const s of Q){const c=x*s[0]+y*s[1]+z*s[2];if(c<s[5])continue;const a=Math.acos(clamp(c,-1,1))/rad;if(a<s[4]*1.6){const t=Math.atan2(y-s[1],x-s[0]);v+=(a<s[3]?.16:.13*Math.max(0,1-a/(s[4]*1.6))*(.35+.65*Math.max(0,Math.sin(t*7+s[4]))**2))}}
   d[k]=d[k+1]=d[k+2]=255*clamp(v);d[k+3]=255
  }
  const m=new T.DataTexture(d,n,n);m.magFilter=T.LinearFilter;m.minFilter=T.LinearMipmapLinearFilter;m.generateMipmaps=true;m.needsUpdate=true;return m
