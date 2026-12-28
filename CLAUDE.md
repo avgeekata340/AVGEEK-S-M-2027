@@ -57,6 +57,16 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Story Mode'da iki takıma da tank ve hava savunma eklenebilir. Arkadaşla maç kolay olur: nick yaz, kendi uçağıyla katılsın.
 - Hesap tarayıcıda saklanır; kayıt ve giriş sunucu olmasa da, sunucu silinse de çalışır.
 
+## Oynanış
+- G kuvveti etkisi (ekran kararması) **yok**; yalnız sert manevrada pilotun nefes sesi var.
+- Kokpit uyarıları gerçek uçaktakiler gibi (sesli kadın uyarısı, "pull up", "bingo fuel", irtifa); gerçek kokpit seslerine bakılarak yapılır.
+- Her inişe not verilir. Yavaşlayınca tutunma kaybı olur: önce titreme, sonra burun düşer.
+- 50 görev; her görev bir sonrakini açar. Rütbeler gerçek sıraya göre ve yavaş atlanır. Görevler rütbeyle büyür: üsteğmene küçük iş, yüzbaşıya uçak, binbaşıya radar, yarbaya acil ve gizli görev; komutan gerçek gibi konuşur ("sana güveniyoruz").
+- Vurulunca koltukla fırlama ve paraşütle iniş. Radar uyarı ekranı. Kol arkadaşına emir (saldır, beni koru, dön).
+- Son 1 dakikayı farklı kameralardan izleyip kaydetme.
+- Havada yakıt ikmali: hem görevlerde hem serbest uçuşta (oyuncu seçer). Tanker KC-135R, oyuncu uçakları kadar iyi modellenir; kol uçuşu mesafesinden bakınca hiçbir yeri tuhaf durmaz. Uçaklarda ikmal ağzı ya da borusu gerçekteki yerinde olur.
+- İlk giren için tuşları tek tek açan tanıtım istenmiyor.
+
 ## Teknik
 - Kaynak `work/rev/src`, derleme `work` içinde `npm run -s build`.
 - Cihaz ayarları `kademe.js` içinde: telefon, bilgisayar, iyi bilgisayar ayrı tablolar; çözünürlük kare hızına göre kendini ayarlar.
