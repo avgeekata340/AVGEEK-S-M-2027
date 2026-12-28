@@ -36,6 +36,7 @@ export function ambientOcclusion(renderer,mobile=false){
    // is anchored at black and white. Use luma to preserve saturated markings.
    vec3 gradeRGB(vec3 rgb){
     if(grade<=0.)return rgb;
+    rgb=clamp(rgb,0.,1.);
     float y=dot(rgb,vec3(.2126,.7152,.0722));
     float spread=max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
     float vivid=smoothstep(.18,.68,spread);

@@ -61,12 +61,12 @@ export function countermeasures(scene,body,f,profile,{notify,say,share,dropped,f
  function spawn(kind,pos,vel){
   if(kind==='flare'){
    // A cartridge: it falls behind at once, tumbles, drips sparks and leaves dense white smoke.
-   const spark=fire.add(pos,vel,{life:4.1+.5*Math.random(),drag:.5,fall:5.4,from:15,to:12,rgb:[1,.56+.06*Math.random(),.2+.03*Math.random()],alpha:1,flare:true,gap:touch?4.2:1.7})
+   const spark=fire.add(pos,vel,{life:4.1+.5*Math.random(),drag:.5,fall:5.4,from:15,to:12,rgb:[1,.56+.06*Math.random(),.2+.03*Math.random()],alpha:1,flare:true,gap:touch?3.4:1.3})
    const spin=Math.random()*6.3,rate=9+7*Math.random()
    spark.trail=(late,p)=>{
     const k=p.age*rate+spin;w.set(Math.cos(k)*1.6+(Math.random()-.5)*2.2,Math.sin(k)*1.6+(Math.random()-.5)*2.2,(Math.random()-.5)*2.2).addScaledVector(p.vel,.05)
     at.copy(p.pos).addScaledVector(p.vel,-late)
-    haze.add(at,w,{life:2.1+1.5*Math.random(),drag:1.3,fall:-.5,from:1.5+.6*Math.random(),to:7+4*Math.random(),rgb:[.98,.98,1],lit:.95,heat:.5,cool:60,alpha:.5})
+    haze.add(at,w,{life:2.1+1.5*Math.random(),drag:1.3,fall:-.5,from:(touch?4.4:2.9)+.8*Math.random(),to:7.5+4*Math.random(),rgb:[.98,.98,1],lit:.95,heat:.5,cool:60,alpha:.5})
     if(Math.random()<(touch?.03:.07)){w.set((Math.random()-.5)*13,(Math.random()-.5)*13,(Math.random()-.5)*13).addScaledVector(p.vel,.75);fire.add(at,w,{life:.35+.5*Math.random(),drag:1.2,fall:9.8,from:2.6,to:.8,rgb:[1,.5,.14],alpha:.75})}
    }
    burning.push(spark)

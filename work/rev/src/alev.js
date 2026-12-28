@@ -70,7 +70,7 @@ export function billow(scene,N=1400){
     const shade=p.g*(.3+.7*light);if(p.rgb){const l=.2+.8*light+p.lit*Math.exp(-p.age*2.2)*(1-light);tint[i*4]=p.rgb[0]*l;tint[i*4+1]=p.rgb[1]*(l-.2*p.lit*(1-light)*Math.exp(-p.age*2.2));tint[i*4+2]=p.rgb[2]*(l-.45*p.lit*(1-light)*Math.exp(-p.age*2.2))}else{tint[i*4]=shade+p.warm*light;tint[i*4+1]=shade+p.warm*.72*light;tint[i*4+2]=shade+p.warm*.45*light}
     tint[i*4+3]=p.alpha*Math.min(1,(1-k)*2.2)*Math.min(1,.55+p.age*9)
     look[i*3]=p.heat*Math.exp(-p.cool*p.age);look[i*3+1]=p.spin;look[i*3+2]=p.kind+4*Math.floor(k*63)
-    if(p.trail){p.puff+=dt;while(p.puff>.02){p.puff-=.02;p.trail(p)}}
+    if(p.trail){p.puff+=dt;while(p.puff>.02){p.puff-=.02;p.trail(p,p.puff)}}
    }
    points.visible=live>0
    if(live)for(const name in data)g.attributes[name].needsUpdate=true

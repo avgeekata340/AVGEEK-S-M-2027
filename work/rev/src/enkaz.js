@@ -35,7 +35,7 @@ export function shatter(object){
  })
 }
 export function wrecks({scene,surface,solid=()=>false,fx,ear,touch=false}){
- const air=billow(scene,touch?800:2400),many=touch?.55:1,falling=[],columns=[],a=V(),b=V(),q=new T.Quaternion(),ahead=V(0,0,-1),spin=new T.Quaternion()
+ const air=billow(scene,touch?800:2400),many=touch?.55:1,falling=[],columns=[],a=V(),b=V(),c=V(),q=new T.Quaternion(),ahead=V(0,0,-1),spin=new T.Quaternion()
  const light=new T.PointLight(0xff9a4a,0,420,1.6);scene.add(light);light.visible=!touch;light.intensity=0;let lit=0 // on computers it is always there, dark: switching it would rebuild every shader mid-fight
  const far=pos=>pos.distanceTo(ear())
  // size 1: a warhead in the air · 3: an aircraft into the ground.
@@ -48,7 +48,7 @@ export function wrecks({scene,surface,solid=()=>false,fx,ear,touch=false}){
   // Burning splinters, each with a short tail.
   for(let i=0,n=(9+size*5)*many;i<n;i++){
    a.set(rnd(1),ground?.3+Math.random():rnd(1),rnd(1)).normalize().multiplyScalar(26+58*Math.random()).addScaledVector(vel,.6)
-   air.add(pos,a,{life:.9+1.6*Math.random(),drag:.35,fall:9.8,from:.9,to:.3,heat:1.4,cool:.35,alpha:1,trail:i%2?null:p=>air.add(p.pos,b.set(rnd(1),rnd(1),rnd(1)),{life:.7,fall:-.4,from:1.7,to:3.4,heat:1,cool:2.8,g:.2,alpha:.3})})
+   air.add(pos,a,{life:.9+1.6*Math.random(),drag:.35,fall:9.8,from:.9,to:.3,heat:1.4,cool:.35,alpha:1,trail:i%2?null:(p,late)=>air.add(c.copy(p.pos).addScaledVector(p.vel,-late),b.set(rnd(1),rnd(1),rnd(1)),{life:.7,fall:-.4,from:2.3,to:3.6,heat:1,cool:2.8,g:.2,alpha:.3})})
   }
   // Dust races away over the ground ahead of the fire, and earth is thrown up.
   if(floor===low){for(let i=0,n=(16+10*size)*many;i<n;i++){const w=i/n*6.283+rnd(.1),v=(34+16*Math.random())*quick;b.set(Math.cos(w)*v,.6,Math.sin(w)*v);a.set(pos.x,low+.7,pos.z);air.add(a,b,{life:(1.7+1.3*Math.random())*quick,drag:2.4,fall:-.15,from:2*wide,to:(9+5*Math.random())*wide,g:.3,warm:.13,alpha:.34,floor:low})}
