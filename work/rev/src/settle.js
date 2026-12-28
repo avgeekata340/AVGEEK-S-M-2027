@@ -318,8 +318,8 @@ export function settlements(scene,t,prefs,r){
    b.setAttribute('color',new T.BufferAttribute(c,3));const q=[...b.index.array];q.splice(18,6);b.setIndex(q);return b})
   return mergeGeometries(parts)
  })(),carPaint=mat(0xffffff,.25,.32,{vertexColors:true}),coats=[0xf2f2f0,0xf2f2f0,0xe6e6e2,0xb9bcbf,0x8b9094,0x3a3d41,0x1c1d1f,0x7e1f1f,0x23406a,0x54616b].map(c=>new T.Color(c))
- const earth=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
- const soils=[0x987950,0xb49f78,0x8f884d,0xada07b,0x7a8145].map(c=>new T.Color(c))
+ const earth=new T.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+ const soils=[0x84734c,0x978a62,0x71703f,0x8d8460,0x5c6838].map(c=>new T.Color(c))
  const asphalt=new T.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,map:t.aerial_asphalt_01})
  asphalt.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
@@ -393,7 +393,7 @@ export function settlements(scene,t,prefs,r){
   if(!o)return
   // Local offset of a surveyed point, mirrored where the land repeats.
   const X=x=>(x-o.X)*o.fx,Z=v=>(v-o.Z)*o.fz,open=(x,v)=>!near(x+ox,v+oz,-60)&&!t.occupied(x+ox,v+oz)
-  const lots=[],parks=[],metres=cell/65536
+  const lots=[],parks=[],gardens=[],metres=cell/65536
   const strips=[]
   if(o.core)for(const [k,p] of town.ways.get(o.id)||[])strips.push([k,p.map(([x,v])=>[X(x),Z(v)])])
   else{
@@ -436,6 +436,7 @@ export function settlements(scene,t,prefs,r){
    const share=Math.min(1,most/(wanted||1))
    yield
    // Each district has its own street grid.
+   const full=new Set(),fine=(x,v)=>(Math.floor(x/9)+500)*2000+Math.floor(v/9)+500
    for(let a=Math.floor((ox-cell/2)/dist);a<=Math.floor((ox+cell/2)/dist);a++){
     for(let b=Math.floor((oz-cell/2)/dist);b<=Math.floor((oz+cell/2)/dist);b++){
      const turn=(Math.imul(a*7+b*131,2654435761)>>>26)/64*pi/2,c=Math.cos(turn),sn=Math.sin(turn),cx=(a+.5)*dist,cz=(b+.5)*dist
@@ -455,6 +456,7 @@ export function settlements(scene,t,prefs,r){
         from+=len
         const px=x+mid*c-off*sn,pz=v+mid*sn+off*c
         if([-.45,0,.45].some(u=>road.has(spot(px+len*u*c,pz+len*u*sn))))continue
+        for(let u=-len/2;u<=len/2;u+=7)for(const w of [-6,0,6])full.add(fine(px+u*c-w*sn,pz+u*sn+w*c))
         lots.push([px,pz,len,depth,Math.max(2,floors+Math.floor(rand()*3)-1)*3.15+.6,town>110&&rand()<.012?2:0,turn])
        }
       }
@@ -467,10 +469,33 @@ export function settlements(scene,t,prefs,r){
     let run=null
     for(let b=0;b<=cell;b+=50){
      const along=(flip?ox:oz)-cell/2+b,off=a*dist+16*Math.sin(along/210+a)+8*Math.sin(along/77),wx=flip?along:off,wz=flip?off:along,[town,,water]=t.country(wx,wz)
-     if(town>96&&water<70&&!t.occupied(wx,wz)){if(!run)strips.push([3,run=[]]);run.push([wx-ox,wz-oz])}else run=null
+     if(town>96&&water<70&&!t.occupied(wx,wz)){if(!run)strips.push([3,run=[]]);run.push([wx-ox,wz-oz]);for(let k=0;k<6;k++)for(const q of [-9,0,9])full.add(fine(wx-ox+(flip?k*9:q),wz-oz+(flip?q:k*9)))}else run=null
     }
    }
    yield
+   // Between the districts stand single apartment houses in gardens, as they
+   // do in every Turkish town; nothing there is left as bare ground.
+   const gap=mobile?48:prefs.fast?46:37,free=[]
+   for(let v=-cell/2+gap/2;v<cell/2;v+=gap){
+    if(late())yield
+    for(let x=-cell/2+gap/2;x<cell/2;x+=gap){
+     const [town,,water]=t.country(x+ox,v+oz)
+     if(town<=110||water>90)continue
+     const px=x+(rand()-.5)*13,pz=v+(rand()-.5)*13
+     if(road.has(spot(px,pz)))continue
+     if([[0,0],[-13,0],[13,0],[0,-13],[0,13],[-10,-10],[10,10],[-10,10],[10,-10]].some(([a,b])=>full.has(fine(px+a,pz+b)))){if(!full.has(fine(px,pz))&&rand()<.4)gardens.push([px,pz]);continue}
+     free.push([px,pz,town])
+    }
+   }
+   {
+    const some=Math.min(.86,most*(mobile?.36:.42)/(free.length+1));let n=0
+    for(const [px,pz,town] of free){
+     if(!(++n&255)&&late())yield
+     const a=Math.floor((px+ox)/dist),b=Math.floor((pz+oz)/dist),turn=(Math.imul(a*7+b*131,2654435761)>>>26)/64*pi/2,w=13+rand()*9,d=12+rand()*5
+     if(rand()<some){lots.push([px,pz,w,d,(town>165?4+Math.floor(rand()*4):3+Math.floor(rand()*3))*3.15+.6,0,turn+(rand()<.5?pi/2:0)]);if(rand()<.7)gardens.push([px+w*.5+5,pz+d*.5+4])}
+     else gardens.push([px,pz],[px+9,pz-7])
+    }
+   }
    for(let v=-cell/2+step/2;v<cell/2;v+=step){
     for(let x=-cell/2+step/2;x<cell/2;x+=step){
      const [town,,water]=t.country(x+ox,v+oz)
@@ -558,14 +583,16 @@ export function settlements(scene,t,prefs,r){
     if(w>=18||h>=9||pts.length>(mobile?90000:190000))continue
     const n=pts.length/3,c=soils[Math.floor(rand()*5)],ext=4+rand()*8
     for(const [p,q] of [[-1,-.7],[-.69,-1],[1,-.83],[1.1,.82],[.43,1.3],[-.31,1.12],[-1,.8]]){
-     const e=x+p*(w*.53+ext*rand()+1),k=v+q*(d*.62+ext*rand()+2),g=.8+.32*rand()
-     pts.push(e,t.meshHeight(e+ox,k+oz)+.12,k);col.push(c.r*g,c.g*g,c.b*g)
+     // Trodden earth by the walls that thins out into the grass.
+     const a=p*(w*.53+ext*rand()*.5+1),b=q*(d*.62+ext*rand()*.5+2),g=.8+.32*rand()
+     for(const [far,seen] of [[1,.62],[1.55+.5*rand(),0]]){const e=x+a*far,k=v+b*far;pts.push(e,t.meshHeight(e+ox,k+oz)+.12,k);col.push(c.r*g,c.g*g,c.b*g,seen)}
     }
-    for(let q=1;q<6;q++)idx.push(n,n+q+1,n+q)
+    for(let q=1;q<6;q++)idx.push(n,n+q*2+2,n+q*2)
+    for(let q=0;q<7;q++){const i=n+q*2,j=n+(q+1)%7*2;idx.push(i,j+1,i+1,i,j,j+1)}
    }
    if(pts.length){
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);if(late())yield;yield* normals(g)
-    z.yards=new T.Mesh(g,earth);root.add(z.yards)
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('color',new T.Float32BufferAttribute(col,4));g.setIndex(idx);if(late())yield;yield* normals(g)
+    z.yards=new T.Mesh(g,earth);z.yards.renderOrder=-2001;root.add(z.yards)
    }
   }
   if(glass.length){
@@ -659,7 +686,9 @@ export function settlements(scene,t,prefs,r){
   }
   if(o.far){
    // Squares and gardens of the town, and trees along its streets.
-   const most=mobile?900:prefs.fast?2200:device.good?9000:prefs.level>3?6000:4200,cut=Math.min(1,(most-trees.length)/(parks.length*(mobile?7:20)+1))
+   const green=Math.min(1,(mobile?700:prefs.fast?1700:prefs.level>3||device.good?7500:5200)/(gardens.length*2.5+1))
+   for(const [x,v] of gardens){if(rand()>green)continue;if(late())yield;for(let k=0,n=1+Math.floor(rand()*4);k<n;k++)tree(x+(rand()-.5)*13,v+(rand()-.5)*13,4.5+rand()*7,false,rand()<.14?5:rand()<.16?1:0)}
+   const most=mobile?900:prefs.fast?2200:device.good?9000:prefs.level>3?6000:4200,cut=Math.min(1,(most+(mobile?700:3000)-trees.length)/(parks.length*(mobile?7:20)+1))
    for(const [x,v,a] of parks){if(late())yield;if(rand()>cut)continue;const c=Math.cos(a),s=Math.sin(a);for(let k=0;k<(mobile?7:20);k++){const p=(rand()-.5)*104,q=(rand()-.5)*34;tree(x+p*c-q*s,v+p*s+q*c,5+rand()*8,false,rand()<.16?5:rand()<.2?1:0)}}
   }
   z.streets=strips.filter(([k])=>k>2&&k<6&&k!==4||k===4&&!o.far).map(([k,p])=>[k,p,!o.far&&o])

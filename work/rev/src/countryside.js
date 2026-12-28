@@ -153,6 +153,13 @@ export const fields=`
    float core=smoothstep(.42,.78,land.r);
    vec3 street=mix(vec3(.150,.143,.131),vec3(.232,.212,.178),smoothstep(.35,.65,fineN*.7+shrub*.3))*(.62+detail*1.1+flake*.9);
    plot=mix(plot,street,core*(.55+.45*smoothstep(.3,.42,use)));
+   // Behind the houses: gardens, car parks and side lanes, each a few tens of metres.
+   if(core>.01){
+    float lot=patches(wide/17.+5.3),lot2=patches(wide/7.+31.7),seen=1.-smoothstep(9.,34.,footprint);
+    float yard=mix(.42,smoothstep(.47,.56,lot*.72+lot2*.28),seen),park2=smoothstep(.6,.66,patches(wide/23.+71.))*(1.-yard)*seen;
+    plot=mix(plot,mix(garden*vec3(.72,.8,.7),dust*.62,.3+.25*wideN)*(.8+.4*lot2),core*yard*.72);
+    plot=mix(plot,vec3(.083,.084,.088)*(.8+detail*.9),core*park2*.45);
+   }
    urban=mix(plot,urban,plainHome);
   }
   ground=mix(ground,urban,cover);
