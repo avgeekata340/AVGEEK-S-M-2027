@@ -44,7 +44,8 @@ export function wingmen(scene,studio,touch){
  const strip=o=>{if(o.frame){scene.remove(o.frame.root);o.frame=null}}
  function lamps(o,p){
   const lamp=(x,y,z,c,s)=>glow(o.root,x,y,z,c,s,spark,.95)
-  o.nav=[lamp(-4.9,2.1,1.6,0xff2e1a,.8),lamp(4.9,2.1,1.6,0x00ffa3,.8)]
+  const [x,lead,,y]=p.wing.tip,z=lead+.25 // on the leading edge of the wing tips
+  o.nav=[lamp(-x,y,z,0xff2e1a,.8),lamp(x,y,z,0x00ffa3,.8)]
   o.strobe=lamp(0,5.2,7,0xff2710,1.1)
  }
  function dress(o){

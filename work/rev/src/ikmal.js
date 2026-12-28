@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {model,release} from './models.js'
 import {V,group,glow,blob,clamp,mat,rod,mesh,approach,flashes} from './geo.js'
 import {kts} from './flight.js'
+import {wingmen} from './wingmen.js'
 // The KC-135R of the Asena squadron. The F-16, F-4 and F-22 drink from the boom,
 // the Typhoon and the F-35B put their probe into the basket of a wing hose.
 const HINGE=V(0,-.52,10.75),REACH=8.5+.46,POD=V(-16.9,.52,7.05),HOSE=21
@@ -16,10 +17,10 @@ export function orders(text,audio,prefs){
  const voice=s.getVoices().find(v=>v.localService&&/^tr/i.test(v.lang));if(!voice)return
  const u=new SpeechSynthesisUtterance(text.replace('GİZLİ · ','').replace('ACİL · ',''));u.voice=voice;u.lang='tr-TR';u.volume=Math.min(1,prefs.radio)*.72;u.rate=1.05;s.speak(u)
 }
-export function tanker({scene,f,el,ac,notify,audio,prefs,touch,cams}){
+export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams}){
  const call=el('tankerCall'),auto=el('tankerAuto'),lens=el('tankerCam'),pipe=el('probe'),hud=el('tankHud'),line=el('tankText'),bar=el('tankBar')
  const root=group(scene);root.visible=false
- const pos=V(),vel=V(),att=new T.Quaternion(),inv=new T.Quaternion(),a=V(),b=V(),c=V(),rel=V(),q=new T.Quaternion(),q2=new T.Quaternion(),mouth=V(),aim=V(),way=V()
+ const pos=V(),vel=V(),att=new T.Quaternion(),inv=new T.Quaternion(),a=V(),b=V(),c=V(),rel=V(),q=new T.Quaternion(),q2=new T.Quaternion(),mouth=V(),aim=V(),way=V(),way2=V()
  let open=false,hook=0,watching=0,fresh=true
  let state='off',loaded=null,parts=null,heading=0,ext=0,arm=0,hold=0,flying=false,joined=false,time=0,hard=0,told='',height=0,dish=0,slip=null,probe=null,out=0,shown=''
  const q3=V(),q4=V(),end=V(),bias=V()
@@ -61,6 +62,56 @@ export function tanker({scene,f,el,ac,notify,audio,prefs,touch,cams}){
  const clear=(x,z,far)=>{let h=0;for(let d=0;d<=far;d+=1500)h=Math.max(h,f.surface(x+Math.sin(heading)*d,z-Math.cos(heading)*d));return h}
  const airspeed=()=>150/Math.sqrt(Math.pow(Math.max(.12,1-Math.max(0,pos.y+f.fieldAlt)*.00002256),4.256))
  const kind=()=>PROBE[f.kind]?'probe':'boom'
+ function pipeline(on,r,t){
+  const g=group(on),steel=mat(0x8b9094,.55,.42),skin=mat(0x71777d,.2,.55),end=mat(0xc9ccce,.8,.25)
+  const p=group(g,...r),d=V(...t).sub(V(...r));g.userData.arm=p
+  const bend=[d.x*.75,d.y*.8,d.z*.42]
+  rod(p,skin,[0,0,.25],bend,.075,.062,14);rod(p,skin,bend,[d.x,d.y,d.z*.8],.06,.045,14);rod(p,steel,[d.x,d.y,d.z*.79],[d.x,d.y,d.z*.95],.034,.034,12);rod(p,end,[d.x,d.y,d.z*.94],d.toArray(),.05,.028,12)
+  return g
+ }
+ // Friends who drink from the wing hoses while the player is busy with the boom or
+ // the other hose. They are placed in the tanker's own axes, so nothing ever slides.
+ let mates=[],crowd=null
+ const lines=new Map(),spare=V(),old=V()
+ function escort(n,kind){
+  dismiss();for(let i=0;i<n;i++)mates.push({id:-900-i,name:'Asena kol '+(i+2),kind,fuel:.35+.12*i,at:V(),pod:0,stage:'wait',time:0,out:0,pipe:null})
+ }
+ function dismiss(){for(const m of mates)if(m.pipe)root.remove(m.pipe);mates=[];crowd?.clear();for(const l of lines.values())l.hose.o.visible=l.basket.visible=false}
+ const line_=s=>{let l=lines.get(s);if(!l)lines.set(s,l={hose:hose(root),basket:basket(root),dish:0});return l}
+ // Places of rest: stepped back and out from the right wing.
+ const queue=(i,v)=>v.set(33+15*i,-1.5-1.2*i,16+13*i)
+ function company(dt){
+  if(!mates.length)return
+  crowd??=wingmen(scene,studio,touch)
+  const pods=kind()==='probe'?[1]:[1,-1]
+  for(const s of pods){const l=line_(s);l.dish=approachBy(l.dish,mates.some(m=>m.stage!=='full')?1:0,dt/8);l.end=l.end||V();l.end.set(-s*POD.x+.13*Math.sin(time*.8+s),POD.y-4.4*l.dish**1.3+.12*Math.sin(time*1.07+s),POD.z-.1+HOSE*l.dish)}
+  for(const [i,m] of mates.entries()){
+   const tip=PROBE[m.kind].tip;m.time+=dt
+   if(m.stage==='wait'){const s=pods.find(p=>!mates.some(o=>o.pod===p));if(s&&time>3+4*i&&lines.get(s).dish>=1){m.pod=s;m.stage='come';m.time=0}}
+   const l=m.pod&&lines.get(m.pod)
+   if(l)spare.copy(l.end).sub(way2.set(...tip));else queue(i,spare)
+   if(m.stage==='come'){ // out to the side, in behind the basket, then slowly forward
+    const behind=clamp((m.time-16)/11);const lane=clamp((m.time-2)/13),e=lane*lane*(3-2*lane);old.copy(spare).add(way2.set(0,-.35*(1-behind),13*(1-behind)));queue(i,way2);old.lerp(way2,1-e);old.z+=14*Math.sin(Math.PI*e);old.y-=7*Math.sin(Math.PI*e);spare.copy(old)
+    m.out=clamp((m.time-8)/3);if(behind>=1){m.stage='drink';m.time=0}
+   }else if(m.stage==='drink'){m.fuel=Math.min(1,m.fuel+dt/55);if(m.fuel>=1){m.stage='leave';m.time=0;m.from=m.pod}}
+   else if(m.stage==='leave'){const e=clamp(m.time/15),k=e*e*(3-2*e);if(m.time>3&&m.pod&&e>.35)m.pod=0;const base=way2.set(-m.from*POD.x-tip[0],POD.y-4.4-tip[1],POD.z+HOSE-tip[2]);old.copy(base);old.z+=16*clamp(m.time/4)*(1-k);old.y-=6*Math.sin(Math.PI*k);queue(i,spare);old.lerp(spare,k);spare.copy(old);m.out=clamp(1-(m.time-3)/3);if(e>=1){m.stage='full'}}
+   if(!m.seen){m.at.copy(spare);m.seen=true}else m.at.lerp(spare,1-Math.exp(-dt*(m.stage==='drink'?14:2.2)))
+   if(m.stage==='wait'||m.stage==='full')m.at.y+=.02*Math.sin(time*.9+i)
+   m.pipe??=pipeline(root,PROBE[m.kind].root,PROBE[m.kind].tip);m.pipe.position.copy(m.at);m.pipe.visible=m.out>.01
+   const p=m.pipe.userData.arm;p.scale.set(.4+.6*m.out,Math.max(.02,m.out),Math.max(.02,m.out));p.position.z=PROBE[m.kind].root[2]+(1-m.out)*.3
+   spare.copy(m.at).applyQuaternion(root.quaternion).add(root.position)
+   if(spare.distanceTo(f.pos)<8.5&&!f.crash)f.crash='Kol arkadaşına çarptın'
+   crowd.report({id:m.id,name:m.name,armed:0,r:-1,age:0,live:true,s:[time+i*1e-4,spare.x,spare.y,spare.z,root.quaternion.x,root.quaternion.y,root.quaternion.z,root.quaternion.w,vel.x,vel.y,vel.z,0,0,0,4,m.kind]},performance.now())
+  }
+  for(const s of pods){
+   const l=lines.get(s),m=mates.find(o=>o.pod===s);let end=l.end
+   if(m&&m.stage==='drink'){end=old.set(...PROBE[m.kind].tip).add(m.at)}
+   l.hose.o.visible=l.dish>.01;l.basket.visible=true;l.basket.position.copy(end);l.basket.rotation.set(-.12*l.dish,.03*Math.sin(time*1.6+s),0)
+   if(l.dish>.01)l.hose.lay(spare.set(-s*POD.x,POD.y,POD.z),q4.copy(end).setZ(end.z-.4),-.25*l.dish)
+  }
+  crowd.update(performance.now(),dt,cam)
+ }
+ const mateText=()=>{const l=mates.filter(m=>m.stage==='drink');return !mates.length?'':l.length?l.map(m=>m.name+' %'+Math.floor(m.fuel*100)).join(', '):mates.every(m=>m.stage==='full')?'Kol arkadaşların doldu':'Kol arkadaşın sepete yanaşıyor'}
  // The place on the receiver: found on its own skin, so nothing floats above it.
  function fit(){
   if(slip||probe)return
@@ -70,10 +121,7 @@ export function tanker({scene,f,el,ac,notify,audio,prefs,touch,cams}){
    // It comes out of the skin itself, on the right side of the nose.
    const flank=new T.Raycaster(V(9,r[1],r[2]).applyMatrix4(ac.root.matrixWorld),V(-1,0,0).transformDirection(ac.root.matrixWorld),0,9),at=flank.intersectObjects(skins,false)[0]
    if(at)r[0]=ac.root.worldToLocal(at.point.clone()).x-.07
-   probe=group(ac.root);const steel=mat(0x8b9094,.55,.42),skin=mat(0x71777d,.2,.55),end=mat(0xc9ccce,.8,.25)
-   const p=group(probe,...r),d=V(...t).sub(V(...r));probe.userData.arm=p
-   const bend=[d.x*.75,d.y*.8,d.z*.42]
-   rod(p,skin,[0,0,.25],bend,.075,.062,14);rod(p,skin,bend,[d.x,d.y,d.z*.8],.06,.045,14);rod(p,steel,[d.x,d.y,d.z*.79],[d.x,d.y,d.z*.95],.034,.034,12);rod(p,end,[d.x,d.y,d.z*.94],d.toArray(),.05,.028,12)
+   probe=pipeline(ac.root,r,t)
    mouth.set(...t);return
   }
   const ray=new T.Raycaster(V(0,40,SLIP[e]).applyMatrix4(ac.root.matrixWorld),V(0,-1,0).transformDirection(ac.root.matrixWorld),0,60)
@@ -92,6 +140,7 @@ export function tanker({scene,f,el,ac,notify,audio,prefs,touch,cams}){
   fit();say('call','Asena sıfır bir, seni görüyorum. Arkama gel.')
  }
  function reset(){
+  dismiss()
   state='off';open=false;joined=flying=false;watching=0;root.visible=false;hud.hidden=auto.hidden=lens.hidden=true;call.textContent='Tanker çağır';call.disabled=false; if(slip)slip.visible=false
  }
  // The refuelling probe works like the landing gear: out and in on command, hidden otherwise.
@@ -219,6 +268,7 @@ export function tanker({scene,f,el,ac,notify,audio,prefs,touch,cams}){
    const rate=dv.dot(c.set(Math.sin(heading),0,-Math.cos(heading)))*kts
    hudText((drogue&&!open&&far<200?'Yakıt borusunu çıkar · ':'')+(t.join(' · ')||'Yerini koru')+' · Hız farkı '+(rate>0?'+':'')+Math.round(rate)+' kt')
   }
+  company(dt)
   if(far>30000){notify(name+' · Çok uzaklaştın, tanker ayrıldı');return reset()}
   if(far<60&&touchHull()){f.crash='Tankere çarptın';reset()}
  }
@@ -269,5 +319,5 @@ export function tanker({scene,f,el,ac,notify,audio,prefs,touch,cams}){
   return true
  }
  const approachBy=(x,to,step)=>x<to?Math.min(to,x+step):Math.max(to,x-step)
- return {update,reset,camera,probe:probeNow,get watching(){return watching},get state(){return state},get rel(){return rel},pos,vel,get flying(){return flying},call,auto,root,mouth}
+ return {update,reset,camera,probe:probeNow,escort,get mates(){return mates},get mateText(){return mateText()},get watching(){return watching},get state(){return state},get rel(){return rel},pos,vel,get flying(){return flying},call,auto,root,mouth}
 }

@@ -133,7 +133,7 @@ async function init(profile){
  stores.onCallout=k=>comms.call(k)
  const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
- const asena=tanker({scene,f,el,ac,notify,audio,prefs,touch,cams})
+ const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
  war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')

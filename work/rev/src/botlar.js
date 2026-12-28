@@ -26,7 +26,7 @@ export function bots({surface,emit,foes,threats,flying,now}){
  const airborne=new Map()
  function add(seat,info,start){
   const [kind,rank,shortId,shortN,longId,longN]=info.d
-  const b={id:-seat-1,seat,side:seat<4?0:1,name:info.name,rank,kind,skill:skillOf(rank),pos:V(),vel:V(),up:V(0,1,0),att:new T.Quaternion(),
+  const b={id:-seat-1,seat,side:info.side??(seat<4?0:1),name:info.name,rank,kind,skill:skillOf(rank),pos:V(),vel:V(),up:V(0,1,0),att:new T.Quaternion(),
    short:items[shortId]?.type==='air'?{id:shortId,n:shortN}:{id:-1,n:0},long:items[longId]?.type==='air'?{id:longId,n:longN}:{id:-1,n:0},
    gear:1,burner:0,nz:1,phase:'roll',wait:1+(seat%4)*1.4+(8-rank)*.35,lock:0,cool:0,target:null,pick:0,decoyAt:-9,tries:0,gunAt:0,hand:Math.random()<.5?-1:1,held:0,roll:0,smooth:V(),harm:null}
   if(start.state){

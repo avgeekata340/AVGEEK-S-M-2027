@@ -223,7 +223,8 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   // Names that would lie on each other are stacked.
   // The nearest come first; ground units that would end high above their place stay unnamed.
   let x=(p.x+1)*w/2,y=(1-p.y)*h/2-10,up=0;for(const [a,b] of placed)if(Math.abs(a-x)<(o.site?112:84)&&Math.abs(b-y)<40)y=b-41,up++
-  if(o.site&&up>1){e.hidden=true;return}
+  if(y<100&&!up)y=100 // below the buttons at the top
+  if(y<100||(o.site?up>1:up>3)){e.hidden=true;return}
   placed.push([x,y]);e.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-100%)'
   const range=(o.stopped?'bekliyor · ':'')+(o.range<1000?Math.round(o.range/10)*10+' m':(o.range/1000).toFixed(1).replace('.',',')+' km')
   if(e.firstChild.textContent!==o.name)e.firstChild.textContent=o.name

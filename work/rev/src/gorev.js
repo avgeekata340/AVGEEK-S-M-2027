@@ -8,8 +8,11 @@ import {CAST,CIRCLES} from './saha.js'
 import {bots} from './botlar.js'
 import {rack} from './savas.js'
 import {DRILLS,HOURS,LEVELS,drillOf,ORDERS,PLACES,CAREER,UPTO,rankAt} from './seferler.js'
+import {builder,area} from './senaryo.js'
+import {routes} from './airports.js'
 import {landing} from './uyari.js'
 import {day,setTime} from './daylight.js'
+import {kts} from './flight.js'
 const tilt=V(),at=(lat,lon)=>[(lon-35.2)*89040,(36.97-lat)*110970],named=n=>items.findIndex(o=>o.name===n)
 const AIR=[['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['AIM-9M Sidewinder',2,'AIM-7 Sparrow',4],['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['ASRAAM',2,'Meteor',4]]
 // Stations from left to right, for F-16, F-4, F-22 and Typhoon. A Raptor has only its bays.
@@ -31,14 +34,14 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  const dialog=el('gorevler'),hud=el('gorevHud'),line=el('gorevText'),mark=el('gorevMark'),set=(e,t)=>{if(e.textContent!==t)e.textContent=t}
  let task=null,air=null,asena=null,was=null,w=null,friend=null,bombers=[],step=0,memo={},closing=0,verdict='',clock=0
  const crew=bots({surface:(x,z)=>f.surface(x,z),emit:(b,kind,data)=>multi.speak(b,kind,data),now:()=>performance.now(),threats:id=>air.to(id),
-  flying:(target,side)=>air.to(target).filter(m=>m.bot&&m.from>-100&&(m.from===-1)===!side).length,
+  flying:(target,side)=>air.to(target).filter(m=>m.bot&&m.from>-100&&(m.from===-1||m.from<-59)===!side).length,
   foes:side=>{const l=multi.pilots.filter(o=>o.side!==side&&!o.site);if(side===1&&!f.crash)l.push(...multi.contacts({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround,stopped:false}));return l}})
  const done=()=>{try{return JSON.parse(localStorage.getItem('avgeek.gorev'))||{}}catch{return {}}}
  // How many orders have been flown; the next one is open.
  const flown=()=>Math.max(0,Math.min(ORDERS.length,done().sefer|0))
  const note=o=>{try{localStorage.setItem('avgeek.gorev',JSON.stringify({...done(),...o}))}catch{}}
  const choice={hour:0,level:0};{const c=done().secim;if(HOURS[c?.hour]&&LEVELS[c?.level])Object.assign(choice,{hour:c.hour,level:c.level})}
- let drills=false
+ let drills=false,mine=false
  // --- the lesson ------------------------------------------------------------------
  const hint=(id,screen,stick)=>pad()?stick:touch?screen:key(id)
  const LESSON=[
@@ -64,9 +67,9 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  const foes=()=>army.alive.filter(o=>o.foe),ours=()=>army.alive.filter(o=>o.friend)
  function clean(){crew.clear();army.clear()}
  const yaw=new T.Quaternion(),axis=V(0,1,0)
- function pilot(seat,name,kind,rank,pos,to,height,speed,gun=true){
+ function pilot(seat,name,kind,rank,pos,to,height,speed,gun=true,side){
   const dx=to[0]-pos[0],dz=to[1]-pos[1],d=Math.hypot(dx,dz)||1,y=f.surface(pos[0],pos[1])+height;yaw.setFromAxisAngle(axis,Math.atan2(-dx,-dz))
-  const k=AIR[kind];return crew.add(seat,{name,d:[kind,rank,gun?named(k[0]):-1,2,gun?named(k[2]):-1,gun?2:0]},{state:[0,pos[0],y,pos[1],yaw.x,yaw.y,yaw.z,yaw.w,dx/d*speed,0,dz/d*speed,0,0,0,4,kind]})
+  const k=AIR[kind];return crew.add(seat,{name,side,d:[kind,rank,gun?named(k[0]):-1,2,gun?named(k[2]):-1,gun?2:0]},{state:[0,pos[0],y,pos[1],yaw.x,yaw.y,yaw.z,yaw.w,dx/d*speed,0,dz/d*speed,0,0,0,4,kind]})
  }
  function fly(from,to,height,speed=235){
   const dx=to[0]-from[0],dz=to[1]-from[1],d=Math.hypot(dx,dz)||1
@@ -96,6 +99,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    if(t.kind==='rota'){memo.way=t.where.map(p=>at(...p));const [a,b]=memo.way,d=Math.hypot(b[0]-a[0],b[1]-a[1]);fly([a[0]-(b[0]-a[0])/d*9000,a[1]-(b[1]-a[1])/d*9000],a,t.low?700:1500,210);return}
    const c=open(t.where);fly([c.x-9000,c.z],[c.x+30000,c.z],t.kind==='hiz'?5200:2600,t.kind==='hiz'?270:200);return
   }
+  if(t.kind==='ozel'){own(t.plan,kind);return}
   arm()
   if(t.kind==='hava'){const c=open(t.where);memo.goal=[c.x,c.z];fly([c.x-13000,c.z+9000],memo.goal,3000);raiders(c.x+12000,c.z-9000)}
   else if(t.kind==='onleme'){
@@ -122,9 +126,33 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    }
   }
  }
+ // The scene put together by the player.
+ function own(s,kind){
+  const c=open(area(s)),land=s.tank+s.sam+s.radar+s.truck+s.store,kit=!land?airKit(kind):groundKit(kind,s.sam+s.radar&&!s.tank?'ground':s.tank>s.truck+s.store?'armour':'ground')
+  w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:f.lightning?airKit(2):kit,local:{fell},blast:army.strike}
+  if(!s.harm)w.mock=()=>{if(clock-(memo.told??-9)>4){memo.told=clock;notify('Vuruldun · Hasar kapalı')}}
+  multi.fight(w);memo.goal=[c.x,c.z]
+  if(s.air)fly([c.x-15000,c.z+4000],memo.goal,s.height,220)
+  else{let best=null,d=1e12;for(const p of routes){const e=Math.hypot(p.x-c.x,p.z-c.z);if(p.length>2300&&e<d){d=e;best=p}}f.reset('runway',best.key)}
+  const sq=(k,i)=>[i%k,Math.floor(i/k)]
+  for(let i=0;i<s.foes;i++){const [a,b]=sq(4,i);pilot(4+i,'Düşman '+(i+1),i%4,s.skill,[c.x+12000+b*1500,c.z-8000+a*1700],memo.goal,3000+a*250,235)}
+  for(let i=0;i<s.ours;i++){const [a,b]=sq(4,i),x=s.air?f.pos.x-b*900:c.x-14000,z=s.air?f.pos.z+(a%2?-1:1)*(500+500*(a>>1)):c.z+4000+a*900;pilot(60+i,'Kol '+(i+2),i%4,Math.max(3,s.skill),[x,z],memo.goal,Math.max(1200,s.height)+a*60,225,true,0)}
+  const all=[],put=(k,side,kind,cols,x,z,dx,dz,to)=>{for(let i=0;i<k;i++){const [a,b]=sq(cols,i);all.push([side,kind,c.x+x+b*dx,c.z+z+(a-(Math.min(k,cols)-1)/2)*dz,to])}}
+  put(s.leopard,0,0,10,-1250,0,-130,95,90);put(s.tank,1,0,10,1250,0,130,95,270);put(s.sam,1,1,6,2300,300,420,520,250);put(s.radar,1,2,4,2700,-500,300,420,150);put(s.truck,1,3,5,2000,-1100,70,60,60);put(s.store,1,4,5,2150,1300,60,55,20)
+  if(all.length)camp(all,{odds:.09})
+  memo.enemies=s.foes+land
+ }
+ // Fuel, wind and the tanker follow once the flight has begun.
+ function follow(s,dt){
+  if(!memo.set){memo.set=true;f.fuel=f.fuelMax*s.fuel/100;const v=s.wind/kts/.6,a=(f.heading+55)*Math.PI/180;f.windX=-Math.sin(a)*v;f.windZ=Math.cos(a)*v}
+  if(s.tanker&&!memo.called&&(s.air?clock>1.2:!f.onGround&&f.agl>500)){memo.called=true;asena.escort(s.mates,3+s.mate);if(asena.state==='off')asena.call.onclick()}
+  if(s.limit&&clock>s.limit*60)return end(!memo.enemies||!foes().length&&!foesUp().length,'Süre doldu')
+  if(memo.enemies&&!memo.clear&&clock>2&&!foes().length&&!foesUp().length){memo.clear=true;notify('Düşman kalmadı · İstediğin kadar uçabilirsin')}
+ }
  const home=()=>{if(was){setTime(...was);was=null}}
  function fell(id,by){
   const o=army.kill(id);if(closing||!task)return
+  if(task.kind==='ozel')return
   if(o){if(o.friend&&!ours().length)end(false,'Bütün tanklarımız vuruldu')}
   else if(friend&&id===friend.id)end(false,'Kartal 2 düştü')
   else if(id<0&&by===multi.id)memo.kills=(memo.kills||0)+1
@@ -148,6 +176,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   clock+=dt;army.update(dt)
   if(closing){closing-=dt;if(closing<=0){const v=verdict,go=task.kind&&memo.won;if(task.id==='egitim'){leave();return}finish(v);if(go)setTimeout(()=>{if(!dialog.open){draw();dialog.showModal()}},900)}if(w)crew.update(dt);return}
   if(clock-dt<=.8&&clock>.8&&task.kind)speak(task.text)
+  if(task.kind==='ozel'){crew.update(dt);follow(task.plan,dt);reload(dt);return}
   if(!w&&task.kind){solo(dt);return}
   if(!w){
    const s=LESSON[step];if(s.ok()){step++;memo.at=clock;LESSON[step]?.begin?.();if(step>=LESSON.length)end(true,'Haritadan meydan seç, inişi dene')}
@@ -167,8 +196,11 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    const d=Math.hypot(f.pos.x-memo.goal[0],f.pos.z-memo.goal[1])
    if(!memo.shot){if(d<800&&f.agl<(task.ceiling||1200)){memo.shot=true;notify('Fotoğraf çekildi · Şimdi uzaklaş')}else if(d<800)high()}else if(d>7000)end(true,'Fotoğraflar elimizde')
   }else if(!foes().length&&!foesUp().length)end(true,'Bütün hedefler vuruldu')
-  // Empty racks and targets left: the armourers send a fresh load.
-  if(task.kit&&!closing){const has=l=>(l||[]).some(i=>['drop','glide','dart'].includes(items[i]?.type));if(has(f.load)||!has(f.plan))memo.empty=0;else if((memo.empty=(memo.empty||0)+dt)>18){memo.empty=0;refit();notify('Yeni yük takıldı')}}
+  reload(dt)
+ }
+ // Empty racks and targets left: the armourers send a fresh load.
+ function reload(dt){
+  if((task.kit||task.kind==='ozel')&&!closing&&w){const has=l=>(l||[]).some(i=>['drop','glide','dart'].includes(items[i]?.type));if(has(f.load)||!has(f.plan))memo.empty=0;else if((memo.empty=(memo.empty||0)+dt)>18){memo.empty=0;refit();notify('Yeni yük takıldı')}}
  }
  const high=()=>{if(clock-(memo.high??-9)>7){memo.high=clock;notify('Çok yüksekten geçtin · Alçal ve tekrar geç')}}
  // Orders without an enemy.
@@ -193,7 +225,14 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   let text='',goal=null
   if(closing)text=verdict
   else if(task.kind&&clock<9)text=task.text
-  else if(!w&&task.kind){
+  else if(task.kind==='ozel'){
+   const l=foes(),u=foesUp(),s=task.plan,t=[]
+   if(l.length)t.push(l.length+' yer hedefi');if(u.length)t.push(u.length+' düşman uçağı');if(ours().length)t.push(ours().length+' Leopard');if(s.tanker&&asena.state!=='off')t.push(asena.mateText||'Tanker havada')
+   for(const b of [...u,...l])if(!goal||range(b.pos,f.pos)<range(goal.pos,f.pos))goal=b
+   if(!goal&&s.tanker&&asena.state!=='off')goal={pos:asena.pos}
+   if(s.limit){const k=Math.max(0,Math.ceil(s.limit*60-clock));t.push('Kalan '+Math.floor(k/60)+':'+String(k%60).padStart(2,'0'))}
+   text=t.join(' · ')||'Serbest uçuş'
+  }else if(!w&&task.kind){
    if(task.kind==='rota'){const p=memo.way[step];text=(step+1)+'/'+memo.way.length+'. nokta'+(task.low?' · '+task.low+' m altında geç · Şimdi '+Math.round(f.agl)+' m':'');goal={pos:tilt.set(p[0],f.pos.y,p[1])}}
    else if(task.kind==='hiz')text='Mach '+f.mach.toFixed(2).replace('.',',')+' · '+Math.floor(memo.fast||0)+'/20 saniye'
    else if(task.kind==='inis')text=f.onGround?'Yavaşla':'Takım açık, yumuşak ve ortaya · En az '+task.mark+' puan'
@@ -234,8 +273,8 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   multi.fight(w);camp(CAST,{drive:false,quick:true,odds:.1,again:40,see:15000,pause:38});hud.hidden=false;hud.classList.remove('won','lost');document.body.classList.add('gorev')
  }
  function endRange(taken){if(!drill)return;drill=null;army.clear();if(!taken)multi.fight(null),w=null;hud.hidden=true;document.body.classList.remove('gorev')}
- function begin(id){
-  task=MISSIONS.find(m=>m.id===id)||ORDERS.find(m=>m.id===id)||drillOf(id,choice.hour,choice.level);drills=DRILLS.some(d=>d.id===id);dialog.close();hud.hidden=false;document.body.classList.add('gorev');launch()
+ function begin(id,plan){
+  task=plan?{id:'ozel',kind:'ozel',title:'Kendi senaryon',text:'Senaryon hazır. İyi uçuşlar.',plan,hour:plan.hour}:MISSIONS.find(m=>m.id===id)||ORDERS.find(m=>m.id===id)||drillOf(id,choice.hour,choice.level);drills=DRILLS.some(d=>d.id===id);mine=!!plan;dialog.close();hud.hidden=false;document.body.classList.add('gorev');launch()
   notify(task.title)
  }
  function leave(){if(drill){endRange();return}if(!task)return;clean();if(w)multi.fight(null);task=w=friend=null;bombers=[];closing=0;home();hud.hidden=true;document.body.classList.remove('gorev')}
@@ -247,12 +286,13 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   set(el('gorevRank'),CAREER[rank]);set(el('gorevCount'),n+' / '+ORDERS.length+(rank<UPTO.length?' · '+CAREER[rank+1]+' için '+(UPTO[rank]-n)+' görev':' · Bütün görevler tamam'));el('gorevBar').style.width=100*n/ORDERS.length+'%'
   // Training scenarios: one row of choices for all of them.
   const free=document.createElement('details'),head=document.createElement('summary'),picks=document.createElement('div'),cards=document.createElement('div')
-  head.textContent='Eğitim senaryoları · '+DRILLS.length+' seçenek, hepsi açık';picks.className='picks';cards.className='grid';free.open=drills||!n
+  head.textContent='Eğitim senaryoları · '+DRILLS.length+' seçenek, hepsi açık';picks.className='picks';cards.className='grid';free.open=drills||!n&&!mine
   const row=(title,names,k)=>{const d=document.createElement('div'),s=document.createElement('span');s.textContent=title;d.append(s,...names.map((name,i)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.setAttribute('aria-pressed',String(choice[k]===i));b.onclick=()=>{choice[k]=i;note({secim:choice});for(const o of d.querySelectorAll('button'))o.setAttribute('aria-pressed',String(o===b))};return b}));return d}
   picks.append(row('Saat',HOURS.map(h=>h[0]),'hour'),row('Zorluk',LEVELS,'level'))
   cards.append(...DRILLS.map(d=>{const bare=f.lightning&&d.kit;return card('Eğitim',d.title,bare?d.text+' (F-35B’de yer silahı yok, başka uçakla uç.)':d.text,()=>begin(d.id),bare)}));free.append(head,picks,cards)
-  list.replaceChildren(lesson,free,...UPTO.map((to,i)=>{
-   const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div'),from=i?UPTO[i-1]:0;g.className='grid';d.open=!!n&&!drills&&i===Math.min(rank,UPTO.length-1)
+  const self=document.createElement('details'),top=document.createElement('summary');top.textContent='Kendi senaryon · Her şeyi sen belirle';self.open=mine;self.append(top,builder(plan=>begin('ozel',plan)))
+  list.replaceChildren(lesson,self,free,...UPTO.map((to,i)=>{
+   const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div'),from=i?UPTO[i-1]:0;g.className='grid';d.open=!!n&&!drills&&!mine&&i===Math.min(rank,UPTO.length-1)
    h.textContent=CAREER[i]+' görevleri · '+Math.max(0,Math.min(n,to)-from)+' / '+(to-from)+(n<from?' · Kilitli':'')
    g.append(...ORDERS.slice(from,to).map(o=>{
     const locked=o.n>n+1,bare=f.lightning&&o.kit
@@ -260,5 +300,5 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    d.append(h,g);return d}))
  }
  el('openGorev').onclick=()=>{draw();dialog.showModal()};el('gorevClose').onclick=()=>dialog.close()
- return {place,update,tick,leave,begin,range:openRange,endRange,arm(a,again,tanker){air=a;refit=again;asena=tanker},get fuel(){return task?.kind==='ikmal'},get drill(){return !!drill},get active(){return !!task},get verdict(){return verdict},get title(){return task?.title},get step(){return step},get crew(){return crew},get army(){return army}}
+ return {place,update,tick,leave,begin,range:openRange,endRange,arm(a,again,tanker){air=a;refit=again;asena=tanker},get fuel(){return task?.kind==='ikmal'||task?.kind==='ozel'},get drill(){return !!drill},get active(){return !!task},get verdict(){return verdict},get title(){return task?.title},get step(){return step},get crew(){return crew},get army(){return army}}
 }
