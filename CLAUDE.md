@@ -77,6 +77,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
 - 50 görevin tablosu `seferler.js` (yer, hedef sayısı, süre, saat, konuşma). Rütbe basamakları dört yerde aynı olmalı: `ranks.js`, `yerel.js`, `api/oyun.php`, `story-server.mjs`.
 - Fırlatma koltuğu ve pilot paraşütü `koltuk.js` (model `koltuk.py`); radar uyarı ekranı ve kol emirleri (O tuşu) `emir.js`.
+- Son 1 dakika tekrarı ve video kaydı `tekrar.js` (duraklatma ve bitiş ekranındaki düğme).
 - Eğitim ve görevler `gorev.js`, eğitim sahası `saha.js`; tank, hava savunma ve radar: davranış `kara.js`, modeller `zirhli.js`; hesabın tarayıcı kaydı `yerel.js`; oyun kolu `kol.js`; yakıt ve rüzgâr `flight.js` + `fly.js` (yalnız serbest uçuşta).
 - Testler: `fields-test`, `fields-test --phantom`, `country-test`, `savas-test`, `check-v3`, `games-test` (`work/rev`).
 - Siteye yüklenecekler: `index.html`, `ucus.html`, `fly.js`, `konya`, `api`. `avgeek-veri` ve `api/veri` silinmez.

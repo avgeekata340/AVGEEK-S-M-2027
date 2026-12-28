@@ -21,6 +21,7 @@ import {EXRLoader} from 'three/addons/loaders/EXRLoader.js'
 import {hangar} from './fleet.js'
 import {ejection} from './koltuk.js'
 import {warner,wingman} from './emir.js'
+import {replay} from './tekrar.js'
 import {model} from './models.js'
 import {phantomFrame} from './phantom.js'
 import {vapor,tyreSmoke} from './vapor.js'
@@ -126,7 +127,7 @@ async function init(profile){
  const gorev=missions({speak:text=>orders(text,audio,prefs),f,el,multi,army,notify,cams,touch,key:keyName,pad:()=>document.body.classList.contains('pad'),launch:()=>{el('mapDialog').close('launch');start(true,false)},train:()=>{gorev.leave();el('mapDialog').close('launch');start(true,true)},finish:()=>stop(true)})
  navigation.follow(()=>multi.pilots,()=>stores?.threats||[])
  let stores=null
- const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),fx,touch,glow:wreck.glow,share:(k,p,v,ok)=>multi.countermeasure(k,p,v,ok),dropped:(k,spark)=>stores?.decoy(k,spark)})
+ const shield=countermeasures(scene,ac.root,f,profile,{notify,say:k=>comms.call(k),fx,touch,glow:wreck.glow,share:(k,p,v,ok)=>{const at=p.clone(),go=v.clone();film.mark(()=>shield.remote(k,at.clone(),go.clone()));multi.countermeasure(k,p,v,ok)},dropped:(k,spark)=>stores?.decoy(k,spark)})
  multi.guard(shield)
  stores=payload(scene,ac.root,f,el,notify,clear,()=>{
   el('mapDialog').close('launch');start(true,true)
@@ -136,6 +137,11 @@ async function init(profile){
  const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
+ // Explosions are noted so that the replay shows them again.
+ const film=replay({f,el,scene,studio,touch,cam,cams,canvas,others:()=>multi.pilots,missiles:()=>stores?.air.all||[]}),{fireball,down}=wreck
+ wreck.fireball=(p,v,...more)=>{const at=p.clone(),go=v.clone();film.mark(()=>fireball(at,go,...more));return fireball(p,v,...more)}
+ wreck.down=(o,k)=>{const at=k.pos.clone(),go=k.vel.clone();film.mark(()=>fireball(at,go,1.6));return down(o,k)}
+ el('replay').onclick=()=>{if(!film.open(()=>{panel.hidden=false;ac.root.visible=!f.crash;dirty=true}))return;panel.hidden=true}
  const rwr=warner({f,el,multi,crew:()=>multi.bots,threats:()=>stores.threats||[],audio}),wing=wingman({f,el,multi,crew:()=>multi.bots,notify,audio,prefs})
 war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
@@ -217,7 +223,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   if(average)set('fps',Math.round(average)+' FPS')
   else set('fps',canvas.width+' × '+canvas.height)
   set('showMapText',war.active?'Savaştan çık':'Harita');set('location',f.training?'Eğitim sahası':f.origin.label)
-  el('start').hidden=end
+  el('start').hidden=end;el('replay').hidden=!film.ready()
   el('reset').hidden=war.active
   el('scroll').scrollTop=0
  }
@@ -461,7 +467,15 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   const flying=flyingNow()
   fx.inside=cams.mode===1&&!ending
   if(flying){war.update(dt);gorev.update(dt)}
-  multi.update(dt);if(war.active?flying:running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
+  multi.update(dt)
+  if(film.on){
+   const w=film.dt*dt,g=film.ghost,view=film.step(dt);if(film.on){
+   for(const o of multi.pilots)if(!o.site&&o.root){o.root.visible=false;if(o.frame)o.frame.root.visible=false}
+   ac.root.visible=true;ac.update(g,w,view.own,cam,canvas.height);mist.update(g,w,view.own,day.light,cam);rubber.update(g,w,day.light);trail.update(g);shield.update(w,day.light);wreck.update(w,day.light);fx.inside=view.own;panel3D(g,view.own);env(g,g.time,cam)
+   ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:g.time,light:day.light,sweep:false,own:view.own?6:view.range+14})}
+   requestAnimationFrame(tick);return
+  }
+  if(war.active?flying:running)stores.fly(dt,day.light);if(el('mapDialog').open)navigation.pilots()
   if(flying){
    const p=clamp(y+kol.stick.y+key('up')-key('down'),-1,1)
    const u={gas:clamp(kol.stick.gas+key('more')-key('less'),-1,1),brake:hold||key('brake')||kol.stick.brake,
@@ -469,6 +483,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
     pitch:p*(f.onGround?.83:(f.gearDown?.53:.7)*prefs.sensitivity),yaw:clamp(kol.stick.yaw+key('rudderR')-key('rudderL'),-1,1),pull:p}
    acc+=dt
    while(acc>=step){f.step(step,u);acc-=step}
+   film.record(dt)
    stores.trigger(key('fire'));wing.update(dt,true,()=>stores.air.target?.target.id);damage(dt);alerts.update(dt)
    if(!f.training&&!f.crash&&t.solids.update(f,profile.wing.tip[0]+.2))f.crash='Binaya çarptın'
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
