@@ -160,6 +160,33 @@ export const fields=`
     plot=mix(plot,mix(garden*vec3(.72,.8,.7),dust*.62,.3+.25*wideN)*(.8+.4*lot2),core*yard*.72);
     plot=mix(plot,vec3(.083,.084,.088)*(.8+detail*.9),core*park2*.45);
    }
+   // Close by the ground is parcelled out: lawns with a path, slabbed yards,
+   // marked car parks and vegetable beds, each behind its own low wall.
+   float lots=smoothstep(.3,.5,town)*(1.-smoothstep(900.,2300.,range));
+   if(lots>.01){
+    vec2 block=floor(wide/430.);float turn1=speck(block+3.)*1.57,cs=cos(turn1),sn=sin(turn1);
+    vec2 q=vec2(cs*wide.x+sn*wide.y,cs*wide.y-sn*wide.x)/vec2(23.,31.);q.x+=.37*floor(q.y);
+    vec2 id=floor(q),m=(fract(q)-.5)*vec2(23.,31.),e=vec2(11.5,15.5)-abs(m);
+    float kind1=speck(id+block*7.),tone=speck(id+19.),px=max(.05,footprint),edge1=min(e.x,e.y),sharp=1.-smoothstep(.25,1.3,px);
+    vec3 soil1;
+    if(kind1<.36){
+     float path=1.-smoothstep(.7,.7+px,abs(m.x-3.*(tone-.5))),bush=smoothstep(.58,.7,patches(wide*.43+7.))*(1.-smoothstep(1.2,3.6,edge1)*.7);
+     soil1=mix(vec3(.088,.125,.036),vec3(.15,.158,.055),tone)*(.75+detail*.9+.5*grass.g);
+     soil1=mix(soil1,vec3(.034,.06,.02),bush*.8);soil1=mix(soil1,vec3(.27,.245,.21),path*.85);
+    }else if(kind1<.62){
+     vec2 slab=abs(fract(m/2.)-.5)*2.;float gap=smoothstep(.93-px*.5,.99,max(slab.x,slab.y))*sharp;
+     soil1=mix(vec3(.225,.21,.185),vec3(.25,.18,.145),step(.6,tone))*(.78+.55*detail+.12*speck(floor(m/2.)+id))*(1.-.35*gap);
+    }else if(kind1<.8){
+     float bayLine=(1.-smoothstep(.06,.08+px*.6,abs(fract(m.x/2.6)-.5)*2.6))*step(5.,abs(m.y))*step(abs(m.y),10.);
+     soil1=vec3(.088,.088,.09)*(.8+detail*.8)*(1.-.35*smoothstep(.6,.8,patches(wide*.31)))+.3*bayLine*sharp;
+    }else{
+     float beds=.5+.5*sin(m.x*4.2);
+     soil1=mix(vec3(.17,.118,.07),vec3(.07,.105,.03),smoothstep(.35,.75,mix(.55,beds,sharp))*step(.35,tone))*(.75+detail*.8);
+    }
+    float wall=1.-smoothstep(.16,.2+px*.7,edge1),foot=(1.-smoothstep(.2,1.1+px,edge1))*.4;
+    soil1=mix(soil1*(1.-foot),vec3(.33,.31,.275),wall*.7*(1.-smoothstep(.8,3.,px)));
+    plot=mix(plot,soil1,lots*.86);
+   }
    urban=mix(plot,urban,plainHome);
   }
   ground=mix(ground,urban,cover);
