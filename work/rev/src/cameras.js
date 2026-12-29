@@ -6,7 +6,7 @@ import {solo} from './aircraft.js'
 export function cameras(cam,ground,settings={shake:1},profile=solo){
  const big=profile.size||1
  const head=cam.userData.head=new T.Quaternion(),angles=new T.Euler(0,0,0,'YXZ')
- const [pan,down,upLimit]=profile.look.map(a=>a*rad)
+ const [pan,down,upLimit]=profile.look.map((a,i)=>(i===0&&!profile.lightning?Math.max(150,a):a)*rad)
  let mode=0,track=0,az=0,tilt=0,zoom=1,last=-1,spot=V(),target=V(),rel=V(0,4,22),lag=new T.Quaternion()
  // Far from Adana the whole scene is shifted; lookAt works in world space.
  const world=V(),aim=()=>cam.lookAt(cam.parent?world.copy(target).add(cam.parent.position):target)

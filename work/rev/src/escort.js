@@ -17,10 +17,10 @@ export function mountPatrol(body){
  return {model,rails}
 }
 const duration=96, V=()=>new T.Vector3(), ease=T.MathUtils.smoothstep
-export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
+export function escort({scene,f,profile,refueller,el,multi,air,notify,cams,audio,prefs}){
  const call=el('uavCall'),box=el('uav'),radar=el('uavRadar'),order=el('uavOrder'),track=el('uavTrack')
  const pair=[-1,1].map((side,i)=>({id:-9101-i,sideSign:side,name:'KIZILELMA '+(i+1),pos:V(),vel:V(),att:new T.Quaternion(),ground:false,stopped:false}))
- let loaded,active=false,delay=0,time=0,relay=false,progress=-1,selected=0
+ let wide=0,loaded,active=false,delay=0,time=0,relay=false,progress=-1,selected=0
  // Use only an installed Turkish voice. No flight data leaves the device.
  const radio=text=>{
   const speech=globalThis.speechSynthesis
@@ -40,7 +40,7 @@ export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
  }
  const alive=()=>pair.filter(o=>o.ready&&!o.lost)
  function reset(){
-  watch.hidden=true;glance=0;watch.textContent="Sola bak";cams?.glance(0);active=relay=false;delay=time=f.formation=selected=0;progress=-1
+  wide=0;watch.hidden=true;glance=0;watch.textContent="Sola bak";cams?.glance(0);active=relay=false;delay=time=f.formation=selected=0;progress=-1
   for(const o of pair){o.ready=o.lost=o.started=false;o.rounds=2;o.groundRounds=2;for(const store of o.rails||[])store.visible=true;if(o.model)o.model.visible=false}
   delete call.dataset.count;call.disabled=false;call.textContent='Destek UAV çağır';call.style.removeProperty('--done')
   radar.hidden=order.hidden=track.hidden=box.hidden=true;radar.setAttribute('aria-pressed','false')
@@ -93,11 +93,19 @@ export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
   multi.speak(o,'shot',[id,...p.toArray(),...o.vel.toArray(),t.id])
   radio("Görev alındı.");o[slot]--;if(rail)rail.visible=false;delay=6;el('weapons').hidden=true;notify(o.name+' → '+t.name)
  }
+ // Allow for the UAV half-span, stores and a gap outside the leader's wing.
+ const halfSpan=profile?.wing.tip[0]??(f.tanker?19.6:5.3)
+ const station=Math.max(12.8,halfSpan+9.5),right=V()
  const offset=V(),correction=V(),q=new T.Quaternion(),rot=new T.Euler()
  function update(dt,show){
   box.hidden=!show||f.onGround||!!f.crash
   if(f.crash&&active)reset()
   if(!active||!dt)return
+  const tanker=refueller?.()
+  const nearby=!f.tanker&&tanker&&tanker.state!=='off'&&tanker.state!=='wait'
+  const widen=nearby?1-ease(tanker.pos.distanceTo(f.pos),160,650):0
+  wide+=(widen-wide)*(1-Math.exp(-dt*(widen>wide?1.3:.42)))
+  right.set(1,0,0).applyQuaternion(f.att)
   time+=dt;delay=Math.max(0,delay-dt)
   const percent=Math.min(100,Math.floor((time+1e-7)/duration*100))
   if(progress!==percent){
@@ -116,12 +124,19 @@ export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
    const ripple=.017*Math.sin(time*11+s)+.009*Math.sin(time*17+2*s)
    const lag=1-Math.abs(o.frame.dot(a))
    const trail=4*ease(lag,.0003,.012)
-   offset.set(s*(12.8+far*830+.31*drift),3.32+far*245+.3*Math.sin(time*.91+s*2)+ripple,1.4+trail+far*4250+.72*Math.cos(time*.39+s)).applyQuaternion(o.frame)
+   offset.set(s*(station+wide*17+far*830+.31*drift),(f.tanker?10:3.32)+wide*10+far*245+.3*Math.sin(time*.91+s*2)+ripple,(f.tanker?4:1.4)+wide*18+trail+far*4250+.72*Math.cos(time*.39+s)).applyQuaternion(o.frame)
    offset.y=Math.max(offset.y,f.surface(f.pos.x+offset.x,f.pos.z+offset.z)+13-f.pos.y)
    if(!o.started){o.rel=offset.clone();o.started=true}
    correction.subVectors(offset,o.rel).multiplyScalar(1-Math.exp(-dt*4))
    // On a reversal the far aircraft should not swing across the whole sky.
    if(k<.8)correction.clampLength(0,dt*(140+ease(k,.5,.8)*350))
+   // Lag may pull a wingman inward during a roll. Check the actual, smoothed
+   // position in the leader's frame, including the approach to the station.
+   const next=offset.copy(o.rel).add(correction)
+   if(next.lengthSq()<100*100){
+    const gap=halfSpan+8+wide*12-s*next.dot(right)
+    if(gap>0)correction.addScaledVector(right,s*gap)
+   }
    o.rel.add(correction);o.pos.copy(f.pos).add(o.rel)
    o.pos.y=Math.max(o.pos.y,f.surface(o.pos.x,o.pos.z)+13)
    o.vel.copy(f.vel).addScaledVector(correction,1/dt)
@@ -139,7 +154,7 @@ export function escort({scene,f,el,multi,air,notify,cams,audio,prefs}){
   if(!live.length||!local){
    relay=false;radar.setAttribute('aria-pressed','false')
   }
-  f.formation=ease(time,82,96)*(live.length||time<duration?1:0)
+  f.formation=ease(time,82,96)*(1+wide*1.5)*(live.length||time<duration?1:0)
   if(progress===100&&call.dataset.count!==String(live.length)){call.dataset.count=String(live.length);call.textContent=live.length?'KIZILELMA · '+live.length+'/2':'UAV · Bağlantı kesildi'}
   radar.hidden=order.hidden=track.hidden=!live.length||!local
   if(!radar.hidden){

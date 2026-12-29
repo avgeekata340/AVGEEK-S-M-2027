@@ -84,9 +84,11 @@ export function countermeasures(scene,body,f,profile,{notify,say,share,dropped,f
  }
  // Ejected down and outward from the belly, one side after the other.
  function eject(kind,side){
-  body.updateMatrixWorld()
+  // The aircraft root and particles share scene coordinates. matrixWorld would
+  // apply the moving terrain origin twice, also corrupting replay and network positions.
+  body.updateMatrix()
   // The Typhoon: flares from the flaperon fairings, chaff from the wing-tip pods.
-  const pos=(profile.decoys?new T.Vector3(...profile.decoys[kind]).multiply(w.set(side,1,1)):new T.Vector3(side*1.25,profile.phantom?1.5:1.6,2.4)).applyMatrix4(body.matrixWorld)
+  const pos=(profile.decoys?new T.Vector3(...profile.decoys[kind]).multiply(w.set(side,1,1)):new T.Vector3(side*1.25,profile.phantom?1.5:1.6,2.4)).applyMatrix4(body.matrix)
   v.set(side*(kind==='flare'?11:6),kind==='flare'?-5:-3,3).applyQuaternion(body.quaternion)
   const vel=f.vel.clone().add(v)
   return {pos,vel,spark:spawn(kind,pos,vel)}

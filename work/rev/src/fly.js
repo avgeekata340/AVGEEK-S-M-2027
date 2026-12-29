@@ -1,3 +1,4 @@
+import {cockpitSkin} from './cockpit-skin.js'
 import {ambientOcclusion} from './occlusion.js'
 import {effects} from './efekt.js'
 import {stands} from './yer.js'
@@ -86,6 +87,7 @@ async function init(profile){
  studio.mapping=T.EquirectangularReflectionMapping
  const panel3D=cockpit(cam,profile)
  const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData,canopy),cams=cameras(cam,(x,z)=>f.training?0:floor(x,z),prefs,profile)
+ const skin=cockpitSkin(ac.root,profile,cam)
  // The F-16 is the heaviest model; its light twin comes in after the start.
  if(ac.far&&!mobileData)fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).then(d=>d&&ac.far(d)).catch(()=>{}).finally(()=>refine(ac.root,profile.file||'f'+profile.kind))
  else refine(ac.root,profile.file||'f'+profile.kind)
@@ -142,7 +144,7 @@ async function init(profile){
  },saveFree,multi,{audio,cam,fx,wreck,profile,solid:t.solids.hit})
  hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
- const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
+ const support=escort({scene,f,profile,refueller:()=>asena,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena;if(f.tanker)asena.crew=()=>comms.call('asena.contact')
  // Ground crew, truck and marshaller around the parked aircraft.
@@ -496,7 +498,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   if(film.on){
    const w=film.dt*dt,g=film.ghost,view=film.step(dt);if(film.on){
    for(const o of multi.pilots)if(!o.site&&o.root){o.root.visible=false;if(o.frame)o.frame.root.visible=false}
-   ac.root.visible=true;ac.update(g,w,view.own,cam,canvas.height);mist.update(g,w,view.own,day.light,cam);rubber.update(g,w,day.light);trail.update(g);shield.update(w,day.light);wreck.update(w,day.light);fx.inside=view.own;panel3D(g,view.own);env(g,g.time,cam);surf.update(g,w,day.light);surf.mirror(g,[ac.root],!view.own)
+   ac.root.visible=true;ac.update(g,w,skin(view.own),cam,canvas.height);mist.update(g,w,view.own,day.light,cam);rubber.update(g,w,day.light);trail.update(g);shield.update(w,day.light);wreck.update(w,day.light);fx.inside=view.own;panel3D(g,view.own);env(g,g.time,cam);surf.update(g,w,day.light);surf.mirror(g,[ac.root],!view.own)
    ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:g.time,light:day.light,sweep:false,own:view.own?6:view.range+14})}
    requestAnimationFrame(tick);return
   }
@@ -516,7 +518,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   }
   rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out);if(flying)seats.update(dt);crewmen.update(flying?dt:0,cam);ship.update(flying?dt:0,cam)
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);torn.update(flying?dt:0,f.harm,f.vel);torn.place();if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
+   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,skin(cams.mode===1),cam,canvas.height);torn.update(flying?dt:0,f.harm,f.vel);torn.place();if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)
@@ -525,7 +527,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    if(running){if(!ending)stores.shoot(flying?dt:0);wreck.update(flying?dt:0,day.light)}
    if(ending)finale(dt)
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
-   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;lamps();env(f,f.time,cam);surf.update(f,flying?dt:0,day.light);surf.mirror(f,[ac.root],ac.root.visible&&cams.mode!==1)
+   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);if(special)skin(false);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;lamps();env(f,f.time,cam);surf.update(f,flying?dt:0,day.light);surf.mirror(f,[ac.root],ac.root.visible&&cams.mode!==1)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:range+14})
    dirty=false
