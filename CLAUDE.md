@@ -13,6 +13,13 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - İstenmeyen hiçbir şeyi değiştirme. Siyah beyaz arayüz aynı kalır.
 - Her şey gerçek hayattan: önce gerçek fotoğrafa bak, sonra yap, sonra yan yana karşılaştır.
 
+## Geliştirme kuralları (kullanıcının el yazısı notu, "Geliştirme Promptu 1")
+- Gelişmelerden atılabildiği kadar fotoğraf at; her işlem bitince GitHub'a yükle.
+- **3. kural**: her şeyi şu mantıkla kusursuz olana kadar sorgula: gerçeklik = gerçek hâlinin fotoğrafı = kullanıcının isteği = kendi düşüncen.
+- Bütün ağaç, cami, ev, stadyum, market, gökdelen ve benzeri yapıları 3. kuralla sorgula; gerçek fotoğrafla kıyaslamayı unutma.
+- Şehir yapısı gerçekçi dağılsın: bir şehir ne tam beton ne tam çim olur, ikisi gerçekteki oranda karışır (örneğin yarı yarıya).
+- Kalan kararlar için: oyuncunun kullanımı = sahibi ne düşünürdü = kendi düşüncen = gerçeklik.
+
 ## Görünüş ve hız
 - **Üç ayrı ayar**: telefon ayrı, normal bilgisayar ayrı, iyi bilgisayar ayrı. Aralarındaki fark gerçekten görünür; her birinde yapılabilecek en iyi görüntü ve en akıcı hız.
 - **Gökyüzü fotoğraf değil**: bulut, güneş, ay, yıldız, gün doğumu, gün batımı ve gece tamamen kodla yapılır, gerçeğe benzer. Gece gerçekten gece gibi olur.
