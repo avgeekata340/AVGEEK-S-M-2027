@@ -245,8 +245,11 @@ export function settlements(scene,t,prefs,r){
    if(rand()<.4*share){const [px,pz]=at(x,v,c,s,w*(rand()-.5)*.6,d*.3);dishes.push([px,top,pz,1,1,1,c,s])}
   }
   for(const [x,v,w,d,h,,,y,c,s] of pitched){
-   if(rand()<.75*share){const [px,pz]=at(x,v,c,s,w*.2*(rand()<.5?-1:1),d*.14);chimneys.push([px,y+h+.2,pz,1,1,1,c,s])}
-   if(rand()<.18*share){const [px,pz]=at(x,v,c,s,w*.1,-d*.2);solar.push([px,y+h+.9,pz,1,1,1,1,0]);tanks.push([px,y+h+.9,pz,1,1,1,1,0])}
+   // Chimneys and heaters stand on the slope itself: its height a fifth of the way down from the ridge.
+   const turn=d>w,long=turn?d:w,deep=turn?w:d,rise=1.3+deep*.17,sit=(u,o)=>[...(turn?at(x,v,c,s,deep*o,long*u):at(x,v,c,s,long*u,deep*o)),y+h-.05+rise*(1-2*Math.abs(o)*deep/(deep+1.3))]
+   for(let k=0,n=Math.max(1,Math.min(5,Math.round(long/11)));k<n;k++)if(rand()<.8*share){const [px,pz,py]=sit(((k+.5)/n-.5)*.62,rand()<.5?-.13:.13);chimneys.push([px,py-.55,pz,1,1,1,c,s])}
+   if(rand()<.3*share){const [px,pz,py]=sit(.1,-.2);solar.push([px,py+.1,pz,1,1,1,1,0]);tanks.push([px,py+.1,pz,1,1,1,1,0])}
+   if(rand()<.25*share){const [px,pz,py]=sit(-.18,.2);dishes.push([px,py,pz,1,1,1,c,s])}
   }
   for(const a of [[balcony,sill,balconies],[rail,iron,rails],[doorway,wood,doors],[signboard,paintwork,signs,true],[heater,panel,solar],[tank,zinc,tanks],[stack,brick,chimneys],[dish,zinc,dishes]])yield* add(...a)
   return meshes

@@ -18,6 +18,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - **3. kural**: her şeyi şu mantıkla kusursuz olana kadar sorgula: gerçeklik = gerçek hâlinin fotoğrafı = kullanıcının isteği = kendi düşüncen.
 - Bütün ağaç, cami, ev, stadyum, market, gökdelen ve benzeri yapıları 3. kuralla sorgula; gerçek fotoğrafla kıyaslamayı unutma.
 - **Yerli yerinde**: çim ve beton asla rastgele kare kare serpiştirilmez. Ana yol asfalt, yanı kaldırım; bahçe evin çevresinde, beton apartmanın önünde ve meydanda olur. Stadyum, cami gibi yapıların içinden arazi, ağaç, park yeri çıkmaz; hepsi tek tek kontrol edilir.
+- **Yazılar ve parçalar**: hiçbir tabelanın önüne parça gelmez, yazı kesilmez, tam okunur. Hiçbir yapıda havada duran, binadan taşan ya da iç içe geçen parça olmaz; bir hata bulununca aynı türden bütün yapılar kontrol edilir.
 - **Kopyalama yöntemi**: bir yol, bir sokak lambası kusursuz yapılır, sonra bütün Türkiye'ye aynısı uygulanır. Yolları gece sokak lambaları aydınlatır.
 - Şehir yapısı gerçekçi dağılsın: bir şehir ne tam beton ne tam çim olur, ikisi gerçekteki oranda karışır (örneğin yarı yarıya).
 - Kalan kararlar için: oyuncunun kullanımı = sahibi ne düşünürdü = kendi düşüncen = gerçeklik.
@@ -103,6 +104,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Gemi ve tersane: model `gemi.py`, oyundaki kısmı `gemi.js` (ekip, halat, kanca), yeri ve güverte yüksekliği `airports.js` (`sea`, `deckAt`), fırlatma ve halatla durma `flight.js` (`board`), telsiz sesleri `gemises.py` (`betty.py`'den sonra), test `gemi-test.mjs`.
 - Ortak tanker: arkadaşa 'cm' olayının 8 numaralı türüyle bildirilir (`multiplayer.js`), sunucu değişmez.
 - Deniz `deniz.js`: dalga, köpük ve yansıma kodu (`terrain.js` içinde kullanılır), uçağın sudaki aynası (yalnız su üstünde 190 m altında çizilir), püskürtü ve beyaz iz. Yollar `settle.js` (`carriage`, `kerbed`), yolun girmeyeceği yapılar `city.js` (`bodies`).
+- Camiler: model `cami.py` → `konya/cami.bin` (büyük ve mahalle, yakın ve uzak hâli), oyundaki kısmı `cami.js`. Gökdelen, AVM, stadyum `city.js`: düz zemin `levelled`, ağaç girmeyen alan `yard`, yol girmeyen alan `bodies`, AVM önü ve otopark `forecourt`, çatı katı `upper`.
 - Son 1 dakika tekrarı ve video kaydı `tekrar.js` (duraklatma ve bitiş ekranındaki düğme).
 - Eğitim ve görevler `gorev.js`, eğitim sahası `saha.js`; tank, hava savunma ve radar: davranış `kara.js`, modeller `zirhli.js`; hesabın tarayıcı kaydı `yerel.js`; oyun kolu `kol.js`; yakıt ve rüzgâr `flight.js` + `fly.js` (yalnız serbest uçuşta).
 - Testler: `fields-test`, `fields-test --phantom`, `country-test`, `savas-test`, `check-v3`, `games-test` (`work/rev`).
