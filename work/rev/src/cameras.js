@@ -45,7 +45,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
     az+=(targetYaw-az)*(1-Math.exp(-dt*8))
     tilt+=(.14-tilt)*(1-Math.exp(-dt*8))
    }
-   head.setFromEuler(angles.set(profile.lightning?clamp(tilt+profile.sight,-89.5*rad,89.5*rad):tilt,az,0,'YXZ'))
+   head.setFromEuler(angles.set(profile.lightning||profile.tanker?clamp(tilt+profile.sight,-89.5*rad,89.5*rad):tilt,az,0,'YXZ'))
    cam.quaternion.multiply(head)
    fov=2*Math.atan(Math.tan((portrait?42:37)*rad)*zoom)/rad;cam.near=.085
   }else if(mode===2){

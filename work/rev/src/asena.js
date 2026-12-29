@@ -11,7 +11,7 @@ export const STOWED=6.5*deg // the boom under the tail, above the horizon
 export const asena={
  tanker:true,registration:'60-0325',name:'KC-135R Asena',variant:'101. FİLO    /    HAVADA YAKIT İKMAL UÇAĞI',file:'tanker',floor:'jet',far:74,size:2.45,
  wheels:[3.37,-.1],wing:{root:[1.9,-6.7,2.9,2.2],tip:[19.6,7.9,10.2,4.7]},smokePorts:[[-19,4.6,9],[19,4.6,9]],engines:[],decoys:{flare:[1.2,1.5,9.5],chaff:[1.2,1.5,9.8]},
- gun:{at:[0,1,0],rounds:0,rate:55},seat:[-.53,4.13,-15.42],sight:-.05,look:[150,72,70],stick:[-.53,-.6,-.5],lamp:[0,1.5,-14.2],frame:tankerFrame
+ gun:{at:[0,1,0],rounds:0,rate:55},seat:[-.53,4.13,-15.42],sight:-.1,look:[150,72,70],stick:[-.53,-.6,-.5],lamp:[0,1.5,-14.2],frame:tankerFrame
 }
 export function tankerFrame(scene,jet,studio,profile){
  const root=group(scene),body=group(root,...HANG.toArray()),materials=new Set(),part=n=>jet.getObjectByName(n),spark=blob('#ffffff')
