@@ -140,6 +140,7 @@ export class Flight {
  step(dt,u={}){
   if(this.crash)return
   this.time+=dt
+  if(this.script)return this.script(dt) // carried along a programme (gosteri.js)
   if(this.parking){this.autoTaxi=false;this.power=0;u={...u,gas:0,brake:true}}
   u=groundControls(this,dt,u)
   let v=this.vel.length(),ground=this.onGround

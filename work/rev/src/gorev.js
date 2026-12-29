@@ -28,11 +28,13 @@ export const groundKit=(plane,kind='ground')=>KITS[kind][plane].map(named)
 const airKit=k=>rack(k,[named(AIR[k][0]),AIR[k][1],named(AIR[k][2]),AIR[k][3]])
 export const MISSIONS=[
  {id:'egitim',title:'Kısa eğitim',text:'Kalkış, dönüş, flare ve iniş hazırlığı. Adım adım, yaklaşık üç dakika.'},
+ {id:'gosteri',kind:'gosteri',solo:true,hour:11,title:'SOLOTÜRK gösterisi · Uç',text:'Konya’da seyircilerin önünde yedi figür uç. Üç kişilik jüri her figüre puan verir.'},
+ {id:'izle',kind:'izle',solo:true,hour:11,title:'SOLOTÜRK gösterisi · İzle',text:'Seyircilerin arasında dur, bütün programı baştan sona izle.'},
  {id:'saha',title:'Eğitim sahası',text:'Bomba daireleri, konteyner köyü, sahte havaalanı, çarpışan tanklar ve hava savunma. Vurulsan da hasar yok.'},
 ]
 export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,key,pad,touch}){
  const dialog=el('gorevler'),hud=el('gorevHud'),line=el('gorevText'),mark=el('gorevMark'),set=(e,t)=>{if(e.textContent!==t)e.textContent=t}
- let task=null,air=null,asena=null,veri=null,was=null,w=null,friend=null,bombers=[],step=0,memo={},closing=0,verdict='',clock=0
+ let task=null,air=null,asena=null,veri=null,show=null,was=null,w=null,friend=null,bombers=[],step=0,memo={},closing=0,verdict='',clock=0
  const crew=bots({surface:(x,z)=>f.surface(x,z),emit:(b,kind,data)=>multi.speak(b,kind,data),now:()=>performance.now(),threats:id=>air.to(id),
   flying:(target,side)=>air.to(target).filter(m=>m.bot&&m.from>-100&&(m.from===-1||m.from<-59)===!side).length,
   foes:side=>{const l=multi.pilots.filter(o=>o.side!==side&&!o.site);if(side===1&&!f.crash)l.push(...multi.contacts({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround,stopped:false}));return l}})
@@ -89,11 +91,12 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  // The whole scene of a mission; called again when it is started over.
  function place(){scene();pair()}
  function scene(){
-  clean();closing=0;verdict='';step=0;memo={};friend=null;bombers=[];clock=0;hud.classList.remove('won','lost')
+  show?.end();clean();closing=0;verdict='';step=0;memo={};friend=null;bombers=[];clock=0;hud.classList.remove('won','lost')
   if(task.id==='egitim'){multi.fight(null);w=null;f.reset('runway','LTAN-01');LESSON[0].begin?.();return}
   if(task.hour!==undefined){was??=[day.minutes,day.speed];setTime(task.hour*60,0)}else home()
   const kind=f.lightning?2:f.kind,t=task
   const arm=()=>{w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:t.kit?groundKit(kind,t.kit==='sead'&&t.kind==='yer'?'ground':t.kit):airKit(kind),local:{fell},blast:army.strike};multi.fight(w)}
+  if(t.kind==='gosteri'||t.kind==='izle'){multi.fight(null);w=null;fly([0,0],[1,1],300,205);const v=show.start();f.frame.setFromUnitVectors(axis_,tilt.copy(f.vel).normalize());f.speed=v;f.orient();show.begin(t.kind);return}
   if(['rota','inis','hiz','ikmal'].includes(t.kind)){
    multi.fight(null);w=null
    if(t.kind==='inis'){f.reset('landing',t.where);return}
@@ -216,6 +219,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  // Orders without an enemy.
  function solo(dt){
   const t=task
+  if(show.on){const r=show.update(dt);if(r){if(r.score!==undefined&&r.score>(done().gosteri_puan||0))note({gosteri_puan:r.score});end(r.score===undefined||r.score>=(t.mark||0),r.why)}return}
   if(t.kind==='rota'){
    const p=memo.way[step],d=Math.hypot(p[0]-f.pos.x,p[1]-f.pos.z)
    if(d<(t.low?1000:1500)){if(t.low&&f.agl>t.low)high();else if(++step>=memo.way.length)end(true,'Bütün noktalar geçildi');else notify(step+'. nokta tamam')}
@@ -233,6 +237,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   }
   if(!task){return}
   let text='',goal=null
+  if(show?.on&&!closing){set(line,clock<7&&task.kind==='gosteri'&&task.n?task.text:show.text());goal=show.goal;mark.hidden=!goal;if(goal)point(goal);return}
   if(closing)text=verdict
   else if(task.kind&&clock<9)text=task.text
   else if(task.kind==='ozel'){
@@ -290,12 +295,13 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   task=plan?{id:'ozel',kind:'ozel',title:'Kendi senaryon',text:'Senaryon hazır. İyi uçuşlar.',plan,hour:plan.hour}:MISSIONS.find(m=>m.id===id)||ORDERS.find(m=>m.id===id)||drillOf(id,choice.hour,choice.level);drills=DRILLS.some(d=>d.id===id);mine=!!plan;dialog.close();hud.hidden=false;document.body.classList.add('gorev');launch()
   notify(task.title)
  }
- function leave(){if(drill){endRange();return}if(!task)return;clean();if(w)multi.fight(null);task=w=friend=null;bombers=[];closing=0;home();hud.hidden=true;document.body.classList.remove('gorev')}
+ const axis_=V(0,0,-1)
+ function leave(){show?.end();if(drill){endRange();return}if(!task)return;clean();if(w)multi.fight(null);task=w=friend=null;bombers=[];closing=0;home();hud.hidden=true;document.body.classList.remove('gorev')}
  function draw(){
   const list=el('gorevList'),n=flown(),rank=rankAt(n),card=(small,title,text,go,off)=>{
    const b=document.createElement('button'),h=document.createElement('b'),t=document.createElement('span'),s=document.createElement('small');b.type='button';b.disabled=!!off
    s.textContent=small;h.textContent=title;t.textContent=text;b.append(s,h,t);b.onclick=go;return b}
-  const lesson=document.createElement('div');lesson.className='grid';lesson.append(...MISSIONS.map(m=>card(m.id==='saha'?'Serbest atış':done().egitim?'✓ Tamamlandı':'Buradan başla',m.title,m.text,()=>{if(m.id==='saha'){dialog.close();train()}else begin(m.id)})))
+  const lesson=document.createElement('div');lesson.className='grid';lesson.append(...MISSIONS.map(m=>card(m.id==='saha'?'Serbest atış':m.id==='izle'?'Seyirci':m.id==='gosteri'?(done().gosteri_puan?'En iyi puanın '+done().gosteri_puan:'Jürili gösteri'):done().egitim?'✓ Tamamlandı':'Buradan başla',m.title,m.solo&&f.kind!==0?m.text+' (F-16 SOLOTÜRK ile.)':m.text,()=>{if(m.id==='saha'){dialog.close();train()}else begin(m.id)},m.solo&&f.kind!==0)))
   set(el('gorevRank'),CAREER[rank]);set(el('gorevCount'),n+' / '+ORDERS.length+(rank<UPTO.length?' · '+CAREER[rank+1]+' için '+(UPTO[rank]-n)+' görev':' · Bütün görevler tamam'));el('gorevBar').style.width=100*n/ORDERS.length+'%'
   // Training scenarios: one row of choices for all of them.
   const free=document.createElement('details'),head=document.createElement('summary'),picks=document.createElement('div'),cards=document.createElement('div')
@@ -313,5 +319,5 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    d.append(h,g);return d}))
  }
  el('openGorev').onclick=()=>{draw();dialog.showModal()};el('gorevClose').onclick=()=>dialog.close()
- return {place,update,tick,leave,begin,range:openRange,endRange,arm(a,again,tanker,link){air=a;refit=again;asena=tanker;veri=link},get armed(){return !!w},get fuel(){return task?.kind==='ikmal'||task?.kind==='ozel'},get drill(){return !!drill},get active(){return !!task},get verdict(){return verdict},get title(){return task?.title},get step(){return step},get crew(){return crew},get army(){return army}}
+ return {place,update,tick,leave,begin,range:openRange,endRange,arm(a,again,tanker,link,gala){show=gala;air=a;refit=again;asena=tanker;veri=link},get armed(){return !!w},get fuel(){return task?.kind==='ikmal'||task?.kind==='ozel'},get drill(){return !!drill},get active(){return !!task},get verdict(){return verdict},get title(){return task?.title},get step(){return step},get crew(){return crew},get army(){return army}}
 }
