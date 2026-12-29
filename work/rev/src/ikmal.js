@@ -10,7 +10,7 @@ import {wingmen} from './wingmen.js'
 const HINGE=V(0,-.52,10.75),REACH=8.5+.46,POD=V(-16.9,.52,7.05),HOSE=21
 const deg=Math.PI/180,name='ASENA 01'
 // Where each aircraft takes fuel, in its own axes: spine receptacle or probe.
-export const SLIP={0:-.55,1:-1.2,2:-.2}
+export const SLIP={0:-.55,1:-1.2,2:-.2,6:-12.4}
 export const PROBE={3:{root:[.5,2.17,-5.65],tip:[.86,2.98,-7.15]},4:{root:[.72,2.02,-4.2],tip:[1.12,2.72,-6.15]}}
 export function basket(p){
  const g=group(p),steel=mat(0xb9bcc0,.7,.35),dark=mat(0x1b1c1e,.2,.6),cloth=mat(0xd8d6cc,0,.85,{side:T.DoubleSide})

@@ -16,7 +16,7 @@ export class Flight {
   // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
   // out of the way until a free flight switches them on.
   this.windX=this.windZ=0;this.safe=false;this.burns=false
-  this.fuelMax=this.fuel=this.tanker?90000:this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
+  this.fuelMax=this.fuel=this.tanker?90000:this.heavy?26000:this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
   const final=mode==='landing'
   // At sea: on board, hook (0 up, 1 down), the wire it has caught, launch in hand.
   this.sea=!!r.sea&&!final;this.hook=0;this.wire=null;this.boost=false;this.tilt=0
@@ -46,8 +46,8 @@ export class Flight {
    hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,noseSpin:0,
    crash:'',vertical:final?-4.05*fast:0,pitch:0,roll:0,mach:0,agl:final?y0-this.surface(start.x,start.z):0,contactId:0})
   // The tanker sets its flaps by hand: lever 0, 20, 30, 40 or 50.
-  this.lever=this.tanker?final?50:20:0;this.raise=final;if(this.tanker&&!final)this.flap=20
-  if(final&&this.tanker){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.06;this.flap=50;this.power=.3;this.spool=.24}
+  this.lever=this.heavy?final?50:20:0;this.raise=final;if(this.heavy&&!final)this.flap=20
+  if(final&&this.heavy){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.06;this.flap=50;this.power=.3;this.spool=.24}
   else if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.193;this.flap=20}
   this.orient()
  }
@@ -57,14 +57,16 @@ export class Flight {
   this.frame.setFromAxisAngle(up,-Math.atan2(b.x-a.x,a.z-b.z));this.pos.set(a.x,this.surface(a.x,a.z),a.z);this.vel.set(0,0,0);this.orient()
  }
  // One button for the flap lever: down notch by notch, and from the last one up again.
+ // The 737 marks the same five notches 0, 5, 15, 30 and 40.
+ flapName(v=this.lever){return this.awacs?{0:0,20:5,30:15,40:30,50:40}[v]:v}
  toggleFlap(){
   const n=[0,20,30,40,50],i=n.indexOf(this.lever);if(i<=0)this.raise=false;if(i===4)this.raise=true
   const to=n[clamp(i+(this.raise?-1:1),0,4)]
-  if(to>this.lever&&!this.onGround&&this.ias*kts>FLAP[to])return 'Flap '+to+' için '+FLAP[to]+' kt altına in'
-  this.lever=to;return to?'Flap '+to:'Flaplar toplandı'
+  if(to>this.lever&&!this.onGround&&this.ias*kts>FLAP[to])return 'Flap '+this.flapName(to)+' için '+FLAP[to]+' kt altına in'
+  this.lever=to;return to?'Flap '+this.flapName(to):'Flaplar toplandı'
  }
  toggleChute(){
-  if(this.tanker)return this.toggleFlap()
+  if(this.heavy)return this.toggleFlap()
   if(this.lightning)return 'F-35B · VTOL kullan'
   if(this.deployed){this.deployed=false;this.released=true;this.detachAt=this.time;return 'Paraşüt ayrıldı'}
   if(this.power>.79)return 'Paraşüt kilitli · Yüksek gaz'
@@ -87,7 +89,7 @@ export class Flight {
  toggleGear(){
   if(this.vtol)return 'VTOL · takım açık tutuluyor'
   if(this.onGround)return 'İniş takımı yerde kilitli'
-  if(!this.gearDown && this.ias*kts>(this.tanker?270:300))return 'İniş takımı kilitli · '+(this.tanker?270:300)+' kt'
+  if(!this.gearDown && this.ias*kts>(this.heavy?270:300))return 'İniş takımı kilitli · '+(this.heavy?270:300)+' kt'
   this.gearDown=!this.gearDown;return this.gearDown?'İniş takımı açılıyor':'İniş takımı toplanıyor'
  }
  orient(){
@@ -157,26 +159,26 @@ export class Flight {
    this.liftMode=clamp(this.liftMode+(this.vtol?1:-1)*dt/3.6)
   }
   // Big fans answer slowly; their full power is all there is.
-  const want=this.tanker?this.power*.8:Math.min(this.power,.8)
-  this.spool=approach(this.spool,dry?0:want,this.tanker?(want>this.spool?.42+.5*this.spool:.8):this.power>this.spool?1.05:1.56,dt)
+  const want=this.heavy?this.power*.8:Math.min(this.power,.8)
+  this.spool=approach(this.spool,dry?0:want,this.heavy?(want>this.spool?.42+.5*this.spool:.8):this.power>this.spool?1.05:1.56,dt)
   this.burner=approach(this.burner,this.spool>.765?clamp((this.power-.8)*5):0,4.5,dt)
-  if(this.vtol||this.liftMode>0||this.tanker)this.burner=0
+  if(this.vtol||this.liftMode>0||this.heavy)this.burner=0
   this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
   if(this.phantom)this.thrust*=1-.08*clamp((this.spool-.23)*2)
   // Two F119s: it climbs and cruises harder than either of the others.
   if(this.raptor)this.thrust*=1.24
   if(this.lightning)this.thrust*=1.17
   if(this.typhoon)this.thrust*=1.16 // two EJ200s in a light airframe
-  if(this.tanker)this.thrust*=.68 // four CFM56 for some ninety tonnes
+  if(this.heavy)this.thrust*=this.awacs?.72:.68 // big fans for a heavy aircraft
   if(this.phase<5||dry)this.thrust=0
   // Afterburner drinks about twice as much for every newton as dry power does.
-  else if(this.tanker){if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.35+this.thrust*1.1e-4))}
+  else if(this.heavy){if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.35+this.thrust*1.1e-4)*(this.awacs?.4:1))}
   else if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.1+this.thrust*(1.9e-5+2.2e-5*this.burner))*(this.phantom?1.6:this.raptor?1.9:this.typhoon?1.3:1))
   // Whatever has been shot away.
   const hurt=handling(this)
   if(hurt){this.thrust*=hurt.thrust;this.burner*=hurt.burner;u={...u,pitch:(u.pitch||0)*hurt.agile,roll:clamp((u.roll||0)*hurt.agile+(ground?0:hurt.bank),-1,1),yaw:clamp((u.yaw||0)+(ground?0:hurt.yaw),-1,1)}}
   // Clean and in the air the controls answer at once; on approach they stay gentle.
-  const heavy=this.tanker,agile=!heavy&&!ground&&this.gear<=.45
+  const heavy=this.heavy,agile=!heavy&&!ground&&this.gear<=.45
   this.stick=approach(this.stick,u.pitch||0,heavy?2.6:agile?10:6,dt)
   // How far the stick itself is held, before the control law scales it.
   this.pull=approach(this.pull||0,u.pull||0,6,dt)

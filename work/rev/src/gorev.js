@@ -32,7 +32,7 @@ export const MISSIONS=[
 ]
 export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,key,pad,touch}){
  const dialog=el('gorevler'),hud=el('gorevHud'),line=el('gorevText'),mark=el('gorevMark'),set=(e,t)=>{if(e.textContent!==t)e.textContent=t}
- let task=null,air=null,asena=null,was=null,w=null,friend=null,bombers=[],step=0,memo={},closing=0,verdict='',clock=0
+ let task=null,air=null,asena=null,veri=null,was=null,w=null,friend=null,bombers=[],step=0,memo={},closing=0,verdict='',clock=0
  const crew=bots({surface:(x,z)=>f.surface(x,z),emit:(b,kind,data)=>multi.speak(b,kind,data),now:()=>performance.now(),threats:id=>air.to(id),
   flying:(target,side)=>air.to(target).filter(m=>m.bot&&m.from>-100&&(m.from===-1||m.from<-59)===!side).length,
   foes:side=>{const l=multi.pilots.filter(o=>o.side!==side&&!o.site);if(side===1&&!f.crash)l.push(...multi.contacts({id:multi.id,pos:f.pos,vel:f.vel,ground:f.onGround,stopped:false}));return l}})
@@ -274,7 +274,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  // --- the training range (saha.js): everything on it can be hit, nothing on it can hurt ----
  let drill=null,refit=()=>{}
  function openRange(){
-  if(task)leave();clean();drill={hits:0,score:0,empty:0};const plane=f.lightning||f.tanker?-1:f.kind
+  if(task)leave();clean();drill={hits:0,score:0,empty:0};const plane=f.lightning||f.heavy?-1:f.kind
   w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},spare:plane<0?undefined:groundKit(plane),local:{fell:(id,by)=>{const o=army.kill(id);if(o&&by===multi.id&&o.foe){drill.hits++;notify(o.name+' vuruldu · '+drill.hits+'. isabet')}}},
    mock:from=>notify('Hava savunma seni vurdu · Eğitimde hasar yok, sıradakinde chaff at ve dön'),
    // As on a real range, every bomb gets its miss distance.
@@ -313,5 +313,5 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    d.append(h,g);return d}))
  }
  el('openGorev').onclick=()=>{draw();dialog.showModal()};el('gorevClose').onclick=()=>dialog.close()
- return {place,update,tick,leave,begin,range:openRange,endRange,arm(a,again,tanker){air=a;refit=again;asena=tanker},get fuel(){return task?.kind==='ikmal'||task?.kind==='ozel'},get drill(){return !!drill},get active(){return !!task},get verdict(){return verdict},get title(){return task?.title},get step(){return step},get crew(){return crew},get army(){return army}}
+ return {place,update,tick,leave,begin,range:openRange,endRange,arm(a,again,tanker,link){air=a;refit=again;asena=tanker;veri=link},get armed(){return !!w},get fuel(){return task?.kind==='ikmal'||task?.kind==='ozel'},get drill(){return !!drill},get active(){return !!task},get verdict(){return verdict},get title(){return task?.title},get step(){return step},get crew(){return crew},get army(){return army}}
 }

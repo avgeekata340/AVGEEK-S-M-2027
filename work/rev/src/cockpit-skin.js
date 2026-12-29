@@ -23,11 +23,11 @@ export function cockpitSkin(root,profile,cam){
    }
   }
  })
- const radius=profile.tanker?3.3:profile.raptor?2.65:profile.phantom?1.6:profile.typhoon?1.95:1.65
+ const radius=profile.heavy?3.3:profile.raptor?2.65:profile.phantom?1.6:profile.typhoon?1.95:1.65
  // Extend the side consoles around the seat to seal the near cutout.
  const rim=new T.Group();rim.visible=false
  cam.add(rim)
- if(!profile.tanker){
+ if(!profile.heavy){
   seatBack(rim,profile)
   const positions=[],indices=[],colors=[]
   // One continuous sill, tangent to the straight rails on both sides.

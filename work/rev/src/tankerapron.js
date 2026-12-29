@@ -4,7 +4,7 @@ import * as T from 'three'
 import {asset} from './world.js'
 import {group,mat,mesh,box,rod,paint,rng,batch} from './geo.js'
 const FOG=0xb9c9d6
-export function tankerApron(jet,touch,redraw){
+export function tankerApron(jet,touch,redraw,profile){
  const root=new T.Group(),random=rng(41)
  // sky with thin cloud and the Taurus mountains to the north
  const sky=paint(2048,1024,(c,w,h)=>{
@@ -25,11 +25,11 @@ export function tankerApron(jet,touch,redraw){
   for(let i=0;i<90;i++){c.fillStyle=`rgba(30,30,30,${.03+.05*random()})`;c.beginPath();c.ellipse(-190+380*random(),-60+160*random(),.6+3*random(),.4+1.5*random(),random()*3,0,7);c.fill()}
   c.strokeStyle='#d9a920';c.lineWidth=.42;c.beginPath();c.moveTo(-210,-46);c.lineTo(210,-46);c.stroke()
   for(let i=-2;i<=2;i++){const x=i*54;c.beginPath();c.moveTo(x+26,-46);c.quadraticCurveTo(x,-46,x,-22);c.lineTo(x,9);c.stroke();c.beginPath();c.moveTo(x-3,9);c.lineTo(x+3,9);c.stroke()
-   c.save();c.strokeStyle='#b8322a';c.lineWidth=.3;c.strokeRect(x-24.5,-28,49,56);c.restore();c.save();c.fillStyle='#e6c23a';c.font='bold 5px sans-serif';c.textAlign='center';c.fillText('T'+(i+3),x+8,-32);c.restore()}
+   c.save();c.strokeStyle='#b8322a';c.lineWidth=.3;c.strokeRect(x-24.5,-28,49,56);c.restore();c.save();c.fillStyle='#e6c23a';c.font='bold 5px sans-serif';c.textAlign='center';c.fillText((profile.awacs?'K':'T')+(i+3),x+8,-32);c.restore()}
  });marks.anisotropy=16
  plane(420,190,mat(0xffffff,.02,.9,{map:marks,transparent:true,polygonOffset:true,polygonOffsetFactor:-2}),0,.012,18).receiveShadow=true
  // the sisters: the same aircraft, one stand further each time
- for(const i of touch?[-1,1]:[-2,-1,1,2]){const o=jet.clone(true);o.traverse(m=>{if(m.isMesh){m.castShadow=!/^L[VH]\d$/.test(m.material.name);m.receiveShadow=true}});o.position.set(i*54,2.9,1.4);const b=o.getObjectByName('Boom');if(b)b.rotation.x=-6.5*Math.PI/180;root.add(o)}
+ for(const i of touch?[-1,1]:[-2,-1,1,2]){const o=jet.clone(true);o.traverse(m=>{if(m.isMesh){m.castShadow=!/^L[VH]\d$/.test(m.material.name);m.receiveShadow=true}});o.position.set(i*54,2.9,profile.hang.z);const b=o.getObjectByName('Boom');if(b)b.rotation.x=-6.5*Math.PI/180;root.add(o)}
  // ramp furniture: hangars with their doors, floodlight masts, ground power, fire bottles, fence
  const stuff=group(root),wall=mat(0xb7b3a6,.05,.85),roof=mat(0x7f8a8e,.35,.6),door=mat(0x8d979a,.3,.6),dark=mat(0x2a2d30,.2,.7),yellow=mat(0xd8a81e,.1,.6),red=mat(0xb02a20,.1,.5),steel=mat(0x9a9d9e,.6,.45),glass=mat(0x33444f,.5,.2)
  for(let i=-2;i<=2;i++){const x=i*62,z=128

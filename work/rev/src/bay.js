@@ -68,7 +68,7 @@ export function bay(canvas,report){
  let room=null,stores=null,floor=null,env=null,current=null,wanted=null,closed=false,frame=0,last=0,dirty=true,drawn=false
  const start=innerWidth<innerHeight?.5:.91
  const eye={yaw:start,lift:.32,far:27},goal={yaw:start,lift:.32,far:27},aim=HOME.clone(),look=HOME.clone()
- let ramp=null,outside=false
+ let ramp=null,outside=false;const ramps={}
  const wake=()=>{dirty=true;if(!frame&&!closed)frame=requestAnimationFrame(step)}
  const ready=(async()=>{
   const [hall,arms]=await Promise.all([read('hangar'),read('arsenal')])
@@ -121,26 +121,27 @@ export function bay(canvas,report){
    // Quick swaps can load one aircraft twice; only the first copy enters the hangar.
    if(!craft.has(p.file)){
    f.phantom=!!p.phantom;f.reset();f.pos.set(0,0,0);Object.assign(f,{agl:0,burner:0,stick:0,gear:1,gearDown:true,aoa:0,ias:0,touch:0,spool:0,time:1.3});f.att.identity()
-   if(p.tanker&&!ramp){ramp=tankerApron(jet,touch,()=>{wake()});const box=new T.Scene(),bake=new T.PMREMGenerator(r);box.add(ramp.dome.clone());ramp.env=bake.fromScene(box,0,.1,1000).texture;bake.dispose();scene.add(ramp.root)}
+   if(p.heavy&&!ramps[p.file]){const ramp=ramps[p.file]=tankerApron(jet,touch,()=>{wake()},p);const box=new T.Scene(),bake=new T.PMREMGenerator(r);box.add(ramp.dome.clone());ramp.env=bake.fromScene(box,0,.1,1000).texture;bake.dispose();scene.add(ramp.root)}
    const holder=new T.Group();scene.add(holder)
-   const plane=(p.frame||(p.phantom?phantomFrame:airframe))(holder,jet,p.tanker?ramp.env:env,p);plane.reflections(1.25)
+   const plane=(p.frame||(p.phantom?phantomFrame:airframe))(holder,jet,p.heavy?ramps[p.file].env:env,p);plane.reflections(1.25)
    if(p.display){f.phase=0;Object.assign(f,{bayOpen:1,sideOpen:1,flap:0,speedBrakeAngle:0,yaw:0,bank:0,pitch:0});p.display(jet)}
    craft.set(p.file,{holder,plane,phantom:!!p.phantom})
    }
   }
   if(wanted!==p.file){craft.get(p.file).holder.visible=false;return}
-  leave(!!p.tanker)
+  ramp=ramps[p.file]||ramp;leave(!!p.heavy)
   for(const [name,c] of craft)c.holder.visible=name===p.file
+  if(touch)for(const k in ramps)if(k!==p.file){drop(ramps[k].root);delete ramps[k]}
   if(touch)for(const [name,c] of craft)if(name!==p.file){drop(c.holder);craft.delete(name);release(name)}
   stores.traverse(o=>{if(o.name.startsWith('Load_'))o.visible=o.name==='Load_'+p.file})
   current=craft.get(p.file);ground(t);floor.visible=!outside;r.shadowMap.needsUpdate=true
-  if(shown!==p.file){shown=p.file;goal.far=p.far||27;goal.lift=p.tanker?.2:.32} // a shorter aircraft fills the picture as well
+  if(shown!==p.file){shown=p.file;goal.far=p.far||27;goal.lift=p.heavy?.2:.32} // a shorter aircraft fills the picture as well
   if(!drawn&&!calm){eye.yaw=goal.yaw+.5;eye.far=goal.far*1.12}
   drawn=true;wake();report(2)
  }
  // The tanker is shown on its own ramp in the open; everybody else in the hangar.
  function leave(out){
-  outside=out;if(ramp)ramp.root.visible=out;room.visible=stores.visible=!out;if(floor)floor.visible=!out
+  outside=out;for(const k in ramps)ramps[k].root.visible=out&&ramps[k]===ramp;room.visible=stores.visible=!out;if(floor)floor.visible=!out
   scene.fog=out?ramp.fog:null;scene.environment=out?ramp.env:env;scene.environmentIntensity=out?.5:.8;r.toneMappingExposure=out?.82:1.06
   key.color.setHex(out?0xfff0d8:0xfff6ea);key.intensity=out?3.4:2.1;key.position.set(...(out?[-46,58,-52]:[13,17,-9]));fill.intensity=out?.15:.75
   const k=out?(touch?60:88):15;Object.assign(key.shadow.camera,{left:-k,right:k,top:k*(out?.7:1),bottom:-k*(out?.7:1),near:1,far:out?230:46});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=out?.06:.02;const n=touch?1024:out?4096:2048;if(key.shadow.mapSize.x!==n){key.shadow.mapSize.setScalar(n);key.shadow.map?.dispose();key.shadow.map=null}

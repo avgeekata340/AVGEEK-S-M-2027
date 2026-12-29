@@ -130,7 +130,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  air.extra=()=>active&&active.id!==gun&&!active.hit?seen:null
  const decoy=(kind,spark)=>air.decoy(kind,spark)
  // With weapons on and nothing chosen, nobody should meet an armed opponent empty-handed.
- const fighter=()=>(f.tanker?Array(7).fill(''):f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.raptor||f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
+ const fighter=()=>(f.heavy?Array(7).fill(''):f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.raptor||f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
   f.phantom?['AIM-9M Sidewinder','AIM-7 Sparrow','AIM-7 Sparrow','','AIM-7 Sparrow','AIM-7 Sparrow','AIM-9M Sidewinder']:
   ['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','Kızılötesi kamera','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']).map(n=>items.findIndex(o=>o.name===n))
  function setRack(){
@@ -178,7 +178,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  const euro=o=>o.category.startsWith('Typhoon')
  const station=i=>i===3?'':i===0||i===6?'AIM-9X Sidewinder':'AIM-120C AMRAAM'
- const visible=(o,i)=>f.tanker?false:f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM'].includes(o.name):f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
+ const visible=(o,i)=>f.heavy?false:f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM'].includes(o.name):f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
  const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
@@ -229,7 +229,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  function armList(){
   const ids=[...new Set((f.load||[]).filter(i=>items[i]?.usable||hot()&&items[i]?.type==='air'))]
-  if(!f.lightning&&!f.tanker)ids.push(gun)
+  if(!f.lightning&&!f.heavy)ids.push(gun)
   if(!ids.includes(sel)||sel===gun&&!f.rounds&&ids.length>1)sel=ids.length===1||rivals.match&&ids.length?ids[0]:-1
   const count=i=>i===gun?f.rounds:f.load.filter(id=>id===i).length
   const choices=ids.filter(i=>!missileMenu||['air','dart'].includes(items[i].type))

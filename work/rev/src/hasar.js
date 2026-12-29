@@ -3,7 +3,7 @@
 import {items,gun} from './stores.js'
 import {radarGuided} from './tedbir.js'
 import {clamp} from './geo.js'
-export const twinOf=f=>!!(f.phantom||f.raptor||f.typhoon||f.tanker)
+export const twinOf=f=>!!(f.phantom||f.raptor||f.typhoon||f.heavy)
 export const fresh=()=>({hp:1,engine:0,side:0,fire:0,wing:0,control:0,leak:0,torn:0,hyd:0,press:1,calm:0,rest:0})
 // How much one hit takes: [least, most].
 const power=id=>id===gun?[.13,.21]:items[id]?.type==='air'?radarGuided(items[id].name)?[.74,1.3]:[.55,1.08]:[1.4,2]
@@ -34,7 +34,7 @@ export function strike(h,id,twin,rand=Math.random,at=null){
 // How the aircraft flies with it. Everything is 1 or 0 for a sound aircraft.
 export function handling(f){
  const h=f.harm;if(!h)return null
- return {thrust:1-h.engine*(f.tanker?.25:twinOf(f)?.5:.52),burner:h.engine&&!twinOf(f)?0:1,agile:Math.max(.34,1-.42*h.control-.2*Math.abs(h.wing)-.42*(1-h.press)),g:1-.4*Math.abs(h.wing)-.15*h.control,bank:(h.wing*.2+h.torn*.1)*(.08+1.1*(h.skew||0)),shake:Math.abs(h.torn)*(h.skew||0),slow:h.hyd?.3+.7*h.press:1,yaw:h.torn*.08*(.08+1.1*(h.skew||0))+(h.engine&&twinOf(f)?h.side*(f.tanker?.1:.16)*clamp(f.spool):0)}
+ return {thrust:1-h.engine*(f.tanker?.25:twinOf(f)?.5:.52),burner:h.engine&&!twinOf(f)?0:1,agile:Math.max(.34,1-.42*h.control-.2*Math.abs(h.wing)-.42*(1-h.press)),g:1-.4*Math.abs(h.wing)-.15*h.control,bank:(h.wing*.2+h.torn*.1)*(.08+1.1*(h.skew||0)),shake:Math.abs(h.torn)*(h.skew||0),slow:h.hyd?.3+.7*h.press:1,yaw:h.torn*.08*(.08+1.1*(h.skew||0))+(h.engine&&twinOf(f)?h.side*(f.heavy?.1:.16)*clamp(f.spool):0)}
 }
 // Fire eats the aircraft until the throttle has been back for a while; on the
 // ground at rest the crew puts everything right.

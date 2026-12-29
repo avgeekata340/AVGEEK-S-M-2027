@@ -9,12 +9,20 @@ export const HANG=V(0,2.9,1.4)
 export const ease=(x,a,b)=>{const k=clamp((x-a)/(b-a));return k*k*(3-2*k)}
 export const STOWED=6.5*deg // the boom under the tail, above the horizon
 export const asena={
- tanker:true,registration:'60-0325',name:'KC-135R Asena',variant:'101. FİLO    /    HAVADA YAKIT İKMAL UÇAĞI',file:'tanker',floor:'jet',far:74,size:2.45,
+ heavy:true,tanker:true,hang:HANG,registration:'60-0325',name:'KC-135R Asena',variant:'101. FİLO    /    HAVADA YAKIT İKMAL UÇAĞI',file:'tanker',floor:'jet',far:74,size:2.45,
  wheels:[3.37,-.1],wing:{root:[1.9,-6.7,2.9,2.2],tip:[19.6,7.9,10.2,4.7]},smokePorts:[[-19,4.6,9],[19,4.6,9]],engines:[],decoys:{flare:[1.2,1.5,9.5],chaff:[1.2,1.5,9.8]},
  gun:{at:[0,1,0],rounds:0,rate:55},seat:[-.53,4.13,-15.42],sight:-.1,look:[150,72,70],stick:[-.53,-.6,-.5],lamp:[0,1.5,-14.2],frame:tankerFrame
 }
+// The E-7T of the 131st squadron: a Boeing 737-700 with the MESA radar on its back.
+// Model: kartal.py -> konya/kartal.bin. Two engines, one pair of wheels a side that
+// folds inward and stays in sight, as on every 737.
+export const kartal={
+ heavy:true,awacs:true,hang:V(0,2.9,3.4),registration:'13-001',name:'E-7T Barış Kartalı',variant:'131. FİLO    /    HAVADAN ERKEN İHBAR VE KONTROL',file:'kartal',floor:'jet',far:66,size:2.2,
+ wheels:[2.86,0],wing:{root:[1.9,-5.7,1.4,1.95],tip:[17.6,2.9,4.2,3.9]},smokePorts:[[-17,4.1,4.6],[17,4.1,4.6]],engines:[],decoys:{flare:[1.2,1.6,8],chaff:[1.2,1.6,8.3]},
+ gun:{at:[0,1,0],rounds:0,rate:55},seat:[-.53,3.95,-14.2],sight:-.1,look:[150,72,70],stick:[-.53,-.6,-.5],lamp:[0,1.5,-13],frame:tankerFrame
+}
 export function tankerFrame(scene,jet,studio,profile){
- const root=group(scene),body=group(root,...HANG.toArray()),materials=new Set(),part=n=>jet.getObjectByName(n),spark=blob('#ffffff')
+ const root=group(scene),body=group(root,...profile.hang.toArray()),two=!!profile.awacs,materials=new Set(),part=n=>jet.getObjectByName(n),spark=blob('#ffffff')
  body.add(jet);let beam=null
  jet.traverse(o=>{if(!o.isMesh)return
   const m=o.material;o.castShadow=!/^L[VH]\d$/.test(m.name);o.receiveShadow=o.castShadow
@@ -23,13 +31,13 @@ export function tankerFrame(scene,jet,studio,profile){
   if(m.map)m.map.anisotropy=8;m.envMap=studio;materials.add(m)
  })
  const pivot=n=>{const o=part(n);o.userData.home=o.position.clone();return o}
- const legs=['L','R'].map(k=>({leg:pivot('Main'+k),axles:[part('Axle'+k+1),part('Axle'+k+2)],brace:pivot('Brace'+k),slot:part('Slot'+k),door:pivot('Door'+k),s:k==='L'?1:-1}))
+ const legs=['L','R'].map(k=>({leg:pivot('Main'+k),axles:[part('Axle'+k+1),part('Axle'+k+2)].filter(Boolean),brace:pivot('Brace'+k),slot:part('Slot'+k),door:part('Door'+k)&&pivot('Door'+k),s:k==='L'?1:-1}))
  const nose=pivot('Nose'),steer=part('Steer'),axle=part('AxleN'),stay=pivot('BraceN'),leaves=['L','R'].map(k=>part('NoseDoor'+k))
  const flaps=[],ailerons=[],spoilers=[],elevators=['ElevatorL','ElevatorR'].map(pivot),rudder=pivot('Rudder')
- for(const k of 'LR'){for(const i of [1,2]){flaps.push(pivot('Flap'+i+k));ailerons.push(pivot('Aileron'+i+k))}for(const i of [1,2,3,4])spoilers.push(pivot('Spoiler'+i+k))}
+ for(const k of 'LR'){for(const i of [1,2]){flaps.push(pivot('Flap'+i+k));if(part('Aileron'+i+k))ailerons.push(pivot('Aileron'+i+k))}for(const i of [1,2,3,4])spoilers.push(pivot('Spoiler'+i+k))}
  const turn=(o,a)=>{const v=o.userData.axis;o.quaternion.setFromAxisAngle(o.userData.ax||=V(...v),a*(Math.abs(v[0])>.5?Math.sign(v[0]):1))}
  const right=o=>/R(_\d+)?$/.test(o.name)
- const fans=[1,2,3,4].map(i=>part('Fan'+i)),boom=part('Boom'),nozzle=part('Nozzle')
+ const fans=[1,2,3,4].map(i=>part('Fan'+i)).filter(Boolean),boom=part('Boom'),nozzle=part('Nozzle')
  // A brace follows the point of the leg it is bolted to.
  const from=V(),to=V()
  function follow(brace,leg,at,axis){
@@ -37,12 +45,12 @@ export function tankerFrame(scene,jet,studio,profile){
   const a=axis==='z'?Math.atan2(to.y,to.x)-Math.atan2(from.y,from.x):Math.atan2(to.z,to.y)-Math.atan2(from.z,from.y)
   brace.rotation[axis]=a;brace.scale.setScalar(to.length()/from.length())
  }
- const low=[V(-3.25,-1.72,-1.45),V(3.25,-1.72,-1.45)],front=V(0,-1.3,-15.28)
- const nav=[glow(body,-19.9,1.95,7.4,0xff2e1a,.8,spark),glow(body,19.9,1.95,7.4,0x00ffa3,.8,spark),glow(body,0,1.7,21.1,0xffffff,.6,spark)]
- const strobe=[glow(body,0,2.75,-1.5,0xff2710,1.2,spark),glow(body,0,-2.05,-2.5,0xff2710,1.2,spark)]
+ const low=two?[V(-2.76,-1.72,-3.43),V(2.76,-1.72,-3.43)]:[V(-3.25,-1.72,-1.45),V(3.25,-1.72,-1.45)],front=V(0,-1.3,two?-16:-15.28)
+ const nav=(two?[[-17.85,.93,1.6],[17.85,.93,1.6],[0,1.95,13.6]]:[[-19.9,1.95,7.4],[19.9,1.95,7.4],[0,1.7,21.1]]).map((p,i)=>glow(body,...p,[0xff2e1a,0x00ffa3,0xffffff][i],i<2?.8:.6,spark))
+ const strobe=(two?[[0,2.15,-8.5],[0,-1.75,-7.5]]:[[0,2.75,-1.5],[0,-2.05,-2.5]]).map(p=>glow(body,...p,0xff2710,1.2,spark))
  const shine=[-1,1].map(s=>glow(nose,s*.17,-.64,-.32,0xfff3d8,.9,spark))
  let ailer=0,elev=0,rud=0,dump=0
- boom.rotation.x=-STOWED
+ if(boom)boom.rotation.x=-STOWED
  return {root,body,boom,nozzle,part,reflections(k){for(const m of materials)m.envMapIntensity=k*.72},
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.position.y-=(f.touch||0)*.07
@@ -52,9 +60,9 @@ export function tankerFrame(scene,jet,studio,profile){
    part('Gear').visible=true
    for(const [i,l] of legs.entries()){
     const swing=1-ease(g,.24,.8),door=ease(g,.02,.24)*(1-ease(g,.82,.99))
-    l.leg.visible=l.brace.visible=l.slot.visible=down
-    l.leg.rotation.z=l.s*swing*Math.PI/2;l.leg.position.copy(l.leg.userData.home);l.leg.position.x+=l.s*1.02*swing*swing;l.leg.position.y+=.3*swing*swing
-    follow(l.brace,l.leg,low[i],'z');l.door.rotation.z=l.s*door*1.5
+    l.leg.visible=down||two;l.brace.visible=l.slot.visible=down
+    l.leg.rotation.z=l.s*swing*Math.PI/2;l.leg.position.copy(l.leg.userData.home);l.leg.position.x+=l.s*(two?.68:1.02)*swing*swing;if(!two)l.leg.position.y+=.3*swing*swing
+    follow(l.brace,l.leg,low[i],'z');if(l.door)l.door.rotation.z=l.s*door*1.5
     for(const a of l.axles)a.rotation.x=-(f.spin||0)
    }
    const up=1-ease(g,.26,.84);nose.visible=stay.visible=down;nose.rotation.x=up*Math.PI/2;follow(stay,nose,front,'x')

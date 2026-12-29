@@ -94,7 +94,7 @@ export function escort({scene,f,profile,refueller,el,multi,air,notify,cams,audio
   radio("Görev alındı.");o[slot]--;if(rail)rail.visible=false;delay=6;el('weapons').hidden=true;notify(o.name+' → '+t.name)
  }
  // Allow for the UAV half-span, stores and a gap outside the leader's wing.
- const halfSpan=profile?.wing.tip[0]??(f.tanker?19.6:5.3)
+ const halfSpan=profile?.wing.tip[0]??(f.heavy?19.6:5.3)
  const station=Math.max(12.8,halfSpan+9.5),right=V()
  const offset=V(),correction=V(),q=new T.Quaternion(),rot=new T.Euler()
  function update(dt,show){
@@ -102,7 +102,7 @@ export function escort({scene,f,profile,refueller,el,multi,air,notify,cams,audio
   if(f.crash&&active)reset()
   if(!active||!dt)return
   const tanker=refueller?.()
-  const nearby=!f.tanker&&tanker&&tanker.state!=='off'&&tanker.state!=='wait'
+  const nearby=!f.heavy&&tanker&&tanker.state!=='off'&&tanker.state!=='wait'
   const widen=nearby?1-ease(tanker.pos.distanceTo(f.pos),160,650):0
   wide+=(widen-wide)*(1-Math.exp(-dt*(widen>wide?1.3:.42)))
   right.set(1,0,0).applyQuaternion(f.att)
@@ -124,7 +124,7 @@ export function escort({scene,f,profile,refueller,el,multi,air,notify,cams,audio
    const ripple=.017*Math.sin(time*11+s)+.009*Math.sin(time*17+2*s)
    const lag=1-Math.abs(o.frame.dot(a))
    const trail=4*ease(lag,.0003,.012)
-   offset.set(s*(station+wide*17+far*830+.31*drift),(f.tanker?10:3.32)+wide*10+far*245+.3*Math.sin(time*.91+s*2)+ripple,(f.tanker?4:1.4)+wide*18+trail+far*4250+.72*Math.cos(time*.39+s)).applyQuaternion(o.frame)
+   offset.set(s*(station+wide*17+far*830+.31*drift),(f.heavy?10:3.32)+wide*10+far*245+.3*Math.sin(time*.91+s*2)+ripple,(f.heavy?4:1.4)+wide*18+trail+far*4250+.72*Math.cos(time*.39+s)).applyQuaternion(o.frame)
    offset.y=Math.max(offset.y,f.surface(f.pos.x+offset.x,f.pos.z+offset.z)+13-f.pos.y)
    if(!o.started){o.rel=offset.clone();o.started=true}
    correction.subVectors(offset,o.rel).multiplyScalar(1-Math.exp(-dt*4))

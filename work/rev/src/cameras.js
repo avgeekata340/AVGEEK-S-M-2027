@@ -16,10 +16,11 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
  // Frame the actual silhouette in camera space rather than driving zoom by airspeed.
  const outline=[V(0,1.55,-7.98),V(0,5.24,6.65),V(0,5.19,5.45),V(0,1.12,6.75),V(0,2.54,6.7),V(0,3.4,-3.76)]
  for(const s of [-1,1])outline.push(V(5.08*s,2,.72),V(5.08*s,2,3.46),V(2.95*s,1.74,6.56),V(1.32*s,0,1.23))
- if(profile.tanker){outline.length=0;outline.push(V(0,2.6,-18.6),V(0,13.2,21),V(0,12.8,17.5),V(0,4.6,22.6),V(0,5.4,-13));for(const s of [-1,1])outline.push(V(19.9*s,4.8,8.8),V(14*s,1.6,-1.6),V(6*s,5,20.5),V(3.6*s,0,0))}
+ if(profile.awacs){outline.length=0;outline.push(V(0,2.9,-16.6),V(0,12.6,16),V(0,12.6,12.5),V(0,4.6,17),V(0,8.3,2));for(const s of [-1,1])outline.push(V(17.8*s,4.2,5),V(13*s,1.4,-1),V(7.1*s,5.1,16.9),V(3.4*s,0,0))}
+ else if(profile.tanker){outline.length=0;outline.push(V(0,2.6,-18.6),V(0,13.2,21),V(0,12.8,17.5),V(0,4.6,22.6),V(0,5.4,-13));for(const s of [-1,1])outline.push(V(19.9*s,4.8,8.8),V(14*s,1.6,-1.6),V(6*s,5,20.5),V(3.6*s,0,0))}
  if(profile.phantom)outline.push(V(0,2,-10),V(0,5.2,8.96),V(5.9,2.1,3.6),V(-5.9,2.1,3.6),V(0,1.4,8.7))
  if(profile.typhoon)outline.push(V(0,2.3,-8.6),V(0,5.3,6.6),V(5.5,1.9,5.2),V(-5.5,1.9,5.2),V(0,2.1,7.4))
- const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,profile.tanker?-13.9:-2.73)
+ const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,profile.awacs?-12.6:profile.tanker?-13.9:-2.73)
  let aperture=0,glance=0
  const vibrationScale=matchMedia('(pointer:coarse)').matches?.32:.72
  const orbit=(dx,dy)=>{
@@ -33,7 +34,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
   snap=snap||last<0||last>f.time
   const portrait=cam.aspect<1, fit=Math.max(1,1.16/cam.aspect)
   let fov=35,rate=0,range=0,roll=0
-  const center=V(0,profile.tanker?4.4:2,profile.tanker?1.5:0).applyQuaternion(f.att).add(f.pos)
+  const center=V(0,profile.heavy?4.4:2,profile.heavy?1.5:0).applyQuaternion(f.att).add(f.pos)
   const vib=f.shake*.085+vibrationScale*((f.onGround?.0048*clamp(f.speed/60):.0014)+f.burner*.0028)
   const shake=V(Math.sin(f.time*31),Math.sin(f.time*43),Math.sin(f.time*37)).multiplyScalar(vib*settings.shake)
   cam.near=.36;cam.up.copy(up)
@@ -45,7 +46,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
     az+=(targetYaw-az)*(1-Math.exp(-dt*8))
     tilt+=(.14-tilt)*(1-Math.exp(-dt*8))
    }
-   head.setFromEuler(angles.set(profile.lightning||profile.tanker?clamp(tilt+profile.sight,-89.5*rad,89.5*rad):tilt,az,0,'YXZ'))
+   head.setFromEuler(angles.set(profile.lightning||profile.heavy?clamp(tilt+profile.sight,-89.5*rad,89.5*rad):tilt,az,0,'YXZ'))
    cam.quaternion.multiply(head)
    fov=2*Math.atan(Math.tan((portrait?42:37)*rad)*zoom)/rad;cam.near=.085
   }else if(mode===2){

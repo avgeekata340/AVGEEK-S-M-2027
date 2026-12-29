@@ -53,7 +53,7 @@ export function departure(scene,f,el,set,notify){
  }
  let lined=false
  function update(){
-  if(f.linedUp&&!lined)notify('Piste hizalandın · Tam gaz ver · '+(f.tanker?155:140)+' kt’de burnu kaldır')
+  if(f.linedUp&&!lined)notify('Piste hizalandın · Tam gaz ver · '+(f.heavy?155:140)+' kt’de burnu kaldır')
   lined=f.linedUp
   panel.hidden=!f.taxi;arrows.visible=!!f.taxi&&f.phase>=5&&!document.body.classList.contains('min')
   if(!f.taxi)return

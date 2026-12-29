@@ -1,20 +1,20 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {V,group,glow,blob,clamp} from './geo.js'
-import {solo,phantom,raptor,typhoon,f35,asena} from './aircraft.js'
+import {solo,phantom,raptor,typhoon,f35,asena,kartal} from './aircraft.js'
 import {model,release} from './models.js'
 import {displaySmoke} from './smoke.js'
 import {refine} from './incelt.js'
 // Other players' aircraft. Positions arrive a few times a second; each one is
 // carried forward along its own velocity and eased onto the newest report.
-const profiles=[solo,phantom,raptor,typhoon,f35,asena]
+const profiles=[solo,phantom,raptor,typhoon,f35,asena,kartal]
 export function wingmen(scene,studio,touch){
  const models=[],pilots=new Map(),spark=blob('#ffffff')
  const load=k=>models[k]??=model('filo-'+profiles[k].file).then(data=>{release('filo-'+profiles[k].file);return new GLTFLoader().parseAsync(data,'')}).then(({scene:g})=>{
   g.traverse(o=>{if(o.isMesh){const m=o.material;m.envMap=studio;m.envMapIntensity=.58*glare;if(m.map)m.map.anisotropy=4;if(m.transparent){m.depthWrite=false}}})
   return g
  }).catch(()=>{setTimeout(()=>{models[k]=null},20000);return null})
- let glare=1,heavy=null
+ let glare=1;const heavy={}
  function reflections(k){
   glare=k;for(const p of models)p?.then(g=>g?.traverse(o=>{if(o.isMesh)o.material.envMapIntensity=.58*k}))
   for(const o of pilots.values())o.frame?.reflections(k)
@@ -58,13 +58,13 @@ export function wingmen(scene,studio,touch){
    o.shape=o.kind;o.down=null;o.flames=[];lamps(o,own);return
   }
   o.loading=true;const kind=o.kind
-  if(own.tanker){
+  if(own.heavy){
    // A tanker has moving gear, flaps and boom; it stays what it is for the whole flight.
-   (heavy??=model('tanker').then(d=>new GLTFLoader().parseAsync(d,''))).then(({scene:g})=>{
+   (heavy[kind]??=model(own.file).then(d=>new GLTFLoader().parseAsync(d,''))).then(({scene:g})=>{
     o.loading=false;if(pilots.get(o.id)!==o||kind!==o.kind)return
     o.root.clear();strip(o);o.frame=own.frame(scene,g.clone(true),studio,own);refine(o.frame.root,own.file);o.frame.reflections(glare)
     Object.assign(o,{pitch:0,agl:100,touch:0,yaw:0,bank:0,ias:200,stick:0,flap:0,spool:.5,speedBrakeAngle:0,tanks:false});o.shape=kind;o.down=null;o.flames=[];lamps(o,own)
-   }).catch(()=>{heavy=null;o.loading=false});return
+   }).catch(()=>{heavy[kind]=null;o.loading=false});return
   }
   load(kind).then(g=>{
    o.loading=false;if(!g||pilots.get(o.id)!==o||kind!==o.kind)return

@@ -105,14 +105,14 @@ export function atmosphere(scene,r,tex,prefs){
   const slope=Math.max(.14,lamp.y),wrap=v=>((v%sheet)+sheet)%sheet;day.uniforms.cloudShift.value.set(wrap(clouds.drift.x+lamp.x/slope*(base+400)),wrap(clouds.drift.y+lamp.z/slope*(base+400)),1/slope,.6*Math.max(light*ramp(-.02,.1,e),.5*moonlit))
   day.uniforms.cloudLean.value.set(lamp.x,lamp.z)
   // These two carry their own shadows aloft as well: fins on wings, intakes on flanks.
-  const own=(f.raptor||f.phantom||f.typhoon||f.tanker)&&prefs.level>2,size=own&&prefs.level>3?(coarse?2048:device.good?4096:3072):1024
+  const own=(f.raptor||f.phantom||f.typhoon||f.heavy)&&prefs.level>2,size=own&&prefs.level>3?(coarse?2048:device.good?4096:3072):1024
   if(key.shadow.mapSize.x!==size){key.shadow.mapSize.setScalar(size);key.shadow.map?.dispose();key.shadow.map=null}
   detail.shadow=35/size
   // Aloft only the aircraft itself casts, so the map can close in on it.
-  const reach=f.cord>.3?30:own&&f.agl>48?10.4:13,wide=f.tanker?(f.agl>60?22.5:26):0,view=key.shadow.camera
+  const reach=f.cord>.3?30:own&&f.agl>48?10.4:13,wide=f.heavy?(f.agl>60?22.5:26):0,view=key.shadow.camera
   const span=wide||reach;if(view.right!==span){Object.assign(view,{left:-span,right:span,top:span,bottom:-span});view.updateProjectionMatrix()}
   // The Typhoon's long, plain curves show every step of a grazing shadow.
-  key.shadow.normalBias=f.typhoon?.1:f.tanker?.05:.017
+  key.shadow.normalBias=f.typhoon?.1:f.heavy?.05:.017
   key.shadow.needsUpdate=r.shadowMap.enabled&&(f.agl<48||own&&prefs.seen!==false)
   scene.fog.density=.000082/(prefs.range*(1+Math.max(0,cam.position.y)*.00019))*mix(.8,1,light)
   key.target.position.copy(f.pos)

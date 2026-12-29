@@ -17,6 +17,7 @@ import {groundCrew} from './ekip.js'
 import {tanker,orders} from './ikmal.js'
 import {savas} from './savas.js'
 import {missions} from './gorev.js'
+import {datalink} from './veri.js'
 import {payload} from './payload.js'
 import {displaySmoke} from './smoke.js'
 import {radio,CALLSIGNS} from './radio.js'
@@ -64,11 +65,11 @@ async function init(profile){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,98000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
- f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker
+ f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy
  if(f.lightning)el("chute").textContent="VTOL"
- if(f.tanker){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])el(id).style.display="none"}
+ if(f.heavy){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])el(id).style.display="none"}
  const fingers=new Map()
- const {action,key:keyName}=controls(el,clear,f.lightning,f.tanker)
+ const {action,key:keyName}=controls(el,clear,f.lightning,f.heavy)
  const navigation=chart(el,f,clear)
  el('mapPrefs').onclick=()=>el('preferences').click();el('mapPrefs').disabled=true
  el('prefKeys').onclick=()=>{el('prefDialog').close();el('settings').click()}
@@ -76,8 +77,8 @@ async function init(profile){
  const [t,studio,{scene:jet},mobileData,canopy]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
   profile.build?{scene:profile.build()}:model(profile.file,x=>{el('bar').value=x*85}).then(data=>new GLTFLoader().parseAsync(data,'')),
-  touch&&!f.phantom&&!f.tanker&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
-  f.kind&&!f.lightning&&!f.tanker?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
+  touch&&!f.phantom&&!f.heavy&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
+  f.kind&&!f.lightning&&!f.heavy?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)
@@ -92,7 +93,7 @@ async function init(profile){
  if(ac.far&&!mobileData)fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).then(d=>d&&ac.far(d)).catch(()=>{}).finally(()=>refine(ac.root,profile.file||'f'+profile.kind))
  else refine(ac.root,profile.file||'f'+profile.kind)
  const mist=vapor(scene,ac.root,profile.wing,prefs),rubber=tyreSmoke(scene,ac.root,profile.wheels)
- const audio=engineSound(prefs,!!f.kind,f.tanker);day.onThunder=d=>{if(running&&!paused)audio.thunder(d)}
+ const audio=engineSound(prefs,!!f.kind,f.heavy);day.onThunder=d=>{if(running&&!paused)audio.thunder(d)}
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
  // The landing light: a real beam on computers, so tarmac, markings, trees and
  // walls ahead come out of the dark. It is always there and only dims.
@@ -147,6 +148,7 @@ async function init(profile){
  const support=escort({scene,f,profile,refueller:()=>asena,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena;if(f.tanker)asena.crew=()=>comms.call('asena.contact')
+ const veri=datalink({f,el,scene,studio,touch,cam,multi,notify,comms,audio,prefs,linked:()=>!!stores&&(gorev.active&&gorev.armed||war.active)})
  // Ground crew, truck and marshaller around the parked aircraft.
  // Slow on the ground nobody wrecks an aircraft on a wall: it stops, and stands
  // a few metres back with room to turn. The taxi line itself is always clear.
@@ -169,7 +171,7 @@ async function init(profile){
  wreck.down=(o,k)=>{const at=k.pos.clone(),go=k.vel.clone();film.mark(()=>fireball(at,go,1.6));return down(o,k)}
  el('replay').onclick=()=>{if(!film.open(()=>{panel.hidden=false;ac.root.visible=!f.crash;dirty=true}))return;panel.hidden=true}
  const rwr=warner({f,el,multi,crew:()=>multi.bots,threats:()=>stores.threats||[],audio}),wing=wingman({f,el,multi,crew:()=>multi.bots,notify,audio,prefs})
-war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev').disabled=false;el('openCareer').disabled=false
+war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri);el('openGorev').disabled=false;el('openCareer').disabled=false
  el('chooseLoad').disabled=false
  const quality=el('quality')
  const profiles=levels[device.kind];quality.value=device.start;el('deviceKind').textContent=device.label+' ayarı'
@@ -220,7 +222,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    }else f.reset(mode,field.value||dest.value,dest.value||null)
    if(!f.training)env.prime(f.pos)
    // Full dispensers for every new flight, whatever the last one used up.
-   support.reset();asena.reset();rwr.reset();alerts.reset();shield.reset();stores.reset();provision()
+   support.reset();asena.reset();veri.reset();rwr.reset();alerts.reset();shield.reset();stores.reset();provision()
    f.departure=war.active||gorev.active?'':field.value
    trail.reset();comms.reset(f)
    navigation.reset();view(0);until=0;acc=0;multi.begin()
@@ -324,7 +326,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   // Each aircraft reports for itself, by its own name.
   const voice=CALLSIGNS[f.kind][0],raptor=f.raptor?'raptor.':'typhoon.'
   if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(voice+'.ready')}
-  const now={brake:!f.tanker&&(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown,lift:!!f.vtol,hover:!!f.vtol&&f.liftMode===1&&f.agl>4,forward:!!f.exiting&&!f.onGround,land:!!f.vtol&&f.liftMode===1&&f.onGround}
+  const now={brake:!f.heavy&&(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown,lift:!!f.vtol,hover:!!f.vtol&&f.liftMode===1&&f.agl>4,forward:!!f.exiting&&!f.onGround,land:!!f.vtol&&f.liftMode===1&&f.onGround}
   for(const k in now){if(now[k]&&told[k]===false&&!f.training)comms.call((k in LIFT?'lightning.':'typhoon.')+k);told[k]=now[k]}
   // Only the Raptor and the Typhoon hold it without reheat; the others announce the crossing itself.
   const fast=f.mach>1.02&&(f.kind!==2&&f.kind!==3||f.burner<.05)&&!f.onGround
@@ -355,9 +357,9 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
  }
  const violent=()=>!/^(Taksi hızı|Pist dışına çıktın|İrtifa|Bağlantı)/.test(f.crash)
  const actions={
-  gear:()=>notify(f.toggleGear()),speed:()=>{if(!f.tanker)f.speedbrake=!f.speedbrake},
-  smoke:()=>{if(f.tanker)return;f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
-  chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),probe:()=>asena.probe(),wing:()=>wing.press(),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
+  gear:()=>notify(f.toggleGear()),speed:()=>{if(!f.heavy)f.speedbrake=!f.speedbrake},
+  smoke:()=>{if(f.heavy)return;f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
+  chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),probe:()=>f.awacs?veri.toggle():asena.probe(),wing:()=>wing.press(),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
   map:liveMap,target:liveMap,restart:()=>{if(!war.active)start(true)},pause:()=>stop()
  }
@@ -472,7 +474,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   press(el('parking'),f.parking)
   press(el('smoke'),f.smoke);press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.lightning?f.vtol:f.deployed);press(el('brake'),hold||key('brake'))
   if(f.lightning)set('chute',f.exiting?'Geçiş':f.liftMode>0&&f.liftMode<1?'VTOL…':f.vtol?(f.power<.47?'İniş ↓':f.power>.53?'Tırman ↑':'Askıda'):'VTOL')
-  if(f.tanker){set('chute','Flap '+f.lever);press(el('chute'),f.lever>0)}
+  if(f.heavy){set('chute','Flap '+f.flapName());press(el('chute'),f.lever>0)}
   set('gear',f.gear>.01&&f.gear<.99?'Takım…':'Takım')
   const story=f.time<until?notice:'';set('story',story);el('story').hidden=!story
  }
@@ -516,7 +518,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
-  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out);if(flying)seats.update(dt);crewmen.update(flying?dt:0,cam);ship.update(flying?dt:0,cam)
+  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);veri.update(flying?dt:0,flying&&!war.out,!war.active&&!gorev.active&&!f.training);support.update(flying?dt:0,flying&&!war.out);if(flying)seats.update(dt);crewmen.update(flying?dt:0,cam);ship.update(flying?dt:0,cam)
   if(flying||(dirty&&!el('mapDialog').open)){
    const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,skin(cams.mode===1),cam,canvas.height);torn.update(flying?dt:0,f.harm,f.vel);torn.place();if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
