@@ -36,7 +36,7 @@ export function shatter(object){
 }
 export function wrecks({scene,surface,solid=()=>false,fx,ear,touch=false}){
  const air=billow(scene,touch?800:2400),many=touch?.55:1,falling=[],columns=[],a=V(),b=V(),c=V(),q=new T.Quaternion(),ahead=V(0,0,-1),spin=new T.Quaternion()
- const light=new T.PointLight(0xff9a4a,0,420,1.6);scene.add(light);light.visible=!touch;light.intensity=0;let lit=0 // on computers it is always there, dark: switching it would rebuild every shader mid-fight
+ const light=new T.PointLight(0xff9a4a,0,420,1.6);scene.add(light);light.visible=!touch;light.intensity=0;let lit=0,lamp=0 // on computers it is always there, dark: switching it would rebuild every shader mid-fight
  const far=pos=>pos.distanceTo(ear())
  // size 1: a warhead in the air · 3: an aircraft into the ground.
  function fireball(pos,vel,size=1,ground=false){
@@ -126,10 +126,13 @@ export function wrecks({scene,surface,solid=()=>false,fx,ear,touch=false}){
    const c=columns[i];c.left-=dt;if(c.left<=0){columns.splice(i,1);continue}
    if(c.pos.distanceTo(ear())<26000){c.due+=dt;while(c.due>(touch?.16:.09)){c.due-=touch?.16:.09;const k=clamp(c.left/9,.3,1),g=surface(c.pos.x,c.pos.z);a.set(3+rnd(2.4),9+6*Math.random(),rnd(2.4));b.copy(c.pos).add(V(rnd(4),0,rnd(4)));air.add(b,a,{life:6.5,drag:.18,fall:-.7,from:5*k,to:26*k,heat:c.left>7?.95:0,cool:1.5+1.6*Math.random(),g:.07+.08*Math.random(),alpha:.62*k,floor:g})}}
   }
-  if(light.visible){lit*=Math.exp(-dt*(lit>.05?2.4:9))*(.94+.12*Math.random());light.intensity=lit<.0008?0:9000*lit;if(touch&&lit<.01)light.visible=false}
+  if(light.visible){lit*=Math.exp(-dt*(lit>.05?2.4:9))*(.94+.12*Math.random());light.color.set(lit<.0008?0xffe9cc:0xff9a4a);light.intensity=lit<.0008?lamp:9000*lit;if(touch&&lit<.01)light.visible=false}
+  lamp=0
   air.update(dt,day)
  }
  return {down,fireball,update,
+  // Between explosions the same lamp serves as the ship's deck light.
+  deck(pos,k){if(lit>=.0008||!light.visible)return;light.position.copy(pos);lamp=k},
   glow(pos,k){if(k<lit)return;lit=k;light.position.copy(pos)},
   // Smoke from an aircraft that is still flying: `o` keeps its own clock.
   smoulder(o,pos,att,vel,fire,dt,side=0){

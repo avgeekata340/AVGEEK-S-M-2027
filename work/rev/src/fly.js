@@ -144,7 +144,7 @@ async function init(profile){
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena
  // Ground crew, truck and marshaller around the parked aircraft.
  const crewmen=groundCrew({scene,f,touch,notify})
- const ship=anadolu({scene,f,t,ac,touch,floor})
+ const ship=anadolu({scene,f,t,ac,touch,floor,shine:wreck.deck})
  // Explosions are noted so that the replay shows them again.
  const film=replay({f,el,scene,studio,touch,cam,cams,canvas,others:()=>multi.pilots,missiles:()=>stores?.air.all||[]}),{fireball,down}=wreck
  wreck.fireball=(p,v,...more)=>{const at=p.clone(),go=v.clone();film.mark(()=>fireball(at,go,...more));return fireball(p,v,...more)}

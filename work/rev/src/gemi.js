@@ -13,14 +13,14 @@ import {shade} from './ekip.js'
 const UP=V(0,1,0)
 // Hook of each naval aircraft: pivot under the tail, length of the arm, in the aircraft's axes.
 const HOOK={1:{z:4.1,l:2.3},4:{z:3.9,l:2.1}}
-export function anadolu({scene,f,t,ac,touch,floor}){
+export function anadolu({scene,f,t,ac,touch,floor,shine}){
  const root=new T.Group(),dock=new T.Group();root.position.set(sea.x,0,sea.z);root.rotation.y=-sea.heading*Math.PI/180
  dock.position.set(yard.x,0,yard.z);dock.rotation.y=-yard.turn;dock.visible=root.visible=false;scene.add(root,dock)
  let shipState=0,yardState=0,radar=null,lamps=[],floods=[],time=0,made=null,men=[],wires=null,rig=null,wait=0 // the naval aircraft fetch the ship before it is chosen
  const a=V(),b=V(),q=new T.Quaternion(),m4=new T.Matrix4(),one=V(1,1,1),to=V()
  async function bring(name,parent,r){
   const d=await model(name);release(name);const {scene:g}=await new GLTFLoader().parseAsync(d,'')
-  g.traverse(o=>{if(!o.isMesh)return;const k=o.material;if(k.map)k.map.anisotropy=touch?4:16;if(/ayyildiz|deck/.test(k.name))k.side=T.DoubleSide;if(/lamp|green/.test(k.name)){k.toneMapped=false;lamps.push(k)}if(/deck|house|hull|fore|wall|concrete/.test(k.name)){k.emissive=new T.Color(1,.86,.66);k.emissiveMap=k.map;if(!k.map)k.emissive.multiply(k.color);floods.push(k)}if(/steel|net/.test(k.name))o.userData.thin=true})
+  g.traverse(o=>{if(!o.isMesh)return;const k=o.material;if(k.map)k.map.anisotropy=touch?4:16;if(/ayyildiz|deck/.test(k.name))k.side=T.DoubleSide;if(/lamp|green/.test(k.name)){k.toneMapped=false;lamps.push(k)}if(/deck|house|hull|fore|wall|concrete|name|^no$|white|yellow/.test(k.name)){k.emissive=new T.Color(1,.86,.66);k.emissiveMap=k.map;if(!k.map)k.emissive.multiply(k.color);floods.push([k,/hull|name|^no$/.test(k.name)?.035:/fore|house|white/.test(k.name)?.1:.2])}if(/steel|net/.test(k.name))o.userData.thin=true})
   parent.add(g);parent.visible=true
   // The island, masts and parked aircraft are solid, and so is the yard.
   t.solids?.add(relief(()=>[g],{x:parent.position.x,z:parent.position.z,r,cell:r>200?4:2,surface:floor}));return g
@@ -57,7 +57,8 @@ export function anadolu({scene,f,t,ac,touch,floor}){
    root.visible=shipState===2&&far<45000;dock.visible=yardState===2&&away<(touch?16000:30000)
    if(!rig&&HOOK[f.kind]&&(f.hook>0||f.sea))hang()
    if(rig){rig.visible=f.hook>.02;rig.rotation.x=.9*Math.min(1,f.hook)*(f.onGround?.62:1)}
-   const glow=.02+1.5*day.night;for(const k of lamps)k.emissiveIntensity=glow;for(const k of floods)k.emissiveIntensity=.2*day.night // deck lighting
+   const glow=.02+1.5*day.night;for(const k of lamps)k.emissiveIntensity=glow;for(const [k,p] of floods)k.emissiveIntensity=p*day.night // deck lighting
+   if(f.sea&&f.onGround)shine(a.set(f.pos.x-9*Math.sin(sea.heading*Math.PI/180+Math.PI/2),f.pos.y+15,f.pos.z+9*Math.cos(sea.heading*Math.PI/180+Math.PI/2)),430*day.night)
    if(!root.visible)return
    if(radar)radar.rotation.y=-time*1.15
    if(far>2600){for(const m of men)m.p.g.visible=false;return}
