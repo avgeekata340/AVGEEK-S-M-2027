@@ -759,7 +759,11 @@ export function settlements(scene,t,prefs,r){
      for(let r=0;r<3;r++)for(let i=1;i<n;i++)off[i]=Math.max(off[i],(off[i-1]+off[i+1])/2)
      if(!best||far<best.far)best={far,path:off.slice(1,-1).map((q,i)=>[P[0]+dx*(i+1)/n-dz/d*q*s,P[1]+dz*(i+1)/n+dx/d*q*s])}
     }
-    return best&&best.path.every(([x,v])=>!t.occupied(x+ox,v+oz)||!hit(x,v))?best.path:null
+    if(!best)return null
+    // The whole way must be free, between its corners too; else the road is cut.
+    const line=[P,...best.path,Q],free=(x,v)=>!t.landmark(x+ox,v+oz,pad-1.5)
+    for(let e=1;e<line.length;e++){const [a,b]=line[e-1],[x,v]=line[e],m=Math.max(1,Math.ceil(Math.hypot(x-a,v-b)/3));for(let i=e>1?0:1;i<=m;i++)if(!free(a+(x-a)*i/m,b+(v-b)*i/m)&&(e>1||i<m)&&(e<line.length-1||i<m))return null}
+    return best.path
    }
    for(let e=0;e<p.length;e++){
     const [x,v]=p[e]
