@@ -14,7 +14,7 @@ export function giver({cam:view,studio,scene,f,el,ac,notify,audio,prefs,touch,ca
  const boom=ac.root.getObjectByName('Boom'),nozzle=ac.root.getObjectByName('Nozzle'),body=boom.parent
  const crowd=wingmen(scene,studio,touch),guests=[],pos=V(),vel=V(),a=V(),b=V(),c=V(),inv=new T.Quaternion(),level=new T.Quaternion(),q=new T.Quaternion(),mouth0=V(0,2.75,-.55)
  const lines=[-1,1].map(s=>({s,hose:hose(body),basket:basket(body),end:V()}))
- let open=false,out=0,ext=0,look=V(0,Math.sin(6.5*deg),Math.cos(6.5*deg)),time=0,watching=0,fresh=true,telling=0,serial=0,fitted=false
+ let open=false,out=0,ext=0,look=V(0,Math.sin(6.5*deg),Math.cos(6.5*deg)),time=0,watching=0,fresh=true,telling=0,serial=0,fitted=false,due=[],shift=0,filled=0,dry=0
  const stow=look.clone(),ready=V(0,-Math.sin(30*deg),Math.cos(30*deg)),stood=V()
  const say=(who,text)=>{notify(who+' · '+text);orders(text,audio,prefs)}
  const step=(x,to,d)=>x<to?Math.min(to,x+d):Math.max(to,x-d),ease=t=>t*t*(3-2*t)
@@ -28,15 +28,18 @@ export function giver({cam:view,studio,scene,f,el,ac,notify,audio,prefs,touch,ca
   open=!open;say('ASENA 01',open?'Kol iniyor, hortumlar açılıyor.':'Kol ve hortumlar toplanıyor.')
  }
  pipe.onclick=toggle
+ // A mission sends its own aircraft: {kind,name,line,fuel,at,drain}, `at` in seconds.
+ function serve(units){due=units.map(u=>({...u}));shift=filled=dry=0}
  call.onclick=()=>{
   if(guests.length){for(const g of guests)if(g.stage!=='go'){g.stage='go';g.time=0;g.from=g.at.clone()}say('ASENA 01','Teşekkürler, iyi uçuşlar.');return}
   if(f.onGround||f.crash)return
   for(const [kind,name,k] of UNITS)guests.push({id:-950-serial++%40,kind,name,line:k,at:V(60+12*guests.length,-25,420+60*guests.length),stage:'join',time:0,fuel:.22+.1*guests.length,out:0,pipe:null,from:null})
   say('Solotürk 21','Asena, üç uçak yakıt için arkana geliyoruz.')
  }
+ const busy=(g,l=g.line)=>guests.some(o=>o!==g&&o.line===l&&(o.stage==='come'||o.stage==='drink'||o.stage==='back'))
  lens.onclick=()=>{watching=(watching+1)%3;fresh=true;if(cams.mode!==0&&watching)notify('Önce Takip kamerasına geç');else notify(['Takip kamerası','İkmal operatörünün penceresi','Kolun ucu'][watching])}
  function reset(){
-  for(const g of guests)if(g.pipe)body.remove(g.pipe);guests.length=0;crowd.clear();open=false;out=ext=0;watching=0;f.given=0;f.boomNote='';look.copy(stow);pose();hud.hidden=auto.hidden=lens.hidden=pipe.hidden=call.hidden=true
+  for(const g of guests)if(g.pipe)body.remove(g.pipe);guests.length=0;due=[];shift=filled=dry=0;crowd.clear();open=false;out=ext=0;watching=0;f.given=0;f.boomNote='';look.copy(stow);pose();hud.hidden=auto.hidden=lens.hidden=pipe.hidden=call.hidden=true
   for(const l of lines)l.hose.o.visible=l.basket.visible=false
  }
  function pose(){boom.quaternion.setFromUnitVectors(a.set(0,0,1),look);nozzle.position.z=8.5+ext}
@@ -44,6 +47,7 @@ export function giver({cam:view,studio,scene,f,el,ac,notify,audio,prefs,touch,ca
   const air=!f.onGround&&!f.crash;pipe.hidden=call.hidden=!air;lens.hidden=!air||out<.05||cams.mode!==0
   if(f.crash||f.onGround){if(guests.length||out)reset();return}
   if(!dt)return
+  shift+=dt;while(due.length&&due[0].at<=shift&&guests.length<4){const u=due.shift();guests.push({id:-950-serial++%40,kind:u.kind,name:u.name,line:u.line,at:V(60+12*guests.length,-25,420+60*guests.length),stage:'join',time:0,fuel:u.fuel,drain:u.drain||0,out:0,pipe:null,from:null});say(u.name,u.drain?'Asena, yakıtım kritik, hemen yanaşmam lazım.':'Asena, yakıt için arkana geliyorum.')}
   time+=dt;if(open&&f.ias*kts>365){open=false;say('ASENA 01','Çok hızlıyız, kol toplanıyor.')}
   out=clamp(out+dt*(open?1:-1)/8)
   const o=ease(out)
@@ -60,15 +64,16 @@ export function giver({cam:view,studio,scene,f,el,ac,notify,audio,prefs,touch,ca
    l.end.set(l.s*POD[0]+.13*Math.sin(time*.8+l.s),POD[1]-4.4*o**1.3+.12*Math.sin(time*1.07+l.s)*o,POD[2]-.1+HOSE*o)
   }
   for(const [i,g] of guests.entries()){
+   if(g.drain&&g.stage!=='drink'&&g.stage!=='go'&&(g.fuel-=g.drain*dt)<=0){g.fuel=0;dry++;g.drain=0;g.stage='go';g.time=0;g.from=g.at.clone();say(g.name,'Motor sustu! Atlıyorum.')}
    g.time+=dt;const tip=mouthOf(g,V()),slot=slotOf(g.line,V()).sub(tip),wait=queue(i,V());let to=wait
    if(g.stage==='join'){const e=ease(clamp(g.time/(20+4*i)));g.from??=g.at.clone();to=g.from.clone().lerp(wait,e);g.at.copy(to);if(e>=1){g.stage='wait';g.time=0}}
-   else if(g.stage==='wait'){if(out>=1&&g.time>2+3*i){g.stage='come';g.time=0;g.from=g.at.clone();say(g.name,g.line?'Hortum arkasına geçiyorum.':'Kolun altına geçiyorum.')}else if(out<1)g.time=Math.min(g.time,1)}
+   else if(g.stage==='wait'){if(out>=1&&g.time>(g.drain?.5:2+3*i)&&!busy(g)){g.stage='come';g.time=0;g.from=g.at.clone();say(g.name,g.line?'Hortum arkasına geçiyorum.':'Kolun altına geçiyorum.')}else if(out<1)g.time=Math.min(g.time,1)}
    else if(g.stage==='come'){ // down, across behind the tail, then slowly forward and up
     const e=ease(clamp(g.time/13)),k=ease(clamp((g.time-13)/10)),back=slot.clone().add(V(0,-3.2*(1-k),14*(1-k)));to=g.from.clone().lerp(back,e);to.y-=9*Math.sin(Math.PI*e);to.z+=12*Math.sin(Math.PI*e)
     g.out=clamp((g.time-9)/3);if(!open){g.stage='back';g.time=0;g.from=g.at.clone()}else if(g.time>23.5&&g.at.distanceTo(slot)<.55){g.stage='drink';g.time=0;if(!g.line)crewSay();say(g.name,'Temas. Yakıt akıyor.')}
    }else if(g.stage==='drink'){
     to=slot;const s=Math.min(dt/24,1-g.fuel);g.fuel+=s;const kg=s*DRINK;f.given=(f.given||0)+kg;if(f.burns)f.fuel=Math.max(0,f.fuel-kg);flowing++
-    if(g.fuel>=1){g.stage='go';g.time=0;g.from=g.at.clone();say(g.name,'Depolar dolu. Teşekkürler Asena.')}
+    if(g.fuel>=1){filled++;g.stage='go';g.time=0;g.from=g.at.clone();say(g.name,'Depolar dolu. Teşekkürler Asena.')}
     else if(!open||g.off>2.6){say(g.name,open?'Çok sert döndün, bağlantı koptu.':'Bağlantıyı kestim.');g.stage='back';g.time=0;g.from=g.at.clone()}
    }else if(g.stage==='back'){const e=ease(clamp(g.time/12));to=g.from.clone().lerp(wait,e);to.y-=9*Math.sin(Math.PI*e);to.z+=14*Math.sin(Math.PI*e);g.out=clamp(1-g.time/3);if(e>=1){g.stage='wait';g.time=0}}
    else if(g.stage==='go'){const e=ease(clamp(g.time/7)),s=g.line||1,k=Math.max(0,g.time-6);to=g.from.clone().add(V(s*16*e,-9*e,20*e));to.x+=s*k*k*.9;to.y-=k*k*.12;to.z+=k*3;g.out=clamp(1-(g.time-1)/3)}
@@ -97,7 +102,7 @@ export function giver({cam:view,studio,scene,f,el,ac,notify,audio,prefs,touch,ca
   for(const l of lines){const s=out>.01;l.hose.o.visible=l.basket.visible=s;if(!s)continue;l.basket.position.copy(l.end);l.basket.rotation.set(-.12*o,.03*Math.sin(time*1.7+l.s),0);l.hose.lay(a.set(l.s*POD[0],POD[1],POD[2]),b.copy(l.end).setZ(l.end.z-.4),-.25*o)}
   // ---- texts, and the word to the friends online
   hud.hidden=!show||!guests.length&&out<.01
-  const t=guests.filter(g=>g.stage!=='go').map(g=>g.name+(g.stage==='drink'?' %'+Math.floor(g.fuel*100):g.stage==='join'?' geliyor':g.stage==='come'?' yanaşıyor':' bekliyor'))
+  const t=guests.filter(g=>g.stage!=='go').map(g=>g.name+(g.stage==='drink'?' %'+Math.floor(g.fuel*100):g.drain?' yakıtı %'+Math.ceil(g.fuel*100):g.stage==='join'?' geliyor':g.stage==='come'?' yanaşıyor':' bekliyor'))
   const text=(t.join(' · ')||(open?'Kol hazır · Uçak çağır':'Kol toplanıyor'))+(guests.some(g=>g.stage==='wait')&&!open?' · Kolu indir':'')+(f.given?' · Verilen '+(f.given/1000).toFixed(1).replace('.',',')+' t':'')
   if(line.textContent!==text)line.textContent=text
   bar.style.width=(guests.length?100*sum/guests.length:0)+'%';f.boomNote=flowing?'YAKIT AKIYOR':open?'KOL AÇIK':out>0?'KOL TOPLANIYOR':''
@@ -115,5 +120,5 @@ export function giver({cam:view,studio,scene,f,el,ac,notify,audio,prefs,touch,ca
   cam.up.set(0,1,0).applyQuaternion(f.att);cam.lookAt(a);cam.near=.12;cam.fov=watching===1?66:84;if(cam.aspect<1)cam.fov=Math.min(88,cam.fov*1.25);cam.updateProjectionMatrix();return true
  }
  hud.style.marginTop='98px';queueMicrotask(reset)
- return {update,reset,camera,shared(){},probe:toggle,escort(){},mates:[],mateText:'',host:0,lane:1,guests,get open(){return open},get out(){return out},get watching(){return watching},state:'off',pos,vel,flying:false,call,auto,root:body,set crew(fn){crew=fn}}
+ return {serve,get filled(){return filled},get dry(){return dry},get due(){return due.length},update,reset,camera,shared(){},probe:toggle,escort(){},mates:[],mateText:'',host:0,lane:1,guests,get open(){return open},get out(){return out},get watching(){return watching},state:'off',pos,vel,flying:false,call,auto,root:body,set crew(fn){crew=fn}}
 }

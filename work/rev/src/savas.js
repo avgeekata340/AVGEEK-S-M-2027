@@ -30,7 +30,13 @@ const PRESETS=[
  {title:'Kara savaşı',text:'Dörde dört tank, birer hava savunma ve bir düşman uçağı',make:()=>({air:1,home:'LTAV',away:'LTBI',land:[{tank:4,sam:1},{tank:4,sam:1}],us:[seat('me',0,0,kit(0,true))],them:[seat('bot',1,1)]})},
  {title:'Hava savunmayı sustur',text:'İki rampa, radar ve iki tank · Uçakları yok',make:()=>({air:1,home:'LTAY',away:'LTBO',land:[{tank:0,sam:0},{tank:2,sam:2}],us:[seat('me',0,0,[SHORT[0][0],1,LONG[0][0],1,id('AGM-88 HARM'),4]),seat('bot',0,2)],them:[]})},
  {title:'Hattı koru',text:'Üç tankımız altı tanka karşı tutunuyor',make:()=>({air:1,home:'LTBJ',away:'LTBT',land:[{tank:3,sam:1},{tank:6,sam:0}],us:[seat('me',3,0,kit(3,true)),seat('bot',0,2)],them:[seat('bot',1,1),seat('bot',1,1)]})},
- {title:'Büyük cephe',text:'Dörde dört uçak, beşer tank, birer hava savunma',make:()=>({air:1,home:'LTBG',away:'LTBF',land:[{tank:5,sam:1},{tank:5,sam:1}],us:[seat('me',2,0,kit(2,true)),seat('bot',0,2),seat('bot',3,2),seat('bot',4,2)],them:[seat('bot',0,2),seat('bot',2,1),seat('bot',1,2),seat('bot',3,1)]})}
+ {title:'Büyük cephe',text:'Dörde dört uçak, beşer tank, birer hava savunma',make:()=>({air:1,home:'LTBG',away:'LTBF',land:[{tank:5,sam:1},{tank:5,sam:1}],us:[seat('me',2,0,kit(2,true)),seat('bot',0,2),seat('bot',3,2),seat('bot',4,2)],them:[seat('bot',0,2),seat('bot',2,1),seat('bot',1,2),seat('bot',3,1)]})},
+ {title:'Phantom gecesi',text:'İki F-4 ile üç üsteğmene karşı',make:()=>({air:0,home:'LTBI',away:'LTBJ',us:[seat('me',1),seat('bot',1,2)],them:[seat('bot',0,0),seat('bot',1,0),seat('bot',1,1)]})},
+ {title:'Tayfun nöbeti',text:'Havada başla · Üç Typhoon, dört saldırgan',make:()=>({air:1,home:'LTBG',away:'LTBT',us:[seat('me',3),seat('bot',3,2),seat('bot',3,1)],them:[seat('bot',0,2),seat('bot',0,1),seat('bot',1,1),seat('bot',1,0)]})},
+ {title:'Şimşek ve Raptor',text:'F-35B ile F-22 omuz omuza, üç usta pilota karşı',make:()=>({air:1,home:'LTBJ',away:'LTBF',us:[seat('me',4),seat('bot',2,3)],them:[seat('bot',0,4),seat('bot',3,4),seat('bot',1,3)]})},
+ {title:'Zırh avı',text:'Maverick yüklü F-4 · Altı tank, bir hava savunma',make:()=>({air:1,home:'LTAY',away:'LTBO',land:[{tank:3,sam:0},{tank:6,sam:1}],us:[seat('me',1,0,kit(1,true)),seat('bot',0,2)],them:[seat('bot',1,1)]})},
+ {title:'Demir halka',text:'Üç rampa iki uçakla korunuyor · HARM yüklü F-16',make:()=>({air:1,home:'LTAV',away:'LTAC',land:[{tank:2,sam:0},{tank:2,sam:3}],us:[seat('me',0,0,[SHORT[0][0],1,LONG[0][0],1,id('AGM-88 HARM'),4]),seat('bot',0,3),seat('bot',2,3)],them:[seat('bot',1,2),seat('bot',0,2)]})},
+ {title:'Tek başına',text:'F-22 ile dört uçağa karşı, yardım yok',make:()=>({air:1,home:'LTDB',away:'LTAG',us:[seat('me',2)],them:[seat('bot',0,2),seat('bot',0,2),seat('bot',1,1),seat('bot',1,1)]})},
 ]
 let MINE=0 // the aircraft for a match; a tanker pilot takes the F-16
 const NOLAND=()=>[{tank:0,sam:0},{tank:0,sam:0}],troops=n=>n.tank+n.sam+(n.sam?1:0)

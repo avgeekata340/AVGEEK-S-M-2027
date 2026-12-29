@@ -69,6 +69,10 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Kolu ve hortumları oyuncu düğmeyle (U) indirir; gelen uçaklar sırayla yakıt alır, operatör kamerası var.
   - Hangara sığmaz: menüde İncirlik'te kendi apronunda, etrafında başka tankerler dururken 3B gösterilir.
   - Kokpiti beğenildi; düzenini değiştirme.
+- **E-7T Barış Kartalı** (sürülebilen erken uyarı uçağı, telsiz adı BARIŞ 01):
+  - Tanker gibi serbest uçuşta uçurulur; menüde İncirlik apronunda, kardeş uçaklarla 3B gösterilir. Silah, fren paraşütü ve art yakıcı yok; flare ve chaff var.
+  - 737 kokpiti: altı ekran çalışır; boş, görünmez ya da hatalı panel olmaz. Türk bayrağı kaymaz.
+  - Radar konsolu (U): temasa kimlik sorar, düşmana önleme verir, yönünü kaybeden pilotu eve yönlendirir. Görevlerde öbür uçaklar aynı resmi veri bağıyla görür.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Bütün uçaklarda flare, chaff ve paraşüt var.
 - **Tanklar oyuncuya hiçbir şey yapmaz**: namlu en fazla 20° kalkar, gerçek top mermisiyle yalnız birbirlerine ve yer hedeflerine atarlar. Uçağa füzeyi yalnız **hava savunma sistemi** atar (büyük füze, dik fırlatma).
@@ -93,6 +97,9 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Gemiye yalnız deniz kuvvetleri versiyonu olan uçaklar iner: F-4 ve F-35. İkisinde de küçük kuyruk kancası var; iniş kesinleşip yaklaşınca kendiliğinden iner ve halatı tutar.
   - Gemide de insanlar yaşar (güverte ekibi); ayrıntısı iyi olur. Geminin apronu adanın önündeki sağ taraftır: uçak orada durur, ekip orada yakıt doldurur. Apron geniştir: aynı anda üç arkadaş park eder, uçaklar kendi çizgisinin içinde kalır, kenardan taşmaz. Geminin kendi telsizi var ("Anadolu Kule").
 - **Üste hayat**: yer ekibi, yakıt tankeri, piste yönlendiren görevli; insanlar gerçekçi durur.
+- **SOLOTÜRK gösterisi** Konya'da: tribün, seyirciler, üç kişilik jüri, dev ekran; oyuncu yedi figür uçar ya da seyircilerin arasından izler.
+- Her uçağın kendine özel, birbirini açan görevleri vardır; tanker ve E-7T'de dokuzar, öbürlerinde altışar.
+- Gemide binaya hafif değen uçak kaza yapmaz, durur; görevliler uçağın önünden çekilir, güvertede uçaklar sırayla taksi yapar.
 - Yolcu uçağı trafiği ve tekrar videosuna ses istenmiyor.
 - İlk giren için tuşları tek tek açan tanıtım istenmiyor.
 
@@ -101,6 +108,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Cihaz ayarları `kademe.js` içinde: telefon, bilgisayar, iyi bilgisayar ayrı tablolar; çözünürlük kare hızına göre kendini ayarlar.
 - Uçak modelleri `work/rev/paketle.py` ile kayıpsız paketlenir (`.glb` → `.bin`); bir `.glb` değişince yeniden çalıştır.
 - Sürülebilen tanker: uçak `asena.js` (model `tanker.py`, iniş takımı `tanker_gear.py`), uçuş `flight.js` (`f.tanker`), kokpit `tankerpit.js` (model ve pişmiş ışık `tankerpit.py` → `konya/tankerpit.bin`, `tankerpitA.webp`, `tankerpitB.webp`), yakıt verme `verici.js`, menüdeki İncirlik apronu `tankerapron.js` (`bay.js` içinde).
+- E-7T: model `kartal.py` → `konya/kartal.bin`, kokpit `tankerpit.py 40 kartal` → `konya/kartalpit.bin`, `kartalpitA/B.webp`; `f.heavy` ağır uçaklar, `f.awacs` yalnız E-7T. Radar ve veri bağı `veri.js`, gösteri `gosteri.js`, uçağa özel görevler `diziler.js` (akış `gorev.js`, tankerin görev uçakları `verici.js` `serve`).
 - Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
 - 50 görevin tablosu `seferler.js` (yer, hedef sayısı, süre, saat, konuşma). Rütbe basamakları dört yerde aynı olmalı: `ranks.js`, `yerel.js`, `api/oyun.php`, `story-server.mjs`.
 - Fırlatma koltuğu ve pilot paraşütü `koltuk.js` (model `koltuk.py`); radar uyarı ekranı ve kol emirleri (O tuşu) `emir.js`.
