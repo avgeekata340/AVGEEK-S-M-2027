@@ -260,7 +260,7 @@ export class Flight {
    if(this.sea)force=this.board(force,v,dt)
    this.vel.addScaledVector(fwd,force*dt/mass)
    if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24;this.vel.x-=wx;this.vel.z-=wz}
-   if(this.taxi&&v>24)this.crash='Taksi hızı aşıldı'
+   if(this.taxi&&v>24){this.taxi=null;this.autoTaxi=false} // a run-up: from here on it is a take-off
    if(field && v>62)this.crash='Pist dışına çıktın'
   }else{
    this.vel.addScaledVector(fwd,force*dt/mass).addScaledVector(lift,normal*dt/mass).addScaledVector(right,this.yaw*clamp(this.ias/100)*4.5*dt)

@@ -146,6 +146,19 @@ async function init(profile){
  const alerts=warnings({f,el,comms,notify})
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena;if(f.tanker)asena.crew=()=>comms.call('asena.contact')
  // Ground crew, truck and marshaller around the parked aircraft.
+ // Slow on the ground nobody wrecks an aircraft on a wall: it stops, and stands
+ // a few metres back with room to turn. The taxi line itself is always clear.
+ const steps=[]
+ function bumped(){
+  const slow=f.onGround&&f.speed<18,h=f.heading*Math.PI/180
+  // On the ship nobody rolls over the side by mistake: the net along the deck holds.
+  const brink=slow&&f.sea&&!f.boost&&f.speed<14&&(!f.autoTaxi||!f.taxi)&&[-1,1].some(k=>deckAt({x:f.pos.x+Math.sin(h)*3.4*k,z:f.pos.z-Math.cos(h)*3.4*k})===null)
+  const met=t.solids.update(f,profile.wing.tip[0]+(slow?-.6:.2))||brink
+  if(!slow){steps.length=0;if(met)f.crash='Binaya çarptın';return}
+  if(!met||f.autoTaxi&&f.taxi){const e=steps.at(-1);if(!met&&(!e||e.pos.distanceToSquared(f.pos)>1)){if(e&&e.pos.distanceTo(f.pos)>60)steps.length=0;steps.push({pos:f.pos.clone(),frame:f.frame.clone()});if(steps.length>14)steps.shift()}return}
+  const e=steps[Math.max(0,steps.length-9)];if(e){f.pos.copy(e.pos);f.frame.copy(e.frame);steps.length=Math.max(1,steps.length-8)}
+  f.vel.set(0,0,0);f.speed=0;f.power=0;f.orient();t.solids.reset(f);notify(brink?'Güvertenin kenarı · Yana dönüp devam et':'Önün kapalı · Yana dönüp devam et')
+ }
  const crewmen=groundCrew({scene,f,touch,notify})
  const seats=stands({f,multi,notify,moved:()=>{crewmen.clear();cams.reset?.()}}),ship=anadolu({scene,f,t,ac,touch,floor,shine:wreck.deck}),surf=water({scene,r,t,cam,mobile:touch})
  // Explosions are noted so that the replay shows them again.
@@ -497,7 +510,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    while(acc>=step){f.step(step,u);acc-=step}
    film.record(dt)
    stores.trigger(key('fire'));wing.update(dt,true,()=>stores.air.target?.target.id);damage(dt);alerts.update(dt)
-   if(!f.training&&!f.crash&&t.solids.update(f,profile.wing.tip[0]+.2))f.crash='Binaya çarptın'
+   if(!f.training&&!f.crash)bumped()
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
