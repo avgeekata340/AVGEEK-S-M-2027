@@ -67,7 +67,7 @@ export function giver({cam:view,studio,scene,f,el,ac,notify,audio,prefs,touch,ca
     const e=ease(clamp(g.time/13)),k=ease(clamp((g.time-13)/10)),back=slot.clone().add(V(0,-3.2*(1-k),14*(1-k)));to=g.from.clone().lerp(back,e);to.y-=9*Math.sin(Math.PI*e);to.z+=12*Math.sin(Math.PI*e)
     g.out=clamp((g.time-9)/3);if(!open){g.stage='back';g.time=0;g.from=g.at.clone()}else if(g.time>23.5&&g.at.distanceTo(slot)<.55){g.stage='drink';g.time=0;if(!g.line)crewSay();say(g.name,'Temas. Yakıt akıyor.')}
    }else if(g.stage==='drink'){
-    to=slot;const s=Math.min(dt/42,1-g.fuel);g.fuel+=s;const kg=s*DRINK;f.given=(f.given||0)+kg;if(f.burns)f.fuel=Math.max(0,f.fuel-kg);flowing++
+    to=slot;const s=Math.min(dt/24,1-g.fuel);g.fuel+=s;const kg=s*DRINK;f.given=(f.given||0)+kg;if(f.burns)f.fuel=Math.max(0,f.fuel-kg);flowing++
     if(g.fuel>=1){g.stage='go';g.time=0;g.from=g.at.clone();say(g.name,'Depolar dolu. Teşekkürler Asena.')}
     else if(!open||g.off>2.6){say(g.name,open?'Çok sert döndün, bağlantı koptu.':'Bağlantıyı kestim.');g.stage='back';g.time=0;g.from=g.at.clone()}
    }else if(g.stage==='back'){const e=ease(clamp(g.time/12));to=g.from.clone().lerp(wait,e);to.y-=9*Math.sin(Math.PI*e);to.z+=14*Math.sin(Math.PI*e);g.out=clamp(1-g.time/3);if(e>=1){g.stage='wait';g.time=0}}

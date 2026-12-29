@@ -142,7 +142,7 @@ async function init(profile){
  },saveFree,multi,{audio,cam,fx,wreck,profile,solid:t.solids.hit})
  hush.run=()=>stores.hush()
  stores.onCallout=k=>comms.call(k)
- const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
+ const support=escort({scene,f,profile,refueller:()=>asena,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena;if(f.tanker)asena.crew=()=>comms.call('asena.contact')
  // Ground crew, truck and marshaller around the parked aircraft.

@@ -97,7 +97,7 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,m
    if(m.stage==='come'){ // out to the side, in behind the basket, then slowly forward
     const behind=clamp((m.time-16)/11);const lane=clamp((m.time-2)/13),e=lane*lane*(3-2*lane);old.copy(spare).add(way2.set(0,-.35*(1-behind),13*(1-behind)));queue(i,way2);old.lerp(way2,1-e);old.z+=14*Math.sin(Math.PI*e);old.y-=7*Math.sin(Math.PI*e);spare.copy(old)
     m.out=clamp((m.time-8)/3);if(behind>=1){m.stage='drink';m.time=0}
-   }else if(m.stage==='drink'){m.fuel=Math.min(1,m.fuel+dt/55);if(m.fuel>=1){m.stage='leave';m.time=0;m.from=m.pod}}
+   }else if(m.stage==='drink'){m.fuel=Math.min(1,m.fuel+dt/24);if(m.fuel>=1){m.stage='leave';m.time=0;m.from=m.pod}}
    else if(m.stage==='leave'){const e=clamp(m.time/15),k=e*e*(3-2*e);if(m.time>3&&m.pod&&e>.35)m.pod=0;const base=way2.set(-m.from*POD.x-tip[0],POD.y-4.4-tip[1],POD.z+HOSE-tip[2]);old.copy(base);old.z+=16*clamp(m.time/4)*(1-k);old.y-=6*Math.sin(Math.PI*k);queue(i,spare);old.lerp(spare,k);spare.copy(old);m.out=clamp(1-(m.time-3)/3);if(e>=1){m.stage='full'}}
    if(!m.seen){m.at.copy(spare);m.seen=true}else m.at.lerp(spare,1-Math.exp(-dt*(m.stage==='drink'?14:2.2)))
    if(m.stage==='wait'||m.stage==='full')m.at.y+=.02*Math.sin(time*.9+i)
@@ -254,7 +254,7 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,m
   // ---- fuel
   if(joined){
    if(state!=='flow'){state='flow';say('contact',drogue?'Sepette. Yakıt akıyor.':'Temas. Yakıt akıyor.')}
-   f.fuel=Math.min(f.fuelMax,f.fuel+dt*f.fuelMax/38)
+   f.fuel=Math.min(f.fuelMax,f.fuel+dt*f.fuelMax/24)
    if(f.fuel>=f.fuelMax){joined=false;state='done';flying=false;arm=0;hold=6;say('full','Depolar dolu. Yavaşça aşağı ve geri ayrıl.')}
   }else if(state==='flow'){state='join';told='';say('lost','Bağlantı koptu. Tekrar yanaş.')}
   if(state==='done'){hold-=dt;if(hold<3&&hold+dt>=3)open=false;if(hold<0&&(near>60||f.fuel<f.fuelMax*.8)){state='join';told='full'}}
