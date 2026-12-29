@@ -18,12 +18,14 @@ export function anadolu({scene,f,t,ac,touch,floor,shine}){
  dock.position.set(yard.x,0,yard.z);dock.rotation.y=-yard.turn;dock.visible=root.visible=false;scene.add(root,dock)
  let shipState=0,yardState=0,radar=null,lamps=[],floods=[],time=0,made=null,men=[],wires=null,rig=null,wait=0 // the naval aircraft fetch the ship before it is chosen
  const a=V(),b=V(),q=new T.Quaternion(),m4=new T.Matrix4(),one=V(1,1,1),to=V()
+ // Beside the edge the deck still counts as the ground, or a low pass over the bow or stern would strike it.
+ const brim=(x,z)=>Math.max(floor(x,z),floor(x-3,z),floor(x+3,z),floor(x,z-3),floor(x,z+3))
  async function bring(name,parent,r){
   const d=await model(name);release(name);const {scene:g}=await new GLTFLoader().parseAsync(d,'')
   g.traverse(o=>{if(!o.isMesh)return;const k=o.material;if(k.map)k.map.anisotropy=touch?4:16;if(/ayyildiz|deck/.test(k.name))k.side=T.DoubleSide;if(/lamp|green/.test(k.name)){k.toneMapped=false;lamps.push(k)}if(/deck|house|hull|fore|wall|concrete|name|^no$|white|yellow/.test(k.name)){k.emissive=new T.Color(1,.86,.66);k.emissiveMap=k.map;if(!k.map)k.emissive.multiply(k.color);floods.push([k,/hull|name|^no$/.test(k.name)?.035:/fore|house|white/.test(k.name)?.1:.2])}if(/steel|net/.test(k.name))o.userData.thin=true})
   parent.add(g);parent.visible=true
   // The island, masts and parked aircraft are solid, and so is the yard.
-  t.solids?.add(relief(()=>[g],{x:parent.position.x,z:parent.position.z,r,cell:r>200?4:2,surface:floor}));return g
+  t.solids?.add(relief(()=>[g],{x:parent.position.x,z:parent.position.z,r,cell:r>200?4:2,surface:name==='gemi'?brim:floor}));return g
  }
  function crew(){
   // Ship's own hands: the launch officer, the landing officer aft, the men at the

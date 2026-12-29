@@ -253,7 +253,7 @@ def clear():
 def save(name):
     bpy.ops.export_scene.gltf(filepath=str(root / 'konya' / (name + '.glb')), export_format='GLB', export_image_format='WEBP', export_image_quality=88, export_yup=True, export_apply=True); print(name, (root / 'konya' / (name + '.glb')).stat().st_size, sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'))
 def ship():
-    clear(); k = Kit(); hull(k); sides(k); island(k); ciws(k, 7.4, 93.6, 12.6); ciws(k, -13.4, -104, DECK - 1.2, pi)
+    clear(); k = Kit(); hull(k); sides(k); island(k); ciws(k, 7.4, 93.6, 12.6); k.box('house', -17.9, -104, DECK - 3.9, 4.6, 5.2, .9, 1, 1); ciws(k, -18.2, -104, DECK - 3, pi)
     tb3(k, 12.2, -97, .1); tb3(k, 12.2, -107, .1); helicopter(k, 11.6, -62, .16); helicopter(k, 11.4, -82, .16); tractor(k, 6.4, -47, .4); 
     k.box('flag', 14, -52, DECK, 1.8, 3, 1.5, .9)
     # Arresting wires (the game's own addition).
