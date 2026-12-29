@@ -19,9 +19,12 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
  const place=`
  attribute vec2 cell,edge;attribute vec4 spot;attribute vec2 tag;
  uniform sampler2D heights,biomes,keep;uniform vec2 corner0,shiftFine,anchor;uniform vec3 keepAt;uniform float grid,win,wide;uniform vec4 ports[4],portSize[4];uniform float ringFar[4];
+ // Ground of a stadium, mosque or shopping centre is marked in the height table.
+ bool barred=false;
  float heightAt(vec2 p){
   vec2 q=(p-corner0)/grid;ivec2 i=clamp(ivec2(floor(q)),ivec2(0),ivec2(${HN-2}));vec2 f=q-vec2(i);
   float a=texelFetch(heights,i,0).r,b=texelFetch(heights,i+ivec2(1,0),0).r,c=texelFetch(heights,i+ivec2(0,1),0).r,d=texelFetch(heights,i+ivec2(1,1),0).r;
+  barred=min(min(a,b),min(c,d))<-9000.;vec4 all4=vec4(a,b,c,d);all4+=20000.*vec4(lessThan(all4,vec4(-9000.)));a=all4.x;b=all4.y;c=all4.z;d=all4.w;
   return f.x+f.y<=1.?a*(1.-f.x-f.y)+b*f.x+c*f.y:d*(f.x+f.y-1.)+b*(1.-f.y)+c*(1.-f.x);
  }
  vec4 rnd(vec2 k){vec4 p=fract(vec4(k.xyx,k.y)*vec4(.1031,.1030,.0973,.1099));p+=dot(p,p.wzxy+33.33);return fract((p.xxyz+p.yzzw)*p.zywx);}
@@ -40,7 +43,7 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
   float grown=(1.-smoothstep(far*.86,far,d))*smoothstep(near*.8,near*.97,d+1.);if(grown<.05)return false;
   vec2 m=(p-keepAt.xy)/keepAt.z+.5;if(m.x>0.&&m.y>0.&&m.x<1.&&m.y<1.&&textureLod(keep,vec2(m.x,1.-m.y),0.).r>.12)return false;
   for(int i=0;i<4;i++){vec2 q=p-ports[i].xy;float a=abs(-ports[i].w*q.x+ports[i].z*q.y),b=abs(ports[i].z*q.x+ports[i].w*q.y);if(a<portSize[i].x&&b<portSize[i].y||a<portSize[i].z&&b<portSize[i].w)return false;}
-  float y=heightAt(p);if(y>2250.||y<1.)return false;
+  float y=heightAt(p);if(barred||y>2250.||y<1.)return false;
   // Which woods grow where: wet beech and spruce along the Black Sea, red
   // pine and maquis on the southern and western coasts, oak scrub and black
   // pine on the plateau, fir and spruce high up.
@@ -94,6 +97,7 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
   if(i===hx&&j===hz&&ax===-scene.position.x&&az===-scene.position.z)return
   hx=i;hz=j;ax=-scene.position.x;az=-scene.position.z
   const d=heights.image.data;for(let k=0;k<HN;k++)row(i,j+k,HN,d,k*HN)
+  if(t.landmark?.yard)for(let k=0,q=0;k<HN;k++)for(let e=0;e<HN;e++,q++)if(t.landmark.yard((i+e)*step,(j+k)*step,step*.72))d[q]-=20000
   heights.needsUpdate=true;u.corner0.value.set(i*step-ax,j*step-az);u.anchor.value.set(ax,az)
  }
  function clear(p,time,cells){
@@ -135,6 +139,6 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
    A.clearUpdateRanges();C.clearUpdateRanges();A.addUpdateRange(0,n*4);C.addUpdateRange(0,n*2);A.needsUpdate=C.needsUpdate=true
    g.instanceCount=gs.instanceCount=n;trees.visible=n>0;shades.visible&&=n>0
   }}
- function heightNear(x,z){const i=clamp(Math.round(x/step)-hx,0,HN-1),j=clamp(Math.round(z/step)-hz,0,HN-1);return heights.image.data[j*HN+i]}
+ function heightNear(x,z){const i=clamp(Math.round(x/step)-hx,0,HN-1),j=clamp(Math.round(z/step)-hz,0,HN-1);const y=heights.image.data[j*HN+i];return y<-9000?y+20000:y}
  function woody(x,z,w){const h=w*.4;return !!(((t.coverAt(x,z)|t.coverAt(x-h,z-h)|t.coverAt(x+h,z-h)|t.coverAt(x-h,z+h)|t.coverAt(x+h,z+h))>>2)&3)}
 }

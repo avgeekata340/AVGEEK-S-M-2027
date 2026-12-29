@@ -72,17 +72,21 @@ export const fields=`
     farm=mix(farm,vec3(.182,.088,.041)*(.72+mottle*.6+detail*.3),.88)*(1.+rows*.9);
   }else if(sown<4.){
     // Sunflowers in the north west, cotton in the south east, clover elsewhere.
-    float head=1.-smoothstep(.16,.36,length(fract(local/2.7)-.5));
+    vec2 stalk=floor(local/2.7);float head=1.-smoothstep(.12,.36,length(fract(local/2.7)-.5+.4*(vec2(speck(stalk),speck(stalk+17.))-.5)));
     head=mix(head,.34,smoothstep(.45,1.9,footprint));
     vec3 bloom=wide.x<-380000.?vec3(.82,.55,.015):wide.x>230000.?vec3(.72,.72,.66):vec3(.16,.27,.05);
     farm=mix(vec3(.052,.11,.022)*(.75+detail*.5),bloom,head*.92);
   }else if(sown<5.){
     // Orchards, olive groves and vineyards on bare earth.
     vec2 q=local/vec2(7.4,h3.y>.5?7.4:2.9);
-    float bush=1.-smoothstep(.2,.38,length(fract(q)-.5));
+    // No two trees stand or grow alike, and near houses the rows give way to gardens.
+    vec2 row1=floor(q);float bush=(1.-smoothstep(.14+.16*speck(row1+7.),.24+.2*speck(row1+7.),length(fract(q)-.5+vec2(speck(row1)-.5,speck(row1+31.)-.5)*.34)))*step(.12,speck(row1+53.));
     bush=mix(bush,.33,smoothstep(1.2,4.5,footprint));
     farm=mix(vec3(.245,.172,.086)*(.75+mottle*.5),vec3(.03,.082,.022)*(.8+detail*.6),bush);
+    farm=mix(farm,vec3(.098,.115,.046)*(.7+detail*.7),smoothstep(.02,.16,land.r));
   }
+  // Among houses there are gardens, not crops in rows.
+  farm=mix(farm,vec3(.098,.115,.046)*(.7+detail*.7),smoothstep(.01,.12,land.r));
   // Parcels narrower than a few pixels melt into the colour of the plain, or
   // the distance turns into a chequerboard with stepped edges. Haze and mixed
   // stands take the hard contrast out of the nearer ones too.
@@ -155,44 +159,14 @@ export const fields=`
    vec3 dust=vec3(.318,.238,.142)*(.62+detail*1.4+mottle*1.2);
    vec3 paved=vec3(.272,.222,.168)*(.66+detail*1.2+flake*1.);
    vec3 plot=mix(mix(garden,dust,smoothstep(.4,.52,use)),paved,.75*smoothstep(.55,.66,use)*smoothstep(.5,.9,land.r));
-   // The middle of a town is paved: dust, slabs and patched asphalt.
-   float core=smoothstep(.42,.78,land.r);
-   vec3 street=mix(vec3(.150,.143,.131),vec3(.232,.212,.178),smoothstep(.35,.65,fineN*.7+shrub*.3))*(.62+detail*1.1+flake*.9);
-   plot=mix(plot,street,core*(.55+.45*smoothstep(.3,.42,use)));
-   // Behind the houses: gardens, car parks and side lanes, each a few tens of metres.
-   if(core>.01){
-    float lot=patches(wide/17.+5.3),lot2=patches(wide/7.+31.7),seen=1.-smoothstep(9.,34.,footprint);
-    float yard=mix(.42,smoothstep(.47,.56,lot*.72+lot2*.28),seen),park2=smoothstep(.6,.66,patches(wide/23.+71.))*(1.-yard)*seen;
-    plot=mix(plot,mix(garden*vec3(.72,.8,.7),dust*.62,.3+.25*wideN)*(.8+.4*lot2),core*yard*.72);
-    plot=mix(plot,vec3(.083,.084,.088)*(.8+detail*.9),core*park2*.45);
-   }
-   // Close by the ground is parcelled out: lawns with a path, slabbed yards,
-   // marked car parks and vegetable beds, each behind its own low wall.
-   float lots=smoothstep(.3,.5,town)*(1.-smoothstep(900.,2300.,range));
-   if(lots>.01){
-    vec2 block=floor(wide/430.);float turn1=speck(block+3.)*1.57,cs=cos(turn1),sn=sin(turn1);
-    vec2 q=vec2(cs*wide.x+sn*wide.y,cs*wide.y-sn*wide.x)/vec2(23.,31.);q.x+=.37*floor(q.y);
-    vec2 id=floor(q),m=(fract(q)-.5)*vec2(23.,31.),e=vec2(11.5,15.5)-abs(m);
-    float kind1=speck(id+block*7.),tone=speck(id+19.),px=max(.05,footprint),edge1=min(e.x,e.y),sharp=1.-smoothstep(.25,1.3,px);
-    vec3 soil1;
-    if(kind1<.5){
-     float path=1.-smoothstep(.7,.7+px,abs(m.x-3.*(tone-.5))),bush=smoothstep(.58,.7,patches(wide*.43+7.))*(1.-smoothstep(1.2,3.6,edge1)*.7);
-     soil1=mix(vec3(.088,.125,.036),vec3(.15,.158,.055),tone)*(.75+detail*.9+.5*grass.g);
-     soil1=mix(soil1,vec3(.034,.06,.02),bush*.8);soil1=mix(soil1,vec3(.27,.245,.21),path*.85);
-    }else if(kind1<.76){
-     vec2 slab=abs(fract(m/2.)-.5)*2.;float gap=smoothstep(.93-px*.5,.99,max(slab.x,slab.y))*sharp;
-     soil1=mix(vec3(.225,.21,.185),vec3(.25,.18,.145),step(.6,tone))*(.78+.55*detail+.12*speck(floor(m/2.)+id))*(1.-.35*gap);
-    }else if(kind1<.94){
-     float bayLine=(1.-smoothstep(.06,.08+px*.6,abs(fract(m.x/2.6)-.5)*2.6))*step(5.,abs(m.y))*step(abs(m.y),10.);
-     soil1=vec3(.088,.088,.09)*(.8+detail*.8)*(1.-.35*smoothstep(.6,.8,patches(wide*.31)))+.3*bayLine*sharp;
-    }else{
-     float beds=.5+.5*sin(m.x*4.2);
-     soil1=mix(vec3(.17,.118,.07),vec3(.07,.105,.03),smoothstep(.35,.75,mix(.55,beds,sharp))*step(.35,tone))*(.75+detail*.8);
-    }
-    float wall=1.-smoothstep(.16,.2+px*.7,edge1),foot=(1.-smoothstep(.2,1.1+px,edge1))*.4;
-    soil1=mix(soil1*(1.-foot),vec3(.33,.31,.275),wall*.7*(1.-smoothstep(.8,3.,px)));
-    plot=mix(plot,soil1,lots*.86);
-   }
+   // Inside a town the open ground is one calm lawn with worn places. Asphalt,
+   // pavements, forecourts and squares are laid on it where they belong.
+   float core=smoothstep(.3,.7,land.r);
+   vec3 lawn=mix(vec3(.071,.098,.034),vec3(.125,.132,.058),smoothstep(.25,.75,fineN*.6+wideN*.4))*(.66+detail*.75+grass.g*.45);
+   lawn=mix(lawn,vec3(.185,.155,.108)*(.7+detail*.8),.4*smoothstep(.6,.78,patches(wide/11.+5.3)*.6+patches(wide/4.+31.7)*.4)*(1.-smoothstep(4.,20.,footprint)));
+   plot=mix(plot,lawn,core);
+   // From high up the streets and forecourts melt into the green.
+   plot=mix(plot,vec3(.165,.158,.142)*(.7+detail*.9),core*.42*smoothstep(4000.,15000.,range));
    urban=mix(plot,urban,plainHome);
   }
   ground=mix(ground,urban,cover);

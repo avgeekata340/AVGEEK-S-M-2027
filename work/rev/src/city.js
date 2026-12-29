@@ -1,6 +1,7 @@
 import {surfaces} from './finish.js'
 import {fronts,frontUniforms,frontCode,shadeFront,flood} from './cephe.js'
 import * as T from 'three'
+import {keepOut} from './orman.js'
 import {group,mesh,mat,flat,box,rod,bulb,paint,batch,pi,tau,clamp} from './geo.js'
 import {day} from './daylight.js'
 import {surveyed} from './region.js'
@@ -39,11 +40,53 @@ export function bodies(data){
   const x=ring.reduce((s,p)=>s+p[0],0)/ring.length,z=ring.reduce((s,p)=>s+p[1],0)/ring.length
   add(x,z,Math.max(...ring.map(p=>Math.hypot(p[0]-x,p[1]-z))),(p,q)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[d,w]=ring[j];if(b>q!==w>q&&p<(d-a)*(q-b)/(w-b)+a)hit=!hit}return hit})
  }
- for(const [x,z,a,L,W] of data.s)add(x,z,L/2+20,turned(x,z,a,(u,v,pad)=>(Math.abs(u)/(L/2+7+pad))**3+(Math.abs(v)/(W/2+7+pad))**3<1))
+ for(const [x,z,a,L,W] of data.s)add(x,z,L/2+20,turned(x,z,a,(u,v,pad)=>(Math.abs(u)/(L/2+9+pad))**3.64+(Math.abs(v)/(W/2+9+pad))**3.64<1))
  for(const [x,z,a,s] of data.c)if(!surveyed(x,z))add(x,z,s*1.1+15,turned(x,z,a,(u,v,pad)=>u>-.42*s-pad&&u<.95*s+pad&&Math.abs(v)<.42*s+pad))
  for(const [x,z] of mosques)add(x,z,130,turned(x,z,-.27,(u,v,pad)=>Math.abs(u)<44+pad&&v>-92-pad&&v<44+pad))
  for(const [kind,x,z] of data.g)if(kind!=='anitkabir')add(x,z,40,(p,q,pad)=>Math.hypot(p-x,q-z)<14+pad)
- return (x,z,pad=0)=>grid.get(Math.floor(x/size)+':'+Math.floor(z/size))?.some(f=>f(x,z,pad))||false
+ // Grounds of the great buildings, for the woods: nothing is ever planted there.
+ const yards=new Map(),yard=(x,z,r)=>{for(let i=Math.floor((x-r-140)/size);i<=Math.floor((x+r+140)/size);i++)for(let j=Math.floor((z-r-140)/size);j<=Math.floor((z+r+140)/size);j++){const k=i+':'+j;(yards.get(k)||yards.set(k,[]).get(k)).push([x,z,r])}}
+ for(const [x,z,,L,W] of data.s)yard(x,z,Math.hypot(L,W)/2+8)
+ for(const [x,z,,s] of data.c)yard(x,z,s*1.1)
+ for(const [x,z] of mosques)yard(x,z,100)
+ for(const [ring] of data.m){const x=ring.reduce((s,p)=>s+p[0],0)/ring.length,z=ring.reduce((s,p)=>s+p[1],0)/ring.length;yard(x,z,Math.max(...ring.map(p=>Math.hypot(p[0]-x,p[1]-z))))}
+ const hit=(x,z,pad=0)=>grid.get(Math.floor(x/size)+':'+Math.floor(z/size))?.some(f=>f(x,z,pad))||false
+ // Is there anything at all along this line? Saves looking closely at most roads.
+ hit.about=(a,b,c,d)=>{for(let i=Math.floor((Math.min(a,c)-12)/size);i<=Math.floor((Math.max(a,c)+12)/size);i++)for(let j=Math.floor((Math.min(b,d)-12)/size);j<=Math.floor((Math.max(b,d)+12)/size);j++)if(grid.has(i+':'+j))return true;return false}
+ hit.yard=(x,z,pad=0)=>yards.get(Math.floor(x/size)+':'+Math.floor(z/size))?.some(([a,b,r])=>(x-a)**2+(z-b)**2<(r+pad)**2)||false
+ return hit
+}
+
+// Stadiums, great mosques and shopping centres stand on level ground: the earth
+// is evened out below them and runs back into the hill around. Otherwise a slope
+// comes up through the pitch.
+export function levelled(raw,data,keep){
+ const size=400,cells=new Map(),pads=[],key=(i,j)=>i*65536+j
+ const add=(x,z,r)=>{
+  // Beside a runway the ground stays with the airfield; only the site itself is evened out.
+  const tight=keep(x,z);let h=0;for(let k=0;k<8;k++)h+=raw(x+r*.55*Math.cos(k*.785),z+r*.55*Math.sin(k*.785))/8
+  const flat=r+(tight?70:95),far=flat+(tight?40:Math.max(110,r*.6)),o={x,z,h,flat,far};pads.push(o)
+  for(let i=Math.floor((x-far)/size);i<=Math.floor((x+far)/size);i++)for(let j=Math.floor((z-far)/size);j<=Math.floor((z+far)/size);j++){const k=key(i,j);(cells.get(k)||cells.set(k,[]).get(k)).push(o)}
+ }
+ for(const [x,z,,L,W] of data.s)add(x,z,Math.hypot(L,W)/2)
+ for(const [x,z,,s] of data.c)if(!surveyed(x,z))add(x,z,s*.95)
+ for(const [ring] of data.m){const x=ring.reduce((s,p)=>s+p[0],0)/ring.length,z=ring.reduce((s,p)=>s+p[1],0)/ring.length;add(x,z,Math.min(220,Math.max(...ring.map(p=>Math.hypot(p[0]-x,p[1]-z)))))}
+ // Neighbours whose grounds touch share one level.
+ const lead=pads.map((_,i)=>i),find=i=>lead[i]===i?i:lead[i]=find(lead[i])
+ for(const list of cells.values())for(let a=0;a<list.length;a++)for(let b=a+1;b<list.length;b++){const p=list[a],q=list[b];if(Math.hypot(p.x-q.x,p.z-q.z)<p.flat+q.flat){p.n??=pads.indexOf(p);q.n??=pads.indexOf(q);lead[find(p.n)]=find(q.n)}}
+ const sums=new Map();pads.forEach((p,i)=>{const s=sums.get(find(i))||[0,0];s[0]+=p.h*p.flat;s[1]+=p.flat;sums.set(find(i),s)});pads.forEach((p,i)=>{const s=sums.get(find(i));p.h=s[0]/s[1]})
+ return (x,z)=>{
+  const list=cells.get(key(Math.floor(x/size),Math.floor(z/size)));if(!list)return raw(x,z)
+  let all=0,sum=0,most=0
+  for(const o of list){
+   const dx=x-o.x,dz=z-o.z,q=dx*dx+dz*dz;if(q>=o.far*o.far)continue
+   if(q<=o.flat*o.flat)return o.h
+   const d=Math.sqrt(q),u=(o.far-d)/(o.far-o.flat),w=u*u*(3-2*u),v=w**4*Math.max(.02,1.2-d/o.flat)
+   all+=v;sum+=v*o.h;if(w>most)most=w
+  }
+  if(most<=0||all<=0)return raw(x,z)
+  return most>=1?sum/all:raw(x,z)*(1-most)+sum/all*most
+ }
 }
 
 // Curtain walls and tall blocks of flats, from the tiles modelled in Blender.
@@ -109,17 +152,17 @@ export function city(scene,t,prefs){
  const office=facade(true),homes=facade(false),bronze=facade(true,[1.08,.9,.66]),teal=facade(true,[.72,1.02,1])
  const concrete=mat(0xc3beb2,.04,.86),white=mat(0xe9e9e4,.04,.66),stone=mat(0xe3dccb,.02,.82),lead=mat(0x5d6f74,.35,.55),dark=mat(0x2b2f33,.2,.7),steel=mat(0x9ea4a8,.55,.45),
   red=mat(0xb7232c,.08,.6),grass=mat(0x3f7d34,0,.95),track=mat(0xa34a35,0,.92),tan=mat(0xd6c39a,.03,.85),gold=mat(0xc9a44c,.6,.35),asphalt=mat(0x3f4246,.04,.92)
- const lit=lamp(0xfff2cf),warning=lamp(0xff3424),pitch=flood(new T.MeshStandardMaterial({map:pitchMap(),roughness:.95}),.95,99,[1,.98,.92])
+ const lit=lamp(0xfff2cf),warning=lamp(0xff3424),pitch=flood(new T.MeshStandardMaterial({map:pitchMap(),roughness:.95}),1.5,99,[1,.98,.94])
  const seats=new Map(),seat=c=>{let m=seats.get(c);if(m)return m
    // Rows of seats, and stairs between the blocks.
    m=new T.MeshStandardMaterial({color:c,roughness:.75,side:T.DoubleSide});m.onBeforeCompile=s=>{s.vertexShader='varying vec3 seatAt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n seatAt=position;')
     s.fragmentShader='varying vec3 seatAt;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     {float far=fwidth(seatAt.y)*2.2,row=smoothstep(.55,.8,fract(seatAt.y*2.2));diffuseColor.rgb*=mix(1.-.45*row,.8,clamp(far*1.6,0.,1.));
-     vec2 q=mod(seatAt.xz,14.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.5,.48),.6*(1.-smoothstep(.5,.9,min(q.x,14.-q.x))));}`)};m.customProgramCacheKey=()=>'stand-seats';flood(m,.62,60,[1,.97,.9]);seats.set(c,m);return m}
+     vec2 q=mod(seatAt.xz,14.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.5,.48),.6*(1.-smoothstep(.5,.9,min(q.x,14.-q.x))));}`)};m.customProgramCacheKey=()=>'stand-seats';flood(m,1.25,60,[1,.97,.9]);seats.set(c,m);return m}
  const skin=new T.MeshStandardMaterial({color:0xdfe2e4,roughness:.55,metalness:.2,side:T.DoubleSide})
  const gravel=new T.MeshStandardMaterial({color:0xa9a59b,roughness:.93,vertexColors:true}),panels=new T.MeshStandardMaterial({color:0xd3cfc6,roughness:.6,metalness:.08,vertexColors:true})
  surfaces({masonry:[concrete,stone,tan],plaster:[white,red,dark],alloy:[steel,gold,lead],cladding:[skin,panels]})
- flood(stone,.62,60);flood(lead,.55,70);flood(gold,.8,90);flood(tan,.5,50);flood(skin,.34,30,[.72,.84,1]);flood(white,.2,60);flood(track,.6,30,[1,.98,.92])
+ flood(stone,.62,60);flood(lead,.55,70);flood(gold,.8,90);flood(tan,.5,50);flood(skin,.75,34,[.72,.84,1]);flood(white,.42,60,[.95,.95,1]);flood(track,1,30,[1,.98,.92])
  const tints=[0xffffff,0xf3e6d0,0xd9e6f2,0xc9d2d8,0xe9d9c9,0xffffff].map(c=>new T.Color(c))
 
  // Walls and flat roof of an outline, joined into one mesh per material.
@@ -137,7 +180,8 @@ export function city(scene,t,prefs){
   const flatRing=ring.slice(0,n).map(([x,z])=>new T.Vector2(x,z))
   // The roof lies a little below the edge of the wall, in gravel and concrete.
   const cap=acc.top,down=h>5?.9:0,g=.82+.3*(Math.abs(Math.sin(ring[0][0]*.37+ring[0][1]*.21)*917)%1)
-  for(const f of T.ShapeUtils.triangulateShape(flatRing,[]))for(const i of f){
+  // Outlines run either way round; the roof must face the sky in both cases.
+  for(const f of T.ShapeUtils.triangulateShape(flatRing,[]))for(const i of ((flatRing[f[1]].x-flatRing[f[0]].x)*(flatRing[f[2]].y-flatRing[f[0]].y)-(flatRing[f[1]].y-flatRing[f[0]].y)*(flatRing[f[2]].x-flatRing[f[0]].x)>0?[f[0],f[2],f[1]]:f)){
    cap.p.push(flatRing[i].x-acc.x,base+h-down,flatRing[i].y-acc.z);cap.n.push(0,1,0);cap.t.push(flatRing[i].x/9%64,flatRing[i].y/9%64);cap.c.push(g,g,g*.97)
   }
  }
@@ -359,6 +403,9 @@ export function city(scene,t,prefs){
    else if(d<reach){if(all&&d<9000)build(b);else if(d<near){near=d;next=b}}
   }
   if(next)build(next)
+  // No tree of the woods may grow through a landmark.
+  for(const b of bins.values())if(b.root&&!b.kept){b.kept=true;b.root.traverse(m=>{if(m.isMesh)m.layers.enable(keepOut)});t.standing=(t.standing||0)+1}
+  for(const b of bins.values())if(!b.root)b.kept=false
  }
  return update
 }

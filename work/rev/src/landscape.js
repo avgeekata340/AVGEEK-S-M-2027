@@ -89,7 +89,7 @@ function plant(scene,t){
   if(!urban&&x>1250&&x<1750&&z<-512&&z>-1225)return
   if(Math.abs(z+924)<9&&x>765&&x<1660)return
   const y=t.meshHeight(x,z)
-  if(y>320||airside(x,z,450))return
+  if(y>320||airside(x,z,450)||t.occupied(x,z)||t.landmark?.yard(x,z,10))return
   positions.push([x,y,z,size])
  }
  for(let i=0;i<118;i++){

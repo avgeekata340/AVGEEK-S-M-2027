@@ -17,6 +17,8 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Gelişmelerden atılabildiği kadar fotoğraf at; her işlem bitince GitHub'a yükle.
 - **3. kural**: her şeyi şu mantıkla kusursuz olana kadar sorgula: gerçeklik = gerçek hâlinin fotoğrafı = kullanıcının isteği = kendi düşüncen.
 - Bütün ağaç, cami, ev, stadyum, market, gökdelen ve benzeri yapıları 3. kuralla sorgula; gerçek fotoğrafla kıyaslamayı unutma.
+- **Yerli yerinde**: çim ve beton asla rastgele kare kare serpiştirilmez. Ana yol asfalt, yanı kaldırım; bahçe evin çevresinde, beton apartmanın önünde ve meydanda olur. Stadyum, cami gibi yapıların içinden arazi, ağaç, park yeri çıkmaz; hepsi tek tek kontrol edilir.
+- **Kopyalama yöntemi**: bir yol, bir sokak lambası kusursuz yapılır, sonra bütün Türkiye'ye aynısı uygulanır. Yolları gece sokak lambaları aydınlatır.
 - Şehir yapısı gerçekçi dağılsın: bir şehir ne tam beton ne tam çim olur, ikisi gerçekteki oranda karışır (örneğin yarı yarıya).
 - Kalan kararlar için: oyuncunun kullanımı = sahibi ne düşünürdü = kendi düşüncen = gerçeklik.
 

@@ -303,6 +303,6 @@ ${seaShade(!mobile)}
   const on=f?.gearDown&&f.phase!==0&&f.agl<240?Math.max(0,1-f.agl/240)*f.gear:0,k=Math.hypot(f?.vel.x||0,f?.vel.z||0)
   const a=(f?.heading||0)*rad;u.beam.value.set((f?.pos.x||0)-hold.x,hold.y-(f?.pos.z||0),0,on);u.aim.value.set(Math.sin(a),Math.cos(a),0,0)
   u.flow.value=time%4000
-  place(cam.position);cover.update(cam.position);tiling(cam.position,reach(cam),2);towns.update(cam,time);woods.update(cam,time,towns.ready,day.uniforms.shadeDir.value,day.light)
+  place(cam.position);cover.update(cam.position);tiling(cam.position,reach(cam),2);towns.update(cam,time);woods.update(cam,time,towns.ready+(t.standing||0)*1e4,day.uniforms.shadeDir.value,day.light)
  }}
 }

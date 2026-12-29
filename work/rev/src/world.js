@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,paint,blob,glow,rng,poly,batch} from './geo.js'
 import {landscape} from './province.js'
-import {city,footprints,bodies} from './city.js'
+import {city,footprints,bodies,levelled} from './city.js'
 import {base} from './base.js'
 import {facilities,indicators} from './golova.js'
-import {airports,fieldsNear,inYard} from './airports.js'
+import {airports,fieldsNear,inYard,airside} from './airports.js'
 import {countryHeights,countryCover} from './turkey.js'
 import {surveyed,west,north} from './region.js'
 import {terrain} from './terrain.js'
@@ -40,6 +40,7 @@ export async function textures(r){
  open('cover.bin').then(buf=>t.cover=new Uint8Array(buf)),
  ...['homes','ways','mosques'].map(name=>open(name+'.bin').then(buf=>t[name]=cells(buf))))
  await Promise.all(tasks)
+ t.ground=levelled(t.ground,t.city,(x,z)=>airside(x,z,500))
  // Cover codes of a point: town, wood, water and dry ground, two bits each.
  t.coverAt=(x,z)=>{
   if(surveyed(x,z))return t.cover[Math.floor((z-north)/60)*6500+Math.floor((x-west)/60)]

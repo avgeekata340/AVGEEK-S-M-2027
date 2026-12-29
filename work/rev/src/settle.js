@@ -283,7 +283,7 @@ export function settlements(scene,t,prefs,r){
  const soils=[0x84734c,0x978a62,0x71703f,0x8d8460,0x5c6838].map(c=>new T.Color(c))
  const asphalt=new T.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,map:t.aerial_asphalt_01})
  // Grass, paving, a school yard, a playing court.
- const ground=[[0x5f6a40,0x6b7046,0x586338,0x77754c],[0x6d6c69,0x77746e,0x857f73],[0x8f8b82,0x7f8a72],[0x4d7a56,0x9c5a44,0x4f6f8f]].map(l=>l.map(c=>new T.Color(c)))
+ const ground=[[0x5f6a40,0x6b7046,0x586338,0x77754c],[0x75736d,0x7d7a72,0x858075],[0x8f8b82,0x7f8a72],[0x4d7a56,0x9c5a44,0x4f6f8f]].map(l=>l.map(c=>new T.Color(c)))
  // At night every street lamp lays a warm pool on the road below it.
  // 'lit' holds metres along the road, and is negative where there are no lamps.
  const pools=(s,even)=>{
@@ -462,7 +462,7 @@ export function settlements(scene,t,prefs,r){
       if(Math.abs(wx-cx)>dist/2-30||Math.abs(wz-cz)>dist/2-30||x<-cell/2||x>=cell/2||v<-cell/2||v>=cell/2)continue
       const [town,,water]=t.country(wx,wz)
       if(town<=110||water>90)continue
-      if(rand()>Math.min(.95,town/190)*share){if(rand()<.55){parks.push([x,v,turn]);lawns.push([x,v,turn,pu-11,pv-11,0])}continue}
+      if(rand()>Math.min(.95,town/190)*share){if(rand()<.55)parks.push([x,v,turn]);continue}
       const floors=town>165?4+Math.floor(rand()**2*6):2+Math.floor(rand()*2.4),long=pu-11,deep=pv-11,at=(p,q)=>[x+p*c-q*sn,v+p*sn+q*c]
       // Streets on two sides of the block.
       for(const [p,q,P,Q] of [[-pu/2,-pv/2,pu/2,-pv/2],[-pu/2,-pv/2,-pu/2,pv/2]])strips.push([5,[at(p,q),at(P,Q)]])
@@ -473,7 +473,7 @@ export function settlements(scene,t,prefs,r){
       },tall=n=>Math.max(2,n)*3.15+.6,z=rand()
       if(z<.075){
        // A small park, as every quarter has.
-       parks.push([x,v,turn]);lawns.push([x,v,turn,long,deep,0])
+       parks.push([x,v,turn]);lawns.push([x,v,turn,long,2.6,1],[x,v,turn,2.6,deep,1],[x,v,turn,13,13,1]) // crossing paths and a small square
       }else if(z<.11){
        // School: a long house along one side, the yard and its playing court.
        put(0,-deep/2+7,Math.min(62,long*.7),14,tall(4));lawns.push([...at(0,8),turn,long,deep-16,2],[...at(-long*.2,9),turn,26,14,3])
@@ -492,7 +492,6 @@ export function settlements(scene,t,prefs,r){
          from+=len
         }
        }
-       if(rand()<.6)lawns.push([x,v,turn,long,deep-30,0])
        for(let k=0;k<3;k++)gardens.push(at((rand()-.5)*long*.9,(rand()-.5)*5))
       }else if(style===1){
        // Apartment houses in their gardens: two fifths of the plot is built on,
@@ -500,15 +499,14 @@ export function settlements(scene,t,prefs,r){
        // Of the ground left over about half is grass, the rest paved or bare.
        const n=Math.max(2,Math.floor(long/(pieces===1?40:pieces===2?27:24)))
        for(const side of pieces===1?[0]:[-1,1])for(let k=0;k<n;k++){
-        const p=((k+.5)/n-.5)*long,f=floors+Math.floor(rand()*3)-1,w=Math.min(long/n-5-Math.max(0,f-5)*.6,pieces===1?30:22),off=(side||(k&1?1:-1))*(deep/2-9),plot=rand()
-        if(plot<.74)lawns.push([...at(p,side?side*deep/4:0),turn,long/n-1.2,side?deep/2-.8:deep,plot<.5?0:1])
+        const p=((k+.5)/n-.5)*long,f=floors+Math.floor(rand()*3)-1,w=Math.min(long/n-5-Math.max(0,f-5)*.6,pieces===1?30:22),off=(side||(k&1?1:-1))*(deep/2-9)
         if(rand()<.06){gardens.push(at(p,off),at(p+5,off*.5));continue}
         put(p,off,w,12+rand()*4,tall(f));gardens.push(at(p+long/n/2,off*(rand()*1.1)))
         if(rand()<.6)gardens.push(at(p,(rand()-.5)*6))
        }
       }else{
        // An estate: a few tall blocks, lawns, paths, a car park.
-       lawns.push([x,v,turn,long,deep,0],[...at(long*.36,deep*.3),turn,long*.24,deep*.3,1])
+       lawns.push([...at(0,0),turn,long,3.2,1]) // the path between the blocks
        const n=pieces===1?2:3+(rand()<.4),f=(town>165?9:7)+Math.floor(rand()*6)
        for(let k=0;k<n;k++){put(((k+.5)/n-.5)*long,(k&1?1:-1)*(deep/2-14),20+rand()*5,16+rand()*3,tall(f+Math.floor(rand()*2)));for(let q=0;q<3;q++)gardens.push(at(((k+rand())/n-.5)*long,(k&1?-1:1)*deep*(.1+rand()*.36)))}
       }
@@ -594,7 +592,6 @@ export function settlements(scene,t,prefs,r){
       if(!clear)continue
       for(let a=-w/2-2;a<=w/2+2;a+=6)for(let b=-d/2-2;b<=d/2+2;b+=6)taken.add(at(px+a*c-b*s,pz+a*s+b*c))
       count++;lots.push([px,pz,w,d,(town>165?4+Math.floor(rand()**2*6):town>110?3+Math.floor(rand()*3):1+Math.floor(rand()*1.6))*3.15+.6,0,turn])
-      if(town>110&&rand()<.7)lawns.push([px-s*side*d*.75,pz+c*side*d*.75,turn,w+9,d*.9,0])
       gardens.push([px+c*(w/2+4),pz+s*(w/2+4)]);if(rand()<.6)gardens.push([px-s*side*(d/2+6),pz+c*side*(d/2+6)])
      }
     }
@@ -609,12 +606,12 @@ export function settlements(scene,t,prefs,r){
      if(!(++marks&15)&&late())yield
      const town=t.country(x+ox,v+oz)[0];if(town<90)continue
      const id=area(x,v),turn=lie.get(id)??lie.get(id+1)??lie.get(id-1)??lie.get(id+4096)??lie.get(id-4096);if(turn===undefined)continue
-     if(count>most||rand()>town/190){gardens.push([x,v]);if(rand()<.4)lawns.push([x,v,turn,gap-4,gap-6,0]);continue}
+     if(count>most||rand()>town/190){gardens.push([x,v]);continue}
      const c=Math.cos(turn),s=Math.sin(turn),w=town>120?15+rand()*7:10+rand()*4,d=11+rand()*4,px=x+(rand()-.5)*8,pz=v+(rand()-.5)*8
      let clear=true;for(let a=-w/2-1;a<=w/2+1&&clear;a+=5)for(let b=-d/2-1;b<=d/2+1;b+=5)if(taken.has(at(px+a*c-b*s,pz+a*s+b*c))){clear=false;break}
      if(!clear){if(!taken.has(at(px,pz)))gardens.push([px,pz]);continue}
      count++;lots.push([px,pz,w,d,(town>165?4+Math.floor(rand()**2*6):town>110?3+Math.floor(rand()*3):1+Math.floor(rand()*1.6))*3.15+.6,0,turn])
-     if(rand()<.5)lawns.push([px,pz,turn,gap-3,gap-3,rand()<.7?0:1]);if(rand()<.7)gardens.push([px+c*(w/2+4),pz+s*(w/2+4)])
+     if(rand()<.7)gardens.push([px+c*(w/2+4),pz+s*(w/2+4)])
     }
    }
   }
@@ -651,7 +648,7 @@ export function settlements(scene,t,prefs,r){
    }
   }
   // A long block has to be clear at both ends, too.
-  const free=l=>open(l[0],l[1])&&(l[2]<26||[-.5,.5].every(u=>open(l[0]+l[2]*u*Math.cos(l[6]),l[1]+l[2]*u*Math.sin(l[6]))))&&!halls.some(([x,v,s])=>Math.hypot(l[0]-x,l[1]-v)<14*s+l[2]*.4)
+  const free=l=>open(l[0],l[1])&&!t.landmark?.yard(l[0]+ox,l[1]+oz,6+Math.hypot(l[2],l[3])/2)&&(l[2]<26||[-.5,.5].every(u=>open(l[0]+l[2]*u*Math.cos(l[6]),l[1]+l[2]*u*Math.sin(l[6]))))&&!halls.some(([x,v,s])=>Math.hypot(l[0]-x,l[1]-v)<14*s+l[2]*.4)
   const list=[];let looked=0
   for(const l of lots){
    if(!(++looked&31)&&late())yield
@@ -713,14 +710,17 @@ export function settlements(scene,t,prefs,r){
     z.yards=new T.Mesh(g,earth);z.yards.renderOrder=-2001;root.add(z.yards)
    }
   }
+  // Every apartment house stands on its own paved forecourt; small houses keep
+  // their garden up to the wall.
+  if(!mobile)for(const [x,v,w,d,h,kind,a] of houses)if(h>9&&kind<2)lawns.push([x,v,a,w+6.5,d+6.5,1])
   if(lawns.length){
    // Lawns, school yards and car parks, laid over the ground in squares.
-   const pts=[],col=[],idx=[],most=mobile?16000:prefs.fast?30000:90000,grid=mobile||prefs.fast?34:17
+   const pts=[],col=[],idx=[],most=mobile?16000:prefs.fast?40000:120000,grid=mobile||prefs.fast?34:17
    for(const [x,v,turn,w,d,kind] of lawns){
     if(pts.length/3>most)break
     if(late())yield
-    if(!open(x,v))continue
-    const nx=Math.max(1,Math.round(w/grid)),nz=Math.max(1,Math.round(d/grid)),n=pts.length/3,c=Math.cos(turn),s=Math.sin(turn),base=ground[kind][Math.floor(rand()*ground[kind].length)],up=kind===3?.2:.13
+    if(!open(x,v)||t.landmark?.yard(x+ox,v+oz,Math.hypot(w,d)/2))continue
+    const nx=Math.max(1,Math.round(w/(w*d>1500?grid:26))),nz=Math.max(1,Math.round(d/(w*d>1500?grid:26))),n=pts.length/3,c=Math.cos(turn),s=Math.sin(turn),base=ground[kind][Math.floor(rand()*ground[kind].length)],up=kind===3?.2:.13
     for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const p=(i/nx-.5)*w,q=(j/nz-.5)*d,e=x+p*c-q*s,k=v+p*s+q*c,g=kind?1:.8+.36*rand();pts.push(e,t.meshHeight(e+ox,k+oz)+up,k);col.push(base.r*g,base.g*g,base.b*g*(kind?1:.9+.2*rand()),kind?.95:.86)}
     for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=n+j*(nx+1)+i;idx.push(k,k+nx+1,k+1,k+1,k+nx+1,k+nx+2)}
    }
@@ -751,20 +751,69 @@ export function settlements(scene,t,prefs,r){
   for(const l of lots)homes.add(Math.floor(l[0]/110)*4096+Math.floor(l[1]/110))
   const buffers=paving.map(()=>({p:[],uv:[],lit:[],wide:[],idx:[]})),step=t.step;let work=0
   // Roads end where a mosque, stadium or shopping centre stands.
+  const posts=[],masts=[],heads=new Set(),loose=[]
   const ways=[],meet=new Map(),spotOf=(x,v)=>Math.round(x)*8192+Math.round(v)
   for(const [k,p] of strips){
-   if(!t.landmark||k===rail){ways.push([k,p]);continue}
-   const pad=widths[k]/2+1.5;let run=[]
-   const close=()=>{if(run.length>1)ways.push([k,run]);run=[]}
-   for(let e=0;e<p.length;e++){
-    const [x,v]=p[e],free1=!t.landmark(x+ox,v+oz,pad)
-    if(e){
-     const [a,b]=p[e-1],d=Math.hypot(x-a,v-b),n=Math.ceil(d/5);let was=!t.landmark(a+ox,b+oz,pad)
-     if(d<600&&(t.occupied(a+ox,b+oz)||t.occupied(x+ox,v+oz)||t.occupied((a+x)/2+ox,(b+v)/2+oz)||d>90))for(let q=1;q<=n;q++){const X1=a+(x-a)*q/n,V1=b+(v-b)*q/n,now=!t.landmark(X1+ox,V1+oz,pad);if(was&&!now){run.push([X1,V1]);close()}else if(!was&&now)run.push([X1,V1]);was=now}
+   if(!t.landmark){ways.push([k,p]);continue}
+   const pad=widths[k]/2+(k<6?4:1.5),hit=(x,v)=>t.landmark(x+ox,v+oz,pad);let run=[],door=null
+   let torn=false
+   const close=end=>{if(run.length>1){ways.push([k,run]);if(torn||end)loose.push([ways.length-1,torn,end])}run=[];torn=end}
+   // From where the road meets the building to where it leaves it again: the way
+   // round the nearer side, as the streets around a real stadium run.
+   const round=(P,Q)=>{
+    const dx=Q[0]-P[0],dz=Q[1]-P[1],d=Math.hypot(dx,dz);if(d<4||d>420)return null
+    const n=Math.max(4,Math.ceil(d/9));let best=null
+    for(const s of [-1,1]){
+     const off=[0];let far=0
+     for(let i=1;i<n;i++){let q=0;const x=P[0]+dx*i/n,v=P[1]+dz*i/n;while(q<190&&hit(x-dz/d*q*s,v+dx/d*q*s))q+=3;off.push(q);far=Math.max(far,q)}
+     off.push(0);if(far>=190)continue
+     // Round off the corners, never towards the building.
+     for(let r=0;r<3;r++)for(let i=1;i<n;i++)off[i]=Math.max(off[i],(off[i-1]+off[i+1])/2)
+     if(!best||far<best.far)best={far,path:off.slice(1,-1).map((q,i)=>[P[0]+dx*(i+1)/n-dz/d*q*s,P[1]+dz*(i+1)/n+dx/d*q*s])}
     }
-    if(free1)run.push([x,v])
+    return best&&best.path.every(([x,v])=>!t.occupied(x+ox,v+oz)||!hit(x,v))?best.path:null
    }
-   close();if(late())yield
+   for(let e=0;e<p.length;e++){
+    const [x,v]=p[e]
+    if(!e){if(hit(x,v))door=[];else run.push([x,v]);continue}
+    const [a,b]=p[e-1],d=Math.hypot(x-a,v-b)
+    if(!door&&!t.landmark.about(a+ox,b+oz,x+ox,v+oz)){run.push([x,v]);continue}
+    for(let q=1,n=Math.max(1,Math.ceil(d/4)),was=[a,b];q<=n;q++){
+     const at=[a+(x-a)*q/n,b+(v-b)*q/n],now=hit(...at)
+     if(!door&&now)door=was
+     else if(door&&!now){
+      const way=k<6&&door.length&&run.length?round(door,at):null
+      if(way){if(run.at(-1)!==door&&q>1)run.push(door);run.push(...way,at)}
+      else{if(door.length&&q>1&&run.length)run.push(door);close(true);run.push(at)}
+      door=null
+     }
+     was=at
+    }
+    if(!door)run.push([x,v])
+   }
+   if(door&&door.length&&run.length)run.push(door)
+   close(!!door);if(late())yield
+  }
+  // A street that a building cut short is taken back to its last junction, so
+  // that none ends blind in front of a wall.
+  {
+   const spots=new Map(),tile14=(x,v)=>Math.floor(x/14)*8192+Math.floor(v/14),near30=new Map()
+   for(const l of list){const id=Math.floor(l[0]/36)*4096+Math.floor(l[1]/36);(near30.get(id)||near30.set(id,[]).get(id)).push(l)}
+   for(const [i,[k,p]] of ways.entries())if(k<6){if(!(i&63)&&late())yield;for(let e=1;e<p.length;e++){const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,n=Math.ceil(Math.hypot(dx,dz)/12)||1;for(let q=0;q<=n;q++){const id=tile14(x+dx*q/n,v+dz*q/n),w=spots.get(id);if(w===undefined)spots.set(id,i);else if(w!==i)spots.set(id,-1)}}}
+   const joined=([x,v],i)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const w=spots.get(tile14(x+a*11,v+b*11));if(w!==undefined&&w!==i)return true}return false}
+   const home=([x,v])=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(near30.get((Math.floor(x/36)+a)*4096+Math.floor(v/36)+b)?.some(l=>Math.hypot(l[0]-x,l[1]-v)<26+Math.max(l[2],l[3])/2))return true;return false}
+   const cut=new Set(loose.map(l=>l[0]))
+   for(const [i,[k,p]] of ways.entries()){
+    if(!(i&63)&&late())yield
+    if(k!==5&&!(cut.has(i)&&k>2&&k<6))continue
+    // Long stretches lose their blind end piece by piece.
+    const fine=[];for(let e=0;e<p.length;e++){if(e){const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,n=Math.ceil(Math.hypot(dx,dz)/24);for(let q=1;q<n;q++)fine.push([x+dx*q/n,v+dz*q/n,1])}fine.push(p[e])}
+    const edge=q=>Math.abs(q[0])>cell/2-30||Math.abs(q[1])>cell/2-30,stay=q=>edge(q)||joined(q,i)||!cut.has(i)&&home(q)
+    let a=0,b=fine.length-1;while(a<=b&&!stay(fine[a]))a++;while(b>=a&&!stay(fine[b]))b--
+    // A piece that touches no other street at all is no street.
+    if(!joined(fine[0],i)&&!joined(fine.at(-1),i)&&!edge(fine[0])&&!edge(fine.at(-1))&&!fine.some(q=>joined(q,i)))b=a-1
+    if(a||b<fine.length-1)ways[i][1]=b<=a?[]:fine.slice(a,b+1).filter((q,e,l)=>!q[2]||!e||e===l.length-1).map(q=>[q[0],q[1]])
+   }
   }
   if(!mobile)for(const [k,p] of ways)if(k<6)for(const [i,[x,v]] of p.entries()){const s=spotOf(x,v);meet.set(s,(meet.get(s)||0)+(i&&i<p.length-1?2:1))}
   const crossing=([x,v])=>(meet.get(spotOf(x,v))||0)>2
@@ -772,11 +821,22 @@ export function settlements(scene,t,prefs,r){
    if(k<4&&p.length>1)z.main.push(p.map(([x,v])=>[x+ox,v+oz]))
    const out=buffers[k<5?0:k===5?1:k===rail?2:3],half=widths[k]/2,walk=!mobile&&!prefs.fast&&(k===3||k===4||k===5)
    if(mobile&&k===5&&strips.length>900&&work%2){work++;continue}
-   let gone=1
+   let gone=1,mast=29,flip=1
    for(let e=1;e<p.length;e++){
     const ax=p[e-1][0]+ox,az=p[e-1][1]+oz,dx=p[e][0]+ox-ax,dz=p[e][1]+oz-az,d=Math.hypot(dx,dz)
     if(d<.5||(k===5||k===7)&&!lived(ax-ox+dx/2,az-oz+dz/2))continue
     const lamps=k<6&&(o.core||(t.coverAt(o.X+(ax-ox+dx/2)*o.fx,o.Z+(az-oz+dz/2)*o.fz)&3)>0||k<2),start=gone;gone+=d
+    if(k<6)for(;mast<gone;mast+=58){
+     flip=-flip;if(!lamps||posts.length>63000)continue
+     // The arm hangs over the lane, the foot stands on the pavement.
+     const u=mast-start,x=ax+dx/d*u,v=az+dz/d*u
+     for(const s of k<2?[-1,1]:[flip]){
+      const a=x-s*dz/d*(half+.75),b=v+s*dx/d*(half+.75),id=Math.floor(a/20)*4096+Math.floor(b/20)
+      if(near(a,b,-190)||heads.has(id)||t.landmark?.(a,b,1))continue
+      heads.add(id);const y=t.meshHeight(a,b),q=k<4?2.4:1.7,X=s*dz/d,Z=-s*dx/d
+      posts.push(a+X*q-ox,y+(k<4?9.3:7.2),b+Z*q-oz);masts.push(a,y,b,X,Z,k<4?1:.775)
+     }
+    }
     const cuts=[0,1]
     for(const [s,f] of [[ax,dx],[az,dz],[ax+az,dx+dz]]){
      if(Math.abs(f)<.01)continue
@@ -820,31 +880,14 @@ export function settlements(scene,t,prefs,r){
    const m=new T.Mesh(g,paving[k]);root.add(m);lanes.push(m)
   }
   z.roads=lanes
-  const posts=[],heads=new Set()
-  for(const [k,p] of ways){
-   if(k>5||mobile&&k===5&&posts.length>2400)continue
-   if(late())yield
-   const gap=k<2?54:k<4?62:k===4?95:88;let left=gap*.5
-   for(let e=1;e<p.length;e++){
-    const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)
-    for(;left<d;left+=gap){
-     if(k===5&&!lived(x+dx*left/d,v+dz*left/d))continue
-     const a=x+dx*left/d-dz/d*widths[k]*.55,b=v+dz*left/d+dx/d*widths[k]*.55,id=Math.floor(a/24)*4096+Math.floor(b/24)
-     // Country roads are dark; only settled ground has lamps.
-     const c=o.core?(k<6?3:0):t.coverAt(o.X+a*o.fx,o.Z+b*o.fz)&3
-     if(heads.has(id)||posts.length>21000||k>1&&c<1||near(a+ox,b+oz,-190)||o.core&&k===4&&(e+Math.round(left))%3)continue
-     heads.add(id);posts.push(a,t.meshHeight(a+ox,b+oz)+(k<3?10:7),b)
-    }
-    left-=d
-   }
-  }
+  z.masts=masts
   if(posts.length){
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(posts,3));g.boundingSphere=root.userData.sphere
    z.lamps=new T.Points(g,sodium);z.lamps.visible=false;z.lamps.renderOrder=-2000;root.add(z.lamps)
   }
   yield
   // Trees: mapped groves in Adana, elsewhere drawn from the woodland cover.
-  const trees=[],tree=(x,v,h,pine=false,kind)=>{if(Math.abs(x)<2600&&Math.abs(v)<2600&&!bare(x+ox,v+oz)&&!t.occupied(x+ox,v+oz))trees.push([x,v,h,pine,kind])}
+  const trees=[],tree=(x,v,h,pine=false,kind)=>{if(Math.abs(x)<2600&&Math.abs(v)<2600&&!bare(x+ox,v+oz)&&!t.occupied(x+ox,v+oz)&&!t.landmark?.yard(x+ox,v+oz,8))trees.push([x,v,h,pine,kind])}
   // Olives along the Aegean and Mediterranean shores, poplars inland.
   const shore=ox<-640000||(ox<-480000&&oz>-200000)||oz>20000
   if(o.core){
@@ -871,7 +914,7 @@ export function settlements(scene,t,prefs,r){
    const most=mobile?900:prefs.fast?2200:device.good?9000:prefs.level>3?6000:4200,cut=Math.min(1,(most+(mobile?700:3000)-trees.length)/(parks.length*(mobile?7:20)+1))
    for(const [x,v,a] of parks){if(late())yield;if(rand()>cut)continue;const c=Math.cos(a),s=Math.sin(a);for(let k=0;k<(mobile?7:20);k++){const p=(rand()-.5)*104,q=(rand()-.5)*34;tree(x+p*c-q*s,v+p*s+q*c,5+rand()*8,false,rand()<.16?5:rand()<.2?1:0)}}
   }
-  z.streets=strips.filter(([k])=>k>2&&k<6&&k!==4||k===4&&!o.far).map(([k,p])=>[k,p,!o.far&&o])
+  z.streets=ways.filter(([k])=>k>2&&k<6&&k!==4||k===4&&!o.far).map(([k,p])=>[k,p,!o.far&&o])
   // Poplars in rows along the field edges of the plateau.
   if(!o.core&&t.meshHeight(ox,oz)>450)for(let k=0;k<(mobile?4:14);k++){
    const x=(rand()-.5)*cell*.9,v=(rand()-.5)*cell*.9,a=rand()*pi,c=t.coverAt(o.X+x*o.fx,o.Z+v*o.fz)
@@ -999,14 +1042,44 @@ function verges(scene,t,mobile,shape){
   }
  }
 }
+// A street lamp as on Turkish roads: concrete foot, tapered galvanised mast, a
+// bent arm over the lane and a flat lantern. The arm points along +x.
+function streetLamp(mobile){
+ const p=[],n=[],c=[],put=(g,col)=>{const q=g.index?g.toNonIndexed():g;p.push(...q.attributes.position.array);n.push(...q.attributes.normal.array);for(let i=0;i<q.attributes.position.count;i++)c.push(...col)}
+ const steel=[.36,.37,.375],sides=mobile?4:7
+ const bar=(a,b,r0,r1,col)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),g=new T.CylinderGeometry(r1,r0,d.length(),sides,1,true);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()));g.translate((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);put(g,col)}
+ put(new T.BoxGeometry(.5,.55,.5).translate(0,.1,0),[.42,.41,.39])
+ bar([0,.3,0],[0,8.3,0],.11,.065,steel);bar([0,8.3,0],[.35,9.05,0],.065,.055,steel);bar([.35,9.05,0],[1.1,9.4,0],.055,.05,steel);bar([1.1,9.4,0],[2.05,9.48,0],.05,.045,steel)
+ put(new T.BoxGeometry(.95,.13,.34).translate(2.45,9.49,0),[.22,.225,.23]);put(new T.BoxGeometry(.72,.05,.25).translate(2.5,9.41,0),[1,.93,.78])
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g
+}
 // Parked cars and street trees of the few streets close below. Where one
 // stands follows from its place, so it is there again on the next pass.
 function kerb(scene,t,active,car,paintwork,coats,leaf,canopy,mobile,prefs){
  const max=mobile?1400:7000,cars=new T.InstancedMesh(car,paintwork,mobile?1:max),trees=new T.InstancedMesh(leaf,canopy,mobile?1400:3600)
  for(const m of [cars,trees]){m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count*3),3);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=false;m.count=0;scene.add(m)}
+ // One street lamp, copied to every road of the country.
+ const lampMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.45});lampMat.onBeforeCompile=s=>{
+  s.uniforms.night=day.uniforms.night
+  s.fragmentShader='uniform float night;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=step(.95,vColor.r)*(night*vec3(5.,3.3,1.6)+.05);')}
+ const lamps=new T.InstancedMesh(streetLamp(mobile),lampMat,mobile?150:900);lamps.instanceMatrix.setUsage(T.DynamicDrawUsage);lamps.frustumCulled=false;lamps.count=0;scene.add(lamps)
+ const spotAt=new T.Vector3(1e9,0,0);let spots=-1
+ const plantLamps=(p,high)=>{
+  const far=(mobile?420:prefs.level>3?1500:950)*Math.min(1.8,42/cam0.fov);lamps.visible=high<far*.8;if(!lamps.visible)return
+  let built=0;for(const z of active.values())if(z.masts&&Math.hypot(z.x-p.x,z.z-p.z)<cell*.71+far)built+=z.masts.length
+  if(spotAt.distanceTo(p)<far*.1&&built===spots)return
+  spotAt.copy(p);spots=built
+  const ox=Math.round(p.x/500)*500,oz=Math.round(p.z/500)*500,a=lamps.instanceMatrix.array,near1=[];lamps.position.set(ox,0,oz)
+  for(const z of active.values())if(z.masts&&Math.hypot(z.x-p.x,z.z-p.z)<cell*.71+far)for(let i=0,l=z.masts;i<l.length;i+=6){const q=(l[i]-p.x)**2+(l[i+2]-p.z)**2;if(q<far*far)near1.push([q,l,i])}
+  if(near1.length>lamps.instanceMatrix.count)near1.sort((u,v)=>u[0]-v[0]).length=lamps.instanceMatrix.count
+  for(const [n,[,l,i]] of near1.entries()){const e=n*16,s=l[i+5];a.fill(0,e,e+16);a[e]=s*l[i+3];a[e+2]=s*l[i+4];a[e+5]=s;a[e+8]=-s*l[i+4];a[e+10]=s*l[i+3];a[e+12]=l[i]-ox;a[e+13]=l[i+1]-.1;a[e+14]=l[i+2]-oz;a[e+15]=1}
+  lamps.count=near1.length;lamps.instanceMatrix.needsUpdate=true
+ }
+ let cam0=null
  const at=new T.Vector3(1e9,0,0);let level=-1,seen=-1
  const lot=(a,b)=>{const q=Math.sin(a*12.9898+b*78.233)*43758.5453;return q-Math.floor(q)}
  return cam=>{
+  cam0=cam;plantLamps(cam.position,cam.position.y-t.meshHeight(cam.position.x,cam.position.z))
   const p=cam.position,high=p.y-t.meshHeight(p.x,p.z),reach=(mobile?520:device.good?1100+300*(prefs.level-3):prefs.level>4?1150:prefs.level>3?900:650)*Math.min(1.6,42/cam.fov),on=high<reach*.75&&prefs.level>(mobile?2:1)
   cars.visible=on&&!mobile&&prefs.level>2;trees.visible=on
   if(!on)return
@@ -1024,7 +1097,7 @@ function kerb(scene,t,active,car,paintwork,coats,leaf,canopy,mobile,prefs){
     if(o&&(t.coverAt(x+dx/2,v+dz/2)&3)<2||near(x,v,-60))continue
     const c=dx/d,s=dz/d,half=widths[k]/2
     for(let q=4,i=0;q<d-3;q+=5.7,i++){
-     const X=x+c*q,Z=v+s*q;if(Math.abs(X-p.x)>reach||Math.abs(Z-p.z)>reach)continue
+     const X=x+c*q,Z=v+s*q;if(Math.abs(X-p.x)>reach||Math.abs(Z-p.z)>reach||t.landmark?.yard(X,Z,-6))continue
      for(const side of [-1,1]){
       const r=lot(X*.01+side*3.1,Z*.01)
       if(k!==3&&r<.5&&cars.visible&&n<max){const f=r<.25?1:-1,a=X-s*side*(half-.85),b=Z+c*side*(half-.85);put(A,n,a,t.meshHeight(a,b)+.36,b,.92+.14*lot(r,7),c*f,s*f);coats[Math.floor(lot(r,3)*coats.length)].toArray(cars.instanceColor.array,n*3);n++}
