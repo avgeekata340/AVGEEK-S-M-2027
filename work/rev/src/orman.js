@@ -118,9 +118,11 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
    shadeMat.uniforms.shadeDir.value.copy(shadeDir);shadeMat.uniforms.dark.value=.5*light
    cam.updateMatrixWorld();pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse.copy(cam.matrixWorld).invert());frustum.setFromProjectionMatrix(pv)
    // Blocks in view that hold any wood at all.
+   // No tree stands beyond the table of heights: under a long lens it would float.
+   const reach=(HN/2-9)*step
    let n=0
    for(let q=0;q<rings.length&&n<most;q++){
-    const s=gap*(1.62**(q*1.55)),w=s*B,far=rings[q]*k,inner=q?rings[q-1]*k*.8:0;u.ringFar.value[q]=far
+    const s=gap*(1.62**(q*1.55)),w=s*B,far=Math.min(reach,rings[q]*k),inner=q?Math.min(reach,rings[q-1]*k)*.8:0;u.ringFar.value[q]=far
     const i0=Math.floor((p.x-far)/w),i1=Math.floor((p.x+far)/w),j0=Math.floor((p.z-far)/w),j1=Math.floor((p.z+far)/w)
     for(let j=j0;j<=j1&&n<most;j++)for(let i=i0;i<=i1&&n<most;i++){
      const x=(i+.5)*w,z=(j+.5)*w,d=Math.hypot(x-p.x,z-p.z);if(d-w*.71>far||d+w*.71<inner)continue
