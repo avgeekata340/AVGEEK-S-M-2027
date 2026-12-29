@@ -9,6 +9,7 @@ import {forest} from './orman.js'
 import {day} from './daylight.js'
 import {coverCode} from './bulut.js'
 import {device} from './kademe.js'
+import {seaUniforms,seaCode,seaShade} from './deniz.js'
 const size=10000
 export function terrain(scene,r,t,prefs){
  const mobile=matchMedia('(pointer:coarse)').matches
@@ -23,7 +24,7 @@ export function terrain(scene,r,t,prefs){
  const carve=mobile?1:device.good?3:2
  const matl=mobile?new T.MeshLambertMaterial({map:t.grass_ground}):new T.MeshStandardMaterial({roughness:.94,metalness:.012,map:t.grass_ground})
  matl.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,u,day.uniforms)
+  Object.assign(s.uniforms,u,day.uniforms,seaUniforms)
   s.vertexShader='varying float heightM,steep;varying vec2 plan,lean;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;lean=vec2(normal.x,-normal.z);vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
   s.fragmentShader=`varying float heightM,steep;varying vec2 plan,lean;
   uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3],fieldEnds[3];uniform float fieldWest[3];
@@ -43,6 +44,7 @@ export function terrain(scene,r,t,prefs){
    }
    return vec3(sum,g)/all;
   }
+  ${seaCode(!mobile)}
   float hashPad(vec2 x){return fract(52.982*fract(dot(x,vec2(.06711056,.00583715))));}
   `+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 xy=plan;
@@ -160,7 +162,7 @@ export function terrain(scene,r,t,prefs){
     // Approximate the cool sky contribution of the desktop environment map.
     // Vary reflectance slowly at grazing angles, preserving tyre and joint contrast.
     float graze=1.-clamp(abs(vViewPosition.y)/max(range,.1),0.,1.);
-    float skyWeight=max(blend*(.64+.36*graze*graze)*(.38+.62*shadow),wet*(.3+1.1*graze*graze*graze));
+    float skyWeight=max(blend*(.64+.36*graze*graze)*(.38+.62*shadow),0.);
     diffuseColor.rgb=ground*vec3(1.22,1.37,1.61)+vec3(.061,.077,.112)*skyWeight*daylight;
   #else
     diffuseColor.rgb=ground;
@@ -169,9 +171,10 @@ export function terrain(scene,r,t,prefs){
   roughnessFactor=mix(mix(.98,.74+gritFine*.57,blend),.27+.22*gritFine+.2*smoothstep(4000.,30000.,range),wet);`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
   #ifndef LAMBERT
-   reflectedLight.indirectSpecular*=1.-.72*night*wet;
+   reflectedLight.indirectSpecular*=1.-.95*wet;reflectedLight.directSpecular*=1.-.9*wet;
   #endif`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+${seaShade}
   if(night>.01){
    // Distant towns shine beyond the last street lamp, and landing lights reach the runway.
    float blocks=speck(floor(wide/90.))*.55+speck(floor(wide/310.))*.45;
@@ -184,12 +187,7 @@ export function terrain(scene,r,t,prefs){
   }`)
   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   if(eroded>.01)normal=normalize(normal+(viewMatrix*vec4(-carved.y*eroded,0.,carved.z*eroded,0.)).xyz);
-  if(wet>.3){
-   // Two wind trains. The slopes fade out before they become subpixel noise.
-   vec2 a=texture2D(map,plan*.0061+flow*vec2(.0042,.0021)).rg-vec2(.153,.15),b=texture2D(map,plan.yx*.0227-flow*vec2(.0093,.0052)).rg-vec2(.153,.15);
-   vec2 w=(a*.85*(1.-smoothstep(5000.,22000.,range))+b*.62*(1.-smoothstep(500.,3800.,range)))*wet;
-   normal=normalize(normal+(viewMatrix*vec4(w.x,0.,w.y,0.)).xyz);
-  }`)
+  `)
  }
  const N=mobile?34:76,step=size/N,far=mobile?2:4,h=t.ground,tiles=new Map(),caches=new Map()
  // Shared height rows for the mesh, the roads and everything that stands on it.

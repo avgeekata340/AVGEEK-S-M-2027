@@ -26,6 +26,9 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Fırtına ve şimşek nadiren olur, sabahları hiç olmaz.
 - Efektlerden yalnız gerçekçilik için şart olanlar eklenir; FPS düşüren ya da uçarken görülmeyen eklenmez.
 - **ND filtre** ayarı (ayarlarda sürgü, `occlusion.js`): pozlamayı güneşe göre kısar, renkleri doyurur, alçakta yer akarken hareket bulanıklığı verir; uçağın kendisi hep net kalır. Bilgisayarda %65, telefonda %50 başlar.
+- **Cam ve ışık**: camlar gökyüzünü, bulutu ve güneşi yansıtır, gece içeride gerçek oda ve lamba görünür; cami, stadyum ve köprüler gece aydınlatılır. Bina cepheleri Blender'da modellenir (`cephe.py` → `konya/cephe.webp`, `cephem.webp`; oyundaki kısmı `cephe.js`).
+- **Yollar** hiçbir caminin, stadyumun ya da binanın içinden geçmez; kaldırım, şerit ve kavşak detaylı olur.
+- **Deniz** gerçek gibi: dalgalı, uçağı ve gökyüzünü yansıtır; uçak alçaktan geçince su havaya kalkar.
 - Ağaçlar ve binalar bütün Türkiye'de gerçekçi; oyunu yapay gösteren her şey değiştirilir.
 
 ## Uçaklar
@@ -97,6 +100,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Park yerleri ve öndeki uçağı bekleme `yer.js` (gemide ve havalimanlarında üç yer), taksi yolları `taxi.js`.
 - Gemi ve tersane: model `gemi.py`, oyundaki kısmı `gemi.js` (ekip, halat, kanca), yeri ve güverte yüksekliği `airports.js` (`sea`, `deckAt`), fırlatma ve halatla durma `flight.js` (`board`), telsiz sesleri `gemises.py` (`betty.py`'den sonra), test `gemi-test.mjs`.
 - Ortak tanker: arkadaşa 'cm' olayının 8 numaralı türüyle bildirilir (`multiplayer.js`), sunucu değişmez.
+- Deniz `deniz.js`: dalga, köpük ve yansıma kodu (`terrain.js` içinde kullanılır), uçağın sudaki aynası (yalnız su üstünde 190 m altında çizilir), püskürtü ve beyaz iz. Yollar `settle.js` (`carriage`, `kerbed`), yolun girmeyeceği yapılar `city.js` (`bodies`).
 - Son 1 dakika tekrarı ve video kaydı `tekrar.js` (duraklatma ve bitiş ekranındaki düğme).
 - Eğitim ve görevler `gorev.js`, eğitim sahası `saha.js`; tank, hava savunma ve radar: davranış `kara.js`, modeller `zirhli.js`; hesabın tarayıcı kaydı `yerel.js`; oyun kolu `kol.js`; yakıt ve rüzgâr `flight.js` + `fly.js` (yalnız serbest uçuşta).
 - Testler: `fields-test`, `fields-test --phantom`, `country-test`, `savas-test`, `check-v3`, `games-test` (`work/rev`).

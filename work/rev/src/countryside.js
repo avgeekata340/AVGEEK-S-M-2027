@@ -182,7 +182,7 @@ export const fields=`
     }else if(kind1<.62){
      vec2 slab=abs(fract(m/2.)-.5)*2.;float gap=smoothstep(.93-px*.5,.99,max(slab.x,slab.y))*sharp;
      soil1=mix(vec3(.225,.21,.185),vec3(.25,.18,.145),step(.6,tone))*(.78+.55*detail+.12*speck(floor(m/2.)+id))*(1.-.35*gap);
-    }else if(kind1<.8){
+    }else if(kind1<.94){
      float bayLine=(1.-smoothstep(.06,.08+px*.6,abs(fract(m.x/2.6)-.5)*2.6))*step(5.,abs(m.y))*step(abs(m.y),10.);
      soil1=vec3(.088,.088,.09)*(.8+detail*.8)*(1.-.35*smoothstep(.6,.8,patches(wide*.31)))+.3*bayLine*sharp;
     }else{

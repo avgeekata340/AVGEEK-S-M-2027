@@ -1,6 +1,7 @@
 import {surfaces} from './finish.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {fronts,frontUniforms,frontCode,shadeFront,flood} from './cephe.js'
 import {group,mesh,mat,flat,glow,mix,box,rod,bulb,paint,blob,batch,rng,tau,pi,clamp} from './geo.js'
 import {airports,strips,worldPoint,fieldsNear,airside} from './airports.js'
 import {fieldMargin} from './land.js'
@@ -35,7 +36,7 @@ function adana(t){
  for(const [x,z] of campuses)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)taken.set(block(x+130*i,z+130*j),(taken.get(block(x+130*i,z+130*j))||[]).concat([[x,z]]))
  for(let i=0;i<t.town.length;i+=3){
   const x=t.town[i],z=t.town[i+1]
-  if(Math.abs(x)>=60000||Math.abs(z)>=50000||taken.get(block(x,z))?.some(([u,v])=>Math.abs(x-u)<62&&Math.abs(z-v)<60)||Math.hypot(x-11880,z+2250)<120)continue
+  if(Math.abs(x)>=60000||Math.abs(z)>=50000||taken.get(block(x,z))?.some(([u,v])=>Math.abs(x-u)<62&&Math.abs(z-v)<60)||Math.hypot(x-11967,z+2375)<120)continue
   put(homes,x,z,[x,z,t.town[i+2]===2])
   if(i%12===0&&(i%24===0||((x-11156)**2+(z+1815)**2>8300**2&&x>-41000)))put(yards,x+11,z+9,[x+11,z+9])
  }
@@ -58,66 +59,6 @@ function adana(t){
   }
  }
  return {homes,ways,woods,yards}
-}
-function facadeMap(){
- const rand=rng(34819)
- const m=paint(2304,256,(c,W,h)=>{
-  const w=384
-  c.fillStyle='#dbd7c9';c.fillRect(0,0,w,h)
-  for(let j=0;j<3000;j++){c.fillStyle='rgba(65,47,36,.08)';c.fillRect(rand()*w,rand()*h,3,2)}
-  c.fillStyle='#8a857c';c.fillRect(0,3,w,6)
-  for(let i=0;i<2;i++){
-   let x=24+i*191;c.fillStyle='#9a9289';c.fillRect(x+4,58,140,118)
-   c.fillStyle='#58534c';c.fillRect(x,49,136,113)
-   c.fillStyle='#e2e4db';c.fillRect(x+6,54,128,109)
-   for(let k=0;k<2;k++){
-    let g=c.createLinearGradient(0,62,0,160);g.addColorStop(0,'#22282a');g.addColorStop(.35,'#516571');g.addColorStop(1,k?'#7e8383':'#39444b')
-    c.fillStyle=g;c.fillRect(x+11+k*61,60,56,96)
-    c.fillStyle='#dddacc42';c.fillRect(x+11+k*61,60,9,96)
-   }
-   c.fillStyle='#f0eadd';c.fillRect(x-4,161,146,7)
-  }
-  const sky=(x,y,ww,hh)=>{const g=c.createLinearGradient(0,y,0,y+hh);g.addColorStop(0,'#1d262c');g.addColorStop(.45,'#56707f');g.addColorStop(1,'#333d44');c.fillStyle=g;c.fillRect(x,y,ww,hh)}
-  // A newer block: ribbon windows in dark frames and a coloured stripe.
-  c.fillStyle='#e4e2dc';c.fillRect(w,0,w,h)
-  c.fillStyle='#b9b4aa';c.fillRect(w,0,w,14);c.fillStyle='#34383b';c.fillRect(w+14,52,300,112);sky(w+20,58,288,100)
-  c.fillStyle='#34383b';for(let k=1;k<6;k++)c.fillRect(w+20+k*48,58,5,100)
-  c.fillStyle='#c9a46e';c.fillRect(w+328,0,40,h);c.fillStyle='#9d7d4f';for(let y=0;y<h;y+=16)c.fillRect(w+328,y,40,3)
-  c.fillStyle='#f6f4ee';c.fillRect(w+8,164,312,9)
-  // An older house: tall windows with shutters and stone lintels.
-  const o=2*w
-  c.fillStyle='#e6dccb';c.fillRect(o,0,w,h)
-  for(let j=0;j<1800;j++){c.fillStyle='rgba(90,66,48,.09)';c.fillRect(o+rand()*w,rand()*h,4,3)}
-  c.fillStyle='#b7a890';c.fillRect(o,4,w,7)
-  for(let i=0;i<3;i++){
-   const x=o+30+i*124
-   c.fillStyle='#cfc2a8';c.fillRect(x-4,40,74,13);c.fillRect(x-2,176,70,10)
-   c.fillStyle='#4a3a2c';c.fillRect(x,54,66,122);sky(x+6,60,54,110);c.fillStyle='#e9e4d6';c.fillRect(x+31,60,4,110);c.fillRect(x+6,100,54,4)
-   const wood=['#3f6b52','#7b4a32','#3d5a78'][i]
-   c.fillStyle=wood;c.fillRect(x-22,56,19,118);c.fillRect(x+69,56,19,118)
-   c.fillStyle='rgba(0,0,0,.28)';for(let y=62;y<170;y+=10){c.fillRect(x-22,y,19,3);c.fillRect(x+69,y,19,3)}
-  }
-  const grit=(x,n,tone)=>{for(let j=0;j<n;j++){c.fillStyle=tone;c.fillRect(x+rand()*w,rand()*h,3+rand()*5,2+rand()*6)}}
-  // A deep balcony beside a window, with railings, washing and a cooler.
-  const b=3*w
-  c.fillStyle='#ded8ca';c.fillRect(b,0,w,h);grit(b,1500,'rgba(80,66,52,.07)');c.fillStyle='#c3bbab';c.fillRect(b,0,w,9)
-  c.fillStyle='#3b3a38';c.fillRect(b+14,22,206,214);const deep=c.createLinearGradient(0,22,0,236);deep.addColorStop(0,'#1f1f20');deep.addColorStop(1,'#75706a');c.fillStyle=deep;c.fillRect(b+20,26,194,206)
-  sky(b+34,62,62,150);c.fillStyle='#e8e4da';c.fillRect(b+63,62,4,150);sky(b+130,72,58,84);c.fillStyle='#e8e4da';c.fillRect(b+157,72,4,84)
-  for(const [x,t] of [[96,'#b8564a'],[118,'#e6e1d2'],[178,'#4d6f94'],[194,'#d8c06a']]){c.fillStyle=t;c.fillRect(b+x,112,15,46)}
-  c.fillStyle='#ece7dc';c.fillRect(b+8,228,218,14);c.fillStyle='#4b4f52';c.fillRect(b+14,160,206,5);for(let x=16;x<220;x+=11)c.fillRect(b+x,162,3,66)
-  c.fillStyle='#b9b2a4';c.fillRect(b+262,48,98,126);sky(b+268,54,86,112);c.fillStyle='#f1eee6';c.fillRect(b+308,54,5,112);c.fillRect(b+268,92,86,4);c.fillRect(b+258,168,106,9)
-  c.fillStyle='#e4e4e0';c.fillRect(b+274,190,66,38);c.fillStyle='#8f9294';c.beginPath();c.arc(b+298,209,15,0,tau);c.fill()
-  // Glazed-in balconies, the newest kind of block, in white and slate.
-  const g=4*w
-  c.fillStyle='#eceae4';c.fillRect(g,0,w,h);c.fillStyle='#53585d';c.fillRect(g,0,150,h);grit(g,700,'rgba(60,60,60,.06)')
-  c.fillStyle='#22272b';c.fillRect(g+16,40,118,146);sky(g+21,45,108,136);c.fillStyle='#2b3034';for(const x of [56,92])c.fillRect(g+x,45,4,136)
-  c.fillStyle='#d9dde0';c.fillRect(g+168,28,200,196);for(let x=0;x<5;x++)sky(g+173+x*39,34,35,118);c.fillStyle='#9fb0bb';c.fillRect(g+173,158,190,60);c.fillStyle='#f7f6f2';c.fillRect(g+164,222,208,10);c.fillRect(g+164,152,208,5)
-  // Works and warehouses: profiled sheet with a high strip of glass.
-  const f=5*w
-  c.fillStyle='#c4c9ca';c.fillRect(f,0,w,h);for(let x=0;x<w;x+=12){c.fillStyle='rgba(40,48,54,.26)';c.fillRect(f+x,0,4,h);c.fillStyle='rgba(255,255,255,.3)';c.fillRect(f+x+5,0,3,h)}
-  c.fillStyle='#8d9496';c.fillRect(f,0,w,5);grit(f,260,'rgba(120,78,44,.12)')
- })
- m.wrapS=m.wrapT=T.RepeatWrapping;return m
 }
 // Unit footprint, wall top at 0, ridge along x at 1.
 function hip(){
@@ -145,7 +86,7 @@ function mosque(light){
  rod(g,stone,[11.4,-1,9],[11.4,6,9],1.5,1.4,8);rod(g,stone,[11.4,6,9],[11.4,31,9],1.02,.86,8)
  for(const y of [20,27])rod(g,stone,[11.4,y,9],[11.4,y+1,9],1,1.75,8)
  rod(g,lead,[11.4,31,9],[11.4,38,9],1.1,.05,8)
- surfaces({masonry:[stone],alloy:[lead]})
+ surfaces({masonry:[stone],alloy:[lead]});flood(stone,.62,34);flood(lead,.5,40)
  // Coarse domes are enough for thousands of instances.
  g.traverse(o=>{if(o.geometry?.type==='SphereGeometry')o.geometry=new T.SphereGeometry(1,light?7:12,light?3:6,0,tau,0,pi/2)})
  return batch(g,false).children.map(o=>[o.geometry,o.material])
@@ -153,65 +94,64 @@ function mosque(light){
 export function settlements(scene,t,prefs,r){
  const mobile=matchMedia('(pointer:coarse)').matches,town=adana(t),active=new Map(),queue=[]
  delete t.town
- const walls=mat(0xffffff,.03,.86,{map:facadeMap()}),roofs=mat(0xffffff,.04,.9),tile=mat(0xffffff,.03,.88),gear=mat(0x958b79,.17,.71)
+ const walls=mat(0xffffff,.03,.86,{map:fronts().frontLook.value}),roofs=mat(0xffffff,.04,.9),tile=mat(0xffffff,.03,.88),gear=mat(0x958b79,.17,.71)
  // Windows keep their size. Repeats follow the real width and floor height.
+ const rich=!mobile&&prefs.level>1
  walls.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,day.uniforms)
-  const own='varying vec2 pane;varying float up,facing,runs;flat varying float homeId,parts,tallM,works;\nfloat lot(float a){return fract(sin(a*12.9898+4.1)*43758.5453);}\n'
+  frontUniforms(s)
+  const own='varying vec2 pane;varying float up,facing,runs;varying vec3 eyeW;flat varying float homeId,parts,tallM,works;flat varying vec3 outW,sideW;\n'
   s.vertexShader=own+s.vertexShader
-  // Six facades share the atlas. A long row is divided into houses, each with
+  // Six fronts share the strip. A long row is divided into houses, each with
   // its own front, colour and shops, so that no two streets look alike.
-  s.fragmentShader=own+'uniform float night;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader=own+frontCode(rich,mobile?0:prefs.fast?2:4)+'#define lot lotA\n'+shadeFront(s.fragmentShader.replace('#include <map_fragment>',`
    float house=min(floor(runs),parts-1.),own1=lot(homeId+house*7.3),own2=lot(homeId*1.7+house*3.1+5.),own3=lot(homeId*.6+house*11.7+9.);
    float style=works>.5?5.:tallM<10.?(own1<.55?2.:own1<.8?0.:3.):own1<.2?0.:own1<.38?1.:own1<.5?2.:own1<.8?3.:4.;
-   float trade=works<.5&&tallM>10.5&&own2<.62?own2/.62+.001:0.;
-   vec4 wallTone=textureGrad(map,vec2((fract(vMapUv.x)*.99+.005+style)/6.,fract(vMapUv.y)),dFdx(vMapUv)*vec2(.1667,1.),dFdy(vMapUv)*vec2(.1667,1.));
+   float trade=works<.5&&tallM>10.5&&own2<.62?own2/.62+.001:0.;bool shop=trade>0.&&vMapUv.y<1.&&facing<.5;
+   vec3 eyeN=normalize(eyeW),eyeL=vec3(dot(eyeN,sideW),eyeN.y,dot(eyeN,outW)),sunL=vec3(dot(sunDir,sideW),sunDir.y,dot(sunDir,outW));
+   vec2 gx=dFdx(vMapUv)*vec2(.1238,1.),gy=dFdy(vMapUv)*vec2(.1238,1.);
+   float seedF=homeId+house*5.;
+   Front front=frontAt(vMapUv,gx,gy,shop?7.:style,seedF,up,outW,eyeN,eyeL,sunL,shop?.09:style>3.5?.2:.13,shop?.8:.4);
+   vec3 wallTone=front.wall;float solid1=1.-front.glass;
    // Turkish plaster: cream, sand, salmon, pistachio, sky blue, white, rose, grey.
    vec3 wash=own3<.2?vec3(1.):own3<.34?vec3(1.02,.93,.75):own3<.46?vec3(1.,.8,.66):own3<.56?vec3(.86,.93,.76):own3<.66?vec3(.8,.89,.98):own3<.78?vec3(1.05,.98,.86):own3<.88?vec3(.98,.84,.8):vec3(.8,.79,.77);
-   float plaster=smoothstep(.3,.55,min(wallTone.r,min(wallTone.g,wallTone.b)));
-   if(works<.5)wallTone.rgb*=mix(vec3(1.),wash,plaster);
-   // People live here: net curtains, blinds at every height, a window left open.
+   float bright=max(wallTone.r,max(wallTone.g,wallTone.b)),dull=min(wallTone.r,min(wallTone.g,wallTone.b));
+   float plaster=smoothstep(.3,.55,dull)*solid1,far1=smoothstep(.05,.22,max(length(gx),length(gy)));
+   // Shutters and washing change colour from house to house.
+   if(works<.5&&(style==2.||style==3.)&&!shop&&solid1>.5&&bright-dull>.45*bright){float c=lot(seedF+floor(vMapUv.y)*step(2.5,style)*3.);wallTone=c<.3?wallTone:c<.55?wallTone.brg:c<.8?wallTone.ggr*.9:vec3(dot(wallTone,vec3(.5)));}
+   if(works<.5&&!shop)wallTone*=mix(vec3(1.),wash,plaster);
    if(works<.5&&facing<.5){
-    vec2 wq=vec2(pane.x*2.,pane.y),wi=floor(wq),wf=fract(wq);float far1=smoothstep(.3,1.,max(fwidth(wq.x),fwidth(wq.y)));
-    float isGlass=smoothstep(.004,.03,wallTone.b-wallTone.r)*(1.-smoothstep(.25,.4,wallTone.r)),d1=lot(wi.x*3.7+wi.y*17.3+homeId+house*5.),d2=lot(wi.x*9.1+wi.y*5.9+homeId*2.);
-    float drawn=d1<.3?step(abs(wf.x-.5),.08+.3*d2)<.5?1.:0.:d1<.62?step(.79-.43*d2,wf.y):0.;
-    vec3 cloth=(d2<.5?vec3(.62,.6,.55):d2<.75?vec3(.5,.42,.32):vec3(.42,.46,.5))*(.86+.14*sin(wf.x*95.));
-    wallTone.rgb=mix(wallTone.rgb,cloth,isGlass*mix(drawn*.72,.2,far1));
-    if(d1>.93)wallTone.rgb*=1.-.65*isGlass*(1.-far1);
     // Streaks below sills and long dry stains, different on every front.
-    float run1=lot(floor(vMapUv.x*23.)+homeId*3.+house),fall1=lot(floor(vMapUv.x*7.)+homeId+house*2.);
-    wallTone.rgb*=1.-plaster*(1.-far1)*(.13*step(.6,run1)*smoothstep(.0,.3,wf.y)*(1.-smoothstep(.3,.36,wf.y))+.12*step(.72,fall1)*smoothstep(tallM*.35,tallM,up));
+    float run1=lot(floor(vMapUv.x*23.)+homeId*3.+house),fall1=lot(floor(vMapUv.x*7.)+homeId+house*2.),fy=fract(vMapUv.y);
+    wallTone*=1.-plaster*(1.-far1)*(.13*step(.6,run1)*smoothstep(.0,.3,fy)*(1.-smoothstep(.3,.36,fy))+.12*step(.72,fall1)*smoothstep(tallM*.35,tallM,up));
    }
    // Rain marks under the eaves, splashes at the foot, and the joint between houses.
    float aaR=fwidth(runs)+1e-4,joint=parts>1.5&&facing<.5?1.-smoothstep(.006,.012+aaR,min(fract(runs),1.-fract(runs))):0.;
-   wallTone.rgb*=(1.-.5*joint*step(.5,runs)*step(runs,parts-.5))*mix(.72,1.,smoothstep(0.,1.7,up))*mix(1.,.86,smoothstep(tallM-1.3,tallM,up));
-   if(trade>0.&&up<3.3&&facing<.5){
-    float bay=fract(vMapUv.x*2.);
-    vec3 glass=mix(vec3(.018,.028,.042),vec3(.1,.14,.17),smoothstep(.4,2.6,up));
+   wallTone*=(1.-.5*joint*step(.5,runs)*step(runs,parts-.5))*mix(.72,1.,smoothstep(0.,1.7,up))*mix(1.,.86,smoothstep(tallM-1.3,tallM,up));
+   float board1=0.;
+   if(shop){
+    float sy=fract(vMapUv.y),sx=fract(vMapUv.x);board1=step(.775,sy)*step(sy,.958)*step(.02,sx)*step(sx,.98);
     vec3 board=trade<.25?vec3(.45,.02,.02):trade<.5?vec3(.02,.1,.36):trade<.75?vec3(.02,.22,.08):vec3(.7,.26,.01);
-    wallTone.rgb=up>2.45?mix(board,vec3(.8),step(.3,bay)*step(bay,.7)*step(2.72,up)*step(up,3.02)*step(.5,fract(vMapUv.x*23.))):(bay<.06||bay>.94||up<.3)?vec3(.16,.14,.12):glass;
+    float letters=step(.24,sx)*step(sx,.76)*step(.82,sy)*step(sy,.91)*step(.42,fract(sx*22.))*step(.18,lot(floor(sx*22.)+homeId));
+    wallTone=mix(wallTone,mix(board,vec3(.85),letters*(1.-far1)),board1);
    }
-   diffuseColor*=wallTone;
-   // Separate painted plaster from blue glazing, including street shopfronts.
-   float paneMask=smoothstep(.005,.038,wallTone.b-wallTone.r)*(1.-facing);
+   if(facing>.5){wallTone=vec3(.5);front.glow=vec3(0.);front.glass=0.;front.lit=1.;}
+   diffuseColor.rgb*=wallTone;
    `).replace('#include <normal_fragment_begin>',`
-    roughnessFactor=mix(roughnessFactor,.17,paneMask);
+    roughnessFactor=mix(roughnessFactor,.4,front.glass);
     #include <normal_fragment_begin>`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-   if(trade>0.&&up>.3&&up<2.45&&facing<.5)totalEmissiveRadiance+=night*vec3(.55,.4,.22);
-   if(night>.01){
-    vec2 w=vec2(pane.x*2.,pane.y),i=floor(w),q=fract(w);
-    float r=fract(sin(dot(i+homeId,vec2(12.9898,78.233)))*43758.5453),aa=max(fwidth(w.x),fwidth(w.y));
-    float lit=step(.60,r)*step(.17,q.x)*step(q.x,.86)*step(.36,q.y)*step(q.y,.79);
-    lit=mix(lit,.105,smoothstep(.25,.9,aa));
-    totalEmissiveRadiance+=night*lit*mix(vec3(1.,.66,.31),vec3(.85,.93,1.),step(.93,r))*(.55+.5*fract(r*31.));
-   }`)
+    totalEmissiveRadiance+=front.glow+diffuseColor.rgb*(1.-front.glass)*(streetWash(up,vMapUv.x*6.4+homeId)+night*board1*1.3);
+    // Shop light falls on the reveals and the pavement side of the wall.
+    if(shop)totalEmissiveRadiance+=night*diffuseColor.rgb*(1.-front.glass)*vec3(1.,.8,.55)*.28;`))
   s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
    float breadth=length(instanceMatrix[abs(normal.x)>.5?2:0].xyz),row=length(instanceMatrix[0].xyz);
    tallM=length(instanceMatrix[1].xyz)-2.;works=step(.5,floor(instanceMatrix[0].y*1.e4+.5));
    parts=row>27.&&works<.5?floor(row/17.+.5):1.;runs=(position.x+.5)*parts;
    float bays=max(1.,floor(breadth/6.4+.5));if(abs(normal.x)<.5)bays=max(1.,floor(bays/parts+.5))*parts;
-   vMapUv=(abs(normal.x)<.5?vec2(position.x+.5,uv.y):uv)*vec2(bays,max(1.,floor(tallM/3.15+.5)));
+   vMapUv=(abs(normal.x)<.5?vec2(position.x+.5,(position.y+.5)*(tallM+2.)/tallM-2./tallM):vec2(uv.x,(position.y+.5)*(tallM+2.)/tallM-2./tallM))*vec2(bays,max(1.,floor(tallM/3.15+.5)));
    up=(position.y+.5)*(tallM+2.)-2.;facing=step(.5,abs(normal.y));
+   mat3 turnM=mat3(instanceMatrix);outW=normalize(turnM*(normal/max(vec3(dot(turnM[0],turnM[0]),dot(turnM[1],turnM[1]),dot(turnM[2],turnM[2])),vec3(1e-4))));
+   sideW=normalize(turnM*(abs(normal.x)>.5?vec3(0.,0.,-normal.x):vec3(1.,0.,0.)));
+   eyeW=cameraPosition-(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
    pane=vMapUv;homeId=floor(fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071)*97.);if(abs(normal.y)>.5)pane=vec2(0.);`)
  }
  // Roofs: rims, stains, heaters and pipes on the flat ones, courses of tiles
@@ -355,20 +295,57 @@ export function settlements(scene,t,prefs,r){
     totalEmissiveRadiance+=night*wash*vec3(.34,.185,.066)*(.55+1.6*diffuseColor.r);
    }`)
  }
- asphalt.onBeforeCompile=s=>{
+ // Carriageways: patched asphalt, worn wheel tracks, manholes, lanes by width,
+ // zebra crossings and stop lines before a junction. Lengths are in metres.
+ const carriage=major=>s=>{
   pools(s)
-  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
-    float u=abs(vMapUv.x);
-    vec3 base=texture2D(map,vMapUv*vec2(.63,.087)).rgb;
-    float aa=fwidth(u);
-    float border=1.-smoothstep(.015,.029+aa,abs(u-.84));
-    float divider=(1.-smoothstep(.011,.022+aa,u))*step(.64,fract(vMapUv.y*.099));
-    diffuseColor.rgb=mix(vec3(.094,.094,.088)+base*.24,vec3(.248,.227,.19),smoothstep(.91,1.,u));
-    diffuseColor.rgb+=vec3(.43)*(divider+border)*(1.-smoothstep(.02,.32,aa));`)
+  s.vertexShader='attribute vec2 wide;varying vec2 wideV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wideV=wide;')
+  s.fragmentShader=`varying vec2 wideV;
+   float bit(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+   float line(float d,float w,float a){return clamp((w+a-abs(d))/(2.*a),0.,1.)*min(1.,w*2./a);}
+   `+s.fragmentShader.replace('#include <map_fragment>',`
+    float m=vMapUv.x,y=vMapUv.y,w=wideV.x,j=wideV.y,u=abs(m),ax=max(fwidth(m),.01),ay=max(fwidth(y),.01),near1=1.-smoothstep(.12,.7,max(ax,ay));
+    vec3 grain=texture2D(map,vec2(m*.16,y*.087)).rgb;float rough1=texture2D(map,vec2(m*.031,y*.011)+.37).g;
+    vec3 tar=vec3(${major?'.094,.094,.09':'.125,.121,.115'})+grain*.24+(rough1-.3)*.09;
+    // Wheel tracks are polished, oil drips between them.
+    float lane=w>7.?3.6:max(2.6,w*.92),q=abs(mod(u,lane)-lane*.5);tar*=1.-.12*line(q-.85,.3,ax+.12)+.0;tar*=1.-.1*line(q,.25,ax+.15);
+    // Repairs in darker, newer asphalt, and manhole covers.
+    vec2 pc=floor(vec2((m+w)/2.4,y/9.)),pf=vec2(fract((m+w)/2.4)*2.4,fract(y/9.)*9.);float luck=bit(pc);
+    if(luck<.16){vec2 e=abs(pf-vec2(1.2,3.+2.*bit(pc+3.)))-vec2(.75+.4*bit(pc+5.),1.+2.*bit(pc+9.));tar*=1.-.3*near1*step(max(e.x,e.y),0.);}
+    vec2 mc=vec2(floor(y/37.),3.),md=vec2(m-(bit(mc)-.5)*w,fract(y/37.)*37.-18.);tar=mix(tar,vec3(.075)*(1.+.5*step(.5,fract(length(md)*9.))),near1*(1.-smoothstep(.33,.36+ax,length(md))));
+    // The gutter gathers dust.
+    tar=mix(tar,vec3(.215,.195,.16),.75*smoothstep(w-.7,w,u));
+    float clear1=smoothstep(8.6,8.8,j),paint1=0.,worn=.72+.5*(grain.g-.2);
+    if(w>7.){
+     paint1=line(u-.28,.08,ax)+line(u-(w-.8),.09,ax)+line(u-3.95,.07,ax)*step(fract(y/12.),.42);
+    }else if(w>3.1){
+     paint1=(line(m,.07,ax)*(w>5.?1.:step(fract(y/9.),.5))+(w>3.6?line(u-(w-.45),.06,ax):0.))*clear1;
+    }
+    if(j<19.9&&w<7.){
+     float walk1=line(j-6.7,1.5,ay)*step(u,w-.35);paint1=max(paint1,walk1*mix(step(fract(m+.25),.5),.5,smoothstep(.2,.7,ax)));
+     if(w>3.1)paint1=max(paint1,line(j-9.2,.2,ay)*step(0.,m)*step(u,w-.4));
+    }
+    diffuseColor.rgb=mix(tar,vec3(.56,.55,.52),clamp(paint1,0.,1.)*worn*(1.-smoothstep(.5,2.6,ax)));`)
+ }
+ // Pavements: a light kerb beside the gutter, then concrete slabs with joints,
+ // tactile strips and patches of moss and dust.
+ const kerbed=s=>{
+  pools(s)
+  s.vertexShader='attribute vec2 wide;varying vec2 wideV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wideV=wide;')
+  s.fragmentShader='varying vec2 wideV;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    float m=vMapUv.x,y=vMapUv.y,u=abs(m)-wideV.x,ax=max(fwidth(m),.01),near1=1.-smoothstep(.06,.4,max(ax,fwidth(y)));
+    vec3 grain=texture2D(map,vec2(m*.3,y*.3)).rgb,dirt1=texture2D(map,vec2(m*.05,y*.021)).rgb;
+    vec2 slab=abs(fract(vec2(u*2.5,y*2.5+.5*step(.5,fract(u*1.25))))-.5)*2.;float joint=smoothstep(.86,.95,max(slab.x,slab.y));
+    vec3 pav=mix(vec3(.30,.285,.262),vec3(.33,.225,.19),step(.62,fract(sin(floor(y/140.)*7.7)*91.)))*(.7+.9*grain.g+.5*dirt1.g);
+    pav*=1.-.34*joint*near1;
+    float tact=step(abs(u-1.15),.2);pav=mix(pav,vec3(.40,.33,.16)*(.8+.5*grain.g),tact*near1*.45);
+    pav=mix(pav,vec3(.46,.45,.43)*(.8+.5*grain.g)*(1.-.3*step(.97,fract(y))*near1),step(u,.24));
+    diffuseColor.rgb=pav*(1.-.4*smoothstep(.1,0.,u+.02));`)
  }
  const plain=(color,k)=>new T.MeshLambertMaterial({color,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:k})
- const plainLit=(color,k)=>{const m=plain(color,k);m.onBeforeCompile=pools;m.customProgramCacheKey=()=>'lit-street';return m}
- const paving=[asphalt,plainLit(0x5d5c5b,-5),plain(0x6a5d50,-5),plain(0xb59c76,-4)]
+ const lane1=(code,k,name)=>{const m=plain(0xffffff,k);m.map=t.aerial_asphalt_01;m.onBeforeCompile=code;m.customProgramCacheKey=()=>name;return m}
+ asphalt.onBeforeCompile=carriage(true);asphalt.customProgramCacheKey=()=>'main-road'
+ const paving=[asphalt,lane1(carriage(false),-5,'side-street'),plain(0x6a5d50,-5),plain(0xb59c76,-4),lane1(kerbed,-3,'pavement')]
  const canopy=treesOf(r,mobile),leafShade=flat(0x171507,{map:blob('#ffffff',18),transparent:true,opacity:.57,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),leaf=new T.PlaneGeometry(1,1)
  // The exact shadow of a box on flat ground: a point is dark when the line
  // from it towards the sun meets the footprint before the roof is passed.
@@ -652,7 +629,25 @@ export function settlements(scene,t,prefs,r){
    }
    for(let k=0;k<n;k++){
     const x=(v.getUint16(k*6,true)*metres-2500)*o.fx,q=(v.getUint16(k*6+2,true)*metres-2500)*o.fz,s=clamp(v.getUint8(k*6+4)/24,.55,1.9)
-    if(open(x,q)&&Math.hypot(x+ox-11880,q+oz+2250)>150)halls.push([x,q,s])
+    if(open(x,q)&&Math.hypot(x+ox-11967,q+oz+2375)>150)halls.push([x,q,s])
+   }
+  }
+  // A surveyed mosque stands beside its road, never on it.
+  for(let k=halls.length-1;k>=0;k--){
+   const hall=halls[k];let bad=true
+   for(let turn=0;turn<5&&bad;turn++){
+    bad=false
+    for(const [c,p] of strips){if(c===rail)continue;for(let e=1;e<p.length;e++){
+     const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,u=clamp(((hall[0]-x)*dx+(hall[1]-v)*dz)/(dx*dx+dz*dz||1)),a=hall[0]-x-dx*u,b=hall[1]-v-dz*u,d=Math.hypot(a,b),need=16*hall[2]+widths[c]/2+1
+     if(d<need){bad=true;const l=Math.hypot(dx,dz)||1,g=(need-d+1)/(d||1);if(d>.5){hall[0]+=a*g;hall[1]+=b*g}else{hall[0]-=dz/l*need;hall[1]+=dx/l*need}}
+    }}
+    if(late())yield
+   }
+   if(bad&&hall[2]>.62){hall[2]=Math.max(.5,hall[2]*.62);k++;continue}
+   if(bad||!open(hall[0],hall[1]))halls.splice(k,1)
+  }
+  {
+   {
    }
   }
   // A long block has to be clear at both ends, too.
@@ -754,10 +749,28 @@ export function settlements(scene,t,prefs,r){
   // A lane only stands where somebody lives: no empty street grids in the fields.
   const homes=new Set(),lived=(x,v)=>{const i=Math.floor(x/110),j=Math.floor(v/110);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(homes.has((i+a)*4096+j+b))return true;return false}
   for(const l of lots)homes.add(Math.floor(l[0]/110)*4096+Math.floor(l[1]/110))
-  const buffers=paving.map(()=>({p:[],uv:[],lit:[],idx:[]})),step=t.step;let work=0
+  const buffers=paving.map(()=>({p:[],uv:[],lit:[],wide:[],idx:[]})),step=t.step;let work=0
+  // Roads end where a mosque, stadium or shopping centre stands.
+  const ways=[],meet=new Map(),spotOf=(x,v)=>Math.round(x)*8192+Math.round(v)
   for(const [k,p] of strips){
+   if(!t.landmark||k===rail){ways.push([k,p]);continue}
+   const pad=widths[k]/2+1.5;let run=[]
+   const close=()=>{if(run.length>1)ways.push([k,run]);run=[]}
+   for(let e=0;e<p.length;e++){
+    const [x,v]=p[e],free1=!t.landmark(x+ox,v+oz,pad)
+    if(e){
+     const [a,b]=p[e-1],d=Math.hypot(x-a,v-b),n=Math.ceil(d/5);let was=!t.landmark(a+ox,b+oz,pad)
+     if(d<600&&(t.occupied(a+ox,b+oz)||t.occupied(x+ox,v+oz)||t.occupied((a+x)/2+ox,(b+v)/2+oz)||d>90))for(let q=1;q<=n;q++){const X1=a+(x-a)*q/n,V1=b+(v-b)*q/n,now=!t.landmark(X1+ox,V1+oz,pad);if(was&&!now){run.push([X1,V1]);close()}else if(!was&&now)run.push([X1,V1]);was=now}
+    }
+    if(free1)run.push([x,v])
+   }
+   close();if(late())yield
+  }
+  if(!mobile)for(const [k,p] of ways)if(k<6)for(const [i,[x,v]] of p.entries()){const s=spotOf(x,v);meet.set(s,(meet.get(s)||0)+(i&&i<p.length-1?2:1))}
+  const crossing=([x,v])=>(meet.get(spotOf(x,v))||0)>2
+  for(const [k,p] of ways){
    if(k<4&&p.length>1)z.main.push(p.map(([x,v])=>[x+ox,v+oz]))
-   const out=buffers[k<5?0:k===5?1:k===rail?2:3],half=widths[k]/2
+   const out=buffers[k<5?0:k===5?1:k===rail?2:3],half=widths[k]/2,walk=!mobile&&!prefs.fast&&(k===3||k===4||k===5)
    if(mobile&&k===5&&strips.length>900&&work%2){work++;continue}
    let gone=1
    for(let e=1;e<p.length;e++){
@@ -770,18 +783,29 @@ export function settlements(scene,t,prefs,r){
      const lo=Math.min(s,s+f)/step,hi=Math.max(s,s+f)/step
      for(let q=Math.ceil(lo);q<=hi;q++)cuts.push((q*step-s)/f)
     }
+    const M=!mobile&&k<6&&crossing(p[e-1]),N=!mobile&&k<6&&crossing(p[e]),jam=u=>Math.min(20,M?u*d:20,N?(1-u)*d:20),bend=[]
+    if(M||N)for(const u of [d>40?20/d:.5,d>40?1-20/d:.5]){cuts.push(u);bend.push(u)}
     cuts.sort((a,b)=>a-b)
     let from=0
     for(const to of cuts){
-     if((to-from)*d<7&&to<1||to<=from)continue
+     if((to-from)*d<7&&to<1&&!bend.includes(to)||to<=from)continue
      const mx=ax+dx*(from+to)/2,mz=az+dz*(from+to)/2
      if(!near(mx,mz,-210)){
       const n=out.p.length/3
       for(const [u,extra] of [[from,-.6],[to,.6]])for(const s of [-1,1]){
        const x=ax+dx*u+dx/d*extra-s*dz/d*half,v=az+dz*u+dz/d*extra+s*dx/d*half
-       out.p.push(x-ox,t.meshHeight(x,v)+(k<5?.42:.34),v-oz);out.uv.push(s,u*d+extra);out.lit.push(lamps?start+u*d:-9)
+       out.p.push(x-ox,t.meshHeight(x,v)+(k<5?.42:.34),v-oz);out.uv.push(k<6?s*half:s,u*d+extra);out.lit.push(lamps?start+u*d:-9);out.wide.push(half,jam(u))
       }
       out.idx.push(n,n+1,n+2,n+1,n+3,n+2)
+      // Pavements lie below the carriageways, so that crossings stay clear.
+      if(walk&&lamps){
+       const W=buffers[4],n=W.p.length/3,wide=half+(k===5?1.9:2.4)
+       for(const [u,extra] of [[from,-.6],[to,.6]])for(const s of [-1,1]){
+        const x=ax+dx*u+dx/d*extra-s*dz/d*wide,v=az+dz*u+dz/d*extra+s*dx/d*wide
+        W.p.push(x-ox,t.meshHeight(x,v)+.32,v-oz);W.uv.push(s*wide,u*d+extra);W.lit.push(start+u*d);W.wide.push(half,wide)
+       }
+       W.idx.push(n,n+1,n+2,n+1,n+3,n+2)
+      }
      }
      from=to
     }
@@ -792,12 +816,12 @@ export function settlements(scene,t,prefs,r){
   for(const [k,a] of buffers.entries()){
    if(!a.idx.length){lanes.push(null);continue}
    if(late())yield
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));if(k<2)g.setAttribute('lit',new T.Float32BufferAttribute(a.lit,1));g.setIndex(a.idx);yield* normals(g)
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2));if(k<2||k===4){g.setAttribute('lit',new T.Float32BufferAttribute(a.lit,1));g.setAttribute('wide',new T.Float32BufferAttribute(a.wide,2))};g.setIndex(a.idx);yield* normals(g)
    const m=new T.Mesh(g,paving[k]);root.add(m);lanes.push(m)
   }
   z.roads=lanes
   const posts=[],heads=new Set()
-  for(const [k,p] of strips){
+  for(const [k,p] of ways){
    if(k>5||mobile&&k===5&&posts.length>2400)continue
    if(late())yield
    const gap=k<2?54:k<4?62:k===4?95:88;let left=gap*.5
@@ -820,7 +844,7 @@ export function settlements(scene,t,prefs,r){
   }
   yield
   // Trees: mapped groves in Adana, elsewhere drawn from the woodland cover.
-  const trees=[],tree=(x,v,h,pine=false,kind)=>{if(Math.abs(x)<2600&&Math.abs(v)<2600&&!bare(x+ox,v+oz))trees.push([x,v,h,pine,kind])}
+  const trees=[],tree=(x,v,h,pine=false,kind)=>{if(Math.abs(x)<2600&&Math.abs(v)<2600&&!bare(x+ox,v+oz)&&!t.occupied(x+ox,v+oz))trees.push([x,v,h,pine,kind])}
   // Olives along the Aegean and Mediterranean shores, poplars inland.
   const shore=ox<-640000||(ox<-480000&&oz>-200000)||oz>20000
   if(o.core){
@@ -919,7 +943,7 @@ export function settlements(scene,t,prefs,r){
    on(z.yards,3900+5800*scale);on(z.lawns,4200+9500*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
    if(z.lamps)z.lamps.visible=day.night>.03
    on(z.trees,r+1800);on(z.leafShade,Math.min(r,prefs.fast?3150:6700)+1500)
-   if(z.roads)z.roads.forEach((m,k)=>{if(m)m.visible=flat<(k?Math.min(road,9900):road)})
+   if(z.roads)z.roads.forEach((m,k)=>{if(m)m.visible=flat<(k===4?5200:k?Math.min(road,9900):road)})
    // Homes are stored largest first or shuffled, so distant districts draw a prefix.
    const part=d>(mobile?7000:12500)?.34:d>(mobile?3800:6500)?.6:1
    for(const m of [z.wall,z.roof,z.pitch,z.shade,z.gear])if(m)m.count=m.instanceMatrix.count>240?Math.ceil(m.instanceMatrix.count*part):m.instanceMatrix.count

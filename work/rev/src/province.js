@@ -1,4 +1,5 @@
 import {surfaces} from './finish.js'
+import {flood} from './cephe.js'
 import bridges from './bridges.json'
 import {campuses} from './settle.js'
 import {group,mat,box,bulb,rod,batch,mesh,pi} from './geo.js'
@@ -20,14 +21,14 @@ export function landscape(scene,t){
   for(let j=0;j<3;j++)for(let k=-7;k<=7;k++)box(g,matWindow,k*4,3+j*4,-12.42,2.6,2.4,.2)
   batch(g,false);yards.push(g)
  }
- const monument=group(scene,11880,t.meshHeight(11880,-2250),-2250)
+ const monument=group(scene,11967,t.meshHeight(11967,-2375),-2375)
  const marble=mat(0xe5decd,.02,.8),lead=mat(0x546467,.37,.6),trim=mat(0xcfc6b2,.02,.8)
- surfaces({masonry:[marble,trim],alloy:[lead]})
+ surfaces({masonry:[marble,trim],alloy:[lead]});flood(marble,.72,110);flood(trim,.8,110);flood(lead,.6,90,[.75,.88,1])
  // Sabancı Merkez Camii: a 32 m dome 54 m above the river bank between four
  // half domes, a court with its arcade to the north, and six minarets, four of
  // 99 m and two of 75 m.
  const cap=new T.SphereGeometry(1,28,10,0,2*pi,0,pi/2),dome=(x,y,z,r,h)=>{const m=mesh(monument,cap,lead,x,y,z);m.scale.set(r,h,r);rod(monument,gilt,[x,y+h-.2,z],[x,y+h+r*.17+.8,z],.16+r*.012,.04,6)}
- const gilt=mat(0xc9a44c,.6,.35),opening=mat(0x25313a,.25,.35)
+ const gilt=mat(0xc9a44c,.6,.35),opening=mat(0x25313a,.25,.35);flood(gilt,.9,120);flood(opening,5,140,[1,.7,.36])
  // A row of tall windows along one side of a square storey.
  const lights=(half,y,h,n,wide)=>{for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])for(let k=0;k<n;k++){const u=((k+.5)/n-.5)*2*half*.9;box(monument,opening,a?a*(half+.06):u,y,b?b*(half+.06):u,a?.22:wide,h,b?.22:wide)}}
  box(monument,trim,0,-1,-22,112,3,152)
@@ -50,9 +51,9 @@ export function landscape(scene,t){
  }
  monument.rotation.y=.27
  batch(monument,false)
- const base=t.meshHeight(11880,-2250),blocks=boxes([...campuses.map(([x,z])=>[x,z-21,68,17,t.meshHeight(x,z),15,1,0]),...(([c,s])=>[[0,0,66,66,26],[0,0,36,36,52],[0,-58,68,52,9],...towers.map(([x,z,H])=>[x,z,5,5,H*.9])].map(([x,z,w,d,h])=>[11880+x*c+z*s,-2250-x*s+z*c,w,d,base,h,c,-s]))([Math.cos(.27),Math.sin(.27)])])
+ const base=t.meshHeight(11967,-2375),blocks=boxes([...campuses.map(([x,z])=>[x,z-21,68,17,t.meshHeight(x,z),15,1,0]),...(([c,s])=>[[0,0,66,66,26],[0,0,36,36,52],[0,-58,68,52,9],...towers.map(([x,z,H])=>[x,z,5,5,H*.9])].map(([x,z,w,d,h])=>[11967+x*c+z*s,-2375-x*s+z*c,w,d,base,h,c,-s]))([Math.cos(.27),Math.sin(.27)])])
  t.solids?.test(blocks)
- const crossings=[],tarmac=mat(0x55565a,.02,.92)
+ const crossings=[],tarmac=flood(mat(0x55565a,.02,.92),.55,99,[1,.66,.34])
  for(const [x,z,dx,dz,width] of bridges){
   const len=Math.hypot(dx,dz),g=group(scene,x,t.meshHeight(x,z),z)
   g.rotation.y=-Math.atan2(dz,dx)

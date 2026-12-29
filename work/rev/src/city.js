@@ -1,4 +1,5 @@
 import {surfaces} from './finish.js'
+import {fronts,frontUniforms,frontCode,shadeFront,flood} from './cephe.js'
 import * as T from 'three'
 import {group,mesh,mat,flat,box,rod,bulb,paint,batch,pi,tau,clamp} from './geo.js'
 import {day} from './daylight.js'
@@ -29,47 +30,44 @@ export function footprints(data){
  return (x,z)=>grid.get(Math.floor(x/size)+':'+Math.floor(z/size))?.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)||false
 }
 
-// Windows four bays by four floors; the second canvas is what glows at night.
-function facade(glass,shade){
- const draw=night=>paint(256,256,(c,w,h)=>{
-  c.fillStyle=night?'#000':shade?shade[0]:glass?'#8fa3b4':'#d9d4c8';c.fillRect(0,0,w,h)
-  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
-   const x=i*64,y=j*64,lit=(i*7+j*5+i*j)%9<3
-   if(night){if(lit){c.fillStyle=(i+j)%5?'#ffbd6a':'#cfe4ff';c.fillRect(x+7,y+(glass?5:14),glass?50:38,glass?46:34)}continue}
-   if(glass){
-    const g=c.createLinearGradient(x,y,x+64,y+64),tones=shade?shade.slice(1):['#3c5468','#6d8598','#8aa2b2','#31465a'];g.addColorStop(0,tones[0]);g.addColorStop(.55,(i+j)%3?tones[1]:tones[2]);g.addColorStop(1,tones[3])
-    c.fillStyle=g;c.fillRect(x+2,y+3,60,52);c.fillStyle='#c4ccd1';c.fillRect(x,y,2,64);c.fillStyle='#5a6670';c.fillRect(x,y+55,64,9)
-   }else{
-    c.fillStyle='#4a5560';c.fillRect(x+13,y+14,38,34);c.fillStyle='#f4f1e8';c.fillRect(x+31,y+14,3,34);c.fillRect(x+11,y+12,42,3)
-    c.fillStyle='#a9a397';c.fillRect(x,y+56,64,8);if(i%2){c.fillStyle='#7c776e';c.fillRect(x+8,y+40,48,3);for(let k=0;k<9;k++)c.fillRect(x+9+k*5.6,y+40,2,15)}
-   }
-  }
- })
- const map=draw(false),glow=draw(true);map.wrapS=map.wrapT=glow.wrapS=glow.wrapT=T.RepeatWrapping
- const m=new T.MeshStandardMaterial({map,emissiveMap:glow,emissive:0xffffff,vertexColors:true,roughness:glass?.28:.82,metalness:glass?.45:.03,side:T.DoubleSide})
- m.onBeforeCompile=s=>{s.uniforms.night=day.uniforms.night;s.fragmentShader='uniform float night;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=night*.9;')}
- m.metalness=.02
- const prev=m.onBeforeCompile
- m.onBeforeCompile=s=>{
-  prev(s)
-  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
-   vec2 bayUV=fract(vMapUv*4.)*64.;
-   vec2 edge=${glass?'min(bayUV-vec2(2.,9.),vec2(62.,61.)-bayUV)':'min(bayUV-vec2(13.,16.),vec2(51.,50.)-bayUV)'};
-   float glassMask=smoothstep(0.,1.4,min(edge.x,edge.y));
-   float span=max(fwidth(vMapUv.x),fwidth(vMapUv.y));
-   roughnessFactor=mix(.82,.155,mix(glassMask,${glass?'.76':'.28'},smoothstep(.01,.065,span)));
-   #include <normal_fragment_begin>`)
-  // Glass shows the city low down and the bright sky higher up, broken by
-  // clouds; each pane sits a touch crooked and blinds hang in some of them.
-  if(glass)s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   {vec2 cell=floor(vMapUv*4.);float w1=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),w2=fract(sin(dot(floor(cell/vec2(7.,5.)),vec2(39.3,11.1)))*24634.6);
-    float high=smoothstep(.5,11.,vMapUv.y),cl=.5+.5*sin(vMapUv.x*.9+vMapUv.y*.55+2.2*sin(vMapUv.y*.31+vMapUv.x*.23)),fade=1.-smoothstep(.12,.6,max(fwidth(vMapUv.x),fwidth(vMapUv.y))*4.);
-    float grey=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey)*vec3(.93,1.,1.06),.42);
-    diffuseColor.rgb*=mix(.42,1.02,high)*(.78+.5*smoothstep(.45,.8,cl)*high)*(1.+fade*(.42*(w1-.5)+.12*(w2-.5)));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.29,.26),fade*.4*step(.9,w1));
-    if(fwidth(vMapUv.x)+fwidth(vMapUv.y)<1e-6)diffuseColor.rgb=vec3(.27,.265,.255);}`)
+// The buildings themselves: no road may run through these.
+export function bodies(data){
+ const grid=new Map(),size=300,mosques=[[11967,-2375,-.27-Math.PI/2,0]]
+ const add=(x,z,r,test)=>{for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++)for(let j=Math.floor((z-r)/size);j<=Math.floor((z+r)/size);j++){const k=i+':'+j;(grid.get(k)||grid.set(k,[]).get(k)).push(test)}}
+ const turned=(x,z,a,test)=>{const c=Math.cos(a),s=Math.sin(a);return (p,q,pad)=>test((p-x)*c+(q-z)*s,(q-z)*c-(p-x)*s,pad)}
+ for(const [ring] of [...data.k.filter(v=>!surveyed(...v[0][0])),...data.m]){
+  const x=ring.reduce((s,p)=>s+p[0],0)/ring.length,z=ring.reduce((s,p)=>s+p[1],0)/ring.length
+  add(x,z,Math.max(...ring.map(p=>Math.hypot(p[0]-x,p[1]-z))),(p,q)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[d,w]=ring[j];if(b>q!==w>q&&p<(d-a)*(q-b)/(w-b)+a)hit=!hit}return hit})
  }
- m.customProgramCacheKey=()=>glass?'office-glazing':'house-glazing'
+ for(const [x,z,a,L,W] of data.s)add(x,z,L/2+20,turned(x,z,a,(u,v,pad)=>(Math.abs(u)/(L/2+7+pad))**3+(Math.abs(v)/(W/2+7+pad))**3<1))
+ for(const [x,z,a,s] of data.c)if(!surveyed(x,z))add(x,z,s*1.1+15,turned(x,z,a,(u,v,pad)=>u>-.42*s-pad&&u<.95*s+pad&&Math.abs(v)<.42*s+pad))
+ for(const [x,z] of mosques)add(x,z,130,turned(x,z,-.27,(u,v,pad)=>Math.abs(u)<44+pad&&v>-92-pad&&v<44+pad))
+ for(const [kind,x,z] of data.g)if(kind!=='anitkabir')add(x,z,40,(p,q,pad)=>Math.hypot(p-x,q-z)<14+pad)
+ return (x,z,pad=0)=>grid.get(Math.floor(x/size)+':'+Math.floor(z/size))?.some(f=>f(x,z,pad))||false
+}
+
+// Curtain walls and tall blocks of flats, from the tiles modelled in Blender.
+function facade(glass,shade=[1,1,1]){
+ const mobile=matchMedia('(pointer:coarse)').matches
+ const m=new T.MeshStandardMaterial({color:0xffffff,map:fronts().frontLook.value,vertexColors:true,roughness:.8,metalness:.02,side:T.DoubleSide})
+ m.onBeforeCompile=s=>{
+  frontUniforms(s)
+  s.vertexShader='varying vec3 eyeW,outV;varying float upM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n eyeW=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;outV=mat3(modelMatrix)*normal;upM=uv.y*12.8;')
+  s.fragmentShader='varying vec3 eyeW,outV;varying float upM;\n'+frontCode(!mobile,mobile?0:3)+shadeFront(s.fragmentShader.replace('#include <map_fragment>',`
+   vec3 eyeN=normalize(eyeW),outW=normalize(outV);if(dot(outW,eyeN)<0.)outW=-outW;
+   vec3 sideW=normalize(vec3(-outW.z,0.,outW.x)+vec3(1e-5,0.,0.)),eyeL=vec3(dot(eyeN,sideW),eyeN.y,dot(eyeN,outW)),sunL=vec3(dot(sunDir,sideW),sunDir.y,dot(sunDir,outW));
+   vec2 q=vMapUv*vec2(2.,4.),gx=dFdx(q)*vec2(.1238,1.),gy=dFdy(q)*vec2(.1238,1.);
+   float seedF=floor(dot(vColor.rgb,vec3(31.,57.,83.)));
+   Front front=frontAt(q,gx,gy,${glass?'6.':'(vColor.b>.95?4.:vColor.r<.9?1.:3.)'},seedF,upM,outW,eyeN,eyeL,sunL,${glass?'.42':'.18'},${glass?'.44':'.4'});
+   ${glass?`front.glow*=mix(vec3(1.),vec3(${shade}),1.-night*.6);
+   // Mechanical storeys behind louvres every eighteen floors.
+   float level=mod(floor(q.y),18.);if(level>16.5){float slat=step(.35,fract(q.y*9.));front.wall=vec3(.2,.21,.22)*(.6+.5*slat);front.glow=vec3(0.);front.glass=0.;}`:''}
+   diffuseColor.rgb*=front.wall;`).replace('#include <normal_fragment_begin>',`
+   roughnessFactor=mix(roughnessFactor,.4,front.glass);
+   #include <normal_fragment_begin>`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   totalEmissiveRadiance+=front.glow+diffuseColor.rgb*(1.-front.glass)*streetWash(upM,q.x*6.4);`))
+ }
+ m.customProgramCacheKey=()=>glass?'office-front'+shade:'flats-front'
  return m
 }
 // Glows only at night: aviation lights and floodlights.
@@ -108,19 +106,20 @@ export function city(scene,t,prefs){
  for(const v of data.c)if(!surveyed(v[0],v[1]))put(v[0],v[1],'mosque',v)
  for(const v of data.g)put(v[1],v[2],v[0],v)
 
- const office=facade(true),homes=facade(false),bronze=facade(true,['#b39a6b','#2f2a22','#6b5a3c','#927b4f','#241f19']),teal=facade(true,['#d7dee0','#1f4a50','#3f7f84','#6aa6a6','#173a40'])
+ const office=facade(true),homes=facade(false),bronze=facade(true,[1.08,.9,.66]),teal=facade(true,[.72,1.02,1])
  const concrete=mat(0xc3beb2,.04,.86),white=mat(0xe9e9e4,.04,.66),stone=mat(0xe3dccb,.02,.82),lead=mat(0x5d6f74,.35,.55),dark=mat(0x2b2f33,.2,.7),steel=mat(0x9ea4a8,.55,.45),
   red=mat(0xb7232c,.08,.6),grass=mat(0x3f7d34,0,.95),track=mat(0xa34a35,0,.92),tan=mat(0xd6c39a,.03,.85),gold=mat(0xc9a44c,.6,.35),asphalt=mat(0x3f4246,.04,.92)
- const lit=lamp(0xfff2cf),warning=lamp(0xff3424),pitch=new T.MeshStandardMaterial({map:pitchMap(),roughness:.95})
+ const lit=lamp(0xfff2cf),warning=lamp(0xff3424),pitch=flood(new T.MeshStandardMaterial({map:pitchMap(),roughness:.95}),.95,99,[1,.98,.92])
  const seats=new Map(),seat=c=>{let m=seats.get(c);if(m)return m
    // Rows of seats, and stairs between the blocks.
    m=new T.MeshStandardMaterial({color:c,roughness:.75,side:T.DoubleSide});m.onBeforeCompile=s=>{s.vertexShader='varying vec3 seatAt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n seatAt=position;')
     s.fragmentShader='varying vec3 seatAt;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     {float far=fwidth(seatAt.y)*2.2,row=smoothstep(.55,.8,fract(seatAt.y*2.2));diffuseColor.rgb*=mix(1.-.45*row,.8,clamp(far*1.6,0.,1.));
-     vec2 q=mod(seatAt.xz,14.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.5,.48),.6*(1.-smoothstep(.5,.9,min(q.x,14.-q.x))));}`)};m.customProgramCacheKey=()=>'stand-seats';seats.set(c,m);return m}
+     vec2 q=mod(seatAt.xz,14.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.5,.48),.6*(1.-smoothstep(.5,.9,min(q.x,14.-q.x))));}`)};m.customProgramCacheKey=()=>'stand-seats';flood(m,.62,60,[1,.97,.9]);seats.set(c,m);return m}
  const skin=new T.MeshStandardMaterial({color:0xdfe2e4,roughness:.55,metalness:.2,side:T.DoubleSide})
  const gravel=new T.MeshStandardMaterial({color:0xa9a59b,roughness:.93,vertexColors:true}),panels=new T.MeshStandardMaterial({color:0xd3cfc6,roughness:.6,metalness:.08,vertexColors:true})
  surfaces({masonry:[concrete,stone,tan],plaster:[white,red,dark],alloy:[steel,gold,lead],cladding:[skin,panels]})
+ flood(stone,.62,60);flood(lead,.55,70);flood(gold,.8,90);flood(tan,.5,50);flood(skin,.34,30,[.72,.84,1]);flood(white,.2,60);flood(track,.6,30,[1,.98,.92])
  const tints=[0xffffff,0xf3e6d0,0xd9e6f2,0xc9d2d8,0xe9d9c9,0xffffff].map(c=>new T.Color(c))
 
  // Walls and flat roof of an outline, joined into one mesh per material.
@@ -188,7 +187,9 @@ export function city(scene,t,prefs){
   const wide=clamp(best*.6,16,60),board=new T.MeshBasicMaterial({map:sign});board.userData.own=true
   mesh(g,new T.PlaneGeometry(wide,wide*96/512),board,0,h-wide*.1-1,.2)
   box(g,dark,0,3.2,0,Math.min(34,best*.45),6.4,.8);box(g,white,0,6.8,1.8,Math.min(40,best*.52),.6,4.4)
-  for(let i=0;i<5;i++)box(g,steel,((i*.37)%1-.5)*best*.5,h+3.4,-8-i*5,5,2,4)
+  // Air handlers stand on the roof, never beyond its edge.
+  const inside=(x,z)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[q,w]=ring[j];if(b>z!==w>z&&x<(q-a)*(z-b)/(w-b)+a)hit=!hit}return hit}
+  for(let i=0;i<5;i++){const u=((i*.37)%1-.5)*best*.5,v=-8-i*5,co=Math.cos(g.rotation.y),si=Math.sin(g.rotation.y);if([[-3,-3],[3,-3],[3,3],[-3,3]].every(([a,b])=>inside(mx+nx*1.2+(u+a)*co+(v+b)*si,mz+nz*1.2-(u+a)*si+(v+b)*co)))box(g,steel,u,h+.1,v,5,2,4)}
  }
  // A ring between two superellipses, at two heights.
  function band(parent,material,a0,b0,y0,a1,b1,y1,from=0,to=1){

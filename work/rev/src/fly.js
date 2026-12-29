@@ -29,6 +29,7 @@ import {tornWing} from './kanat.js'
 import {model} from './models.js'
 import {phantomFrame} from './phantom.js'
 import {vapor,tyreSmoke} from './vapor.js'
+import {water} from './deniz.js'
 import {cockpit} from './cockpit.js'
 import {preferences} from './preferences.js'
 import {chart} from './chart.js'
@@ -145,7 +146,7 @@ async function init(profile){
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena
  // Ground crew, truck and marshaller around the parked aircraft.
  const crewmen=groundCrew({scene,f,touch,notify})
- const seats=stands({f,multi,notify,moved:()=>{crewmen.clear();cams.reset?.()}}),ship=anadolu({scene,f,t,ac,touch,floor,shine:wreck.deck})
+ const seats=stands({f,multi,notify,moved:()=>{crewmen.clear();cams.reset?.()}}),ship=anadolu({scene,f,t,ac,touch,floor,shine:wreck.deck}),surf=water({scene,r,t,cam,mobile:touch})
  // Explosions are noted so that the replay shows them again.
  const film=replay({f,el,scene,studio,touch,cam,cams,canvas,others:()=>multi.pilots,missiles:()=>stores?.air.all||[]}),{fireball,down}=wreck
  wreck.fireball=(p,v,...more)=>{const at=p.clone(),go=v.clone();film.mark(()=>fireball(at,go,...more));return fireball(p,v,...more)}
@@ -480,7 +481,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   if(film.on){
    const w=film.dt*dt,g=film.ghost,view=film.step(dt);if(film.on){
    for(const o of multi.pilots)if(!o.site&&o.root){o.root.visible=false;if(o.frame)o.frame.root.visible=false}
-   ac.root.visible=true;ac.update(g,w,view.own,cam,canvas.height);mist.update(g,w,view.own,day.light,cam);rubber.update(g,w,day.light);trail.update(g);shield.update(w,day.light);wreck.update(w,day.light);fx.inside=view.own;panel3D(g,view.own);env(g,g.time,cam)
+   ac.root.visible=true;ac.update(g,w,view.own,cam,canvas.height);mist.update(g,w,view.own,day.light,cam);rubber.update(g,w,day.light);trail.update(g);shield.update(w,day.light);wreck.update(w,day.light);fx.inside=view.own;panel3D(g,view.own);env(g,g.time,cam);surf.update(g,w,day.light);surf.mirror(g,[ac.root],!view.own)
    ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:g.time,light:day.light,sweep:false,own:view.own?6:view.range+14})}
    requestAnimationFrame(tick);return
   }
@@ -509,7 +510,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    if(running){if(!ending)stores.shoot(flying?dt:0);wreck.update(flying?dt:0,day.light)}
    if(ending)finale(dt)
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
-   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;lamps();env(f,f.time,cam)
+   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special);prefs.seen=ac.root.visible;lamps();env(f,f.time,cam);surf.update(f,flying?dt:0,day.light);surf.mirror(f,[ac.root],ac.root.visible&&cams.mode!==1)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:range+14})
    dirty=false

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,paint,blob,glow,rng,poly,batch} from './geo.js'
 import {landscape} from './province.js'
-import {city,footprints} from './city.js'
+import {city,footprints,bodies} from './city.js'
 import {base} from './base.js'
 import {facilities,indicators} from './golova.js'
 import {airports,fieldsNear,inYard} from './airports.js'
@@ -35,7 +35,7 @@ export async function textures(r){
  Promise.all([data('ground.bin'),open('relief.bin'),open('tr-relief.bin')]).then(([buf,far,country])=>t.ground=elevations(new Uint16Array(buf),heights(far),countryHeights(country))),
  open('tr-cover.bin').then(buf=>t.country=countryCover(buf)),
  open('tr-ports.bin').then(buf=>t.ports=JSON.parse(new TextDecoder().decode(buf))),
- open('tr-city.bin').then(buf=>{t.city=JSON.parse(new TextDecoder().decode(buf));const taken=footprints(t.city);t.occupied=(x,z)=>inYard(x,z,18)||taken(x,z)}),
+ open('tr-city.bin').then(buf=>{t.city=JSON.parse(new TextDecoder().decode(buf));const taken=footprints(t.city);t.landmark=bodies(t.city);t.occupied=(x,z)=>inYard(x,z,18)||taken(x,z)}),
  data('town.bin').then(buf=>t.town=new Int32Array(buf)),
  open('cover.bin').then(buf=>t.cover=new Uint8Array(buf)),
  ...['homes','ways','mosques'].map(name=>open(name+'.bin').then(buf=>t[name]=cells(buf))))
