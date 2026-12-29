@@ -68,6 +68,11 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - **Kendi senaryon** (eğitim kısmı, `senaryo.js`): oyuncu her şeyi − ve + ile kendi belirler (yalnız yakıt da olur, büyük savaş da). Kol arkadaşı tankerin bir kanadındaki hortumdan dolarken oyuncu öbür tarafta dolar. Sınırlar geniş tutulur.
 - İkmal `ikmal.js` içinde: F-16, F-4, F-22 kolla (sırttaki ağız); Eurofighter ve F-35B hortumdaki sepetle. Eurofighter ve F-35B'nin yakıt borusu iniş takımı gibi düğmeyle (U) çıkıp girer; normal uçuşta hiç görünmez.
 - **Yakıt kamerası**: takip kamerasında tankere yaklaşınca düğmesi çıkar. Kolun ucunun biraz gerisinden, olabildiğince yukarıdan ve geniş açı; V kanatçıktaki ASENA yazısı ve uçağın tamamı görünür.
+- **Vurulma yeri önemli**: füze hangi tarafa denk gelirse orası bozulur (sağ kanat vurulursa kanadın ucu kopar, hidrolik arızası olur, uçak o yana çeker). Arızalı uçak indirilebilir.
+- **Arkadaşla aynı tankerden yakıt**: çevrimiçi arkadaş aynı tankeri görür, kendi uçağıyla dolar.
+- **TCG Anadolu** gemisi: F-35B kısa kalkış ve dikey iniş yapar.
+- **Üste hayat**: yer ekibi, yakıt tankeri, piste yönlendiren görevli; insanlar gerçekçi durur.
+- Yolcu uçağı trafiği ve tekrar videosuna ses istenmiyor.
 - İlk giren için tuşları tek tek açan tanıtım istenmiyor.
 
 ## Teknik
