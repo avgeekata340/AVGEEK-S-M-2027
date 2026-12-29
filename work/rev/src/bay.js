@@ -124,7 +124,7 @@ export function bay(canvas,report){
    if(p.heavy&&!ramps[p.file]){const ramp=ramps[p.file]=tankerApron(jet,touch,()=>{wake()},p);const box=new T.Scene(),bake=new T.PMREMGenerator(r);box.add(ramp.dome.clone());ramp.env=bake.fromScene(box,0,.1,1000).texture;bake.dispose();scene.add(ramp.root)}
    const holder=new T.Group();scene.add(holder)
    const plane=(p.frame||(p.phantom?phantomFrame:airframe))(holder,jet,p.heavy?ramps[p.file].env:env,p);plane.reflections(1.25)
-   if(p.display){f.phase=0;Object.assign(f,{bayOpen:1,sideOpen:1,flap:0,speedBrakeAngle:0,yaw:0,bank:0,pitch:0});p.display(jet)}
+   if(p.display){f.phase=0;Object.assign(f,{bayOpen:1,sideOpen:1,flap:0,speedBrakeAngle:0,yaw:0,bank:0,pitch:0});p.display(jet)?.then?.(()=>{r.shadowMap.needsUpdate=true;wake()})}
    craft.set(p.file,{holder,plane,phantom:!!p.phantom})
    }
   }

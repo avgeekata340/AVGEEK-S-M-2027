@@ -66,7 +66,7 @@ async function init(profile){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,98000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
- f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy
+ f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy;f.hornet=!!profile.hornet
  if(f.lightning)el("chute").textContent="VTOL"
  if(f.heavy){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])el(id).style.display="none"}
  const fingers=new Map()
@@ -78,8 +78,8 @@ async function init(profile){
  const [t,studio,{scene:jet},mobileData,canopy]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
   profile.build?{scene:profile.build()}:model(profile.file,x=>{el('bar').value=x*85}).then(data=>new GLTFLoader().parseAsync(data,'')),
-  touch&&!f.phantom&&!f.heavy&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
-  f.kind&&!f.lightning&&!f.heavy?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
+  touch&&!f.phantom&&!f.heavy&&!f.hornet&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
+  f.kind&&!f.lightning&&!f.heavy&&!f.hornet?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)

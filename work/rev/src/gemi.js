@@ -12,7 +12,7 @@ import {people,person,MOVES,OUTFITS} from './insan.js'
 import {shade,shy,SIZE} from './ekip.js'
 const UP=V(0,1,0)
 // Hook of each naval aircraft: pivot under the tail, length of the arm, in the aircraft's axes.
-const HOOK={1:{z:4.1,l:2.3},4:{z:3.9,l:2.1}}
+const HOOK={1:{z:4.1,l:2.3},4:{z:3.9,l:2.1},7:{z:3.55,l:2.4}}
 export function anadolu({scene,f,t,ac,touch,floor,shine}){
  const root=new T.Group(),dock=new T.Group();root.position.set(sea.x,0,sea.z);root.rotation.y=-sea.heading*Math.PI/180
  dock.position.set(yard.x,0,yard.z);dock.rotation.y=-yard.turn;dock.visible=root.visible=false;scene.add(root,dock)
@@ -46,6 +46,7 @@ export function anadolu({scene,f,t,ac,touch,floor,shine}){
  // The hook: arm and point, hinged under the tail; not drawn while it is up.
  function hang(){
   const h=HOOK[f.kind];if(!h||!ac.root)return
+  if(ac.hook){rig=ac.hook;return} // the Super Hornet's hook is part of its model, striped as the real one
   ac.root.updateWorldMatrix(true,true);const inv=ac.root.matrixWorld.clone().invert(),from=V(0,-6,h.z).applyMatrix4(ac.root.matrixWorld),ray=new T.Raycaster(from,V(0,1,0).transformDirection(ac.root.matrixWorld),0,14)
   const hit=ray.intersectObject(ac.root,true).find(o=>{let n=o.object;while(n){if(!n.visible)return false;n=n.parent}return true}),y=hit?hit.point.applyMatrix4(inv).y:.9
   const dark=new T.MeshStandardMaterial({color:0x2b2d30,metalness:.55,roughness:.5}),pale=new T.MeshStandardMaterial({color:0xd8d6cf,roughness:.6})
@@ -64,7 +65,7 @@ export function anadolu({scene,f,t,ac,touch,floor,shine}){
    if(!yardState&&away<(touch?14000:26000)){yardState=1;bring('tersane',dock,400).then(()=>yardState=2).catch(()=>{yardState=0})}
    root.visible=shipState===2&&far<45000;dock.visible=yardState===2&&away<(touch?16000:30000)
    if(!rig&&HOOK[f.kind]&&(f.hook>0||f.sea))hang()
-   if(rig){rig.visible=f.hook>.02;rig.rotation.x=.9*Math.min(1,f.hook)*(f.onGround?.62:1)}
+   if(rig){rig.visible=f.hook>.02||!!ac.hook;rig.rotation.x=.9*Math.min(1,f.hook)*(f.onGround?.62:1)}
    const glow=.02+1.5*day.night;for(const k of lamps)k.emissiveIntensity=glow;for(const [k,p] of floods)k.emissiveIntensity=p*day.night // deck lighting
    if(f.sea&&f.onGround)shine(a.set(f.pos.x-9*Math.sin(sea.heading*Math.PI/180+Math.PI/2),f.pos.y+15,f.pos.z+9*Math.cos(sea.heading*Math.PI/180+Math.PI/2)),430*day.night)
    if(!root.visible)return

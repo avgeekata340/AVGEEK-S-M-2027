@@ -15,7 +15,7 @@ import {landing} from './uyari.js'
 import {day,setTime} from './daylight.js'
 import {kts} from './flight.js'
 const tilt=V(),at=(lat,lon)=>[(lon-35.2)*89040,(36.97-lat)*110970],named=n=>items.findIndex(o=>o.name===n)
-const AIR=[['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['AIM-9M Sidewinder',2,'AIM-7 Sparrow',4],['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['ASRAAM',2,'Meteor',4]]
+const AIR=[['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['AIM-9M Sidewinder',2,'AIM-7 Sparrow',4],['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['ASRAAM',2,'Meteor',4],,,,['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4]]
 // Stations from left to right, for F-16, F-4, F-22 and Typhoon. A Raptor has only its bays.
 const KITS={
  ground:[['AIM-9X Sidewinder','AGM-65 Maverick','GBU-12 Paveway','Kızılötesi kamera','GBU-12 Paveway','AGM-65 Maverick','AIM-9X Sidewinder'],['AIM-9M Sidewinder','AGM-65A Maverick','GBU-12 Paveway','GBU-12 Paveway','GBU-12 Paveway','AGM-65A Maverick','AIM-9M Sidewinder'],
@@ -25,6 +25,9 @@ const KITS={
  sead:[['AIM-9X Sidewinder','AGM-88 HARM','AGM-88 HARM','Kızılötesi kamera','AGM-88 HARM','AGM-88 HARM','AIM-9X Sidewinder'],['AIM-9M Sidewinder','AGM-45 Shrike','AGM-78 Standard','GBU-12 Paveway','AGM-78 Standard','AGM-45 Shrike','AIM-9M Sidewinder'],
   ['AIM-9X Sidewinder','GBU-39 SDB','GBU-39 SDB','GBU-32 JDAM','GBU-39 SDB','GBU-39 SDB','AIM-9X Sidewinder'],['ASRAAM','Storm Shadow','Brimstone','Paveway IV','Brimstone','Storm Shadow','ASRAAM']]
 }
+const own_navy={ground:['AIM-9X Sidewinder','AGM-65 Maverick','GBU-12 Paveway','Kızılötesi kamera','GBU-12 Paveway','AGM-65 Maverick','AIM-9X Sidewinder'],armour:['AIM-9X Sidewinder','AGM-65 Maverick','AGM-65 Maverick','Kızılötesi kamera','AGM-65 Maverick','AGM-65 Maverick','AIM-9X Sidewinder'],
+ sead:['AIM-9X Sidewinder','AGM-88 HARM','AGM-88 HARM','Kızılötesi kamera','AGM-88 HARM','AGM-88 HARM','AIM-9X Sidewinder']}
+for(const k in KITS)KITS[k][7]=own_navy[k]
 export const groundKit=(plane,kind='ground')=>KITS[kind][plane].map(named)
 const airKit=k=>rack(k,[named(AIR[k][0]),AIR[k][1],named(AIR[k][2]),AIR[k][3]])
 export const MISSIONS=[
@@ -141,7 +144,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  // The scene put together by the player.
  function own(s,kind){
   // The ship is for the naval aircraft; the others begin in the air instead.
-  const naval=f.phantom||f.lightning,ship=s.air>1&&naval,up=s.air===1||s.air>1&&!naval;if(s.air>1&&!naval)notify('Gemiye yalnız F-4 ve F-35B iner · Havada başlıyorsun')
+  const naval=f.phantom||f.lightning||f.hornet,ship=s.air>1&&naval,up=s.air===1||s.air>1&&!naval;if(s.air>1&&!naval)notify('Gemiye yalnız F-4, F-35B ve F/A-18E iner · Havada başlıyorsun')
   const c=open(ship?'izmir':area(s)),land=s.tank+s.sam+s.radar+s.truck+s.store,kit=!land?airKit(kind):groundKit(kind,s.sam+s.radar&&!s.tank?'ground':s.tank>s.truck+s.store?'armour':'ground')
   w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:f.lightning?airKit(2):kit,local:{fell},blast:army.strike}
   if(!s.harm)w.mock=()=>{if(clock-(memo.told??-9)>4){memo.told=clock;notify('Vuruldun · Hasar kapalı')}}
@@ -229,7 +232,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  const high=()=>{if(clock-(memo.high??-9)>7){memo.high=clock;notify('Çok yüksekten geçtin · Alçal ve tekrar geç')}}
  // After the work: any field will do, but the landing counts.
  function homeward(){const g=f.onGround&&f.speed<28&&landing(f);if(g){if(g.mark>=task.back)end(true,'Eve döndün, iniş notun '+g.mark);else end(false,'İniş notun '+g.mark+', en az '+task.back+' gerekiyordu')}}
- const nearest=()=>{let b=null,d=1e12;for(const r of routes){if(r.length<1700&&!(r.sea&&(f.phantom||f.lightning)))continue;const e=Math.hypot(r.x-f.pos.x,r.z-f.pos.z);if(e<d){d=e;b=r}}return b}
+ const nearest=()=>{let b=null,d=1e12;for(const r of routes){if(r.length<1700&&!(r.sea&&(f.phantom||f.lightning||f.hornet)))continue;const e=Math.hypot(r.x-f.pos.x,r.z-f.pos.z);if(e<d){d=e;b=r}}return b}
  // The work of the two big aircraft: giving fuel, watching the sky, staying alive.
  const DUTY=['ver','gozcu','koru']
  function duty(){

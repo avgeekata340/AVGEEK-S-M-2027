@@ -1,5 +1,6 @@
 import {display} from './ordnance-art.js'
 import {arms,kindOf} from './typhoon.js'
+import {RAILS,NAVY,fits,navyStore} from './hornet.js'
 import {inDropZone,releaseIn,fallTime} from './drop-zone.js'
 import {gimbal} from './gimbal.js'
 import * as T from 'three'
@@ -42,6 +43,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  const rack=group(root),mounts=slots.map(n=>{
   const a=Math.abs(n)
   if(f.lightning){const m=group(rack,Math.sign(n)*(a===3?4.47:a*.56),a===3?1.62:1.11,a===3?2.1:.3);if(a===3)box(m,mat(0x545963),0,.19,0,.071,.31,1.14);else group(m);return m}
+  if(f.hornet)return group(rack,Math.sign(n)*RAILS[a][0],RAILS[a][1],RAILS[a][2]).add(new T.Group()) // its pylons are part of the airframe
   if(f.typhoon){const m=group(rack,Math.sign(n)*HOOKS[a][0],HOOKS[a][1],HOOKS[a][2]);m.add(group(m));return m} // its pylons belong to the airframe
   const y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
   const m=group(rack,n*(f.raptor?(a===3?.52:.34):f.phantom?1.4:1.29),y,f.raptor?(a===3?-1:.5):a?.32+a*.39:.38)
@@ -140,12 +142,12 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
    if(m.children.length>1)m.remove(m.children[1])
    if(!m.visible)continue
    const type=f.typhoon&&f.load[i]!==1?kindOf(items[f.load[i]]):items[f.load[i]].type
-   const hung=model(items[f.load[i]],f.typhoon);m.add(hung)
+   const hung=f.hornet?navyStore(items[f.load[i]].name):model(items[f.load[i]],f.typhoon);m.add(hung)
    if(f.typhoon)hung.position.y=i>1&&i<5&&/meteor|amraam/.test(type)?.03:-(GIRTH[type]||.1)
    if(hidden)m.visible=false
   }
   f.loadBalance=inspect(f.load.map(id=>id===0||id===1?-1:id)).balance||0
-  sensor.equip(f.load.includes(1))
+  sensor.equip(f.hornet||f.load.includes(1)) // the Super Hornet's pod sits on its cheek for good
   el('ordnance').hidden=f.onGround
   el('arm').hidden=f.onGround
   armList()
@@ -154,6 +156,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   sel=-1;missileMenu=false
   if(restore&&valid(f.plan,true))plan=f.plan.slice()
   f.plan=(rivals.plan||(rivals.armed&&plan.every(i=>i<0)?rivals.spare||fighter():plan)).slice()
+  if(f.hornet)f.plan=f.plan.map((id,i)=>items[id]&&NAVY.includes(items[id].name)&&fits(items[id].name,i)?id:-1)
   if(f.lightning)f.plan=f.plan.map((id,i)=>items[id]?.name===station(i)?id:-1)
   if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=profile.gun.rounds}
   if(!(f.rounds>6))f.rounds=profile.gun.rounds
@@ -178,7 +181,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  const euro=o=>o.category.startsWith('Typhoon')
  const station=i=>i===3?'':i===0||i===6?'AIM-9X Sidewinder':'AIM-120C AMRAAM'
- const visible=(o,i)=>f.heavy?false:f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM'].includes(o.name):f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
+ const visible=(o,i)=>f.heavy?false:f.hornet?i===gun||NAVY.includes(o.name):f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM'].includes(o.name):f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
  const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
@@ -190,7 +193,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   el('equip').disabled=el('practice').disabled=!!error
   const q=el('filterLoad').value.toLocaleUpperCase('tr'),cat=el('categoryLoad').value
   el('catalog').innerHTML=items.map((o,i)=>{
-   if(f.lightning&&o.name!==station(slot)||!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
+   if(f.lightning&&o.name!==station(slot)||f.hornet&&i!==gun&&!fits(o.name,slot)||!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
    if(i===gun)return '<button disabled>'+(profile.gun.name||o.name)+'<em>Sabit · '+profile.gun.rounds+' mermi</em></button>'
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
@@ -209,7 +212,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=f.lightning||rivals.armed?fighter():f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=f.lightning||rivals.armed?fighter():f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.hornet?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-12 Paveway','Drop tank','GBU-12 Paveway','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){

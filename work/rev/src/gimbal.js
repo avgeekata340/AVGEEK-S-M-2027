@@ -3,7 +3,7 @@ import {V,group,mat,flat,rod,bulb,box,clamp} from './geo.js'
 
 // A visual camera rig. The focus is a point on the game terrain.
 export function gimbal(root,f,el){
- const carrier=f.typhoon?group(root,0,.55,.2):group(root,.87,1.13,-2.34),ball=group(carrier,0,-.32,-.48)
+ const carrier=f.typhoon?group(root,0,.55,.2):f.hornet?group(root,-1.36,1.14,-.05):group(root,.87,1.13,-2.34),ball=group(carrier,0,-.32,-.48)
  const shell=mat(f.typhoon?0xa9b0b5:0x515e66),frame=mat(0x20282e),glass=mat(0x165973,.55,.12)
  box(carrier,shell,0,.19,0,.19,.52,.88)
  rod(carrier,shell,[0,0,-.52],[0,0,.89],.204,.16,24)
@@ -16,7 +16,7 @@ export function gimbal(root,f,el){
   bulb(ball,glass,x,0,-.326,size*.87,size*.87,.026)
   bulb(ball,flat(0x76ddfe),x-.02,.025,-.35,.013)
  }
- carrier.visible=false
+ carrier.visible=false;if(f.hornet)for(const o of carrier.children)o.traverse(m=>{if(m.isMesh)m.visible=false}) // its ATFLIR is part of the airframe
  const eyePoint=V(),anchor=V(),origin=V(),up=V(),axis=V(),basis=new T.Matrix4(),inverse=new T.Quaternion()
  const wings=el('bankWings')
  const button=el('bomb'),hud=el('irView'),tools=el('sensorTools')

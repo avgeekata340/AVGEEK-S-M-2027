@@ -1,8 +1,8 @@
 // Orders written for one aircraft each: what that machine is really used for. The
 // first is open, each one opens the next. `scramble`: starts on the runway.
 // `back`: after the work is done the aircraft has to be landed as well.
-const S='Solotürk, ',F='Pençe, ',R='Raptor, ',E='Tayfun, ',J='Şimşek, ',T='Asena 01, ',K='Barış 01, '
-const u=(kind,line,fuel,at,drain)=>({kind,name:['Solotürk ','Pençe ','Raptor ','Tayfun ','Şimşek '][kind]+(11+(at*3+kind*7)%80),line,fuel,at,drain})
+const S='Solotürk, ',F='Pençe, ',R='Raptor, ',E='Tayfun, ',J='Şimşek, ',H='Hornet, ',T='Asena 01, ',K='Barış 01, '
+const u=(kind,line,fuel,at,drain)=>({kind,name:['Solotürk ','Pençe ','Raptor ','Tayfun ','Şimşek ',,,'Hornet '][kind]+(11+(at*3+kind*7)%80),line,fuel,at,drain})
 const rows={
  0:['F-16 SOLOTÜRK görevleri',[
   ['rota',[[37.98,32.6],[38.2,32.85],[37.85,33.05],[37.98,32.6]],'Gösteri provası',S+'gösteri hattını tanı. Dört noktadan 400 metrenin altında geç.',{low:400}],
@@ -58,7 +58,14 @@ const rows={
   ['gozcu','kayseri','Alçaktan gelenler',K+'alçaktan uçuyorlar, radar onları geç görür. Üç düşman uçağını düşürt.',{goal:{kills:3},leaks:2,sky:{first:[['foe',true]],every:38,mix:['foe','foe','civil'],low:.7,near:90000}}],
   ['koru','konya','Göz hedefte',K+'iki uçak doğrudan sana geliyor. Sen düşersen bütün filo kör kalır.',{foes:[2,2],guard:2}],
   ['gozcu','diyarbakir','GİZLİ · Gece gözü',K+'gece, dört düşman uçağı. İkisi kaçarsa görev biter. Sana güveniyoruz.',{hour:1,goal:{kills:4},leaks:2,sky:{first:['foe','civil'],every:34,mix:['foe','foe','civil'],low:.4,near:90000}}],
-  ['gozcu','konya','Bütün gökyüzü',K+'altı düşman uçağı, bir kayıp pilot, onlarca yolcu uçağı. Hepsi senin elinde. Sonra eve dön.',{goal:{kills:6,saved:1},leaks:3,lost:1,sky:{first:['foe','civil','foe'],every:28,mix:['foe','foe','civil'],near:90000,squad:4,fuel:700},back:45}]]]
+  ['gozcu','konya','Bütün gökyüzü',K+'altı düşman uçağı, bir kayıp pilot, onlarca yolcu uçağı. Hepsi senin elinde. Sonra eve dön.',{goal:{kills:6,saved:1},leaks:3,lost:1,sky:{first:['foe','civil','foe'],every:28,mix:['foe','foe','civil'],near:90000,squad:4,fuel:700},back:45}]]],
+ 7:['F/A-18E Super Hornet görevleri',[
+  ['rota',[[38.35,26.55],[38.6,26.3],[38.9,26.55],[38.6,26.85]],'Körfez devriyesi',H+'gemiden önce denizi tanı. Dört noktadan 500 metrenin altında geç.',{low:500}],
+  ['inis','TCGA-28','Kancayla dönüş',H+'güverte hazır. Kancan ilk halatı tutsun, en az 55 puan istiyorum.',{mark:55}],
+  ['yer','harran','Radar susturma',H+'iki radar ve bir rampa. HARM’ları erken at, yaklaşma.',{kit:'sead',radar:2,sam:1}],
+  ['hava','izmir','Filonun kalkanı',H+'gemiye üç uçak geliyor. AMRAAM’larla uzaktan karşıla.',{foes:[3,2]}],
+  ['tank','polatli','Zırh avı',H+'altı tank ilerliyor. Maverick’lerle durdur, bizim dört tank arkanda.',{ours:4,tank:6}],
+  ['hava','izmir','Gece dönüşü',H+'karanlıkta dört uçak. Hepsini durdur, sonra gemiye ya da meydana in. Sana güveniyoruz.',{foes:[4,3],hour:22,back:50}]]]
 }
 const KIT={yer:'ground',konvoy:'armour',tank:'armour'}
 export const SERIES=Object.fromEntries(Object.entries(rows).map(([kind,[title,list]])=>[kind,{title,list:list.map(([k,where,name,text,more={}],i)=>({id:'u'+kind+'-'+(i+1),plane:+kind,step:i+1,kind:k,where,title:name,text,kit:KIT[k],...more}))}]))

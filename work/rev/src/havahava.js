@@ -77,7 +77,7 @@ export function guide(m,dt,ground,t=m.target){
 }
 // What each aircraft carries to notice a missile: an all-round launch detector on
 // the Raptor, a modern radar warner on the F-16, an old one on the F-4.
-const WARNER=f=>f.raptor||f.lightning?{radar:90000,ir:60000,delay:.4}:f.typhoon?{radar:55000,ir:30000,delay:.45}:f.phantom?{radar:9000,ir:3000,delay:1.5}:{radar:20000,ir:6000,delay:.8}
+const WARNER=f=>f.raptor||f.lightning?{radar:90000,ir:60000,delay:.4}:f.typhoon||f.hornet?{radar:55000,ir:30000,delay:.45}:f.phantom?{radar:9000,ir:3000,delay:1.5}:{radar:20000,ir:6000,delay:.8}
 const PLANE=['F-16','F-4','F-22','Typhoon','F-35']
 const near=k=>(k<1000?Math.round(k/10)*10+' m':(k/1000).toFixed(1).replace('.',',')+' km')
 const clockOf=(f,pos)=>{r.subVectors(pos,f.pos).applyQuaternion(new T.Quaternion().copy(f.att).invert());const h=Math.round(Math.atan2(r.x,-r.z)*6/Math.PI);return (h+12)%12||12}
@@ -143,7 +143,7 @@ export function airCombat({scene,cam,f,el,audio,notify,say,rivals,impact,sensor,
   const e=type==='air'||type==='dart'?envelope(id,f,t):null
   return {locked:lock.t>=1,target:t,ground:!!lock.ground,range:d,env:e,inRange:!e||d<=e.max&&d>=e.min,close:!!e&&d<e.min}
  }
- const quick=()=>(f.raptor||f.lightning?.7:f.typhoon?.75:f.phantom?1.5:1)
+ const quick=()=>(f.raptor||f.lightning?.7:f.typhoon||f.hornet?.75:f.phantom?1.5:1)
  function seek(dt){
   if(!lock){box.hidden=true;return}
   const id=weapon(),t=lock.target,type=items[id]?.type

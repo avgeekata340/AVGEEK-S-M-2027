@@ -8,7 +8,7 @@ import {sea,localPoint,worldPoint} from './airports.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const M=(c,r=.6,m=0,x={})=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,...x})
 // Half length ahead of the origin, half span and wing height, by aircraft.
-export const SIZE=[[9,5.2],[11,6],[11,7],[9.5,5.7],[8.5,5.6],[18.6,20],[16.8,18]]
+export const SIZE=[[9,5.2],[11,6],[11,7],[9.5,5.7],[8.5,5.6],[18.6,20],[16.8,18],[10.6,6.8]]
 // Whoever stands in the way of a rolling aircraft runs aside, and comes back
 // when it has passed. `m.off` is how far from the own place, `free` where one may stand.
 const way=new T.Vector3()

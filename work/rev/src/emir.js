@@ -3,7 +3,7 @@ import {V,clamp} from './geo.js'
 import {orders} from './ikmal.js'
 // As in the real thing: the nose is up, the nearer to the middle the more dangerous.
 // Aircraft by their number, air defence and radars by letter, a missile as M.
-const SIGN=['16','F4','22','EF','35']
+const SIGN=['16','F4','22','EF','35','KC','E7','18']
 export function warner({f,el,multi,crew,threats,audio}){
  const box=el('rwr'),g=box.getContext('2d'),known=new Map();let due=0,time=0,calm=0
  const beep=(freq,length,late=0,level=.05)=>{

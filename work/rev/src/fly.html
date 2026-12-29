@@ -433,7 +433,7 @@ body.gorev #gorevHud{top:calc(116px + env(safe-area-inset-top))}#gorevHud{max-wi
 #garage aside{margin-left:auto;color:#bbb;letter-spacing:.14em}
 #garage aside b{color:white}
 #garage aside div{height:2px;background:#fff4;margin-top:7px}
-#bayLine{display:block;height:100%;width:14.286%;background:white;transition:transform .22s}
+#bayLine{display:block;height:100%;width:12.5%;background:white;transition:transform .22s}
 #garage footer{bottom:6vh;align-items:flex-end;justify-content:space-between}
 #garage h1{font:800 clamp(27px,4.35vw,90px)/1.08 Head;letter-spacing:-.052em;margin:.17em 0 .22em;color:#fff}
 #variant{white-space:pre;letter-spacing:.17em;color:#eee}
@@ -506,7 +506,7 @@ body:has(#weapons:not([hidden])) #uav,body.filming #uav,body.min #uav,#uav[hidde
 </style></head>
 <body><div id="film" hidden><input id="filmTime" type="range" min="0" max="60" step="0.05" value="0" aria-label="Tekrar zamanı"><div><span id="filmLeft"></span><button id="filmPlay"></button><button id="filmView"></button><button id="filmSpeed"></button><button id="filmSave" class="white"></button><button id="filmClose">Kapat</button></div></div><section id="garage" aria-label="Uçak seçimi">
 <canvas id="bayView" role="img" aria-label="Hangarda seçili uçağın 3B görünümü. Sürükleyerek döndür, tekerlek veya iki parmakla yakınlaş."></canvas><div id="bayState" role="status"></div>
-<header><svg viewBox="0 0 64 38" fill="currentColor" aria-hidden="true"><path d="M0 4h25l7 13 7-13h25l-5 6H44L32 34 20 10H5zm9 10h10l3 6h-8zm46 0H45l-3 6h8z"/></svg><strong>AVGEEK</strong><span>SIM 2027</span><aside><span id="bayPlace">HANGAR</span>　 <b id="bayIndex">01</b> / 07<div><i id="bayLine"></i></div></aside></header>
+<header><svg viewBox="0 0 64 38" fill="currentColor" aria-hidden="true"><path d="M0 4h25l7 13 7-13h25l-5 6H44L32 34 20 10H5zm9 10h10l3 6h-8zm46 0H45l-3 6h8z"/></svg><strong>AVGEEK</strong><span>SIM 2027</span><aside><span id="bayPlace">HANGAR</span>　 <b id="bayIndex">01</b> / 08<div><i id="bayLine"></i></div></aside></header>
 <button id="bayPrev" aria-label="Önceki uçak"><svg viewBox="0 0 24 24"><path d="M16 3l-9 9 9 9"/></svg></button>
 <button id="bayNext" aria-label="Sonraki uçak"><svg viewBox="0 0 24 24"><path d="M8 3l9 9-9 9"/></svg></button>
 <footer><div aria-live="polite"><div id="variant"></div><h1 id="modelName"></h1><div id="tag"><svg id="flagUs" hidden viewBox="0 0 26 16"><path d="M0 0h26v16H0z" style="fill:#fff"/><path d="M0 0h26v2H0zm0 4h26v2H0zm0 4h26v2H0zm0 4h26v2H0z" style="fill:#b22234"/><path d="M0 0h11v8H0z" style="fill:#3c3b6e"/><path d="M2 2h1v1H2zm3 0h1v1H5zm3 0h1v1H8zM3.5 4h1v1h-1zm3 0h1v1h-1zM2 6h1v1H2zm3 0h1v1H5zm3 0h1v1H8z" style="fill:#fff"/></svg><svg id="flagTr" viewBox="0 0 26 16"><path d="M0 0h26v16H0zm14 5a5 5 0 1 0 0 6 4 4 0 1 1 0-6zm2 0v6l4-3z" fill-rule="evenodd"/></svg><span id="serial"></span>　·　<span id="nation">TÜRK HAVA KUVVETLERİ</span></div></div>

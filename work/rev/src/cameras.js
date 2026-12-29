@@ -19,6 +19,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
  if(profile.awacs){outline.length=0;outline.push(V(0,2.9,-16.6),V(0,12.6,16),V(0,12.6,12.5),V(0,4.6,17),V(0,8.3,2));for(const s of [-1,1])outline.push(V(17.8*s,4.2,5),V(13*s,1.4,-1),V(7.1*s,5.1,16.9),V(3.4*s,0,0))}
  else if(profile.tanker){outline.length=0;outline.push(V(0,2.6,-18.6),V(0,13.2,21),V(0,12.8,17.5),V(0,4.6,22.6),V(0,5.4,-13));for(const s of [-1,1])outline.push(V(19.9*s,4.8,8.8),V(14*s,1.6,-1.6),V(6*s,5,20.5),V(3.6*s,0,0))}
  if(profile.phantom)outline.push(V(0,2,-10),V(0,5.2,8.96),V(5.9,2.1,3.6),V(-5.9,2.1,3.6),V(0,1.4,8.7))
+ if(profile.hornet)outline.push(V(0,1.7,-10.6),V(1.8,4.9,7.2),V(-1.8,4.9,7.2),V(6.8,2,3),V(-6.8,2,3),V(0,2,7.7))
  if(profile.typhoon)outline.push(V(0,2.3,-8.6),V(0,5.3,6.6),V(5.5,1.9,5.2),V(-5.5,1.9,5.2),V(0,2.1,7.4))
  const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,profile.awacs?-12.6:profile.tanker?-13.9:-2.73)
  let aperture=0,glance=0

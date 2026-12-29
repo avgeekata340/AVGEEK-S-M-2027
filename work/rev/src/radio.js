@@ -6,7 +6,7 @@ const RATE=11025
 const pitch={LTAG:1,LTAF:1.06,LTDB:.955,LTFG:1.04,LTAN:.975,adana:1,konya:.95,antalya:1.05,ankara:.98}
 const voiceOf=u=>pitch[u]??[1,1.05,.96,1.03,.98][(u.charCodeAt(u.length-1)+u.charCodeAt(u.length-2||0))%5]
 // Who is speaking, in the order of the aircraft: key of the recordings and the name on screen.
-export const CALLSIGNS=[['solo','SOLOTÜRK 21'],['fantom','FANTOM 303'],['raptor','RAPTOR 191'],['typhoon','TAYFUN 47'],['lightning','ŞİMŞEK 242'],['asena','ASENA 01'],['baris','BARIŞ 01']]
+export const CALLSIGNS=[['solo','SOLOTÜRK 21'],['fantom','FANTOM 303'],['raptor','RAPTOR 191'],['typhoon','TAYFUN 47'],['lightning','ŞİMŞEK 242'],['asena','ASENA 01'],['baris','BARIŞ 01'],['hornet','HORNET 105']]
 export const unitName=u=>station(u).name
 export const unitFrequency=u=>{const f=station(u).f;return f+'0'.repeat(3-f.split('.')[1].length)}
 export function radio(profile,engine,source,el,prefs){

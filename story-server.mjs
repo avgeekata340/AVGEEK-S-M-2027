@@ -57,7 +57,7 @@ function quit(m,uid){
 // aircraft, rank (1 for a friend: "my own aircraft"), short missile, how many, long missile, how many, ground weapon, how many
 function gear(raw){
  const s=(numbers(raw,6)||numbers(raw,8))?.map(Math.trunc);if(!s)return null
- const [plane,rank,a,n,b,k,g=-1,c=0]=s;return plane<0||plane>4||rank<0||rank>8||[a,b,g].some(v=>v<-1||v>99)||n<0||k<0||c<0||n+k+c>6?null:s
+ const [plane,rank,a,n,b,k,g=-1,c=0]=s;return plane<0||plane>4&&plane!==7||rank<0||rank>8||[a,b,g].some(v=>v<-1||v>99)||n<0||k<0||c<0||n+k+c>6?null:s
 }
 const setup=new Map()
 function arrange(uid,input){

@@ -167,8 +167,8 @@ export function chart(el,f,clear){
   ].filter(Boolean).join(' · ')+(bands.twr?'':' · * yayınlanmış kule frekansı yok')
   el('mapNote').textContent=a.code==='LTDB'?'İki paralel pist · 210 m eksen aralığı':a.side?(a.side<0?'Askerî taraf':'Sivil taraf')+' · rakım 1.031 m':a.code==='LTFG'?'Tek pist · deniz ve Toroslar arasında':a.generic?a.role+' · rakım '+Math.round(a.h)+' m':'Tek pist · İki yön'
   // Only the aircraft with a naval version may use the ship.
-  const barred=a.sea&&!f.phantom&&!f.lightning
-  if(a.sea)el('mapNote').textContent=barred?'Gemiye yalnız F-4 ve F-35B inip kalkabilir. Uçağını değiştir.':'İzmir Körfezi · güverte 202 × 32 m · 4 halat · '+(f.lightning?'kanca ya da dikey iniş':'kanca yaklaşınca kendisi iner')
+  const barred=a.sea&&!f.phantom&&!f.lightning&&!f.hornet
+  if(a.sea)el('mapNote').textContent=barred?'Gemiye yalnız F-4, F-35B ve F/A-18E inip kalkabilir. Uçağını değiştir.':'İzmir Körfezi · güverte 202 × 32 m · 4 halat · '+(f.lightning?'kanca ya da dikey iniş':'kanca yaklaşınca kendisi iner')
   el('dep').disabled=el('arr').disabled=barred
   names.forEach(({a,b})=>b.setAttribute('aria-pressed',String(a===choice)))
  }

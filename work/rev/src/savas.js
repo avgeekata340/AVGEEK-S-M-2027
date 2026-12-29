@@ -12,7 +12,7 @@ import {RANKS,STEPS,PLANES,rankOf} from './ranks.js'
 import {bots,spot} from './botlar.js'
 import {sideOf} from './yerel.js'
 import {deploy,NAMES} from './kara.js'
-const FILES=['jet','phantom','f22','typhoon','f35b'],FLAG='avgeek.savas',rad=Math.PI/180
+const FILES=['jet','phantom','f22','typhoon','f35b',,,'hornet'],FLAG='avgeek.savas',rad=Math.PI/180
 const id=name=>items.findIndex(o=>o.name===name)
 const SHORT=[['AIM-9X Sidewinder','AIM-9M Sidewinder','AIM-9L Sidewinder','BOZDOĞAN'],['AIM-9M Sidewinder','AIM-9L Sidewinder','AIM-4 Falcon'],['AIM-9X Sidewinder','AIM-9M Sidewinder'],['ASRAAM'],['AIM-9X Sidewinder']].map(l=>l.map(id))
 const LONG=[['AIM-120C AMRAAM','AIM-120B AMRAAM','AIM-7 Sparrow','GÖKDOĞAN'],['AIM-7 Sparrow'],['AIM-120C AMRAAM','AIM-120B AMRAAM'],['Meteor','AIM-120C AMRAAM'],['AIM-120C AMRAAM']].map(l=>l.map(id))
@@ -50,14 +50,14 @@ function runway(code,other){
 }
 // Seven stations: heat seekers outside, bombs and radar missiles inside.
 export function rack(plane,[a,n,b,k,g=-1,m=0]){
- const plan=Array(7).fill(-1);if(plane===0)plan[3]=1
+ const plan=Array(7).fill(-1);if(plane===0||plane===7)plan[3]=1
  for(const i of [0,6,1,5,2,4])if(n>0&&a>=0&&plan[i]<0){plan[i]=a;n--}
  for(const i of [2,4,1,5,3,0,6])if(m>0&&g>=0&&plan[i]<0){plan[i]=g;m--}
  for(const i of [2,4,1,5,0,6])if(k>0&&b>=0&&plan[i]<0){plan[i]=b;k--}
  return plan
 }
 export function savas({cam,f,el,multi,army,ground,notify,clear,launch,leave,flying,paused}){
- MINE=f.kind<FILES.length?f.kind:0;const mine=f.kind,dialog=el('savas'),set=(e,t)=>{e=typeof e==='string'?el(e):e;if(e.textContent!==t)e.textContent=t}
+ MINE=FILES[f.kind]?f.kind:0;const mine=f.kind,dialog=el('savas'),set=(e,t)=>{e=typeof e==='string'?el(e):e;if(e.textContent!==t)e.textContent=t}
  const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
  let air=null,match=null,w=null,view='build',pick=0,drafts=[],flag=0,busy=false,ended=0,before=0,quitting=0,joined=0
  const gone=new Map()
@@ -71,7 +71,7 @@ export function savas({cam,f,el,multi,army,ground,notify,clear,launch,leave,flyi
  const seatOf=id=>match?.seats.find(s=>s.id===id),mySeat=()=>match?.seats.find(s=>s.uid===multi.id)
  // --- the scenario on the table -------------------------------------------------
  try{const s=JSON.parse(localStorage.getItem('avgeek.senaryo'));if(s){pick=s.pick|0;drafts=s.list}}catch{}
- const sound=d=>d&&[d.us,d.them].every((l,i)=>Array.isArray(l)&&l.length>=(i&&d.land?.[1]&&troops(d.land[1])?0:1)&&l.length<5&&l.every(s=>s&&s.plane<FILES.length&&RANKS[s.rank]&&Array.isArray(s.load)))&&[d.home,d.away].every(c=>fields.some(a=>a.code===c))
+ const sound=d=>d&&[d.us,d.them].every((l,i)=>Array.isArray(l)&&l.length>=(i&&d.land?.[1]&&troops(d.land[1])?0:1)&&l.length<5&&l.every(s=>s&&FILES[s.plane]&&RANKS[s.rank]&&Array.isArray(s.load)))&&[d.home,d.away].every(c=>fields.some(a=>a.code===c))
 drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pick])pick=0
  for(const d of drafts){d.land??=NOLAND();for(const s of [...d.us,...d.them])if(s.load.length<6)s.load=[...s.load.slice(0,4),-1,0]}
  // Friends met before stay in the list, whether or not they are in the group.
@@ -98,7 +98,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
   }
   if(s.who==='bot')top.append(select(RANKS.map((r,n)=>[n,r]),s.rank,v=>{s.rank=Number(v)},'Rütbe, yani zorluk'))
   const pal=typeof s.who==='number'
-  top.append(select([...(pal?[[-1,'Kendi uçağı']]:[]),...FILES.map((_,n)=>[n,PLANES[n]])],pal&&s.own?-1:s.plane,v=>{s.own=v==='-1';if(!s.own){s.plane=Number(v);s.load=kit(s.plane,hasLand())}},'Uçak'))
+  top.append(select([...(pal?[[-1,'Kendi uçağı']]:[]),...Object.keys(FILES).map(n=>[+n,PLANES[n]])],pal&&s.own?-1:s.plane,v=>{s.own=v==='-1';if(!s.own){s.plane=Number(v);s.load=kit(s.plane,hasLand())}},'Uçak'))
   if(i>0||side==='them'&&troops(draft().land[1])){const x=make('button','drop','✕');x.type='button';x.setAttribute('aria-label','Pilotu çıkar');x.onclick=()=>{draft()[side].splice(i,1);keep();draw()};top.append(x)}
   // Friends with their own aircraft choose its load themselves; bots leave the ground to the pilots.
   if(pal&&s.own){box.append(top);return box}
