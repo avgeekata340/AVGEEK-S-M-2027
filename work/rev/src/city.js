@@ -112,26 +112,34 @@ export function city(scene,t,prefs){
  const concrete=mat(0xc3beb2,.04,.86),white=mat(0xe9e9e4,.04,.66),stone=mat(0xe3dccb,.02,.82),lead=mat(0x5d6f74,.35,.55),dark=mat(0x2b2f33,.2,.7),steel=mat(0x9ea4a8,.55,.45),
   red=mat(0xb7232c,.08,.6),grass=mat(0x3f7d34,0,.95),track=mat(0xa34a35,0,.92),tan=mat(0xd6c39a,.03,.85),gold=mat(0xc9a44c,.6,.35),asphalt=mat(0x3f4246,.04,.92)
  const lit=lamp(0xfff2cf),warning=lamp(0xff3424),pitch=new T.MeshStandardMaterial({map:pitchMap(),roughness:.95})
- const seats=new Map(),seat=c=>seats.get(c)||seats.set(c,new T.MeshStandardMaterial({color:c,roughness:.75,side:T.DoubleSide})).get(c)
+ const seats=new Map(),seat=c=>{let m=seats.get(c);if(m)return m
+   // Rows of seats, and stairs between the blocks.
+   m=new T.MeshStandardMaterial({color:c,roughness:.75,side:T.DoubleSide});m.onBeforeCompile=s=>{s.vertexShader='varying vec3 seatAt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n seatAt=position;')
+    s.fragmentShader='varying vec3 seatAt;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    {float far=fwidth(seatAt.y)*2.2,row=smoothstep(.55,.8,fract(seatAt.y*2.2));diffuseColor.rgb*=mix(1.-.45*row,.8,clamp(far*1.6,0.,1.));
+     vec2 q=mod(seatAt.xz,14.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.5,.48),.6*(1.-smoothstep(.5,.9,min(q.x,14.-q.x))));}`)};m.customProgramCacheKey=()=>'stand-seats';seats.set(c,m);return m}
  const skin=new T.MeshStandardMaterial({color:0xdfe2e4,roughness:.55,metalness:.2,side:T.DoubleSide})
- surfaces({masonry:[concrete,stone,tan],plaster:[white,red,dark],alloy:[steel,gold,lead],cladding:[skin]})
+ const gravel=new T.MeshStandardMaterial({color:0xa9a59b,roughness:.93,vertexColors:true}),panels=new T.MeshStandardMaterial({color:0xd3cfc6,roughness:.6,metalness:.08,vertexColors:true})
+ surfaces({masonry:[concrete,stone,tan],plaster:[white,red,dark],alloy:[steel,gold,lead],cladding:[skin,panels]})
  const tints=[0xffffff,0xf3e6d0,0xd9e6f2,0xc9d2d8,0xe9d9c9,0xffffff].map(c=>new T.Color(c))
 
  // Walls and flat roof of an outline, joined into one mesh per material.
- function prism(acc,ring,base,h,tint){
+ function prism(acc,ring,base,h,tint,foot=6){
   let along=0
   const n=ring.length-1
   for(let i=0;i<n;i++){
    const [x,z]=ring[i],[X,Z]=ring[i+1],L=Math.hypot(X-x,Z-z),u=along/12.8,U=(along+L)/12.8,v=h/12.8
    const nx=(Z-z)/(L||1),nz=-(X-x)/(L||1)
    for(const [px,py,pz,a,b] of [[x,0,z,u,0],[X,0,Z,U,0],[X,h,Z,U,v],[x,0,z,u,0],[X,h,Z,U,v],[x,h,z,u,v]]){
-    acc.p.push(px-acc.x,base+py-(py?0:6),pz-acc.z);acc.n.push(nx,0,nz);acc.t.push(a,b);acc.c.push(tint.r,tint.g,tint.b)
+    acc.p.push(px-acc.x,base+py-(py?0:foot),pz-acc.z);acc.n.push(nx,0,nz);acc.t.push(a,b);acc.c.push(tint.r,tint.g,tint.b)
    }
    along+=L
   }
   const flatRing=ring.slice(0,n).map(([x,z])=>new T.Vector2(x,z))
+  // The roof lies a little below the edge of the wall, in gravel and concrete.
+  const cap=acc.top,down=h>5?.9:0,g=.82+.3*(Math.abs(Math.sin(ring[0][0]*.37+ring[0][1]*.21)*917)%1)
   for(const f of T.ShapeUtils.triangulateShape(flatRing,[]))for(const i of f){
-   acc.p.push(flatRing[i].x-acc.x,base+h,flatRing[i].y-acc.z);acc.n.push(0,1,0);acc.t.push(.01,.01);acc.c.push(tint.r*.55,tint.g*.55,tint.b*.55)
+   cap.p.push(flatRing[i].x-acc.x,base+h-down,flatRing[i].y-acc.z);cap.n.push(0,1,0);cap.t.push(flatRing[i].x/9%64,flatRing[i].y/9%64);cap.c.push(g,g,g*.97)
   }
  }
  function solid(parent,acc,material){
@@ -158,7 +166,7 @@ export function city(scene,t,prefs){
   prism(target,ring,base,h,tint)
   // A wider podium of shops under the office towers, and floor bands above.
   if(style&&h>70)prism(acc[1],scaled(ring,c,1.3),base,10,tints[3])
-  if(h>90)for(const q of [.34,.67,.985])prism(acc[0],scaled(ring,c,1.03),base+h*q,1.6,tints[1])
+  if(h>90)for(const q of [.34,.67,.985])prism(acc[5],scaled(ring,c,1.015),base+h*q,1.7,tints[1],0)
   // Plant room, and for the tallest a narrower crown with a mast.
   prism(target,scaled(ring,c,.55),base+h,h>140?12:4,tint)
   const g=group(extra,c[0]-acc[0].x,base+h,c[1]-acc[0].z)
@@ -167,8 +175,9 @@ export function city(scene,t,prefs){
  }
  function mall(acc,extra,[ring,h,name]){
   const c=middle(ring),base=t.meshHeight(...c)
-  prism(acc[1],ring,base,h,tints[1])
-  prism(acc[1],scaled(ring,c,.82),base+h,2.4,tints[3])
+  prism(acc[5],ring,base,h,tints[1])
+  prism(acc[5],scaled(ring,c,.55),base+h-.9,3.2,tints[3])
+  prism(acc[3],scaled(ring,c,.2),base+h+2.3,2.2,tints[0])
   let best=0,edge
   for(let i=0;i<ring.length-1;i++){const L=Math.hypot(ring[i+1][0]-ring[i][0],ring[i+1][1]-ring[i][1]);if(L>best){best=L;edge=i}}
   const [a,b]=[ring[edge],ring[edge+1]],mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2
@@ -284,14 +293,14 @@ export function city(scene,t,prefs){
  function build(b){
   const holder=b.root=group(root,b.x,0,b.z),extra=new T.Group()
   holder.add(extra)
-  const acc=[0,1,2,3].map(()=>({x:b.x,z:b.z,p:[],n:[],t:[],c:[]}))
+  const acc=[0,1,2,3,4,5].map(()=>({x:b.x,z:b.z,p:[],n:[],t:[],c:[]}));for(const a of acc)a.top=acc[4]
   let n=0
   for(const [kind,item] of b.items){
    if(kind==='tower')tower(acc,extra,item,n++)
    else if(kind==='mall')mall(acc,extra,item)
    else shapes[kind](extra,b,item)
   }
-  solid(holder,acc[0],homes);solid(holder,acc[1],office);solid(holder,acc[2],bronze);solid(holder,acc[3],teal)
+  solid(holder,acc[0],homes);solid(holder,acc[1],office);solid(holder,acc[2],bronze);solid(holder,acc[3],teal);solid(holder,acc[4],gravel);solid(holder,acc[5],panels)
   // One mesh per material.
   if(extra.children.length)join(extra,true)
   if(t.solids)t.solids.add(b.solid=relief(()=>b.root?[b.root]:[],{x:b.x,z:b.z,r:span/2+220,cell:4,surface:t.ground}))

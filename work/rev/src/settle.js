@@ -299,6 +299,7 @@ export function settlements(scene,t,prefs,r){
   for(const [x,v,w,d,h,kind,,y,c,s] of houses){
    if(!(++count&127)&&late())yield
    if(kind===2)continue
+   if(kind===4){const [px,pz]=at(x,v,c,s,0,d/2+.1);signs.push([px,y+4.6,pz,w*.8,1.9,1,c,s,shops[Math.floor(rand()*6)]]);continue}
    const floors=Math.max(1,Math.round((h-.6)/3.15))
    if(rand()<share){const [px,pz]=at(x,v,c,s,(rand()-.5)*w*.4,d/2+.06);doors.push([px,y-.1,pz,1,1,1,c,s])}
    if(floors<3)continue
@@ -341,6 +342,8 @@ export function settlements(scene,t,prefs,r){
  const earth=new T.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
  const soils=[0x84734c,0x978a62,0x71703f,0x8d8460,0x5c6838].map(c=>new T.Color(c))
  const asphalt=new T.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6,map:t.aerial_asphalt_01})
+ // Grass, paving, a school yard, a playing court.
+ const ground=[[0x5f6a40,0x6b7046,0x586338,0x77754c],[0x6d6c69,0x77746e,0x857f73],[0x8f8b82,0x7f8a72],[0x4d7a56,0x9c5a44,0x4f6f8f]].map(l=>l.map(c=>new T.Color(c)))
  // At night every street lamp lays a warm pool on the road below it.
  // 'lit' holds metres along the road, and is negative where there are no lamps.
  const pools=s=>{
@@ -426,7 +429,7 @@ export function settlements(scene,t,prefs,r){
   if(!o)return
   // Local offset of a surveyed point, mirrored where the land repeats.
   const X=x=>(x-o.X)*o.fx,Z=v=>(v-o.Z)*o.fz,open=(x,v)=>!near(x+ox,v+oz,-60)&&!t.occupied(x+ox,v+oz)
-  const lots=[],parks=[],gardens=[],metres=cell/65536
+  const lots=[],parks=[],gardens=[],lawns=[],metres=cell/65536
   const strips=[]
   if(o.core)for(const [k,p] of town.ways.get(o.id)||[])strips.push([k,p.map(([x,v])=>[X(x),Z(v)])])
   else{
@@ -460,11 +463,11 @@ export function settlements(scene,t,prefs,r){
   if(o.far){
    // Towns stand in blocks, buildings wall to wall along their streets; the
    // villages around them keep their separate houses.
-   const step=36,most=mobile?3800:prefs.fast?7000:device.good?(prefs.level>3?20000:15000):prefs.level>3?12000:9500,pieces=mobile||prefs.fast?1:2,pu=128,pv=52,dist=600
+   const step=36,most=mobile?3800:prefs.fast?7000:device.good?(prefs.level>3?20000:15000):prefs.level>3?12000:9500,pieces=mobile||prefs.fast?1:device.good?3:2,dist=600,each=pieces*2.2+.6
    let wanted=0
    for(let v=-cell/2+100;v<cell/2;v+=200)for(let x=-cell/2+100;x<cell/2;x+=200){
     const [town,,water]=t.country(x+ox,v+oz)
-    if(town>=38&&water<=90)wanted+=town>110?Math.min(.95,town/190)*40000/(pu*pv)*2*pieces:Math.min(.82,town/230)*(200/step)**2
+    if(town>=38&&water<=90)wanted+=town>110?Math.min(.95,town/190)*5.1*each:Math.min(.82,town/230)*(200/step)**2
    }
    const share=Math.min(1,most/(wanted||1))
    yield
@@ -473,25 +476,64 @@ export function settlements(scene,t,prefs,r){
    for(let a=Math.floor((ox-cell/2)/dist);a<=Math.floor((ox+cell/2)/dist);a++){
     for(let b=Math.floor((oz-cell/2)/dist);b<=Math.floor((oz+cell/2)/dist);b++){
      const turn=(Math.imul(a*7+b*131,2654435761)>>>26)/64*pi/2,c=Math.cos(turn),sn=Math.sin(turn),cx=(a+.5)*dist,cz=(b+.5)*dist
-     for(let i=-4;i<=4;i++)for(let j=-8;j<=8;j++){
+     // What the district is made of: an old centre of closed rows, apartment
+     // houses in their gardens, or new estates of tall blocks on lawns.
+     const chance=k=>(Math.imul(a*73+b*179+k*37,2654435761)>>>8&65535)/65536,inner=t.country(cx,cz)[0]>165,q0=chance(1)
+     const style=q0<(inner?.46:.14)?0:q0<(inner?.82:.7)?1:2,pu=100+44*chance(2),pv=(style===2?62:52)+8*chance(3),I=Math.ceil(dist/2/pu),J=Math.ceil(dist/2/pv)
+     for(let i=-I;i<=I;i++)for(let j=-J;j<=J;j++){
       const wx=cx+i*pu*c-j*pv*sn,wz=cz+i*pu*sn+j*pv*c,x=wx-ox,v=wz-oz
       if(Math.abs(wx-cx)>dist/2-30||Math.abs(wz-cz)>dist/2-30||x<-cell/2||x>=cell/2||v<-cell/2||v>=cell/2)continue
       const [town,,water]=t.country(wx,wz)
       if(town<=110||water>90)continue
-      if(rand()>Math.min(.95,town/190)*share){if(rand()<.55)parks.push([x,v,turn]);continue}
-      const floors=town>165?4+Math.floor(rand()**2*6):2+Math.floor(rand()*2.4),long=pu-11
+      if(rand()>Math.min(.95,town/190)*share){if(rand()<.55){parks.push([x,v,turn]);lawns.push([x,v,turn,pu-11,pv-11,0])}continue}
+      const floors=town>165?4+Math.floor(rand()**2*6):2+Math.floor(rand()*2.4),long=pu-11,deep=pv-11,at=(p,q)=>[x+p*c-q*sn,v+p*sn+q*c]
       // Streets on two sides of the block.
-      for(const [p,q,P,Q] of [[-pu/2,-pv/2,pu/2,-pv/2],[-pu/2,-pv/2,-pu/2,pv/2]])strips.push([5,[[x+p*c-q*sn,v+p*sn+q*c],[x+P*c-Q*sn,v+P*sn+Q*c]]])
-      for(const side of [-1,1]){
-       let from=-long/2
-       for(let q=0;q<pieces;q++){
-        const len=q===pieces-1?long/2-from:long*(.36+rand()*.28),depth=11+rand()*2.5,mid=from+len/2,off=side*(pv/2-10.5)
-        from+=len
-        const px=x+mid*c-off*sn,pz=v+mid*sn+off*c
-        if([-.45,0,.45].some(u=>road.has(spot(px+len*u*c,pz+len*u*sn))))continue
-        for(let u=-len/2;u<=len/2;u+=7)for(const w of [-6,0,6])full.add(fine(px+u*c-w*sn,pz+u*sn+w*c))
-        lots.push([px,pz,len,depth,Math.max(2,floors+Math.floor(rand()*3)-1)*3.15+.6,town>110&&rand()<.012?2:0,turn])
+      for(const [p,q,P,Q] of [[-pu/2,-pv/2,pu/2,-pv/2],[-pu/2,-pv/2,-pu/2,pv/2]])strips.push([5,[at(p,q),at(P,Q)]])
+      const put=(p,q,w,d,h,kind=0)=>{
+       const [px,pz]=at(p,q);if([-.45,0,.45].some(u=>road.has(spot(px+w*u*c,pz+w*u*sn))))return
+       for(let u=-w/2;u<=w/2;u+=7)for(let e=-d/2;e<=d/2+3;e+=6)full.add(fine(px+u*c-e*sn,pz+u*sn+e*c))
+       lots.push([px,pz,w,d,h,kind,turn])
+      },tall=n=>Math.max(2,n)*3.15+.6,z=rand()
+      if(z<.075){
+       // A small park, as every quarter has.
+       parks.push([x,v,turn]);lawns.push([x,v,turn,long,deep,0])
+      }else if(z<.11){
+       // School: a long house along one side, the yard and its playing court.
+       put(0,-deep/2+7,Math.min(62,long*.7),14,tall(4));lawns.push([...at(0,8),turn,long,deep-16,2],[...at(-long*.2,9),turn,26,14,3])
+       for(let k=0;k<5;k++)gardens.push(at((k-2)*long*.22,deep/2-2))
+      }else if(z<.145){
+       // Supermarket with its car park.
+       put(-long*.16,0,Math.min(46,long*.5),Math.min(28,deep*.62),5.6,4);lawns.push([...at(long*.3,0),turn,long*.36,deep*.86,1])
+       gardens.push(at(long/2-2,-deep/2+3),at(long/2-2,deep/2-3))
+      }else if(style===0){
+       // Closed rows: house by house, now and then a gap, trees in the court.
+       for(const side of [-1,1]){
+        let from=-long/2
+        for(let q=0;q<pieces;q++){
+         const len=q===pieces-1?long/2-from:long/pieces*(.75+rand()*.5),depth=11+rand()*2.5
+         if(rand()>.08)put(from+len/2,side*(pv/2-10.5),len,depth,tall(floors+Math.floor(rand()*4)-1));else gardens.push(at(from+len/2,side*(pv/2-12)))
+         from+=len
+        }
        }
+       if(rand()<.6)lawns.push([x,v,turn,long,deep-30,0])
+       for(let k=0;k<3;k++)gardens.push(at((rand()-.5)*long*.9,(rand()-.5)*5))
+      }else if(style===1){
+       // Apartment houses in their gardens: two fifths of the plot is built on,
+       // and the space between them grows with their height.
+       // Of the ground left over about half is grass, the rest paved or bare.
+       const n=Math.max(2,Math.floor(long/(pieces===1?40:pieces===2?27:24)))
+       for(const side of pieces===1?[0]:[-1,1])for(let k=0;k<n;k++){
+        const p=((k+.5)/n-.5)*long,f=floors+Math.floor(rand()*3)-1,w=Math.min(long/n-5-Math.max(0,f-5)*.6,pieces===1?30:22),off=(side||(k&1?1:-1))*(deep/2-9),plot=rand()
+        if(plot<.74)lawns.push([...at(p,side?side*deep/4:0),turn,long/n-1.2,side?deep/2-.8:deep,plot<.5?0:1])
+        if(rand()<.06){gardens.push(at(p,off),at(p+5,off*.5));continue}
+        put(p,off,w,12+rand()*4,tall(f));gardens.push(at(p+long/n/2,off*(rand()*1.1)))
+        if(rand()<.6)gardens.push(at(p,(rand()-.5)*6))
+       }
+      }else{
+       // An estate: a few tall blocks, lawns, paths, a car park.
+       lawns.push([x,v,turn,long,deep,0],[...at(long*.36,deep*.3),turn,long*.24,deep*.3,1])
+       const n=pieces===1?2:3+(rand()<.4),f=(town>165?9:7)+Math.floor(rand()*6)
+       for(let k=0;k<n;k++){put(((k+.5)/n-.5)*long,(k&1?1:-1)*(deep/2-14),20+rand()*5,16+rand()*3,tall(f+Math.floor(rand()*2)));for(let q=0;q<3;q++)gardens.push(at(((k+rand())/n-.5)*long,(k&1?-1:1)*deep*(.1+rand()*.36)))}
       }
      }
     }
@@ -551,6 +593,52 @@ export function settlements(scene,t,prefs,r){
     if(k*keep%1+keep<1-1e-9&&k>800)continue
     const kind=f[k]>>5,floors=f[k]&31
     lots.push([(px[k]*metres-2500)*o.fx,(pz[k]*metres-2500)*o.fz,Math.max(6,w[k]),Math.max(5.5,d[k]),kind===3?3.6:kind===2?6.5+rand()*4:floors*3.15+.6,kind,a[k]/252*pi*o.fx*o.fz])
+   }
+  }
+  if(!o.core&&!o.far){
+   // The survey holds only part of the houses of a town. Streets it left empty
+   // get theirs: facing the street, in a garden, as high as the quarter is dense.
+   const taken=new Set(),at=(x,v)=>(Math.floor(x/8)+500)*2000+Math.floor(v/8)+500,most=mobile?1200:prefs.fast?2200:device.good?7500:5000
+   let marks=0
+   for(const [x,v,w,d,,,a] of lots){if(!(++marks&31)&&late())yield;const c=Math.cos(a),s=Math.sin(a);for(let p=-w/2-4;p<=w/2+4;p+=6)for(let q=-d/2-4;q<=d/2+4;q+=6)taken.add(at(x+p*c-q*s,v+p*s+q*c))}
+   for(const [k,p] of strips){for(let e=1;e<p.length;e++){if(late())yield;const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)||1,h=widths[k]/2+1;for(let q=0;q<=d;q+=6)for(const s of [-h,0,h])taken.add(at(x+dx*q/d-dz/d*s,v+dz*q/d+dx/d*s))}}
+   let count=0
+   for(const [k,p] of strips){
+    if(k<3||k>5||count>most)continue
+    for(let e=1;e<p.length;e++){
+     if(late())yield
+     const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,L=Math.hypot(dx,dz)||1,c=dx/L,s=dz/L,turn=Math.atan2(dz,dx)
+     if(L<17)continue
+     for(const side of [-1,1])for(let q=L<40?1:9;q<L-7;){
+      const town=t.country(x+c*q+ox,v+s*q+oz)[0],w=town>110?15+rand()*8:9+rand()*5,d=town>110?12+rand()*4:8+rand()*4
+      q+=w/2;const off=side*(widths[k]/2+4+d/2),px=x+c*q-s*off,pz=v+s*q+c*off;q+=w/2+6+rand()*(town>150?7:16)
+      if(town<60||rand()>town/150||count>most)continue
+      let clear=true;for(let a=-w/2;a<=w/2&&clear;a+=5)for(let b=-d/2;b<=d/2;b+=5)if(taken.has(at(px+a*c-b*s,pz+a*s+b*c))){clear=false;break}
+      if(!clear)continue
+      for(let a=-w/2-2;a<=w/2+2;a+=6)for(let b=-d/2-2;b<=d/2+2;b+=6)taken.add(at(px+a*c-b*s,pz+a*s+b*c))
+      count++;lots.push([px,pz,w,d,(town>165?4+Math.floor(rand()**2*6):town>110?3+Math.floor(rand()*3):1+Math.floor(rand()*1.6))*3.15+.6,0,turn])
+      if(town>110&&rand()<.7)lawns.push([px-s*side*d*.75,pz+c*side*d*.75,turn,w+9,d*.9,0])
+      gardens.push([px+c*(w/2+4),pz+s*(w/2+4)]);if(rand()<.6)gardens.push([px-s*side*(d/2+6),pz+c*side*(d/2+6)])
+     }
+    }
+   }
+   // Then the inside of the blocks, square with the nearest street.
+   const lie=new Map(),area=(x,v)=>Math.floor(x/70)*4096+Math.floor(v/70)
+   for(const [k,p] of strips)if(k<6)for(let e=1;e<p.length;e++){if(!(++marks&63)&&late())yield;const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)||1;for(let q=0;q<=d;q+=35)lie.set(area(x+dx*q/d,v+dz*q/d),Math.atan2(dz,dx))}
+   const gap=mobile?46:31;let last=0
+   for(let v=-cell/2+gap/2;v<cell/2;v+=gap){
+    if(late())yield
+    for(let x=-cell/2+gap/2;x<cell/2;x+=gap){
+     if(!(++marks&15)&&late())yield
+     const town=t.country(x+ox,v+oz)[0];if(town<90)continue
+     const id=area(x,v),turn=lie.get(id)??lie.get(id+1)??lie.get(id-1)??lie.get(id+4096)??lie.get(id-4096);if(turn===undefined)continue
+     if(count>most||rand()>town/190){gardens.push([x,v]);if(rand()<.4)lawns.push([x,v,turn,gap-4,gap-6,0]);continue}
+     const c=Math.cos(turn),s=Math.sin(turn),w=town>120?15+rand()*7:10+rand()*4,d=11+rand()*4,px=x+(rand()-.5)*8,pz=v+(rand()-.5)*8
+     let clear=true;for(let a=-w/2-1;a<=w/2+1&&clear;a+=5)for(let b=-d/2-1;b<=d/2+1;b+=5)if(taken.has(at(px+a*c-b*s,pz+a*s+b*c))){clear=false;break}
+     if(!clear){if(!taken.has(at(px,pz)))gardens.push([px,pz]);continue}
+     count++;lots.push([px,pz,w,d,(town>165?4+Math.floor(rand()**2*6):town>110?3+Math.floor(rand()*3):1+Math.floor(rand()*1.6))*3.15+.6,0,turn])
+     if(rand()<.5)lawns.push([px,pz,turn,gap-3,gap-3,rand()<.7?0:1]);if(rand()<.7)gardens.push([px+c*(w/2+4),pz+s*(w/2+4)])
+    }
    }
   }
   yield
@@ -628,6 +716,22 @@ export function settlements(scene,t,prefs,r){
    if(pts.length){
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('color',new T.Float32BufferAttribute(col,4));g.setIndex(idx);if(late())yield;yield* normals(g)
     z.yards=new T.Mesh(g,earth);z.yards.renderOrder=-2001;root.add(z.yards)
+   }
+  }
+  if(lawns.length){
+   // Lawns, school yards and car parks, laid over the ground in squares.
+   const pts=[],col=[],idx=[],most=mobile?16000:prefs.fast?30000:90000,grid=mobile||prefs.fast?34:17
+   for(const [x,v,turn,w,d,kind] of lawns){
+    if(pts.length/3>most)break
+    if(late())yield
+    if(!open(x,v))continue
+    const nx=Math.max(1,Math.round(w/grid)),nz=Math.max(1,Math.round(d/grid)),n=pts.length/3,c=Math.cos(turn),s=Math.sin(turn),base=ground[kind][Math.floor(rand()*ground[kind].length)],up=kind===3?.2:.13
+    for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const p=(i/nx-.5)*w,q=(j/nz-.5)*d,e=x+p*c-q*s,k=v+p*s+q*c,g=kind?1:.8+.36*rand();pts.push(e,t.meshHeight(e+ox,k+oz)+up,k);col.push(base.r*g,base.g*g,base.b*g*(kind?1:.9+.2*rand()),kind?.95:.86)}
+    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=n+j*(nx+1)+i;idx.push(k,k+nx+1,k+1,k+1,k+nx+1,k+nx+2)}
+   }
+   if(pts.length){
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('color',new T.Float32BufferAttribute(col,4));g.setIndex(idx);if(late())yield;yield* normals(g)
+    z.lawns=new T.Mesh(g,earth);z.lawns.renderOrder=-2002;root.add(z.lawns)
    }
   }
   if(glass.length){
@@ -725,10 +829,21 @@ export function settlements(scene,t,prefs,r){
   }else{
    for(let k=0;k<houses.length&&trees.length<900;k+=3){if(late())yield;if(houses[k][2]<20)tree(houses[k][0]+houses[k][2]*.6+5,houses[k][1]+7,4+rand()*7)}
   }
-  if(o.far){
+  if(!o.core){
    // Squares and gardens of the town, and trees along its streets.
-   const green=Math.min(1,(mobile?700:prefs.fast?1700:prefs.level>3||device.good?7500:5200)/(gardens.length*2.5+1))
+   const green=Math.min(1,(mobile?1100:prefs.fast?2600:prefs.level>3||device.good?17000:12000)/(gardens.length*2.5+1))
    for(const [x,v] of gardens){if(rand()>green)continue;if(late())yield;for(let k=0,n=1+Math.floor(rand()*4);k<n;k++)tree(x+(rand()-.5)*13,v+(rand()-.5)*13,4.5+rand()*7,false,rand()<.14?5:rand()<.16?1:0)}
+   // Rows of street trees, every other house or so.
+   if(!mobile){
+    const line=prefs.fast?2200:7500;let set=0
+    for(const [k,p] of strips){
+     if(k!==5&&k!==3||set>line)continue
+     if(late())yield
+     const green=(Math.abs(Math.sin(p[0][0]*.031+p[0][1]*.017)*431)%1)<.62;if(!green)continue
+     for(let e=1;e<p.length;e++){const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)||1,off=widths[k]*.5+1.8
+      for(let q=6;q<d-5;q+=11+rand()*9)for(const m of [-1,1])if(rand()<.62){tree(x+dx*q/d-dz/d*off*m,v+dz*q/d+dx/d*off*m,4.5+rand()*4.5,false,rand()<.1?1:0);set++}}
+    }
+   }
    const most=mobile?900:prefs.fast?2200:device.good?9000:prefs.level>3?6000:4200,cut=Math.min(1,(most+(mobile?700:3000)-trees.length)/(parks.length*(mobile?7:20)+1))
    for(const [x,v,a] of parks){if(late())yield;if(rand()>cut)continue;const c=Math.cos(a),s=Math.sin(a);for(let k=0;k<(mobile?7:20);k++){const p=(rand()-.5)*104,q=(rand()-.5)*34;tree(x+p*c-q*s,v+p*s+q*c,5+rand()*8,false,rand()<.16?5:rand()<.2?1:0)}}
   }
@@ -801,7 +916,7 @@ export function settlements(scene,t,prefs,r){
    on(z.wall,3400+17500*scale);on(z.roof,3500+9300*scale);on(z.pitch,3500+9300*scale);on(z.gear,3300+2850*scale);on(z.shade,3200+8900*scale)
    // Only the cell under the aircraft and its near edges carry the small pieces.
    if(z.fittings){const close=flat<(prefs.fast?4300:5200)&&y<1100,sharp=Math.min(2.2,35/cam.fov)*(prefs.fast?.62:prefs.level>3?1.15:.9),near=device.good||prefs.level>3?1:prefs.fast?.5:.8,part=.6*(device.good||prefs.level>4?1:prefs.level>3?.75:prefs.fast?.3:.5);for(const m of z.fittings){const a=m.userData.at,away=a?Math.hypot(p.x-a[0],p.z-a[1]):0;m.visible=close&&away<1350*sharp;m.count=Math.ceil(m.instanceMatrix.count*(a&&away<800?near:part))}}
-   on(z.yards,3900+5800*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
+   on(z.yards,3900+5800*scale);on(z.lawns,4200+9500*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
    if(z.lamps)z.lamps.visible=day.night>.03
    on(z.trees,r+1800);on(z.leafShade,Math.min(r,prefs.fast?3150:6700)+1500)
    if(z.roads)z.roads.forEach((m,k)=>{if(m)m.visible=flat<(k?Math.min(road,9900):road)})
