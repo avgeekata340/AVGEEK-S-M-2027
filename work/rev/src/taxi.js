@@ -10,7 +10,7 @@ export const ramp=r=>r.ramp?r.ramp:r.code==='LTAN'?(r.side<0?[-258,-436,-1000]:[
 // From there aft along the deck, round and up to the launch line.
 export const SEATS=3,STANDS=[[11.6,45],[11.6,61],[11.6,77]]
 function deckRoute(k){
- const [x0,s0]=STANDS[k],knots=[[x0,s0],...(k?[[7.2,s0-2.54],[6.8,47]]:[[5.2,41.3]]),[.8,34],[.6,-52],[3.6,-66],[-6.6,-68],[-6.5,-50],[-6.5,-42]],path=[],put=([x,s])=>path.push(worldPoint(sea,x,s));let length=0
+ const [x0,s0]=STANDS[k],knots=[[x0,s0],...(k?[[3.3,s0-1],[2.8,46]]:[[4,44]]),[-3,39],[-3,28],[-3,-39],[-1.4,-57],[-1.4,-75],[-9.65,-75],[-9.65,-60],[-6.5,-57],[-6.5,-39]],path=[],put=([x,s])=>path.push(worldPoint(sea,x,s));let length=0
  put(knots[0])
  for(let i=1;i<knots.length-1;i++){
   const [p,q,r]=[knots[i-1],knots[i],knots[i+1]],edge=b=>{const d=Math.hypot(b[0]-q[0],b[1]-q[1]),k=Math.min(9,d*.48)/d;return q.map((v,j)=>v+(b[j]-v)*k)},u=edge(p),v=edge(r)
@@ -95,11 +95,11 @@ export function groundControls(f,dt,u){
  }
  if(!f.autoTaxi)return u
  if(u.yaw||u.roll||u.brake||u.gas||d>15){f.autoTaxi=false;f.power=0;return u}
- const p=sample(route,s+(route.a.sea?5:10)),delta=Math.atan2(p.x-f.pos.x,f.pos.z-p.z)-f.heading*rad
+ const p=sample(route,s+(route.a.sea?4:10)),delta=Math.atan2(p.x-f.pos.x,f.pos.z-p.z)-f.heading*rad
  const yaw=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*5.2,-1,1)
  const left=route.length-s
  const bend=route.path.some((p,i)=>i>0&&i<route.path.length-1&&p.s>=s&&p.s-s<45)
- const target=f.hold||left<(route.a.sea?3:12)?0:route.a.sea?2.7:bend||left<60?4.1:9.4
+ const target=f.hold||left<(route.a.sea?3:12)?0:route.a.sea?2.45:bend||left<60?4.1:9.4
  f.power=clamp(.04+.068*(target-f.speed),0,.34)
  return {...u,yaw,brake:f.speed>target+.55||target===0}
 }

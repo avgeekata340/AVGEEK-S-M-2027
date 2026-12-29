@@ -82,12 +82,12 @@ export function groundCrew({scene,f,touch,notify}){
  }
  function place(){
   for(const m of men){world(m.x,m.a,m.p.g.position);m.p.g.rotation.y=-(face+m.turn*Math.PI/180)}
-  drive(0);wedges.position.copy(at);wedges.rotation.y=-face
+  drive(0);if(cart)cart.visible=true;wedges.position.copy(at);wedges.rotation.y=-face
   const n=truck.userData.home,a=aboard?world(n[0]-.5,n[1]+.5,V()).add(V(0,1.25,0)):world(n[0]-1.25,n[1]-2.6,V()).add(V(0,.98,0)),b=world(men[2].x-.35,men[2].a,V()).add(V(0,1.08,0)),c=world((SIZE[f.kind]||SIZE[0])[1]*.2+.9,-1.2,V()).add(V(0,1.35,0)),mid=world((n[0]+men[2].x)/2-.6,men[2].a+1.3,V()).add(V(0,.05,0)),mid2=world((n[0]+men[2].x)/2-1.2,men[2].a+.4,V()).add(V(0,.05,0))
   hose.geometry.dispose();hose.geometry=new T.TubeGeometry(new T.CatmullRomCurve3([a,a.clone().add(V(0,-.6,0)).lerp(mid,.25),mid,mid2,b,c]),44,.034,8);hose.visible=true
  }
  function drive(d){const [x,a]=truck.userData.home;world(x,a+d,truck.position);truck.rotation.y=Math.PI/2-face;away=d;if(cart){world(x,a,cart.position);cart.rotation.y=-face}}
- function come(){load();if(!made)return false;if(aboard!==!!f.sea&&men.length){for(const m of men){root.remove(m.p.g);m.p.dispose()}for(const o of [truck,hose,wedges,cart])if(o)root.remove(o);men=[];cart=null}aboard=!!f.sea;if(!men.length)build();at.copy(f.pos);face=f.heading*Math.PI/180;time=since=0;const [nose,wing]=SIZE[f.kind]||SIZE[0];const l=[[-5.5,nose+15,180,'stand'],[1.7,nose-1.5,-65,'board'],[wing+1.1,-2.2,-90,'hold'],[-3.1,-1.2,75,'kneel'],aboard?[3.4,7.6,-110,'thumbs']:[wing+8.6,3,-80,'stand']];if(aboard)l[0][0]=-4.5,l[0][1]=nose+3.5;men.forEach((m,i)=>{[m.x,m.a,m.turn,m.want]=l[i];m.goal=null});place();truck.visible=!aboard;wedges.visible=true;root.visible=true;stage='work';return true}
+ function come(){load();if(!made)return false;if(aboard!==!!f.sea&&men.length){for(const m of men){root.remove(m.p.g);m.p.dispose()}for(const o of [truck,hose,wedges,cart])if(o)root.remove(o);men=[];cart=null}aboard=!!f.sea;if(!men.length)build();at.copy(f.pos);face=f.heading*Math.PI/180;time=since=0;const [nose,wing]=SIZE[f.kind]||SIZE[0];const l=[[-5.5,nose+15,180,'stand'],[1.7,nose-1.5,-65,'board'],[wing+1.1,-2.2,-90,'hold'],[-3.1,-1.2,75,'kneel'],aboard?[3.4,7.6,-110,'thumbs']:[wing+8.6,3,-80,'stand']];if(aboard)l[0]=[wing+1.6,nose*.55,-105,"stand"];men.forEach((m,i)=>{[m.x,m.a,m.turn,m.want]=l[i];m.goal=null});place();truck.visible=!aboard;wedges.visible=true;root.visible=true;stage='work';return true}
  function clear(){stage='off';root.visible=false}
  const send=(m,x,a,turn,then='stand')=>{m.goal=[x,a,turn,then]}
  return {root,clear,get stage(){return stage},get men(){return men},come,
@@ -101,7 +101,13 @@ export function groundCrew({scene,f,touch,notify}){
    const far=at.distanceTo(f.pos);if(far>420||f.crash&&far>60||!f.onGround&&far>150)return clear()
    time+=dt;since+=dt
    const [nose,wing]=SIZE[f.kind]||SIZE[0],turning=f.phase>=1&&!(f.hasFlown&&f.power<.1&&f.speed<.3)
-   if(stage==='work'&&turning){stage='clear';since=0;if(aboard){send(men[1],wing+3.2,3,-90);send(men[2],wing+2.6,2.5,-80);send(men[3],wing+6,3,-85)}else{send(men[1],-12.5,nose+4,70);send(men[2],wing+4.6,2.2,-80);send(men[3],-13.5,nose+1,70)}wedges.visible=false;hose.visible=false}
+   if(stage==='work'&&turning){stage='clear';since=0;if(aboard){
+     // Clear the forward arc before taxi, including the yellow marshaller.
+     send(men[0],wing+1.7,-4,-105);send(men[1],wing+1.1,-2,-90)
+     send(men[2],wing+1,-6,-80);send(men[3],-wing-1,-4,80)
+     if(men[4])send(men[4],wing+2,-1,-95)
+     if(cart)cart.visible=false
+    }else{send(men[1],-12.5,nose+4,70);send(men[2],wing+4.6,2.2,-80);send(men[3],-13.5,nose+1,70)}wedges.visible=false;hose.visible=false}
    if(stage==='clear'&&!aboard){if(since>5&&truck.visible)drive(Math.min(200,(since-5)**2*.55*(since<14?1:1)));if(away>150)truck.visible=false
     if(since>4&&men[2].goal===null&&men[2].x<wing+16)send(men[2],wing+16.5,4,-75)}
    rel.copy(f.pos).sub(men[0].p.g.position);const head=f.heading*Math.PI/180,ahead=-(rel.x*Math.sin(head)-rel.z*Math.cos(head)),side_=rel.x*Math.cos(head)+rel.z*Math.sin(head)

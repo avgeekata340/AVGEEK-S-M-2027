@@ -78,7 +78,7 @@ export function wingmen(scene,studio,touch){
  function update(now,dt,cam){
   const eye=cam.position
   for(const o of pilots.values()){
-   if(now-o.heard>30000){drop(o.id);continue}
+   if(now-o.heard>45000){drop(o.id);continue}
    const ahead=o.stopped?0:clamp((now-o.at)/1000,0,2.5)
    want.set(o.last[1],o.last[2],o.last[3]).addScaledVector(o.vel,ahead)
    o.error.multiplyScalar(Math.exp(-dt*3.2));o.pos.copy(want).add(o.error)

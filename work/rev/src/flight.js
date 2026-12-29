@@ -100,7 +100,10 @@ export class Flight {
  // On the flight deck. A launch from rest at full power is helped along to
  // flying speed; a hook that meets one of the four wires stops the aircraft.
  board(force,v,dt){
-  if(!this.taxi&&v<3&&this.power>.92&&(this.phantom||this.lightning))this.boost=true
+  if(!this.taxi&&v<22&&this.power>.92&&(this.phantom||this.lightning)){
+   const p=localPoint(deck,this.pos)
+   if(p.along<0&&Math.abs(p.cross)<3.5&&Math.cos((this.heading-deck.heading)*rad)>.99)this.boost=true
+  }
   if(this.power<.6||this.contactId)this.boost=false
   if(this.boost)force=Math.max(force,mass*(this.lightning?20.5:23.5)*clamp((this.spool-.3)*2.2,0,1))
   const s=localPoint(sea,this.pos).along-7

@@ -19,18 +19,23 @@ export function anadolu({scene,f,t,ac,touch,floor,shine}){
  let shipState=0,yardState=0,radar=null,lamps=[],floods=[],time=0,made=null,men=[],wires=null,rig=null,wait=0 // the naval aircraft fetch the ship before it is chosen
  const a=V(),b=V(),q=new T.Quaternion(),m4=new T.Matrix4(),one=V(1,1,1),to=V()
  // Beside the edge the deck still counts as the ground, or a low pass over the bow or stern would strike it.
- const brim=(x,z)=>Math.max(floor(x,z),floor(x-3,z),floor(x+3,z),floor(x,z-3),floor(x,z+3))
+ const brim=(x,z)=>{
+  // Continue the ramp height beneath the last collision cells at the lip.
+  const {cross,along}=localPoint(sea,{x,z})
+  const edge=worldPoint(sea,Math.max(-15.99,Math.min(15.99,cross)),Math.max(-112.99,Math.min(88.99,along)))
+  return Math.max(floor(x,z),floor(edge.x,edge.z))
+ }
  async function bring(name,parent,r){
   const d=await model(name);release(name);const {scene:g}=await new GLTFLoader().parseAsync(d,'')
   g.traverse(o=>{if(!o.isMesh)return;const k=o.material;if(k.map)k.map.anisotropy=touch?4:16;if(/ayyildiz|deck/.test(k.name))k.side=T.DoubleSide;if(/lamp|green/.test(k.name)){k.toneMapped=false;lamps.push(k)}if(/deck|house|hull|fore|wall|concrete|name|^no$|white|yellow/.test(k.name)){k.emissive=new T.Color(1,.86,.66);k.emissiveMap=k.map;if(!k.map)k.emissive.multiply(k.color);floods.push([k,/hull|name|^no$/.test(k.name)?.035:/fore|house|white/.test(k.name)?.1:.2])}if(/steel|net/.test(k.name))o.userData.thin=true})
   parent.add(g);parent.visible=true
   // The island, masts and parked aircraft are solid, and so is the yard.
-  t.solids?.add(relief(()=>[g],{x:parent.position.x,z:parent.position.z,r,cell:r>200?4:2,surface:name==='gemi'?brim:floor}));return g
+  t.solids?.add(relief(()=>[g],{x:parent.position.x,z:parent.position.z,r,cell:r>200?4:.5,surface:name==='gemi'?brim:floor}));return g
  }
  function crew(){
   // Ship's own hands: the launch officer, the landing officer aft, the men at the
   // wires, the watch along the island. [x, s, facing in degrees, vest, movement]
-  const list=[[-13.2,-33,95,0xd9a916,'stand'],[-14.4,-88,190,0xe9e7df,'hold'],[5.6,-52,-80,0x1f7a3d,'stand'],[5.9,-22,-90,0xb0221c,'stand'],[5.4,8,-90,0x2458a8,'walk'],[9.6,-70,40,0x7a4a26,'kneel'],[9.2,-100,20,0x7a4a26,'board'],[5.8,28,-60,0x2458a8,'stand']]
+  const list=[[-14.8,-20,95,0xd9a916,'stand'],[-14.4,-88,190,0xe9e7df,'hold'],[9,-52,-80,0x1f7a3d,'stand'],[6.7,-22,-90,0xb0221c,'stand'],[6.3,8,-90,0x2458a8,'walk'],[9.6,-70,40,0x7a4a26,'kneel'],[9.2,-100,20,0x7a4a26,'board'],[6.6,28,-60,0x2458a8,'stand']]
   men=list.slice(0,touch?5:8).map(([x,s,turn,vest,move],i)=>{const p=person(made,OUTFITS.deck(i,vest),{height:.97+.02*(i%4)});p.g.add(shade(1.05,.95,.6));p.g.position.set(x,sea.h,-s);p.g.rotation.y=-turn*Math.PI/180;p.pose(MOVES[move](i));root.add(p.g);return {p,x,s,turn,move,i}})
  }
  function cables(){

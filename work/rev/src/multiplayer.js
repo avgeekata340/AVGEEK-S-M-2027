@@ -10,13 +10,13 @@ import {access,reminder} from './giris.js'
 export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,frozen}){
  const dialog=el('multi'),form=el('multiAccess'),desk=el('multiDesk'),set=(id,t)=>{if(el(id).textContent!==t)el(id).textContent=t}
  const fleet=wingmen(scene,studio,touch),tags=el('tags'),labels=new Map()
- let me=null,mode='off',armed=false,out=[],after=-1,group=[],online=0,heard=0,crowd=new Map(),timer=0,busy=false,failed=0,started=performance.now(),invite=null,safe=0,lost=false,pace=0
+ let me=null,mode='off',armed=false,out=[],after=-1,group=[],online=0,heard=0,crowd=new Map(),timer=0,due=Infinity,busy=false,failed=0,started=performance.now(),invite=null,safe=0,lost=false,pace=0
  // Story Mode while a match is being flown: {id,side,able(),bots,got(match),call(match)}. See savas.js.
  let war=null,story=null
  const fallen=new Set(),absent=new Map()
 
  try{const s=JSON.parse(localStorage.getItem('avgeek.coklu'));if(s){mode=['all','group'].includes(s.mode)?s.mode:'off';armed=!!s.armed}}catch{}
- const active=()=>!!war?.local||!!me&&(!!war||mode!=='off'&&!f.training)
+ const active=()=>!!war?.local||!!me&&(!!war||!me.local&&mode!=='off'&&!f.training)
  // A mission flown alone (gorev.js) uses the same weapons without account or server.
  const own=()=>me?.id||1,tale=()=>war?.local||story
  const keep=()=>{try{localStorage.setItem('avgeek.coklu',JSON.stringify({mode,armed}))}catch{}}
@@ -55,12 +55,19 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  async function sync(){
   if(war?.local){out.length=0;return}
   if(!me||busy)return
-  busy=true;clearTimeout(timer);const at=war,sent=out.splice(0,at?20:8),before=performance.now()
+  busy=true;clearTimeout(timer);due=Infinity;let user=me;const at=war,sent=out.splice(0,at?20:8),before=performance.now()
   try{
+   if(me.local&&!war&&mode!=='off'){
+    const account=await request('reconnect')
+    if(user!==me)return
+    if(!account)throw Error("Çevrimiçi giriş gerekli.")
+    me=user=account;draw();error('')
+   }
    const r=await request('sync',{mode:at?'match':mode,armed,s:!at&&mode==='off'||f.training?null:pack(),e:sent,after,...(at&&{m:at.id,h:at.able()?1:0,b:at.bots.pack()})}),now=performance.now(),arrival=now-(now-before)/2
+   if(user!==me)return
    if(lost)notify('Çok oyunculu bağlantı geri geldi')
    lost=false;heard=now;pace=now-before;failed=0;online=r.online;if(r.id)me.id=r.id
-   if(at!==war){busy=false;soon();return} // a match began or ended while this was on its way
+   if(at!==war)return // a match began or ended while this was on its way
    const seen=new Set(r.players.map(p=>p.id))
    for(const p of r.players)if(!fallen.has(p.id)&&!((absent.get(p.id)||0)>now)&&!war?.bots.has(p.id))side(p.id,p.side,fleet.report(p,arrival))
    for(const id of [...fleet.pilots.keys()])if(!seen.has(id)&&!war?.bots.has(id))fleet.drop(id)
@@ -71,12 +78,13 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    group=r.group;if(grown?.length)notify(grown.map(p=>p.name).join(', ')+' gruba katıldı')
    story?.got(r.match);ask(r.invites[0]||story?.call(r.match));if(dialog.open)draw();else label()
   }catch(e){
+   if(user!==me)return
+   if(me.local&&dialog.open)error(e.message)
    out.unshift(...sent)
    if(e.code===401){me=null;fleet.clear();crowd.clear();draw();if(mode!=='off')notify('Oturum kapandı · Çok oyunculu menüsünden giriş yap')}
    // A few lost answers must not empty the sky.
    else if(++failed>3&&performance.now()-heard>12000&&!lost){lost=true;if(mode!=='off')notify('Çok oyunculu bağlantı zayıf, yeniden deneniyor')}
-  }
-  busy=false;soon()
+  }finally{busy=false;soon()}
  }
  // In a match everybody is a friend or an opponent.
  function side(id,s){const o=fleet.pilots.get(id);if(o){o.side=s;o.friend=!!war&&s===war.side;o.foe=!!war&&s!==war.side}}
@@ -91,16 +99,20 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  }
  // Closer company needs fresher positions. Alone or in a menu, a slow pulse is enough.
  function soon(){
-  clearTimeout(timer);if(!me||war?.local){out.length=0;return}
+  if(!me||war?.local){clearTimeout(timer);due=Infinity;out.length=0;return}
+  if(busy)return
   let near=1e9;for(const o of fleet.pilots.values())near=Math.min(near,o.range??1e9)
   const wait=failed?Math.min(8000,700*failed):document.hidden?5000:out.length?120:story?.waiting?900:war?.alone?1500:!active()||!flying()?(dialog.open?1200:3000):near<6000?350:near<40000?800:fleet.pilots.size?1200:1800
   // A slow host gets time to breathe.
-  timer=setTimeout(sync,Math.max(wait,Math.min(2500,pace)))
+  // Frequent control events must never postpone an existing heartbeat.
+  const delay=Math.max(wait,Math.min(2500,pace)),next=performance.now()+delay
+  if(due<=next)return
+  clearTimeout(timer);due=next;timer=setTimeout(()=>{due=Infinity;sync()},delay)
  }
  async function enter(op,data={name:el('multiNick').value,pass:el('multiPass').value}){
   error('');let trouble=''
   const buttons=[...form.querySelectorAll('button')];for(const b of buttons)b.disabled=true
-  try{me=await request(op,data);if(!me.key&&!me.local)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.elements.pass.value='';after=-1;notify('Hoş geldin '+me.name+' · Hesabın bu cihazda hatırlanır');draw();soon();sync()}catch(e){error(trouble=e.message)}
+  try{me=await request(op,data,false,dialog.open);if(!me.key&&!me.local)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.elements.pass.value='';after=-1;notify('Hoş geldin '+me.name+' · Hesabın bu cihazda hatırlanır');draw();soon();sync()}catch(e){error(trouble=e.message)}
   for(const b of buttons)b.disabled=false
   return trouble
  }
@@ -248,6 +260,8 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   placed.length=0;cam.updateMatrixWorld();for(const o of [...fleet.pilots.values(),...war?.targets||[]].sort((a,b)=>a.range-b.range))name(o,innerWidth,innerHeight)
  }
  document.addEventListener('visibilitychange',()=>{sync()})
+ addEventListener('online',()=>{failed=0;sync()})
+ addEventListener('pageshow',e=>{if(e.persisted)sync()})
  addEventListener('pagehide',()=>{if(me)request('sync',{mode,armed:false,s:null},true).catch(()=>{})})
  let asking=true;request('me').then(p=>{if(p&&!me){me=p;sync()}}).catch(()=>{}).finally(()=>{asking=false;form.classList.remove('wait');draw();story?.back?.()});form.classList.add('wait');draw()
  // Seen by everybody in the sky, armed or not.

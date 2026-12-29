@@ -9,6 +9,7 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
 // How long a browser stays signed in, in seconds; counted anew at every visit.
+const PRESENCE_MS = 45000;
 const LONG = 15552000;
 final class Refusal extends Exception {}
 function refuse(int $code, string $text) { throw new Refusal($text, $code); }
@@ -260,7 +261,7 @@ function arrange(int $uid, array $in): array {
    if (!$s || $first === 0 && $i === 0 && $who !== $uid) refuse(400, 'Senaryo geçersiz.');
    if ($who && $who !== $uid) {
     $p = row('SELECT p.seen,p.grp,a.name FROM ag_players p JOIN ag_pilots a ON a.id=p.uid WHERE p.uid=?', $who);
-    if (!$p || $t - (int) $p['seen'] > 20000) refuse(409, ($p ? $p['name'] : 'Arkadaşın') . ' şu an oyunda değil.');
+    if (!$p || $t - (int) $p['seen'] > PRESENCE_MS) refuse(409, ($p ? $p['name'] : 'Arkadaşın') . ' şu an oyunda değil.');
     $busy = fight($who, $t);
     if ($busy && (int) $busy['status'] === 1 && $t - (int) $busy['at'] < 3600000) refuse(409, $p['name'] . ' şu an başka bir savaşta.');
    }
@@ -322,8 +323,8 @@ function sync(int $uid, array $in): array {
     $players[] = ['id' => -$b[0] - 1, 'name' => BOTS[$b[0]], 'armed' => 1, 'r' => $by[$b[0]]['rank'], 'side' => $b[0] < 4 ? 0 : 1, 'age' => $t - (int) $m['botsat'], 's' => array_slice($b, 1, 16), 'x' => array_slice($b, 17)];
   }
  } elseif ($room >= 0) {
-  $list = $room ? rows("SELECT p.*,a.name,c.points FROM ag_players p JOIN ag_pilots a ON a.id=p.uid LEFT JOIN ag_career c ON c.uid=p.uid WHERE p.mode='group' AND p.grp=? AND p.uid<>? AND p.seen>? LIMIT 60", $room, $uid, $t - 30000)
-   : rows("SELECT p.*,a.name,c.points FROM ag_players p JOIN ag_pilots a ON a.id=p.uid LEFT JOIN ag_career c ON c.uid=p.uid WHERE p.mode='all' AND p.uid<>? AND p.seen>? LIMIT 60", $uid, $t - 30000);
+  $list = $room ? rows("SELECT p.*,a.name,c.points FROM ag_players p JOIN ag_pilots a ON a.id=p.uid LEFT JOIN ag_career c ON c.uid=p.uid WHERE p.mode='group' AND p.grp=? AND p.uid<>? AND p.seen>? LIMIT 60", $room, $uid, $t - PRESENCE_MS)
+   : rows("SELECT p.*,a.name,c.points FROM ag_players p JOIN ag_pilots a ON a.id=p.uid LEFT JOIN ag_career c ON c.uid=p.uid WHERE p.mode='all' AND p.uid<>? AND p.seen>? LIMIT 60", $uid, $t - PRESENCE_MS);
   foreach ($list as $p) $players[] = ['id' => (int) $p['uid'], 'name' => $p['name'], 'armed' => (int) $p['armed'], 'r' => rankOf((int) $p['points']), 'age' => $t - (int) $p['moved'], 's' => $p['state'] ? json_decode($p['state']) : null];
  }
  if ($room >= 0 && !empty($in['e']) && is_array($in['e'])) {
@@ -371,10 +372,10 @@ function sync(int $uid, array $in): array {
    if (!$host || (int) $e['uid'] > 0) $events[] = ['from' => (int) $e['uid'], 'name' => $e['name'] ?? $called[(int) $e['uid']] ?? '', 'kind' => $e['kind'], 'd' => json_decode($e['data'])];
  $group = [];
  if ($grp) foreach (rows('SELECT p.uid,p.seen,p.mode,p.state,a.name,c.points FROM ag_players p JOIN ag_pilots a ON a.id=p.uid LEFT JOIN ag_career c ON c.uid=p.uid WHERE p.grp=? AND p.seen>? ORDER BY a.name LIMIT 12', $grp, $t - 600000) as $p)
-  $group[] = ['id' => (int) $p['uid'], 'name' => $p['name'], 'r' => rankOf((int) $p['points']), 'on' => $t - (int) $p['seen'] < 15000, 'fly' => $p['state'] !== null && $p['mode'] === 'group'];
+  $group[] = ['id' => (int) $p['uid'], 'name' => $p['name'], 'r' => rankOf((int) $p['points']), 'on' => $t - (int) $p['seen'] < PRESENCE_MS, 'fly' => $p['state'] !== null && $p['mode'] === 'group'];
  $invites = [];
  foreach (rows('SELECT i.id,a.name FROM ag_invites i JOIN ag_pilots a ON a.id=i.sender WHERE i.target=? AND i.at>? ORDER BY i.id LIMIT 3', $uid, $t - 60000) as $i) $invites[] = ['id' => (int) $i['id'], 'name' => $i['name']];
- $online = (int) row("SELECT COUNT(*) AS n FROM ag_players WHERE mode='all' AND seen>?", $t - 15000)['n'];
+ $online = (int) row("SELECT COUNT(*) AS n FROM ag_players WHERE mode='all' AND seen>?", $t - PRESENCE_MS)['n'];
  if (random_int(0, 150) === 0) {
   run('DELETE FROM ag_events WHERE at<?', $t - 60000);
   run('DELETE FROM ag_invites WHERE at<?', $t - 120000);
@@ -509,13 +510,13 @@ function serve() {
   $to = row('SELECT a.id,a.name,p.seen FROM ag_pilots a LEFT JOIN ag_players p ON p.uid=a.id WHERE a.handle=?', handle(trim(is_string($in['name'] ?? null) ? $in['name'] : '')));
   if (!$to) refuse(404, 'Bu nickte bir oyuncu yok.');
   if ((int) $to['id'] === $uid) refuse(400, 'Bu senin nickin. Arkadaşınınkini yaz.');
-  return send(['id' => (int) $to['id'], 'name' => $to['name'], 'on' => $t - (int) $to['seen'] < 20000]);
+  return send(['id' => (int) $to['id'], 'name' => $to['name'], 'on' => $t - (int) $to['seen'] < PRESENCE_MS]);
  }
  if ($op === 'invite') {
   $to = row('SELECT a.id,a.name,p.seen,p.grp FROM ag_pilots a LEFT JOIN ag_players p ON p.uid=a.id WHERE a.handle=?', handle(trim(is_string($in['name'] ?? null) ? $in['name'] : '')));
   if (!$to) refuse(404, 'Bu nickte bir oyuncu yok.');
   if ((int) $to['id'] === $uid) refuse(400, 'Kendine istek atamazsın.');
-  if ($t - (int) $to['seen'] > 15000) refuse(409, $to['name'] . ' şu an oyunda değil.');
+  if ($t - (int) $to['seen'] > PRESENCE_MS) refuse(409, $to['name'] . ' şu an oyunda değil.');
   $me = row('SELECT grp FROM ag_players WHERE uid=?', $uid);
   if (!$me) refuse(409, 'Önce çok oyunculuya gir.');
   $grp = (int) $me['grp'];

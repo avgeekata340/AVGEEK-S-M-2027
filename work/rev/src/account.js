@@ -5,7 +5,7 @@
 import {vault,save,opened,find,same,remember,answers,profileOf,create,solo,fighting,blank} from './yerel.js'
 async function call(op,data={},last=false){
  let response;const key=vault().key
- try{response=await fetch('api/oyun.php?op='+op,{method:'POST',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:AbortSignal.timeout?.(12000)})}catch{}
+ try{response=await fetch((location.pathname.toLowerCase()==='/game'?location.pathname+'/':'')+'api/oyun.php?op='+op,{method:'POST',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:globalThis.AbortSignal?.timeout?.(12000)})}catch{}
  if(!response)throw Error('Oyun sunucusuna ulaşılamadı. İnternetini kontrol et.')
  if(!response.headers.get('content-type')?.includes('application/json'))throw Object.assign(Error('Bu adreste oyun sunucusu yok.'),{code:0})
  const result=await response.json()
@@ -32,13 +32,14 @@ function renew(){
   try{signed(await call('register',again(who)),who,true);return true}catch(e){if(e.code!==409)throw e;return false}
  })().finally(()=>{renewing=null})
 }
-async function sign(op,data){
+async function sign(op,data,onlineOnly){
  const own=find(data.name),mine=()=>same(own,data.pass)
  try{return signed(await call(op,data),data,true)}catch(e){
   // The wrong one of the two buttons: the account exists and the password fits.
   if(op==='register'&&e.code===409)try{return signed(await call('login',data),data,true)}catch(x){throw x.code===401?Error('Bu nick alınmış. Senin hesabınsa şifreyi kontrol et, değilse başka bir nick seç.'):x}
   if(op==='login'&&missing(e)&&mine())return signed(await call('register',again(data)),data,true)
   if(!absent(e))throw e
+  if(onlineOnly)throw Error('Çok oyunculu sunucuya bağlanılamadı. Çevrimiçi giriş için yeniden dene.')
  }
  if(op==='login'&&!own)throw Error('Bu cihazda bu nickte hesap yok. Kaydol düğmesine bas.')
  if(op==='login'&&!mine()||op==='register'&&own&&!mine())throw Error(op==='login'?'Şifre yanlış.':'Bu nick bu cihazda kayıtlı, şifresi farklı.')
@@ -57,15 +58,28 @@ async function who(){
 }
 const gained=c=>{const a=here||now&&find(now.name);if(a){a.career={...c};save()}if(now)now.career={...c}}
 const mine=()=>({id:now.id,name:now.name,career:{...(now.career||blank())}})
-export async function request(op,data={},last=false){
+export async function request(op,data={},last=false,onlineOnly=false){
  await opened
- if(op==='login'||op==='register'||op==='reset')return sign(op,data)
+ if(op==='login'||op==='register'||op==='reset')return sign(op,data,onlineOnly)
  if(op==='me')return who()
+ if(op==='reconnect'){
+  if(!here)return now
+  const local=here
+  // Restore the existing session first after a temporary outage.
+  const profile=await call('me')
+  if(here!==local)return now
+  if(profile&&profile.name===local.name){
+   here=null;remember(profile,null,null,true);return now=profile
+  }
+  if(await renew()&&now&&!now.local)return now
+  if(here===local)throw Error('Çevrimiçi giriş gerekli. Çıkış yapıp yeniden giriş yap.')
+  return now
+ }
  if(op==='logout'){
   if(!here)try{await call('logout')}catch(e){if(!absent(e)&&e.code!==401)throw e}
   Object.assign(vault(),{who:null,key:''});here=now=null;save();return {}
  }
- if(now&&(here||fighting(data)&&['sync','ready','go','quit'].includes(op)))return solo(op,data,mine(),gained)
+ if(now&&(here||fighting(data)&&(op==='sync'?!data.mode||data.mode==='match':['ready','go','quit'].includes(op))))return solo(op,data,mine(),gained)
  let r
  try{r=await call(op,data,last)}catch(e){
   // The server has gone: a match without friends is played here.

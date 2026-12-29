@@ -78,7 +78,7 @@ function arrange(uid,input){
    if(!s||!first&&!i&&who!==uid)no(400,'Senaryo geçersiz.')
    if(who&&who!==uid){
     const p=live.get(who),busy=fight(who,t)
-    if(!p||t-p.seen>20000)no(409,(p?p.name:'Arkadaşın')+' şu an oyunda değil.')
+    if(!p||t-p.seen>presenceMs)no(409,(p?p.name:'Arkadaşın')+' şu an oyunda değil.')
     if(busy?.status===1&&t-busy.at<3600000)no(409,p.name+' şu an başka bir savaşta.')
    }
    if(met.has(who))no(400,'Aynı pilot iki kez seçilmiş.');if(who)met.add(who)
@@ -90,13 +90,14 @@ function arrange(uid,input){
  const m={id:++serial,owner:uid,status:0,won:0,host:uid,at:t,home:input.home,away:input.away,air:input.air?1:0,bots:null,botsat:0,seats};matches.set(m.id,m);return {id:m.id}
 }
 const nameOf=s=>s.uid?sql('SELECT name FROM pilots WHERE id=?').get(s.uid).name:s.seat>7?UNITS[s.data[0]]+' '+(s.seat%8+1):BOTS[s.seat]
+const presenceMs=45000
 function sync(uid,name,input){
  const t=Date.now(),old=live.get(uid),m=fight(uid,t),war=input.mode==='match'&&m?.status===1&&input.m===m.id,mode=war?'match':['all','group'].includes(input.mode)?input.mode:'off'
  const me={uid,name,seen:t,mode,grp:old&&t-old.seen<600000?old.grp:0,armed:war||input.armed&&mode!=='off'?1:0,state:mode==='off'?null:numbers(input.s,16)}
  live.set(uid,me)
  // Room 0 is the open sky, −1 nobody, anything else one group.
  const roomOf=p=>p.mode==='all'?0:p.mode==='group'&&p.grp?p.grp:-1,room=war?5000000000+m.id:roomOf(me)
- const players=war||room<0?[]:[...live.values()].filter(p=>p!==me&&t-p.seen<30000&&roomOf(p)===room).slice(0,60).map(p=>({id:p.uid,name:p.name,armed:p.armed,r:rankOf(career(p.uid).points),age:t-p.seen,s:p.state}))
+ const players=war||room<0?[]:[...live.values()].filter(p=>p!==me&&t-p.seen<presenceMs&&roomOf(p)===room).slice(0,60).map(p=>({id:p.uid,name:p.name,armed:p.armed,r:rankOf(career(p.uid).points),age:t-p.seen,s:p.state}))
  let host=false
  if(war){
   // Someone else flies the bots once the pilot who did is paused or gone.
@@ -134,9 +135,9 @@ function sync(uid,name,input){
  }
  const after=Number.isInteger(input.after)?input.after:-1
  return {id:uid,players,last:serial,events:after<0||room<0?[]:events.filter(e=>e.id>after&&e.room===room&&e.by!==uid&&!(host&&e.from<0)).slice(0,60).map(({from,name,kind,d})=>({from,name,kind,d})),
-  group:members(me.grp,t).slice(0,12).map(p=>({id:p.uid,name:p.name,r:rankOf(career(p.uid).points),on:t-p.seen<15000,fly:!!p.state&&p.mode==='group'})),
+  group:members(me.grp,t).slice(0,12).map(p=>({id:p.uid,name:p.name,r:rankOf(career(p.uid).points),on:t-p.seen<presenceMs,fly:!!p.state&&p.mode==='group'})),
   invites:[...invites.values()].filter(i=>i.target===uid&&t-i.at<60000).slice(0,3).map(i=>({id:i.id,name:i.name})),
-  online:[...live.values()].filter(p=>p.mode==='all'&&t-p.seen<15000).length,
+  online:[...live.values()].filter(p=>p.mode==='all'&&t-p.seen<presenceMs).length,
   match:m?{id:m.id,owner:m.owner,status:m.status,won:m.won,host,home:m.home,away:m.away,air:m.air,t:t-m.at,...(m.status===2&&{career:career(uid)}),
    seats:m.seats.map(s=>({seat:s.seat,uid:s.uid,id:seatId(s),name:nameOf(s),r:seatRank(s),d:s.data,ready:s.ready,gone:s.gone?1:0,killer:s.killer,kills:m.seats.filter(x=>x.gone&&sideOf(x.seat)!==sideOf(s.seat)&&x.killer===seatId(s)).length,score:s.score}))}:null}
 }
@@ -239,14 +240,14 @@ const server=http.createServer(async(req,res)=>{
   if(op==='find'){
    const to=sql('SELECT id,name FROM pilots WHERE handle=?').get(fold(String(input.name||'').trim().normalize('NFKC')));if(!to)return fail(404,'Bu nickte bir oyuncu yok.')
    if(to.id===session.uid)return fail(400,'Bu senin nickin. Arkadaşınınkini yaz.')
-   return send(200,{id:to.id,name:to.name,on:Date.now()-(live.get(to.id)?.seen||0)<20000})
+   return send(200,{id:to.id,name:to.name,on:Date.now()-(live.get(to.id)?.seen||0)<presenceMs})
   }
   if(op==='invite'){
    const t=Date.now(),me=live.get(session.uid),to=sql('SELECT id,name FROM pilots WHERE handle=?').get(fold(String(input.name||'').trim().normalize('NFKC')))
    if(!to)return fail(404,'Bu nickte bir oyuncu yok.')
    if(to.id===session.uid)return fail(400,'Kendine istek atamazsın.')
    const him=live.get(to.id)
-   if(!him||t-him.seen>15000)return fail(409,to.name+' şu an oyunda değil.')
+   if(!him||t-him.seen>presenceMs)return fail(409,to.name+' şu an oyunda değil.')
    if(!me)return fail(409,'Önce çok oyunculuya gir.')
    if(me.grp&&him.grp===me.grp)return fail(409,to.name+' zaten grubunda.')
    if(members(me.grp,t).length>=8)return fail(409,'Grup dolu. En fazla 8 kişi.')
