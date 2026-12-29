@@ -1,12 +1,14 @@
 """KC-135R kokpiti: Blender'da kurulur, gökyüzü ışığı ve gölgesi dokuya pişirilir.
 Eksenler oyunun kamera eksenleridir (x sağ, y yukarı, z geri), başlangıç noktası göz
 hizasında uçağın orta çizgisidir; sol pilotun gözü x=-.53. Çıktı: konya/tankerpit.glb
-Kullanım: <blender python> tankerpit.py [örnek sayısı]; python3 paketle.py tankerpit"""
+Kullanım: <blender python> tankerpit.py [örnek sayısı] [kartal]; python3 paketle.py tankerpit
+'kartal' E-7T'nin (737-700) kokpitini kurar: altı büyük ekran, iki gaz kolu, otopilot paneli."""
 import bpy,bmesh,math as m,sys
 import numpy as np
 from mathutils import Vector as V,Matrix as M,Euler
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
+K737='kartal' in sys.argv;OUT='kartalpit' if K737 else 'tankerpit'
 root=Path(__file__).resolve().parents[2];pi=m.pi;SEAT=.53
 def clean(a,r,sig):
  "bilateral blur: the grain of the light samples goes, edges, screws and lettering stay"
@@ -48,9 +50,9 @@ def mat(name,col,rough=.7,wear=0,bump=0,scale=60,quilt=0,img=None,emit=0):
    n2=n.new('ShaderNodeTexNoise');n2.inputs['Scale'].default_value=scale*8;l.new(tc.outputs['Object'],n2.inputs['Vector']);l.new(n2.outputs[0],bu.inputs['Height'])
   l.new(bu.outputs[0],p.inputs['Normal'])
  return q
-LINING=mat('Lining',0x80857d,.85);QUILT=mat('Quilt',0x62685f,.95,quilt=.55);FRAME=mat('Frame',0x565d5e,.6,wear=.3)
-PANEL=mat('Panel',0x5c6467,.6,wear=.4);SHIELD=mat('Shield',0x0d0e0f,.95);BLACK=mat('Black',0x141516,.55,wear=.28);RUBBER=mat('Rubber',0x0e0f10,.8);EDGE=mat('Edge',0x33383b,.6,wear=.3)
-CLOTH=mat('Cloth',0x46523f,1);LEATHER=mat('Leather',0x1c1d1e,.6);CREAM=mat('Cream',0xd8d5c4,.6);RED=mat('Red',0xb4241a,.5);YELLOW=mat('Yellow',0xd7a51f,.6);FLOOR=mat('Floor',0x3a3d3b,.95);BELT=mat('Belt',0x8b8a72,.9)
+LINING=mat('Lining',0x8b8d8c if K737 else 0x80857d,.85);QUILT=mat('Quilt',0x74787a if K737 else 0x62685f,.95,quilt=0 if K737 else .55);FRAME=mat('Frame',0x565d5e,.6,wear=.3)
+PANEL=mat('Panel',0x6e7274 if K737 else 0x5c6467,.6,wear=.3 if K737 else .4);SHIELD=mat('Shield',0x0d0e0f,.95);BLACK=mat('Black',0x141516,.55,wear=.28);RUBBER=mat('Rubber',0x0e0f10,.8);EDGE=mat('Edge',0x33383b,.6,wear=.3)
+CLOTH=mat('Cloth',0x39434f if K737 else 0x46523f,1);LEATHER=mat('Leather',0x1c1d1e,.6);CREAM=mat('Cream',0xd8d5c4,.6);RED=mat('Red',0xb4241a,.5);YELLOW=mat('Yellow',0xd7a51f,.6);FLOOR=mat('Floor',0x3a3d3b,.95);BELT=mat('Belt',0x8b8a72,.9)
 STEEL=bpy.data.materials.new('Steel');STEEL.use_nodes=True;_p=STEEL.node_tree.nodes['Principled BSDF'];_p.inputs['Base Color'].default_value=(.52,.53,.53,1);_p.inputs['Metallic'].default_value=.85;_p.inputs['Roughness'].default_value=.36
 # --- geometry --------------------------------------------------------------------
 parts={} # (node, weight) -> objects
@@ -257,34 +259,72 @@ for x in(-.86,-.3,.3,.86): # little floodlights under the lip
 # --- 3. main panel: separate sub-panels, each with its fasteners
 PT=M.Translation((0,-.268,-.865))@M.Rotation(-.15,4,'X');frame('Desk',weight=1.25,tf=PT)
 box(EDGE,0,-.235,-.03,2.04,.56,.02)
-for x,w in((-SEAT,.5),(0,.51),(SEAT,.5)):
- box(PANEL,x,-.217,-.012,w,.495,.018,.004,3)
+if K737:
+ DU=[(s*x,-.142) for s in(-1,1) for x in(.735,.507)]+[(0,-.142),(0,-.372)]
+ for x,w in((-.62,.47),(0,.76),(.62,.47)):
+  box(PANEL,x,-.217,-.012,w-.006,.495,.018,.004,3)
+  for u in(-1,1):
+   for v in(-1,-.33,.33,1):screw((x+u*(w/2-.012),-.217+v*.235,-.003),(0,0,1),.0046)
+ for s in(-1,1):box(PANEL,s*.94,-.217,-.012,.16,.495,.018,.004,3)
+ for x,y in DU: # six identical flat displays, each with its brightness knob
+  bezel(BLACK,x,y,.196,.196,.013,.013,.008);rod(EDGE,(x+.102,y-.108,.0),(x+.102,y-.108,.02),.0066,.0056)
+  for u in(-1,1):
+   for v in(-1,1):screw((x+u*.1045,y+v*.1045,.013),(0,0,1),.0028)
+ for s in(-1,1):
+  for y,q in((-.29,.07),(-.38,.06)): # clock and lower panel lights
+   cup(BLACK,s*.80,y,.03,.006);rod(RUBBER,(s*.80,y,-.004),(s*.80,y,.002),.0305,n=24)
+  for i in range(4):x=s*(.45+.05*i);rod(BLACK,(x,-.30,-.003),(x,-.30,.014),.0115,.0095);box(CREAM,x,-.295,.0145,.0022,.009,.001,0);box(CREAM,x,-.279,-.0025,.024,.005,.001,0)
+  for i in range(5):x=s*(.44+.052*i);rod(BLACK,(x,-.38,-.003),(x,-.38,.002),.0085);rod(STEEL,(x,-.38,0),(x,-.386+.012*(i%2),.021),.003,.0042,8);box(CREAM,x,-.362,-.0025,.024,.005,.001,0)
+ # left of the engine display: standby horizon and autobrake; right of it the gear lever and flap gauge
+ bezel(BLACK,-.225,-.09,.09,.09,.009,.012,.006)
+ for i in range(2):cup(BLACK,-.262+.072*i,-.205,.029,.006);
+ rod(BLACK,(-.226,-.29,-.003),(-.226,-.29,.018),.017,.014,20);box(CREAM,-.226,-.283,.0185,.003,.014,.001,0)
+ for i in range(5):a_=2.6-1.3*i/2;box(CREAM,-.226+.03*m.cos(a_),-.29+.03*m.sin(a_),-.0025,.012,.005,.001,0)
+ cup(BLACK,.292,-.205,.033,.006)
+ box(BLACK,.232,-.17,-.002,.034,.13,.008,.003);box(RUBBER,.232,-.17,.0025,.008,.105,.002,0)
+ for i in range(3):cup(EDGE,.216+.016*i,-.085,.0066,.004,.0016,14)
+ for s in(-1,1):
+  for i in range(3):box(EDGE,s*(.19+.045*i),-.40,.002,.034,.022,.01,.002)
+ # autopilot panel across the front of the glare shield, display controls beside it
+ GT=M.Translation((0,-.224,-.752));frame('Desk',weight=1.7,tf=GT)
+ box(PANEL,0,0,-.035,.7,.066,.07,.004,3)
+ for i in range(5):bezel(BLACK,(i-2)*.128,.012,.062,.019,.004,.004,.002);rod(EDGE,((i-2)*.128,-.015,0),((i-2)*.128,-.015,.016),.0095,.0085,18);box(CREAM,(i-2)*.128,-.0105,.0165,.002,.008,.001,0)
+ for i in range(6):box(EDGE,-.32+.128*i,-.013,.003,.024,.015,.008,.002)
  for u in(-1,1):
-  for v in(-1,-.33,.33,1):screw((x+u*(w/2-.011),-.217+v*.235,-.003),(0,0,1),.0052)
-for s in(-1,1):
- box(PANEL,s*.9,-.217,-.012,.225,.495,.018,.004,3)
- for v in(-1,1):
-  for u in(-1,1):screw((s*.9+u*.1,-.217+v*.235,-.003),(0,0,1),.0052)
- cup(BLACK,s*.872,-.085,.036,.008);rod(RUBBER,(s*.872,-.085,-.004),(s*.872,-.085,.002),.0365,n=24)
- for i in range(8):
-  x,y=s*(.85+.05*(i%2)),-.2-.045*(i//2);rod(BLACK,(x,y,-.003),(x,y,.002),.0085);rod(STEEL,(x,y,0),(x,y+(.006 if i%3 else -.006),.021),.003,.0042,8);box(CREAM,x,y+.018,-.0025,.022,.005,.001,0)
- x=s*SEAT
- for y in(-.093,-.297):
-  bezel(BLACK,x,y,.165,.165,.017,.012,.012)
-  for i in range(5):box(EDGE,x+(i-2)*.029,y-.0905,.0125,.017,.008,.005,.0015)
-  for u in(-1,1):rod(EDGE,(x+u*.083,y-.0895,.011),(x+u*.083,y-.0895,.023),.0068,.0058)
- for u,v,r in((-.163,-.063,.052),(.163,-.063,.052),(-.163,-.187,.047),(.163,-.187,.047),(-.163,-.3,.041),(.163,-.3,.041)):
-  cup(BLACK,x+u,v,r,.007);rod(EDGE,(x+u-r*.82,v-r*.82,0),(x+u-r*.82,v-r*.82,.014),.0065,.0055)
- for i in range(5):rod(BLACK,(x-.2+.036*i,-.425,-.003),(x-.2+.036*i,-.425,.014),.0115,.0095);box(CREAM,x-.2+.036*i,-.42,.0145,.0022,.009,.001,0)
- for i in range(6):box(EDGE,x+.02+.031*i,-.425,.002,.025,.018,.01,.002)
- for i in range(3):box(BLACK,x-.03+.03*i,.012,.001,.026,.014,.01,.002)
-for r in range(4):
- for i in range(4):cup(BLACK,(i-1.5)*.09,-.072-.083*r,.0365,.006,.0035)
-bezel(BLACK,0,-.421,.36,.082,.009,.01,.008)
-box(BLACK,.232,-.17,-.002,.034,.13,.008,.003);box(RUBBER,.232,-.17,.0025,.008,.105,.002,0)
-for i in range(3):cup(EDGE,.216+.016*i,-.085,.0066,.004,.0016,14)
-for i in range(4):bezel(YELLOW,(i-1.5)*.09,-.008,.06,.019,.0035,.004,.003)
-for i in range(6):rod(BLACK,(-.232,-.08-.055*i,-.003),(-.232,-.08-.055*i,.002),.0085);rod(STEEL,(-.232,-.08-.055*i,0),(-.232,-.074-.055*i,.021),.003,.0042,8)
+  for v in(-1,1):screw((u*.343,v*.027,0),(0,0,1),.0034)
+ for s in(-1,1):
+  box(PANEL,s*.46,0,-.035,.17,.066,.07,.004,3)
+  for i in range(3):rod(BLACK,(s*.46+(i-1)*.05,.006,0),(s*.46+(i-1)*.05,.006,.016),.0125,.0105,20);box(CREAM,s*.46+(i-1)*.05,.011,.0165,.002,.009,.001,0);box(EDGE,s*.46+(i-1)*.05,-.021,.003,.026,.011,.007,.002)
+ frame('Desk',weight=1.25,tf=PT)
+else:
+ for x,w in((-SEAT,.5),(0,.51),(SEAT,.5)):
+  box(PANEL,x,-.217,-.012,w,.495,.018,.004,3)
+  for u in(-1,1):
+   for v in(-1,-.33,.33,1):screw((x+u*(w/2-.011),-.217+v*.235,-.003),(0,0,1),.0052)
+ for s in(-1,1):
+  box(PANEL,s*.9,-.217,-.012,.225,.495,.018,.004,3)
+  for v in(-1,1):
+   for u in(-1,1):screw((s*.9+u*.1,-.217+v*.235,-.003),(0,0,1),.0052)
+  cup(BLACK,s*.872,-.085,.036,.008);rod(RUBBER,(s*.872,-.085,-.004),(s*.872,-.085,.002),.0365,n=24)
+  for i in range(8):
+   x,y=s*(.85+.05*(i%2)),-.2-.045*(i//2);rod(BLACK,(x,y,-.003),(x,y,.002),.0085);rod(STEEL,(x,y,0),(x,y+(.006 if i%3 else -.006),.021),.003,.0042,8);box(CREAM,x,y+.018,-.0025,.022,.005,.001,0)
+  x=s*SEAT
+  for y in(-.093,-.297):
+   bezel(BLACK,x,y,.165,.165,.017,.012,.012)
+   for i in range(5):box(EDGE,x+(i-2)*.029,y-.0905,.0125,.017,.008,.005,.0015)
+   for u in(-1,1):rod(EDGE,(x+u*.083,y-.0895,.011),(x+u*.083,y-.0895,.023),.0068,.0058)
+  for u,v,r in((-.163,-.063,.052),(.163,-.063,.052),(-.163,-.187,.047),(.163,-.187,.047),(-.163,-.3,.041),(.163,-.3,.041)):
+   cup(BLACK,x+u,v,r,.007);rod(EDGE,(x+u-r*.82,v-r*.82,0),(x+u-r*.82,v-r*.82,.014),.0065,.0055)
+  for i in range(5):rod(BLACK,(x-.2+.036*i,-.425,-.003),(x-.2+.036*i,-.425,.014),.0115,.0095);box(CREAM,x-.2+.036*i,-.42,.0145,.0022,.009,.001,0)
+  for i in range(6):box(EDGE,x+.02+.031*i,-.425,.002,.025,.018,.01,.002)
+  for i in range(3):box(BLACK,x-.03+.03*i,.012,.001,.026,.014,.01,.002)
+ for r in range(4):
+  for i in range(4):cup(BLACK,(i-1.5)*.09,-.072-.083*r,.0365,.006,.0035)
+ bezel(BLACK,0,-.421,.36,.082,.009,.01,.008)
+ box(BLACK,.232,-.17,-.002,.034,.13,.008,.003);box(RUBBER,.232,-.17,.0025,.008,.105,.002,0)
+ for i in range(3):cup(EDGE,.216+.016*i,-.085,.0066,.004,.0016,14)
+ for i in range(4):bezel(YELLOW,(i-1.5)*.09,-.008,.06,.019,.0035,.004,.003)
+ for i in range(6):rod(BLACK,(-.232,-.08-.055*i,-.003),(-.232,-.08-.055*i,.002),.0085);rod(STEEL,(-.232,-.08-.055*i,0),(-.232,-.074-.055*i,.021),.003,.0042,8)
 
 # --- 4. centre stand
 frame('Desk',weight=1.1)
@@ -302,8 +342,9 @@ box(BLACK,0,-.742,-.41,.365,.02,.33,.006,3)
 def quadrant(x,w): # curved slot cover the levers rise from
  rows=[[(x+u,-.79+.075*m.cos(a),-.41+.13*m.sin(a)) for u in(-w/2,w/2)] for a in np.linspace(-1.45,1.45,18)];sheet(EDGE,rows)
  for u in(-w/2,w/2):sheet(EDGE,[[(x+u,-.79,-.41),(x+u,-.79+.075*m.cos(a),-.41+.13*m.sin(a))] for a in np.linspace(-1.45,1.45,18)])
+TH=[-.034,.034] if K737 else [(i-1.5)*.043 for i in range(4)]
 quadrant(0,.19)
-for i in range(4):box(RUBBER,(i-1.5)*.043,-.7145,-.41,.008,.003,.12,0)
+for x in TH:box(RUBBER,x,-.7145,-.41,.008,.003,.12,0)
 for s in(-1,1):quadrant(s*.128,.044);box(RUBBER,s*.128,-.7145,-.41,.008,.003,.12,0)
 for i in range(8): # radio stack: one box after another
  z=-.2+.077*(i//2);x=.093 if i%2 else -.093;box(BLACK,x,-.742,z,.178,.022,.071,.004,2)
@@ -349,8 +390,8 @@ for s,n in((-1,'L'),(1,'R')):
   tube(BLACK,[(u*.045,-.006,.004),(u*.09,-.02,.004),(u*.135,-.026,.008),(u*.165,-.004,.012),(u*.176,.045,.014),(u*.17,.095,.012),(u*.152,.135,.006)],lambda t:.0155+.0025*m.sin(t*pi),16,8,flat=.86)
   tube(LEATHER,[(u*.1705,.012,.0128),(u*.176,.045,.014),(u*.1722,.085,.0125),(u*.163,.115,.0095)],lambda t:.0185+.0012*m.cos(t*30),16,8,flat=.88)
   box(BLACK,u*.15,.136,.008,.04,.034,.036,.012,4);rod(RED if u<0 else CREAM,(u*.156,.138,.022),(u*.156,.138,.033),.0062,.005,12);box(EDGE,u*.14,.146,.028,.008,.014,.012,.002)
-for i in range(4):
- x=(i-1.5)*.043;C=V((x,-.79,-.41));frame('Thr%d'%(i+1),C,weight=1.4,tf=M.Translation(C));box(STEEL,0,.12,0,.006,.13,.018,.002);tube(BLACK,[(-.0185,.198,0),(.0185,.198,0)],.0175,20,1);rod(CREAM,(-.0195,.198,0),(-.0165,.198,0),.0135,n=18);rod(CREAM,(.0165,.198,0),(.0195,.198,0),.0135,n=18);box(EDGE,0,.168,.012,.012,.03,.012,.004)
+for i,x in enumerate(TH):
+ C=V((x,-.79,-.41));frame('Thr%d'%(i+1),C,weight=1.4,tf=M.Translation(C));box(STEEL,0,.12,0,.006,.13,.018,.002);tube(BLACK,[(-.0185,.198,0),(.0185,.198,0)],.0175,20,1);rod(CREAM,(-.0195,.198,0),(-.0165,.198,0),.0135,n=18);rod(CREAM,(.0165,.198,0),(.0195,.198,0),.0135,n=18);box(EDGE,0,.168,.012,.012,.03,.012,.004)
 C=V((.128,-.79,-.41));frame('FlapLever',C,tf=M.Translation(C));box(STEEL,0,.11,0,.006,.12,.016,.002);box(CREAM,0,.178,0,.034,.02,.044,.007,4)
 C=V((-.128,-.79,-.41));frame('BrakeLever',C,tf=M.Translation(C));box(STEEL,0,.11,0,.006,.12,.016,.002);rod(BLACK,(0,.165,0),(0,.19,0),.013,.015,18)
 for s,n in((-1,'L'),(1,'R')):
@@ -416,7 +457,7 @@ for k,obs in sets.items():
  only(obs)
  bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT','COLOR'},uv_layer='UV')
  a=np.empty(SIZE[k]**2*4,np.float32);im.pixels.foreach_get(a);a=a.reshape(SIZE[k],SIZE[k],4)[::-1,:,:3];print(k,'mean',a.mean(),np.percentile(a,99))
- g=1-np.exp(-a*1.25);g=np.where(g>.0031308,1.055*np.maximum(g,1e-6)**(1/2.4)-.055,g*12.92);Image.fromarray(clean(np.clip(g,0,1)*255,4 if k=='A' else 2,16 if k=='A' else 11)).save(root/'konya'/('tankerpit%s.webp'%k),quality=88,method=6)
+ g=1-np.exp(-a*1.25);g=np.where(g>.0031308,1.055*np.maximum(g,1e-6)**(1/2.4)-.055,g*12.92);Image.fromarray(clean(np.clip(g,0,1)*255,4 if k=='A' else 2,16 if k=='A' else 11)).save(root/'konya'/(OUT+k+'.webp'),quality=88,method=6)
 for k,obs in sets.items():
  q=bpy.data.materials.new('Pit'+k);q.use_nodes=True
  for o in obs:
@@ -428,4 +469,4 @@ for n in 'LR':
 for o in list(bpy.data.objects):
  if o.type!='MESH':bpy.data.objects.remove(o)
 print('TRI',sum(len(p.vertices)-2 for o in nodes.values() for p in o.data.polygons))
-bpy.ops.export_scene.gltf(filepath=str(root/'konya/tankerpit.glb'),export_format='GLB',export_yup=True,export_animations=False,export_materials='EXPORT')
+bpy.ops.export_scene.gltf(filepath=str(root/'konya'/(OUT+'.glb')),export_format='GLB',export_yup=True,export_animations=False,export_materials='EXPORT')

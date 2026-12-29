@@ -1,6 +1,7 @@
 // Room for three on the apron: each friend gets a stand of their own, the first
 // to come nearest the way out, and the automatic taxi waits for the one ahead.
 import {taxiRoute,nearest,SEATS} from './taxi.js'
+import {localPoint} from './airports.js'
 export function stands({f,multi,notify,moved}){
  const near=(o,p,d)=>Math.hypot(o.pos.x-p.x,o.pos.z-p.z)<d,down=()=>multi.pilots.filter(o=>o.ground&&o.pos)
  const spot=(r,k)=>taxiRoute(r,k).path[0]
@@ -18,7 +19,10 @@ export function stands({f,multi,notify,moved}){
   const others=down(),{s}=nearest(f.taxi,f.pos)
   // Two who came at the same moment and saw nobody: one of them moves over.
   if(f.phase<5&&s<1){const o=others.find(o=>near(o,f.pos,5));if(o&&String(multi.id)>String(o.id)){const k=choose(f.origin,f.slot);if(k!==f.slot){f.seat(k);moved();notify('Yanındaki park yerine alındın')}}}
-  const front=f.phase<5?null:others.find(o=>{const d=Math.hypot(o.pos.x-f.pos.x,o.pos.z-f.pos.z);if(d>40||o===passed)return false;const n=nearest(f.taxi,o.pos);return n.d<9&&n.s>s+3})
+  // The deck is one lane for the way aft and the launch forward: whoever is still on
+  // the stand leaves it only when nobody else is out there.
+  const out=o=>{const l=localPoint(f.taxi.a,o.pos);return l.cross<(l.along<localPoint(f.taxi.a,f.pos).along?11:8.5)&&Math.abs(l.cross)<22&&l.along>-115&&l.along<100}
+  const front=f.phase<5?null:f.sea&&s<4&&others.find(o=>o!==passed&&out(o))||others.find(o=>{const d=Math.hypot(o.pos.x-f.pos.x,o.pos.z-f.pos.z);if(d>40||o===passed)return false;const n=nearest(f.taxi,o.pos);return n.d<9&&n.s>s+3})
   wait=front&&front.vel.lengthSq()<1&&f.autoTaxi?wait+.25:0
   if(wait>25){passed=front;wait=0} // somebody who has left the game open does not close the deck
   f.hold=!!front&&front!==passed

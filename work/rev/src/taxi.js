@@ -10,7 +10,7 @@ export const ramp=r=>r.ramp?r.ramp:r.code==='LTAN'?(r.side<0?[-258,-436,-1000]:[
 // From there aft along the deck, round and up to the launch line.
 export const SEATS=3,STANDS=[[11.6,45],[11.6,61],[11.6,77]]
 function deckRoute(k){
- const [x0,s0]=STANDS[k],knots=[[x0,s0],...(k?[[3.3,s0-1],[2.8,46]]:[[4,44]]),[-3,39],[-3,28],[-3,-39],[-1.4,-57],[-1.4,-75],[-9,-75],[-9,-60],[-6.5,-57],[-6.5,-39]],path=[],put=([x,s])=>path.push(worldPoint(sea,x,s));let length=0
+ const [x0,s0]=STANDS[k],knots=[[x0,s0],...(k?[[-2,s0-1],[-2.4,46]]:[[4,44]]),[-3,39],[-3,28],[-3,-39],[0,-57],[0,-75],[-7.6,-75],[-7.6,-60],[-6.5,-57],[-6.5,-39]],path=[],put=([x,s])=>path.push(worldPoint(sea,x,s));let length=0
  put(knots[0])
  for(let i=1;i<knots.length-1;i++){
   const [p,q,r]=[knots[i-1],knots[i],knots[i+1]],edge=b=>{const d=Math.hypot(b[0]-q[0],b[1]-q[1]),k=Math.min(9,d*.48)/d;return q.map((v,j)=>v+(b[j]-v)*k)},u=edge(p),v=edge(r)

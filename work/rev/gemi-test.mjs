@@ -42,7 +42,7 @@ for(const kind of [1,4]){
  // Two who saw nobody land on the same stand; one moves over.
  all[1].seat(0);for(let i=0;i<60;i++)all.forEach(f=>f.keep.update(dt));assert(all[1].slot!==0&&all[0].slot===0)
  let near=99;const gone=[];for(const f of all){f.phase=5;f.rpm=60;f.autoTaxi=true}all[0].autoTaxi=false
- for(let i=0;i<120*240&&gone.length<3;i++){if(i===120*10)all[0].autoTaxi=true;for(const f of all)if(!gone.includes(f)){f.keep.update(dt);f.step(dt,{});if(f.linedUp){gone.push(f);f.pos.y=900;f.onGround=false}}
+ for(let i=0;i<120*420&&gone.length<3;i++){if(i===120*10)all[0].autoTaxi=true;for(const f of all)if(!gone.includes(f)){f.keep.update(dt);f.step(dt,{});if(f.linedUp){gone.push(f);f.pos.y=900;f.onGround=false}}
   const g=all.filter(f=>!gone.includes(f));for(const a of g)for(const b of g)if(a!==b)near=Math.min(near,a.pos.distanceTo(b.pos))}
  console.log('uc ucak sirasi',gone.map(f=>f.id).join(),'en yakin',near.toFixed(1),'m',told[0]);assert(gone.length===3&&near>13)}
 // The same on land.
