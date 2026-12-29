@@ -21,20 +21,21 @@ export function cockpitSkin(root,profile,cam){
    }
   }
  })
- const radius=profile.tanker?3.3:profile.raptor?2.65:profile.phantom?1.6:1.12
+ const radius=profile.tanker?3.3:profile.raptor?2.65:profile.phantom?1.6:profile.typhoon?1.12:1.38
  // Extend the side consoles around the seat to seal the near cutout.
  const rim=new T.Group();rim.visible=false
  cam.add(rim)
  if(!profile.tanker){
   const positions=[],indices=[],colors=[]
   const section=[[.50,-1.3,.055],[.50,-.38,.09],[.515,-.355,.20],[.55,-.352,.12],[.56,-.36,.04],[.59,-.36,.045],[.6,-.35,.16],[.66,-.35,.12],[.69,-.37,.05],[.69,-1.3,.04]]
-  for(let j=0;j<=36;j++){
-   const t=Math.PI*(j/36-.5)
+  const extend=profile.raptor||profile.typhoon?1:0
+  for(let j=-extend;j<=36+extend;j++){
+   const t=Math.PI*(Math.min(36,Math.max(0,j))/36-.5)
    for(let i=0;i<section.length;i++){
     const [r,y,l]=section[i],k=positions.length/3
-    positions.push(Math.sin(t)*r,y-.27*Math.pow(Math.cos(t),2),Math.cos(t)*r-.14)
+    positions.push(Math.sin(t)*(r+.35),y+.085-.18*Math.cos(t),j<0||j>36?-.94:.54+Math.cos(t)*(r-.05))
     colors.push(l*.13,l*.16,l*.20)
-    if(i&&j){const a=k-section.length;indices.push(a-1,a,k,k,k-1,a-1)}
+    if(i&&j>-extend){const a=k-section.length;indices.push(a-1,a,k,k,k-1,a-1)}
    }
   }
   const geo=new T.BufferGeometry()
