@@ -86,7 +86,7 @@ export function wingmen(scene,studio,touch){
    o.range=o.pos.distanceTo(eye);o.time+=dt
    const near=o.range<14000
    if(o.range<16000)dress(o)
-   o.root.visible=near&&o.shape!==undefined
+   o.root.visible=near&&o.shape!==undefined&&!o.hidden
    if(o.frame){o.frame.update(o,dt,false);o.frame.root.visible=o.root.visible}
    if(o.root.visible){
     o.root.position.copy(o.pos);o.root.quaternion.copy(o.att)

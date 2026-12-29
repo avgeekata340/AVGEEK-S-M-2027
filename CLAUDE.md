@@ -64,6 +64,11 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Arka motor kısmı ince, egzoz kısa ve küçük; tombul olmaz. Kanat omuzdan başlar.
   - Art yakıcı kapalıyken motorun içi F-16'daki gibi: ortada koni, halkalar, kanatçıklar, arkası karanlık. Düz gri kapak görünmez.
   - Kontrol yüzeyleri ve dikey iniş kapakları kare durmaz: gerçek şekilde, testere dişli ve kalınlığı belli.
+- **KC-135R Asena** (sürülebilen tanker, telsiz adı ASENA 01):
+  - Flap ve iniş takımı var; hava freni, fren paraşütü, art yakıcı ve silah **yok** (gerçekte de yok). Flare ve chaff var.
+  - Kolu ve hortumları oyuncu düğmeyle (U) indirir; gelen uçaklar sırayla yakıt alır, operatör kamerası var.
+  - Hangara sığmaz: menüde İncirlik'te kendi apronunda, etrafında başka tankerler dururken 3B gösterilir.
+  - Kokpiti beğenildi; düzenini değiştirme.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Bütün uçaklarda flare, chaff ve paraşüt var.
 - **Tanklar oyuncuya hiçbir şey yapmaz**: namlu en fazla 20° kalkar, gerçek top mermisiyle yalnız birbirlerine ve yer hedeflerine atarlar. Uçağa füzeyi yalnız **hava savunma sistemi** atar (büyük füze, dik fırlatma).
@@ -95,6 +100,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Kaynak `work/rev/src`, derleme `work` içinde `npm run -s build`.
 - Cihaz ayarları `kademe.js` içinde: telefon, bilgisayar, iyi bilgisayar ayrı tablolar; çözünürlük kare hızına göre kendini ayarlar.
 - Uçak modelleri `work/rev/paketle.py` ile kayıpsız paketlenir (`.glb` → `.bin`); bir `.glb` değişince yeniden çalıştır.
+- Sürülebilen tanker: uçak `asena.js` (model `tanker.py`, iniş takımı `tanker_gear.py`), uçuş `flight.js` (`f.tanker`), kokpit `tankerpit.js` (model ve pişmiş ışık `tankerpit.py` → `konya/tankerpit.bin`, `tankerpitA.webp`, `tankerpitB.webp`), yakıt verme `verici.js`, menüdeki İncirlik apronu `tankerapron.js` (`bay.js` içinde).
 - Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
 - 50 görevin tablosu `seferler.js` (yer, hedef sayısı, süre, saat, konuşma). Rütbe basamakları dört yerde aynı olmalı: `ranks.js`, `yerel.js`, `api/oyun.php`, `story-server.mjs`.
 - Fırlatma koltuğu ve pilot paraşütü `koltuk.js` (model `koltuk.py`); radar uyarı ekranı ve kol emirleri (O tuşu) `emir.js`.

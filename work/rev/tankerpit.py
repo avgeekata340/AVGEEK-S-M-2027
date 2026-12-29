@@ -48,7 +48,7 @@ def mat(name,col,rough=.7,wear=0,bump=0,scale=60,quilt=0,img=None,emit=0):
    n2=n.new('ShaderNodeTexNoise');n2.inputs['Scale'].default_value=scale*8;l.new(tc.outputs['Object'],n2.inputs['Vector']);l.new(n2.outputs[0],bu.inputs['Height'])
   l.new(bu.outputs[0],p.inputs['Normal'])
  return q
-LINING=mat('Lining',0x80857d,.85);QUILT=mat('Quilt',0x787d73,.95,quilt=.55);FRAME=mat('Frame',0x7d8481,.6,wear=.3)
+LINING=mat('Lining',0x80857d,.85);QUILT=mat('Quilt',0x62685f,.95,quilt=.55);FRAME=mat('Frame',0x565d5e,.6,wear=.3)
 PANEL=mat('Panel',0x5c6467,.6,wear=.4);SHIELD=mat('Shield',0x0d0e0f,.95);BLACK=mat('Black',0x141516,.55,wear=.28);RUBBER=mat('Rubber',0x0e0f10,.8);EDGE=mat('Edge',0x33383b,.6,wear=.3)
 CLOTH=mat('Cloth',0x46523f,1);LEATHER=mat('Leather',0x1c1d1e,.6);CREAM=mat('Cream',0xd8d5c4,.6);RED=mat('Red',0xb4241a,.5);YELLOW=mat('Yellow',0xd7a51f,.6);FLOOR=mat('Floor',0x3a3d3b,.95);BELT=mat('Belt',0x8b8a72,.9)
 STEEL=bpy.data.materials.new('Steel');STEEL.use_nodes=True;_p=STEEL.node_tree.nodes['Principled BSDF'];_p.inputs['Base Color'].default_value=(.52,.53,.53,1);_p.inputs['Metallic'].default_value=.85;_p.inputs['Roughness'].default_value=.36

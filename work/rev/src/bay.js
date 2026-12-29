@@ -9,11 +9,12 @@ import {airframe} from './airframe.js'
 import {phantomFrame} from './phantom.js'
 import {Flight} from './flight.js'
 import {model,link,release} from './models.js'
+import {tankerApron} from './tankerapron.js'
 
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp,smooth=T.MathUtils.smoothstep
 // Baked files use the airframe axes: X aft, Z up. The group turns them like the jets.
 const align=o=>{o.rotation.y=-Math.PI/2;return o}
-const HOME=new T.Vector3(0,1.55,-.2)
+const HOME=new T.Vector3(0,1.55,-.2),RAMP=new T.Vector3(0,4.2,1.5)
 const floorShader={
  uniforms:{tDiffuse:{value:null},textureMatrix:{value:null},color:{value:null},light:{value:null},gloss:{value:1}},
  vertexShader:`uniform mat4 textureMatrix;varying vec4 mirror;varying vec3 world;
@@ -67,6 +68,7 @@ export function bay(canvas,report){
  let room=null,stores=null,floor=null,env=null,current=null,wanted=null,closed=false,frame=0,last=0,dirty=true,drawn=false
  const start=innerWidth<innerHeight?.5:.91
  const eye={yaw:start,lift:.32,far:27},goal={yaw:start,lift:.32,far:27},aim=HOME.clone(),look=HOME.clone()
+ let ramp=null,outside=false
  const wake=()=>{dirty=true;if(!frame&&!closed)frame=requestAnimationFrame(step)}
  const ready=(async()=>{
   const [hall,arms]=await Promise.all([read('hangar'),read('arsenal')])
@@ -119,21 +121,32 @@ export function bay(canvas,report){
    // Quick swaps can load one aircraft twice; only the first copy enters the hangar.
    if(!craft.has(p.file)){
    f.phantom=!!p.phantom;f.reset();f.pos.set(0,0,0);Object.assign(f,{agl:0,burner:0,stick:0,gear:1,gearDown:true,aoa:0,ias:0,touch:0,spool:0,time:1.3});f.att.identity()
+   if(p.tanker&&!ramp){ramp=tankerApron(jet,touch,()=>{wake()});const box=new T.Scene(),bake=new T.PMREMGenerator(r);box.add(ramp.dome.clone());ramp.env=bake.fromScene(box,0,.1,1000).texture;bake.dispose();scene.add(ramp.root)}
    const holder=new T.Group();scene.add(holder)
-   const plane=(p.frame||(p.phantom?phantomFrame:airframe))(holder,jet,env,p);plane.reflections(1.25)
+   const plane=(p.frame||(p.phantom?phantomFrame:airframe))(holder,jet,p.tanker?ramp.env:env,p);plane.reflections(1.25)
    if(p.display){f.phase=0;Object.assign(f,{bayOpen:1,sideOpen:1,flap:0,speedBrakeAngle:0,yaw:0,bank:0,pitch:0});p.display(jet)}
    craft.set(p.file,{holder,plane,phantom:!!p.phantom})
    }
   }
   if(wanted!==p.file){craft.get(p.file).holder.visible=false;return}
+  leave(!!p.tanker)
   for(const [name,c] of craft)c.holder.visible=name===p.file
   if(touch)for(const [name,c] of craft)if(name!==p.file){drop(c.holder);craft.delete(name);release(name)}
   stores.traverse(o=>{if(o.name.startsWith('Load_'))o.visible=o.name==='Load_'+p.file})
-  current=craft.get(p.file);ground(t);r.shadowMap.needsUpdate=true
-  if(shown!==p.file){shown=p.file;goal.far=p.far||27} // a shorter aircraft fills the picture as well
+  current=craft.get(p.file);ground(t);floor.visible=!outside;r.shadowMap.needsUpdate=true
+  if(shown!==p.file){shown=p.file;goal.far=p.far||27;goal.lift=p.tanker?.2:.32} // a shorter aircraft fills the picture as well
   if(!drawn&&!calm){eye.yaw=goal.yaw+.5;eye.far=goal.far*1.12}
   drawn=true;wake();report(2)
  }
+ // The tanker is shown on its own ramp in the open; everybody else in the hangar.
+ function leave(out){
+  outside=out;if(ramp)ramp.root.visible=out;room.visible=stores.visible=!out;if(floor)floor.visible=!out
+  scene.fog=out?ramp.fog:null;scene.environment=out?ramp.env:env;scene.environmentIntensity=out?.5:.8;r.toneMappingExposure=out?.82:1.06
+  key.color.setHex(out?0xfff0d8:0xfff6ea);key.intensity=out?3.4:2.1;key.position.set(...(out?[-46,58,-52]:[13,17,-9]));fill.intensity=out?.15:.75
+  const k=out?(touch?60:88):15;Object.assign(key.shadow.camera,{left:-k,right:k,top:k*(out?.7:1),bottom:-k*(out?.7:1),near:1,far:out?230:46});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=out?.06:.02;const n=touch?1024:out?4096:2048;if(key.shadow.mapSize.x!==n){key.shadow.mapSize.setScalar(n);key.shadow.map?.dispose();key.shadow.map=null}
+  cam.near=out?.5:.12;cam.far=out?1000:120;cam.updateProjectionMatrix();aim.copy(home())
+ }
+ const home=()=>outside?RAMP:HOME
  function drop(o){
   o.traverse(m=>{
    m.geometry?.dispose()
@@ -144,9 +157,9 @@ export function bay(canvas,report){
  const dir=new T.Vector3()
  function reach(at,yaw,lift){
   dir.set(Math.sin(yaw)*Math.cos(lift),Math.sin(lift),-Math.cos(yaw)*Math.cos(lift))
-  let far=60
-  for(const [k,lo,hi] of [['x',-21.3,21.3],['y',-9,9.7],['z',-27.6,27.6]])if(Math.abs(dir[k])>1e-4)far=Math.min(far,((dir[k]>0?hi:lo)-at[k])/dir[k])
-  const s=[6.6,2.9,10.8],o=[at.x/s[0],(at.y-2)/s[1],at.z/s[2]],d=[dir.x/s[0],dir.y/s[1],dir.z/s[2]]
+  let far=outside?120:60
+  for(const [k,lo,hi] of outside?[['x',-110,110],['y',-20,46],['z',-70,72]]:[['x',-21.3,21.3],['y',-9,9.7],['z',-27.6,27.6]])if(Math.abs(dir[k])>1e-4)far=Math.min(far,((dir[k]>0?hi:lo)-at[k])/dir[k])
+  const s=outside?[17,6.2,22]:[6.6,2.9,10.8],o=[at.x/s[0],(at.y-2)/s[1],at.z/s[2]],d=[dir.x/s[0],dir.y/s[1],dir.z/s[2]]
   const a=d[0]**2+d[1]**2+d[2]**2,b=o[0]*d[0]+o[1]*d[1]+o[2]*d[2],c=o[0]**2+o[1]**2+o[2]**2-1
   const near=Math.max(1.5,(Math.sqrt(Math.max(0,b*b-a*c))-b)/a+.35)
   return [near,Math.max(near,far)]
@@ -155,7 +168,7 @@ export function bay(canvas,report){
   const [near,far]=reach(look,eye.yaw,eye.lift),d=clamp(eye.far,near,far)
   cam.position.copy(look).addScaledVector(dir,d)
   const q=(cam.position.z/13.4)**2+(cam.position.x/10.4)**2
-  cam.position.y=Math.max(cam.position.y,mix(.42,1.45,smooth(q,.42,.68)))
+  if(outside)cam.position.y=Math.max(cam.position.y,1.1);else cam.position.y=Math.max(cam.position.y,mix(.42,1.45,smooth(q,.42,.68)))
   cam.lookAt(look);cam.updateMatrixWorld()
  }
  function step(now){
@@ -173,7 +186,7 @@ export function bay(canvas,report){
   if(!drawn)return
   place()
   current.plane.update(f,0,false,cam,canvas.height)
-  ao.render(scene,cam,intensity,grade)
+  if(outside)r.render(scene,cam);else ao.render(scene,cam,intensity,grade)
  }
  function size(){
   const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight,aspect=w/h
@@ -188,15 +201,15 @@ export function bay(canvas,report){
  function zoom(factor,x,y){
   moved=true
   const [near,far]=reach(aim,goal.yaw,goal.lift),from=clamp(goal.far,near,far)
-  let to=clamp(from*factor,1.5,27)
+  let to=clamp(from*factor,1.5,outside?96:27)
   if(to<from){
    const box=canvas.getBoundingClientRect()
    ray.setFromCamera({x:(x-box.left)/box.width*2-1,y:1-(y-box.top)/box.height*2},cam)
    cam.getWorldDirection(view);flat.setFromNormalAndCoplanarPoint(view,look)
    if(ray.ray.intersectPlane(flat,hit)){
-    aim.lerp(hit,1-to/from);aim.set(clamp(aim.x,-5.4,5.4),clamp(aim.y,.7,4.7),clamp(aim.z,-9.2,8.6))
+    aim.lerp(hit,1-to/from);outside?aim.set(clamp(aim.x,-19,19),clamp(aim.y,.8,12),clamp(aim.z,-19,22)):aim.set(clamp(aim.x,-5.4,5.4),clamp(aim.y,.7,4.7),clamp(aim.z,-9.2,8.6))
    }
-  }else aim.lerp(HOME,clamp((to-from)/Math.max(.01,24-from),0,1))
+  }else aim.lerp(home(),clamp((to-from)/Math.max(.01,(outside?74:24)-from),0,1))
   goal.far=to;wake()
  }
  const mid=()=>{const [a,b]=[...fingers.values()];return [(a.x+b.x)/2,(a.y+b.y)/2,Math.hypot(a.x-b.x,a.y-b.y)]}
@@ -218,7 +231,7 @@ export function bay(canvas,report){
  }
  canvas.onpointerup=canvas.onpointercancel=e=>{fingers.delete(e.pointerId);if(!fingers.size)canvas.classList.remove('held')}
  canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*(e.deltaMode?18:1),-160,160)*.0016),e.clientX,e.clientY);report(3)}
- canvas.ondblclick=()=>{Object.assign(goal,{yaw:goal.yaw+Math.atan2(Math.sin(start-goal.yaw),Math.cos(start-goal.yaw)),lift:.32,far:27});aim.copy(HOME);wake()}
+ canvas.ondblclick=()=>{Object.assign(goal,{yaw:goal.yaw+Math.atan2(Math.sin(start-goal.yaw),Math.cos(start-goal.yaw)),lift:outside?.2:.32,far:outside?74:27});aim.copy(home());wake()}
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(!closed)report(-1)})
  const watch=new ResizeObserver(size);watch.observe(canvas);size()
  return {show,
@@ -226,6 +239,6 @@ export function bay(canvas,report){
   picture(){if(!drawn)return '';draw();return canvas.toDataURL('image/jpeg',.86)},
   close(){
    closed=true;cancelAnimationFrame(frame);watch.disconnect()
-   ao.dispose();drop(scene);env?.dispose();for(const t of maps.values())t.dispose();floor?.dispose();r.dispose();r.forceContextLoss()
+   ao.dispose();drop(scene);env?.dispose();ramp?.env.dispose();for(const t of maps.values())t.dispose();floor?.dispose();r.dispose();r.forceContextLoss()
   }}
 }

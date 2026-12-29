@@ -65,7 +65,7 @@ async function init(profile){
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
  f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker
  if(f.lightning)el("chute").textContent="VTOL"
- if(f.tanker){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill","tankerCall"])el(id).style.display="none"}
+ if(f.tanker){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])el(id).style.display="none"}
  const fingers=new Map()
  const {action,key:keyName}=controls(el,clear,f.lightning,f.tanker)
  const navigation=chart(el,f,clear)
@@ -144,7 +144,7 @@ async function init(profile){
  stores.onCallout=k=>comms.call(k)
  const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
- const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena
+ const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena;if(f.tanker)asena.crew=()=>comms.call('asena.contact')
  // Ground crew, truck and marshaller around the parked aircraft.
  const crewmen=groundCrew({scene,f,touch,notify})
  const seats=stands({f,multi,notify,moved:()=>{crewmen.clear();cams.reset?.()}}),ship=anadolu({scene,f,t,ac,touch,floor,shine:wreck.deck}),surf=water({scene,r,t,cam,mobile:touch})

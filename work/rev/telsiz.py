@@ -32,8 +32,8 @@ def fr(f):
 p,k,r,c={},{},{},{}
 # text shown, optional text spoken, trailing sign gives the intonation
 for role in (p,k,r):
- for key,name in (('solo','Solotürk 21'),('fantom','Fantom 303'),('raptor','Raptor 191'),('typhoon','Tayfun 47'),('lightning','Şimşek 242')):
-  spoken=dict(solo='Solotürk yirmi bir',fantom='Fantom üç yüz üç',raptor='Raptır yüz doksan bir',typhoon='Tayfun kırk yedi',lightning='Şimşek iki yüz kırk iki')[key]
+ for key,name in (('solo','Solotürk 21'),('fantom','Fantom 303'),('raptor','Raptor 191'),('typhoon','Tayfun 47'),('lightning','Şimşek 242'),('asena','Asena 01')):
+  spoken=dict(solo='Solotürk yirmi bir',fantom='Fantom üç yüz üç',raptor='Raptır yüz doksan bir',typhoon='Tayfun kırk yedi',lightning='Şimşek iki yüz kırk iki',asena='Asena sıfır bir')[key]
   role[key]=(name+',',spoken+',');role[key+'.']=(name+'.',spoken+'.')
 for a,n in ports.items():
  for role in (p,k):role['tower.'+a]=(n+' Kule,',)*2
@@ -91,6 +91,7 @@ for key,shown,spoken in (('flare','Flare.','Fleyr.'),('chaff','Chaff.','Çaf.'),
  ('typhoon.ready','Tayfun sistemleri hazır.','Tayfun sistemleri hazır.'),('typhoon.brake','Hava freni açık.','Hava freni açık.'),('typhoon.chute','Paraşüt açıldı.','Paraşüt açıldı.'),('typhoon.meteor','Meteor yolda.','Meteor yolda.'),('typhoon.gear','İniş takımı kilitli.','İniş takımı kilitli.'),('typhoon.cruise','Ses üstü seyir.','Ses üstü seyir.'),('typhoon.g','Yüksek G.','Yüksek ge.'),
  ('solo.ready','Solotürk sistemleri hazır.','Solotürk sistemleri hazır.'),('fantom.ready','Fantom sistemleri hazır.','Fantom sistemleri hazır.'),('lightning.ready','Şimşek sistemleri hazır.','Şimşek sistemleri hazır.'),
  ('lightning.lift','Dikey uçuş, kapaklar açılıyor.','Dikey uçuş, kapaklar açılıyor.'),('lightning.hover','Askıdayız.','Askıdayız.'),('lightning.forward','İleri uçuşa geçiyoruz.','İleri uçuşa geçiyoruz.'),('lightning.land','Dikey iniş tamam.','Dikey iniş tamam.'),
+ ('asena.ready','Asena sistemleri hazır.','Asena sistemleri hazır.'),('asena.boom','Kol iniyor.','Kol iniyor.'),('asena.contact','Temas. Yakıt akıyor.','Temas. Yakıt akıyor.'),
  ('w.fire','Motor yangını!','Motor yangını, motor yangını!')):
  c[key]=(shown,spoken)
 CAST=dict(p=('fahrettin',.86,1,300,3300,3),k=('fettah',.88,1,320,3200,4),r=('fettah',.97,1.1,360,3000,7),c=('fahrettin',.84,1,110,4700,0))

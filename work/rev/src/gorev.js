@@ -284,6 +284,9 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  }
  function endRange(taken){if(!drill)return;drill=null;army.clear();if(!taken)multi.fight(null),w=null;hud.hidden=true;document.body.classList.remove('gorev')}
  function begin(id,plan){
+  // The tanker carries no weapons and takes no fuel: it keeps to routes and landings.
+  const want=MISSIONS.find(m=>m.id===id)||ORDERS.find(m=>m.id===id)||DRILLS.find(m=>m.id===id)
+  if(f.tanker&&(plan||!['rota','inis'].includes(want?.kind))){dialog.close();return notify('Bu görev savaş uçağı ister · Tanker serbest uçuşta yakıt verir')}
   task=plan?{id:'ozel',kind:'ozel',title:'Kendi senaryon',text:'Senaryon hazır. İyi uçuşlar.',plan,hour:plan.hour}:MISSIONS.find(m=>m.id===id)||ORDERS.find(m=>m.id===id)||drillOf(id,choice.hour,choice.level);drills=DRILLS.some(d=>d.id===id);mine=!!plan;dialog.close();hud.hidden=false;document.body.classList.add('gorev');launch()
   notify(task.title)
  }

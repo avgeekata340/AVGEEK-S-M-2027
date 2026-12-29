@@ -29,6 +29,7 @@ export function hangar(el,launch){
   el('bayIndex').textContent='0'+(index+1)
   for(const [id,n] of [['flagTr',undefined],['flagUs','ABD']])el(id).toggleAttribute('hidden',p.nation!==n)
   el('nation').textContent=p.lightning?'UNITED STATES MARINE CORPS':({ABD:'UNITED STATES AIR FORCE',NATO:'EUROFIGHTER'})[p.nation]||'TÜRK HAVA KUVVETLERİ'
+  el('bayPlace').textContent=p.tanker?'İNCİRLİK':'HANGAR'
   el('bayLine').style.transform='translateX('+index*100+'%)'
   try{localStorage.setItem(storage,p.file)}catch{}
   view?.show(p).catch(fail)
