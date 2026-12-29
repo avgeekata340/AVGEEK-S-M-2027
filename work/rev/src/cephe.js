@@ -92,12 +92,13 @@ export function flood(m,power=.5,tall=60,tint=[1,.74,.42]){
  m.customProgramCacheKey=()=>key+'-flood'+power+tall+tint
  m.onBeforeCompile=function(s,r){
   before.call(this,s,r);s.uniforms.night=day.uniforms.night
-  s.vertexShader='varying float floodY,floodU,floodN;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  s.vertexShader='attribute float foot;varying float floodY,floodU,floodN;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    {vec4 q=vec4(position,1.);
    #ifdef USE_INSTANCING
    q=instanceMatrix*q;floodY=q.y-instanceMatrix[3].y;q.xz-=instanceMatrix[3].xz;
    #else
-   floodY=q.y;
+   // Height above the ground it stands on (foot is zero where not given).
+   floodY=q.y-foot;
    #endif
    floodU=q.x+q.z;floodN=normal.y;
    }`)

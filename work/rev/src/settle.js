@@ -76,21 +76,6 @@ function vault(){
   for(const s of [-.5,.5]){const p=[[s,0,z],[s,y,z],[s,Y,Z],[s,0,Z]];if(s>0)p.reverse();quad(...p,.2)}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g
 }
-function mosque(light){
- // One metre is one unit for a 20 m hall. Instances scale the whole building.
- const g=group(new T.Group()),stone=mat(0xe3dccb,.02,.82),lead=mat(0x5d6f74,.35,.58)
- box(g,stone,0,2.6,0,20,7.2,20);box(g,stone,0,7.4,0,15,2.6,15);rod(g,stone,[0,8.6,0],[0,10.4,0],7.1,7.1,12)
- bulb(g,lead,0,10.3,0,7,6,7)
- for(const x of [-7.6,7.6])for(const z of [-7.6,7.6])bulb(g,lead,x,6,z,2.4,2.2,2.4)
- box(g,stone,0,1.7,12.6,18,5.4,5.4);for(const x of [-6,0,6])bulb(g,lead,x,4.4,12.6,2.6,2,2.4)
- rod(g,stone,[11.4,-1,9],[11.4,6,9],1.5,1.4,8);rod(g,stone,[11.4,6,9],[11.4,31,9],1.02,.86,8)
- for(const y of [20,27])rod(g,stone,[11.4,y,9],[11.4,y+1,9],1,1.75,8)
- rod(g,lead,[11.4,31,9],[11.4,38,9],1.1,.05,8)
- surfaces({masonry:[stone],alloy:[lead]});flood(stone,.62,34);flood(lead,.5,40)
- // Coarse domes are enough for thousands of instances.
- g.traverse(o=>{if(o.geometry?.type==='SphereGeometry')o.geometry=new T.SphereGeometry(1,light?7:12,light?3:6,0,tau,0,pi/2)})
- return batch(g,false).children.map(o=>[o.geometry,o.material])
-}
 export function settlements(scene,t,prefs,r){
  const mobile=matchMedia('(pointer:coarse)').matches,town=adana(t),active=new Map(),queue=[]
  delete t.town
@@ -157,12 +142,12 @@ export function settlements(scene,t,prefs,r){
  // Roofs: rims, stains, heaters and pipes on the flat ones, courses of tiles
  // on the others, house by house like the walls below.
  const roofCode=pitched=>s=>{
-  const own='varying vec3 roofM;varying float runs,flatTop;flat varying float parts,homeId;flat varying vec2 roofD;\nfloat lot(float a){return fract(sin(a*12.9898+4.1)*43758.5453);}\n'
+  const own='varying vec3 roofM;varying float runs,flatTop;flat varying float parts,homeId;flat varying vec2 roofD;\nfloat lot(float a){return fract(sin(a*12.9898+4.1)*43758.5453);}\nfloat soot(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(lot(i.x+i.y*57.),lot(i.x+1.+i.y*57.),f.x),mix(lot(i.x+(i.y+1.)*57.),lot(i.x+1.+(i.y+1.)*57.),f.x),f.y);}\n'
   s.vertexShader=own+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vec3 roofS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    ${pitched?'if(position.y>.5)transformed.x=sign(position.x)*max(.02,.5-.46*roofS.z/max(roofS.x,.1));':''}
    roofM=transformed*roofS;roofD=roofS.xz;flatTop=step(.5,normal.y);
-   parts=roofS.x>28.?floor((roofS.x-1.)/17.+.5):1.;runs=(position.x+.5)*parts;homeId=floor(fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071)*97.);`)
+   parts=roofS.x>28.?floor((roofS.x-1.)/17.+.5):1.;runs=(transformed.x+.5)*parts;homeId=floor(fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071)*97.);`)
   s.fragmentShader=own+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float house=min(floor(runs),parts-1.),own1=lot(homeId+house*7.3+2.),own2=lot(homeId*1.7+house*5.1+8.),aa=max(fwidth(roofM.x),fwidth(roofM.z));
    float seam=parts>1.5?1.-smoothstep(.01,.02+fwidth(runs),min(fract(runs),1.-fract(runs))):0.;
@@ -173,7 +158,7 @@ export function settlements(scene,t,prefs,r){
    // Round ridge tiles, moss on the old ones, and a gutter along the eaves.
    float crown=smoothstep(roofD.y*.5-.45,roofD.y*.5,abs(roofM.z));
    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.3+.02,(1.-smoothstep(.14,.24+aa,abs(roofM.z)))*(1.-smoothstep(.3,1.,aa)));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.105,.07),.5*smoothstep(.55,1.2,sin(roofM.x*.7+homeId)*sin(roofM.z*.9+own2*9.)+own2*.7));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.105,.07),.42*smoothstep(.62,.95,soot(vec2(roofM.x*1.1+homeId,roofM.z*.32))*.6+soot(vec2(roofM.x*3.3,roofM.z*.9+homeId))*.4+own2*.22-.05));
    diffuseColor.rgb*=1.-.55*step(.6,crown)*(1.-smoothstep(.4,1.4,aa));
    diffuseColor.rgb*=.86+.28*lot(floor(roofM.x/1.9)+floor(roofM.z/1.6)*17.+homeId)*(1.-smoothstep(1.,3.,aa));
    `:`
@@ -266,7 +251,7 @@ export function settlements(scene,t,prefs,r){
   for(const a of [[balcony,sill,balconies],[rail,iron,rails],[doorway,wood,doors],[signboard,paintwork,signs,true],[heater,panel,solar],[tank,zinc,tanks],[stack,brick,chimneys],[dish,zinc,dishes]])yield* add(...a)
   return meshes
  }
- const cube=new T.BoxGeometry(),gable=hip(),arch=vault(),sheet=new T.PlaneGeometry().rotateX(-pi/2),shrine=mosque(mobile)
+ const cube=new T.BoxGeometry(),gable=hip(),arch=vault(),sheet=new T.PlaneGeometry().rotateX(-pi/2)
 
  cube.setIndex(Array.from(cube.index.array).filter((v,i)=>i<18||i>=24));cube.clearGroups()
  const glaze=[0xeadac6,0xd3c9ab,0xf1e8d7,0xd1a581,0xbfc1bc,0xced4ce,0xe8d3a6,0xf4f1ea].map(c=>new T.Color(c)),slab=[0xc4bcb0,0x9a7565,0xa3a39b,0xa89d8c,0xb4b4b2].map(c=>new T.Color(c)),clay=[0x7d4433,0x86503d,0x6f3b2f,0x8c604c,0x69443a].map(c=>new T.Color(c)),metal=[0xb9c2c6,0x8fa3ad,0xc7c3b8,0x9fb0a4,0xd2d4d2].map(c=>new T.Color(c))
@@ -736,14 +721,14 @@ export function settlements(scene,t,prefs,r){
   }
   // What can be flown into, in metres from the middle of the cell.
   z.solid=()=>boxes([...houses.map(([x,v,w,d,h,,,y,c,s])=>[x,v,w,d,y,h+(h<8.5?1.2:.4),c,s]),...glass.map(([x,v,w,d,h,,,y,c,s])=>[x,v,w,d,y,h,c,s]),
-   ...halls.flatMap(([x,q,s])=>{const y=t.meshHeight(x+ox,q+oz),k=.55*s+.45,c=Math.cos(-.32),e=Math.sin(-.32);return [[x,q,20*s,20*s,y,8*k,c,e],[x,q,13*s,13*s,y,16*k,c,e],[x+(11.4*c-9*e)*s,q+(11.4*e+9*c)*s,2.6*s,2.6*s,y,37*k,c,e]]})])
+   ...halls.flatMap(([x,q,s])=>{const y=t.meshHeight(x+ox,q+oz),k=.55*s+.45,c=Math.cos(-.32),e=Math.sin(-.32);return [[x,q,20*s,20*s,y,8*k,c,e],[x,q,13*s,13*s,y,16*k,c,e],[x+(9.6*c-11.4*e)*s,q+(9.6*e+11.4*c)*s,2.6*s,2.6*s,y,36*k,c,e]]})])
   yield
   // Halls face the qibla, a little east of south.
-  if(halls.length)z.mosque=shrine.map(([g,material])=>{
+  if(halls.length)[z.mosque,z.minster]=[t.shrines.semtk,mobile?t.shrines.semtk:t.shrines.semt].map(kit=>kit.map(([g,material])=>{
    const M=layer(root,g,material,halls.length),a=M.instanceMatrix.array
    for(const [k,[x,q,s]] of halls.entries())set(a,k,x,t.meshHeight(x+ox,q+oz),q,s,.55*s+.45,s,Math.cos(-.32),Math.sin(-.32))
    return M
-  })
+  }))
   yield
   // Roads. Cut at every ground triangle so that ribbons follow the slope.
   // A lane only stands where somebody lives: no empty street grids in the fields.
@@ -956,7 +941,7 @@ export function settlements(scene,t,prefs,r){
   for(const [id,z] of active)if(Math.hypot(z.x-p.x,z.z-p.z)>d+7500){release(z);active.delete(id)}
  }
  let ready=0
- function run(z){if(z.job?.next().done){z.job=null;ready++;for(const m of [z.wall,z.glass,...z.mosque||[],...z.roads||[]])m?.layers.enable(keepOut)}return !z.job}
+ function run(z){if(z.job?.next().done){z.job=null;ready++;for(const m of [z.wall,z.glass,...z.mosque||[],...z.minster||[],...z.roads||[]])m?.layers.enable(keepOut)}return !z.job}
  let next=null
  function prime(p){
   plan(p,Math.min(15000,reach()))
@@ -983,7 +968,7 @@ export function settlements(scene,t,prefs,r){
    on(z.wall,3400+17500*scale);on(z.roof,3500+9300*scale);on(z.pitch,3500+9300*scale);on(z.gear,3300+2850*scale);on(z.shade,3200+8900*scale)
    // Only the cell under the aircraft and its near edges carry the small pieces.
    if(z.fittings){const close=flat<(prefs.fast?4300:5200)&&y<1100,sharp=Math.min(2.2,35/cam.fov)*(prefs.fast?.62:prefs.level>3?1.15:.9),near=device.good||prefs.level>3?1:prefs.fast?.5:.8,part=.6*(device.good||prefs.level>4?1:prefs.level>3?.75:prefs.fast?.3:.5);for(const m of z.fittings){const a=m.userData.at,away=a?Math.hypot(p.x-a[0],p.z-a[1]):0;m.visible=close&&away<1350*sharp;m.count=Math.ceil(m.instanceMatrix.count*(a&&away<800?near:part))}}
-   on(z.yards,3900+5800*scale);on(z.lawns,4200+9500*scale);on(z.glass,3500+17500*scale);if(z.mosque)for(const m of z.mosque)on(m,3500+12000*scale)
+   on(z.yards,3900+5800*scale);on(z.lawns,4200+9500*scale);on(z.glass,3500+17500*scale);if(z.mosque){const close=!mobile&&flat<4600&&d<4800;for(const m of z.mosque)m.visible=!close&&d<3500+12000*scale;for(const m of z.minster)m.visible=close}
    if(z.lamps)z.lamps.visible=day.night>.03
    on(z.trees,r+1800);on(z.leafShade,Math.min(r,prefs.fast?3150:6700)+1500)
    if(z.roads)z.roads.forEach((m,k)=>{if(m)m.visible=flat<(k===4?5200:k?Math.min(road,9900):road)})

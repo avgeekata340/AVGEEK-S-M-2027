@@ -1,3 +1,4 @@
+import {mosques} from './cami.js'
 import * as T from 'three'
 import {V,pi,tau,rad,clamp,mix,group,grid,mesh,mat,flat,box,rod,bulb,ring,place,paint,blob,glow,rng,poly,batch} from './geo.js'
 import {landscape} from './province.js'
@@ -39,6 +40,7 @@ export async function textures(r){
  data('town.bin').then(buf=>t.town=new Int32Array(buf)),
  open('cover.bin').then(buf=>t.cover=new Uint8Array(buf)),
  ...['homes','ways','mosques'].map(name=>open(name+'.bin').then(buf=>t[name]=cells(buf))))
+ tasks.push(mosques().then(k=>t.shrines=k))
  await Promise.all(tasks)
  t.ground=levelled(t.ground,t.city,(x,z)=>airside(x,z,500))
  // Cover codes of a point: town, wood, water and dry ground, two bits each.

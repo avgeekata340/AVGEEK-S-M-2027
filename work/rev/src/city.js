@@ -1,4 +1,5 @@
 import {surfaces} from './finish.js'
+import {greatMosques} from './cami.js'
 import {fronts,frontUniforms,frontCode,shadeFront,flood} from './cephe.js'
 import * as T from 'three'
 import {keepOut} from './orman.js'
@@ -11,6 +12,28 @@ import {relief} from './engel.js'
 // outlines, stadiums, great mosques, shopping centres and suspension bridges.
 
 const span=4000
+// The long front of a shopping centre and the car park before it.
+const inRing=(ring,p,q)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[d,w]=ring[j];if(b>q!==w>q&&p<(d-a)*(q-b)/(w-b)+a)hit=!hit}return hit}
+// Which way round an outline runs: outside is (dz,-dx) times this.
+const winding=ring=>Math.sign(ring.reduce((s,[x,z],i)=>{const [a,b]=ring[(i+1)%ring.length];return s+(x-ring[0][0])*(b-ring[0][1])-(a-ring[0][0])*(z-ring[0][1])},0))||1
+export function forecourt(ring){
+ // The longest front with open ground before it; an inner corner of an L is no entrance.
+ const w=winding(ring);let score=0,best
+ for(let i=0;i<ring.length-1;i++){
+  const [a,b]=ring[i],[x,z]=ring[i+1],L=Math.hypot(x-a,z-b);if(L<1)continue
+  const mx=(a+x)/2,mz=(b+z)/2,nx=w*(z-b)/L,nz=-w*(x-a)/L,wide=clamp(L*.8,30,110);let shut=0
+  for(const v of [2,8,20,40])for(const u of [-.5,-.25,0,.25,.5])if(inRing(ring,mx+nx*v-nz*u*wide,mz+nz*v+nx*u*wide))shut++
+  const s=L/(1+shut);if(s>score){score=s;best={best:L,mx,mz,nx,nz,wide,deep:44,shut}}
+ }
+ return best
+}
+// Circles that cover a shopping centre and its car park, without the ground around.
+function covering(ring,fn){
+ const inside=(p,q)=>inRing(ring,p,q)
+ const X=ring.map(p=>p[0]),Z=ring.map(p=>p[1]);for(let x=Math.min(...X);x<=Math.max(...X);x+=26)for(let z=Math.min(...Z);z<=Math.max(...Z);z+=26)if(inside(x,z))fn(x,z,24)
+ for(let i=0;i<ring.length-1;i++){const [a,b]=ring[i],[d,w]=ring[i+1],n=Math.ceil(Math.hypot(d-a,w-b)/16);for(let k=0;k<n;k++)fn(a+(d-a)*k/n,b+(w-b)*k/n,15)}
+ const f=forecourt(ring);for(let u=-f.wide/2;u<=f.wide/2;u+=20)for(const v of [12,34])fn(f.mx+f.nx*v-f.nz*u,f.mz+f.nz*v+f.nx*u,17)
+}
 // Ground taken by a landmark, so that streets of houses keep clear of it.
 export function footprints(data){
  const grid=new Map(),size=300
@@ -24,7 +47,7 @@ export function footprints(data){
   add(x,z,Math.max(...ring.map(p=>Math.hypot(p[0]-x,p[1]-z)))+pad)
  }
  for(const [ring] of data.k)if(!surveyed(...ring[0]))round(ring,10)
- for(const [ring] of data.m)round(ring,15)
+ for(const [ring] of data.m)covering(ring,(x,z,r)=>add(x,z,r+8))
  for(const [x,z,,L] of data.s)add(x,z,L/2+25)
  for(const [x,z,,s] of data.c)if(!surveyed(x,z))add(x,z,s*.95)
  for(const [kind,x,z] of data.g)add(x,z,kind==='anitkabir'?190:30)
@@ -36,10 +59,12 @@ export function bodies(data){
  const grid=new Map(),size=300,mosques=[[11967,-2375,-.27-Math.PI/2,0]]
  const add=(x,z,r,test)=>{for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++)for(let j=Math.floor((z-r)/size);j<=Math.floor((z+r)/size);j++){const k=i+':'+j;(grid.get(k)||grid.set(k,[]).get(k)).push(test)}}
  const turned=(x,z,a,test)=>{const c=Math.cos(a),s=Math.sin(a);return (p,q,pad)=>test((p-x)*c+(q-z)*s,(q-z)*c-(p-x)*s,pad)}
- for(const [ring] of [...data.k.filter(v=>!surveyed(...v[0][0])),...data.m]){
+ for(const [ring,,,mall] of [...data.k.filter(v=>!surveyed(...v[0][0])).map(v=>[v[0]]),...data.m.map(v=>[v[0],0,0,1])]){
+  const own=mall?7:9
   const x=ring.reduce((s,p)=>s+p[0],0)/ring.length,z=ring.reduce((s,p)=>s+p[1],0)/ring.length
-  add(x,z,Math.max(...ring.map(p=>Math.hypot(p[0]-x,p[1]-z))),(p,q)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[d,w]=ring[j];if(b>q!==w>q&&p<(d-a)*(q-b)/(w-b)+a)hit=!hit}return hit})
+  add(x,z,Math.max(...ring.map(p=>Math.hypot(p[0]-x,p[1]-z)))+own+8,(p,q,pad)=>{let hit=false;const R=(own+pad)**2;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[d,w]=ring[j],X=d-a,Z=w-b,u=Math.max(0,Math.min(1,((p-a)*X+(q-b)*Z)/(X*X+Z*Z||1)));if((a+X*u-p)**2+(b+Z*u-q)**2<R)return true;if(b>q!==w>q&&p<(d-a)*(q-b)/(w-b)+a)hit=!hit}return hit})
  }
+ for(const [ring] of data.m){const f=forecourt(ring);add(f.mx,f.mz,f.wide/2+f.deep+8,(p,q,pad)=>{const u=(q-f.mz)*f.nx-(p-f.mx)*f.nz,v=(p-f.mx)*f.nx+(q-f.mz)*f.nz;return v>-1&&v<f.deep+pad&&Math.abs(u)<f.wide/2+3+pad})}
  for(const [x,z,a,L,W] of data.s)add(x,z,L/2+20,turned(x,z,a,(u,v,pad)=>(Math.abs(u)/(L/2+9+pad))**3.64+(Math.abs(v)/(W/2+9+pad))**3.64<1))
  for(const [x,z,a,s] of data.c)if(!surveyed(x,z))add(x,z,s*1.1+15,turned(x,z,a,(u,v,pad)=>u>-.42*s-pad&&u<.95*s+pad&&Math.abs(v)<.42*s+pad))
  for(const [x,z] of mosques)add(x,z,130,turned(x,z,-.27,(u,v,pad)=>Math.abs(u)<44+pad&&v>-92-pad&&v<44+pad))
@@ -47,12 +72,14 @@ export function bodies(data){
  // Grounds of the great buildings, for the woods: nothing is ever planted there.
  const yards=new Map(),yard=(x,z,r)=>{for(let i=Math.floor((x-r-140)/size);i<=Math.floor((x+r+140)/size);i++)for(let j=Math.floor((z-r-140)/size);j<=Math.floor((z+r+140)/size);j++){const k=i+':'+j;(yards.get(k)||yards.set(k,[]).get(k)).push([x,z,r])}}
  for(const [x,z,,L,W] of data.s)yard(x,z,Math.hypot(L,W)/2+8)
- for(const [x,z,,s] of data.c)yard(x,z,s*1.1)
+ for(const [x,z,,s] of data.c)yard(x,z,s*1.3)
  for(const [x,z] of mosques)yard(x,z,100)
- for(const [ring] of data.m){const x=ring.reduce((s,p)=>s+p[0],0)/ring.length,z=ring.reduce((s,p)=>s+p[1],0)/ring.length;yard(x,z,Math.max(...ring.map(p=>Math.hypot(p[0]-x,p[1]-z))))}
+ for(const [ring] of data.m)covering(ring,yard)
  const hit=(x,z,pad=0)=>grid.get(Math.floor(x/size)+':'+Math.floor(z/size))?.some(f=>f(x,z,pad))||false
  // Is there anything at all along this line? Saves looking closely at most roads.
  hit.about=(a,b,c,d)=>{for(let i=Math.floor((Math.min(a,c)-12)/size);i<=Math.floor((Math.max(a,c)+12)/size);i++)for(let j=Math.floor((Math.min(b,d)-12)/size);j<=Math.floor((Math.max(b,d)+12)/size);j++)if(grid.has(i+':'+j))return true;return false}
+ hit.front=forecourt;hit.fronts=data.m.map(([ring,,name])=>{const f=forecourt(ring);return f.shut&&[name,f.shut]})
+ hit.yards=[...new Set([...yards.values()].flat())]
  hit.yard=(x,z,pad=0)=>yards.get(Math.floor(x/size)+':'+Math.floor(z/size))?.some(([a,b,r])=>(x-a)**2+(z-b)**2<(r+pad)**2)||false
  return hit
 }
@@ -61,11 +88,12 @@ export function bodies(data){
 // is evened out below them and runs back into the hill around. Otherwise a slope
 // comes up through the pitch.
 export function levelled(raw,data,keep){
- const size=400,cells=new Map(),pads=[],key=(i,j)=>i*65536+j
+ // A triangle of the ground mesh must lie level as a whole, corners included.
+ const reach=matchMedia('(pointer:coarse)').matches?320:190,size=400,cells=new Map(),pads=[],key=(i,j)=>i*65536+j
  const add=(x,z,r)=>{
   // Beside a runway the ground stays with the airfield; only the site itself is evened out.
   const tight=keep(x,z);let h=0;for(let k=0;k<8;k++)h+=raw(x+r*.55*Math.cos(k*.785),z+r*.55*Math.sin(k*.785))/8
-  const flat=r+(tight?70:95),far=flat+(tight?40:Math.max(110,r*.6)),o={x,z,h,flat,far};pads.push(o)
+  const flat=r+(tight?130:reach),far=flat+(tight?40:Math.max(110,r*.6)),o={x,z,h,flat,far};pads.push(o)
   for(let i=Math.floor((x-far)/size);i<=Math.floor((x+far)/size);i++)for(let j=Math.floor((z-far)/size);j<=Math.floor((z+far)/size);j++){const k=key(i,j);(cells.get(k)||cells.set(k,[]).get(k)).push(o)}
  }
  for(const [x,z,,L,W] of data.s)add(x,z,Math.hypot(L,W)/2)
@@ -100,7 +128,7 @@ function facade(glass,shade=[1,1,1]){
    vec3 eyeN=normalize(eyeW),outW=normalize(outV);if(dot(outW,eyeN)<0.)outW=-outW;
    vec3 sideW=normalize(vec3(-outW.z,0.,outW.x)+vec3(1e-5,0.,0.)),eyeL=vec3(dot(eyeN,sideW),eyeN.y,dot(eyeN,outW)),sunL=vec3(dot(sunDir,sideW),sunDir.y,dot(sunDir,outW));
    vec2 q=vMapUv*vec2(2.,4.),gx=dFdx(q)*vec2(.1238,1.),gy=dFdy(q)*vec2(.1238,1.);
-   float seedF=floor(dot(vColor.rgb,vec3(31.,57.,83.)));
+   float seedF=floor(dot(vColor.rgb,vec3(31.,57.,83.))+.37);
    Front front=frontAt(q,gx,gy,${glass?'6.':'(vColor.b>.95?4.:vColor.r<.9?1.:3.)'},seedF,upM,outW,eyeN,eyeL,sunL,${glass?'.42':'.18'},${glass?'.44':'.4'});
    ${glass?`front.glow*=mix(vec3(1.),vec3(${shade}),1.-night*.6);
    // Mechanical storeys behind louvres every eighteen floors.
@@ -152,6 +180,8 @@ export function city(scene,t,prefs){
  const office=facade(true),homes=facade(false),bronze=facade(true,[1.08,.9,.66]),teal=facade(true,[.72,1.02,1])
  const concrete=mat(0xc3beb2,.04,.86),white=mat(0xe9e9e4,.04,.66),stone=mat(0xe3dccb,.02,.82),lead=mat(0x5d6f74,.35,.55),dark=mat(0x2b2f33,.2,.7),steel=mat(0x9ea4a8,.55,.45),
   red=mat(0xb7232c,.08,.6),grass=mat(0x3f7d34,0,.95),track=mat(0xa34a35,0,.92),tan=mat(0xd6c39a,.03,.85),gold=mat(0xc9a44c,.6,.35),asphalt=mat(0x3f4246,.04,.92)
+ // Glass of an entrance hall, bright inside after dark.
+ const lobby=mat(0x26323b,.1,.2);lobby.onBeforeCompile=s=>{s.uniforms.night=day.uniforms.night;s.fragmentShader='uniform float night;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.,.8,.52)*.42*night;')};lobby.customProgramCacheKey=()=>'lobby-glass'
  const lit=lamp(0xfff2cf),warning=lamp(0xff3424),pitch=flood(new T.MeshStandardMaterial({map:pitchMap(),roughness:.95}),1.5,99,[1,.98,.94])
  const seats=new Map(),seat=c=>{let m=seats.get(c);if(m)return m
    // Rows of seats, and stairs between the blocks.
@@ -162,7 +192,7 @@ export function city(scene,t,prefs){
  const skin=new T.MeshStandardMaterial({color:0xdfe2e4,roughness:.55,metalness:.2,side:T.DoubleSide})
  const gravel=new T.MeshStandardMaterial({color:0xa9a59b,roughness:.93,vertexColors:true}),panels=new T.MeshStandardMaterial({color:0xd3cfc6,roughness:.6,metalness:.08,vertexColors:true})
  surfaces({masonry:[concrete,stone,tan],plaster:[white,red,dark],alloy:[steel,gold,lead],cladding:[skin,panels]})
- flood(stone,.62,60);flood(lead,.55,70);flood(gold,.8,90);flood(tan,.5,50);flood(skin,.75,34,[.72,.84,1]);flood(white,.42,60,[.95,.95,1]);flood(track,1,30,[1,.98,.92])
+ flood(stone,.62,60);flood(lead,.55,70);flood(gold,.8,90);flood(tan,.5,50);flood(skin,.75,34,[.72,.84,1]);flood(white,.42,60,[.95,.95,1]);flood(track,1,30,[1,.98,.92]);flood(panels,.5,26,[1,.9,.76]);flood(asphalt,1.5,60);flood(gravel,.3,9);flood(dark,.12,30,[1,.85,.6]);flood(red,.5,30)
  const tints=[0xffffff,0xf3e6d0,0xd9e6f2,0xc9d2d8,0xe9d9c9,0xffffff].map(c=>new T.Color(c))
 
  // Walls and flat roof of an outline, joined into one mesh per material.
@@ -173,7 +203,7 @@ export function city(scene,t,prefs){
    const [x,z]=ring[i],[X,Z]=ring[i+1],L=Math.hypot(X-x,Z-z),u=along/12.8,U=(along+L)/12.8,v=h/12.8
    const nx=(Z-z)/(L||1),nz=-(X-x)/(L||1)
    for(const [px,py,pz,a,b] of [[x,0,z,u,0],[X,0,Z,U,0],[X,h,Z,U,v],[x,0,z,u,0],[X,h,Z,U,v],[x,h,z,u,v]]){
-    acc.p.push(px-acc.x,base+py-(py?0:foot),pz-acc.z);acc.n.push(nx,0,nz);acc.t.push(a,b);acc.c.push(tint.r,tint.g,tint.b)
+    acc.p.push(px-acc.x,base+py-(py?0:foot),pz-acc.z);acc.n.push(nx,0,nz);acc.t.push(a,b);acc.c.push(tint.r,tint.g,tint.b);acc.f.push(acc.base)
    }
    along+=L
   }
@@ -182,21 +212,22 @@ export function city(scene,t,prefs){
   const cap=acc.top,down=h>5?.9:0,g=.82+.3*(Math.abs(Math.sin(ring[0][0]*.37+ring[0][1]*.21)*917)%1)
   // Outlines run either way round; the roof must face the sky in both cases.
   for(const f of T.ShapeUtils.triangulateShape(flatRing,[]))for(const i of ((flatRing[f[1]].x-flatRing[f[0]].x)*(flatRing[f[2]].y-flatRing[f[0]].y)-(flatRing[f[1]].y-flatRing[f[0]].y)*(flatRing[f[2]].x-flatRing[f[0]].x)>0?[f[0],f[2],f[1]]:f)){
-   cap.p.push(flatRing[i].x-acc.x,base+h-down,flatRing[i].y-acc.z);cap.n.push(0,1,0);cap.t.push(flatRing[i].x/9%64,flatRing[i].y/9%64);cap.c.push(g,g,g*.97)
+   cap.p.push(flatRing[i].x-acc.x,base+h-down,flatRing[i].y-acc.z);cap.n.push(0,1,0);cap.t.push(flatRing[i].x/9%64,flatRing[i].y/9%64);cap.c.push(g,g,g*.97);cap.f.push(acc.base)
   }
  }
  function solid(parent,acc,material){
   if(!acc.p.length)return
   const g=new T.BufferGeometry()
-  for(const [name,list,size] of [['position',acc.p,3],['normal',acc.n,3],['uv',acc.t,2],['color',acc.c,3]])g.setAttribute(name,new T.Float32BufferAttribute(list,size))
+  for(const [name,list,size] of [['position',acc.p,3],['normal',acc.n,3],['uv',acc.t,2],['color',acc.c,3],['foot',acc.f,1]])g.setAttribute(name,new T.Float32BufferAttribute(list,size))
   const m=new T.Mesh(g,material);m.castShadow=true;parent.add(m)
  }
  // One mesh per material. Pieces are brought to the same layout first.
  function join(parts,shadows){
-  const made=[]
+  const made=[],ground=o=>{while(o.parent&&o.parent!==parts)o=o.parent;return o.position.y}
   parts.traverse(o=>{if(!o.isMesh)return
    const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
    if(!g.attributes.uv)g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2))
+   g.setAttribute('foot',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(ground(o)),1))
    o.geometry=g;made.push(g)
   })
   const joined=batch(parts,shadows);made.forEach(g=>g.dispose());return joined
@@ -204,36 +235,85 @@ export function city(scene,t,prefs){
  const middle=ring=>{const n=ring.length-1,q=ring.slice(0,n);return [q.reduce((s,p)=>s+p[0],0)/n,q.reduce((s,p)=>s+p[1],0)/n]}
  const scaled=(ring,[x,z],k)=>ring.map(([a,b])=>[x+(a-x)*k,z+(b-z)*k])
 
+ // A smaller storey on the roof. It never hangs over the edge: outlines with an
+ // inner corner have their middle outside, so the deepest point is tried as well.
+ const upper=(ring,c,k)=>{
+  const fits=q=>q.every((p,i)=>{const [a,b]=q[(i+1)%q.length];return inRing(ring,...p)&&inRing(ring,(p[0]+a)/2,(p[1]+b)/2)})
+  for(const s of [1,.8]){const q=scaled(ring,c,k*s);if(fits(q)){q.at=c;return q}}
+  const X=ring.map(p=>p[0]),Z=ring.map(p=>p[1]),x0=Math.min(...X),z0=Math.min(...Z),w=Math.max(...X)-x0,d=Math.max(...Z)-z0;let deep=0,at=c
+  for(let i=1;i<14;i++)for(let j=1;j<14;j++){const x=x0+w*i/14,z=z0+d*j/14;if(!inRing(ring,x,z))continue;let near=1e9;for(let n=0;n<ring.length-1;n++){const [a,b]=ring[n],[e,f]=ring[n+1],l=(e-a)**2+(f-b)**2||1,u=clamp(((x-a)*(e-a)+(z-b)*(f-b))/l,0,1);near=Math.min(near,Math.hypot(a+(e-a)*u-x,b+(f-b)*u-z))}if(near>deep){deep=near;at=[x,z]}}
+  const r=deep*k,q=[[-r,-r],[r,-r],[r,r],[-r,r],[-r,-r]].map(([x,z])=>[at[0]+x*.9,at[1]+z*.9]);q.at=at;return q
+ }
+ // The outline moved outwards by whole metres, the same on every side.
+ const grown=(ring,m)=>{const n=ring.length-1,area=ring.slice(0,n).reduce((s,[x,z],i)=>s+x*ring[i+1][1]-ring[i+1][0]*z,0),w=Math.sign(area)||1,out=[]
+  for(let i=0;i<n;i++){const [a,b]=ring[(i+n-1)%n],[x,z]=ring[i],[d,e]=ring[i+1],p=Math.hypot(x-a,z-b)||1,q=Math.hypot(d-x,e-z)||1,ux=(z-b)/p+(e-z)/q,uz=-(x-a)/p-(d-x)/q,l=Math.max(.8,(ux*ux+uz*uz)/2);out.push([x+w*m*ux/l,z+w*m*uz/l])}
+  out.push(out[0]);return out}
  function tower(acc,extra,[ring,h,style],n){
-  const c=middle(ring),base=t.meshHeight(...c),tint=tints[n%tints.length],target=acc[style?1+n%3:0]
+  const c=middle(ring),base=t.meshHeight(...c);for(const a of acc)a.base=base
+  const tint=tints[n%tints.length],target=acc[style?1+n%3:0]
   prism(target,ring,base,h,tint)
   // A wider podium of shops under the office towers, and floor bands above.
-  if(style&&h>70)prism(acc[1],scaled(ring,c,1.3),base,10,tints[3])
-  if(h>90)for(const q of [.34,.67,.985])prism(acc[5],scaled(ring,c,1.015),base+h*q,1.7,tints[1],0)
+  if(style&&h>70)prism(acc[1],grown(ring,5),base,10,tints[3])
+  if(h>90)for(const q of [.34,.67,.985])prism(acc[5],grown(ring,.3),base+h*q,1.7,tints[1],0)
+  // Paved square round the foot, and a parapet that closes the wall at the top.
+  prism(acc[4],grown(ring,style?11:6),base,.16,tints[3],.5)
+  prism(acc[5],grown(ring,.35),base+h-1.3,1.5,tints[1],0)
+  // Homes carry balconies floor by floor on their two long sides, offices upright fins.
+  let long=0,side=0;for(let i=0;i<ring.length-1;i++){const L=Math.hypot(ring[i+1][0]-ring[i][0],ring[i+1][1]-ring[i][1]);if(L>long){long=L;side=i}}
+  const G=group(extra,c[0]-acc[0].x,base,c[1]-acc[0].z),A=ring[side],B=ring[side+1],turn=Math.atan2(B[1]-A[1],B[0]-A[0]);G.rotation.y=-turn
+  const local=ring.map(([x,z])=>{const u=x-c[0],v=z-c[1];return [u*Math.cos(turn)+v*Math.sin(turn),v*Math.cos(turn)-u*Math.sin(turn)]}),X=local.map(p=>p[0]),Z=local.map(p=>p[1]),w=Math.max(...X),W=-Math.min(...X),d=Math.max(...Z),D=-Math.min(...Z),boxy=ring.length<7
+  if(boxy&&!style&&h>24){const floors=Math.min(38,Math.floor(h/3.2)-1);for(let k=1;k<=floors;k++)for(const s of [-1,1]){const y=k*h/(floors+1),z=s>0?d:-D;for(const u of [-.48,.48]){box(G,white,(u>0?w:-W)*.55,y,z+s*.75,(w+W)*.24,.22,1.7);box(G,skin,(u>0?w:-W)*.55,y+.62,z+s*1.56,(w+W)*.24,.9,.08)}}}
+  if(boxy&&style&&h>30){const n=Math.min(9,Math.max(3,Math.round((w+W)/7)));for(const s of [-1,1])for(let k=0;k<=n;k++)box(G,steel,-W+(w+W)*k/n,h/2+2,(s>0?d:-D)+s*.28,.34,h-4,.6)}
+  // Way in, on the longest wall: glazed lobby under a canopy on two posts.
+  const mid=[(local[side][0]+local[side+1][0])/2,local[side][1]],s0=winding(ring)*Math.sign((B[1]-A[1])*-Math.sin(turn)-(B[0]-A[0])*Math.cos(turn))||1,wide=Math.min(13,long*.45)
+  box(G,lobby,mid[0],2.4,mid[1]+s0*.2,wide*.8,4.8,.6);box(G,white,mid[0],5.1,mid[1]+s0*2.5,wide,.45,5.2);for(const s of [-1,1])rod(G,steel,[mid[0]+s*wide*.43,0,mid[1]+s0*4.7],[mid[0]+s*wide*.43,5,mid[1]+s0*4.7],.16,.16,6)
+  // Air handlers, tank and window-cleaning crane on the roof, towards the corners.
+  for(let k=0,m=Math.min(4,local.length-1);k<m;k++){const p=local[Math.floor(k*(local.length-1)/m)];if([[-1.3,-1],[1.3,-1],[1.3,1],[-1.3,1]].every(([u,v])=>inRing(local,p[0]*.74+u,p[1]*.74+v)))box(G,k%2?steel:skin,p[0]*.74,h+.4,p[1]*.74,2.6,1.9,1.9)}
+  if(h>70&&boxy){rod(G,steel,[w*.6,h-1,0],[w*.6,h+3,0],.35,.3,6);rod(G,steel,[w*.6,h+3,0],[w*1.08,h+3.6,0],.22,.16,5)}
   // Plant room, and for the tallest a narrower crown with a mast.
-  prism(target,scaled(ring,c,.55),base+h,h>140?12:4,tint)
-  const g=group(extra,c[0]-acc[0].x,base+h,c[1]-acc[0].z)
+  const crown=upper(ring,c,.55);prism(target,crown,base+h,h>140?12:4,tint)
+  const g=group(extra,crown.at[0]-acc[0].x,base+h,crown.at[1]-acc[0].z)
   if(h>140){rod(g,steel,[0,12,0],[0,12+h*.12,0],.9,.25,6);box(g,warning,0,13+h*.12,0,1.6,1.6,1.6)}
   else if(h>55)box(g,warning,0,5,0,1.3,1.3,1.3)
  }
  function mall(acc,extra,[ring,h,name]){
-  const c=middle(ring),base=t.meshHeight(...c)
-  prism(acc[5],ring,base,h,tints[1])
-  prism(acc[5],scaled(ring,c,.55),base+h-.9,3.2,tints[3])
-  prism(acc[3],scaled(ring,c,.2),base+h+2.3,2.2,tints[0])
-  let best=0,edge
-  for(let i=0;i<ring.length-1;i++){const L=Math.hypot(ring[i+1][0]-ring[i][0],ring[i+1][1]-ring[i][1]);if(L>best){best=L;edge=i}}
-  const [a,b]=[ring[edge],ring[edge+1]],mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2
-  let nx=(b[1]-a[1])/best,nz=-(b[0]-a[0])/best
-  if((mx-c[0])*nx+(mz-c[1])*nz<0){nx=-nx;nz=-nz}
+  const c=middle(ring),base=t.meshHeight(...c);for(const a of acc)a.base=base
+  // Paved ground all round, shop windows at the street, cladding in two colours above.
+  const far=ring.reduce((s,p)=>s+Math.hypot(p[0]-c[0],p[1]-c[1]),0)/ring.length,pick=Math.abs(Math.round(c[0]/37+c[1]/53)),hue=[[.86,.84,.8],[.62,.64,.66],[.8,.72,.6],[.9,.9,.9]][pick%4],accent=[red,dark,steel,tan][pick%4]
+  prism(acc[4],grown(ring,6),base,.17,tints[3],.5)
+  prism(acc[5],ring,base,h,new T.Color(...hue))
+  prism(acc[1],grown(ring,.35),base+.3,4.1,tints[0],0)
+  for(const [y,k] of [[4.5,.7],[h-1.1,.5],[h*.62,.3]])prism(acc[5],grown(ring,k),base+y,k>.4?.75:.35,tints[0],0)
+  prism(acc[5],upper(ring,c,.55),base+h-.9,3.2,tints[3])
+  prism(acc[3],upper(ring,c,.2),base+h+2.3,2.2,tints[0])
+  const {best,mx,mz,nx,nz,wide:PW}=forecourt(ring)
   const g=group(extra,mx-acc[0].x+nx*1.2,base,mz-acc[0].z+nz*1.2);g.rotation.y=Math.atan2(nx,nz)
-  const sign=paint(512,96,(q,w,H)=>{q.fillStyle='#b7232c';q.fillRect(0,0,w,H);q.fillStyle='#fff';q.textAlign='center';q.textBaseline='middle';q.font='700 54px Arial';q.fillText(name.toLocaleUpperCase('tr-TR'),w/2,H/2+2,w-24)})
-  const wide=clamp(best*.6,16,60),board=new T.MeshBasicMaterial({map:sign});board.userData.own=true
-  mesh(g,new T.PlaneGeometry(wide,wide*96/512),board,0,h-wide*.1-1,.2)
+  // Pilasters along every wall, narrow windows between some of them.
+  {const w=group(extra,-acc[0].x,base,-acc[0].z),round=winding(ring);for(let i=0;i<ring.length-1;i++){const [x,z]=ring[i],[X,Z]=ring[i+1],L=Math.hypot(X-x,Z-z),n=Math.floor(L/9);if(n<1)continue
+   const a=-Math.atan2(Z-z,X-x);const ox=round*(Z-z)/L,oz=-round*(X-x)/L
+   for(let k=0;k<=n;k++){const u=k/n,m=box(w,k%4?white:accent,x+(X-x)*u+ox*.2,h/2+2.4,z+(Z-z)*u+oz*.2,k%4?.45:1.1,h-5,.7);m.rotation.y=a
+    if(k<n&&(k+pick)%3===0){const v=(k+.5)/n,s=box(w,dark,x+(X-x)*v+ox*.05,h*.68,z+(Z-z)*v+oz*.05,Math.min(6,L/n-2),h*.22,.5);s.rotation.y=a}}
+  }}
+  // Survey names are cut at 28 letters: the board carries the short, whole name.
+  const title=(name.replace(/\s+((İş|Kültür|Yaşam)\s+)?(ve\s+)?Alışveriş.*$/i,' AVM').replace(/\s+AV$/,' AVM').replace(/( AVM)\b.*$/,'$1').trim()||name).toLocaleUpperCase('tr-TR')
+  const sign=paint(512,96,(q,w,H)=>{q.fillStyle='#b7232c';q.fillRect(0,0,w,H);q.fillStyle='#fff';q.textAlign='center';q.textBaseline='middle';q.font='700 54px Arial';q.fillText(title,w/2,H/2+2,w-40)})
+  const wide=clamp(best*.32,14,34),board=new T.MeshBasicMaterial({map:sign});board.userData.own=true
+  mesh(g,new T.PlaneGeometry(wide,wide*96/512),board,0,h+wide*.095+.4,.6);box(g,dark,0,h+wide*.095+.4,.2,wide+.8,wide*.19+.8,.5);for(const u of [-.4,0,.4])rod(g,steel,[u*wide,h-1,-.2],[u*wide,h+wide*.19,-.2],.18,.18,5)
   box(g,dark,0,3.2,0,Math.min(34,best*.45),6.4,.8);box(g,white,0,6.8,1.8,Math.min(40,best*.52),.6,4.4)
+  // Car park in front: asphalt with bays, cars, islands and lamps.
+  const PD=34
+  box(g,concrete,0,.05,4,PW,.3,6)
+  {
+   box(g,asphalt,0,.02,7+PD/2,PW,.24,PD)
+   for(const [z,s] of [[12,1],[23,-1],[34,1]]){const n=Math.floor(PW/2.7);for(let k=0;k<=n;k++)box(g,white,-PW/2+k*2.7,.15,z,.1,.03,4.6)
+    for(let k=0;k<n;k++){const q=Math.abs(Math.sin(k*12.9898+z*7.3+c[0])*43758.5)%1;if(q<.55){const m=[white,dark,steel,skin,white,dark,skin,red][Math.floor(q*97)%8],x=-PW/2+(k+.5)*2.7;box(g,m,x,.75,z,1.75,.75,4.2);box(g,dark,x,1.35,z-.15*s,1.5,.55,2.2)}}}
+   for(const u of [-.34,0,.34]){rod(g,steel,[u*PW,0,17.5],[u*PW,8,17.5],.12,.08,5);box(g,lit,u*PW,8,17.5,1.6,.16,.5)}
+  }
+  // Glazed front hall and long skylights.
+  box(g,lobby,0,h*.42,.35,Math.min(26,best*.35),h*.7,.5);for(let k=-3;k<=3;k++)box(g,steel,k*Math.min(26,best*.35)/7,h*.42,.7,.18,h*.7,.2)
   // Air handlers stand on the roof, never beyond its edge.
   const inside=(x,z)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[q,w]=ring[j];if(b>z!==w>z&&x<(q-a)*(z-b)/(w-b)+a)hit=!hit}return hit}
-  for(let i=0;i<5;i++){const u=((i*.37)%1-.5)*best*.5,v=-8-i*5,co=Math.cos(g.rotation.y),si=Math.sin(g.rotation.y);if([[-3,-3],[3,-3],[3,3],[-3,3]].every(([a,b])=>inside(mx+nx*1.2+(u+a)*co+(v+b)*si,mz+nz*1.2-(u+a)*si+(v+b)*co)))box(g,steel,u,h+.1,v,5,2,4)}
+  for(let i=0;i<44;i++){const u=(Math.floor(i/4)/10-.5)*best*.84,v=-7-(i%4+.5*(i*.37%1))*far*.42,co=Math.cos(g.rotation.y),si=Math.sin(g.rotation.y);if([[-3,-3],[3,-3],[3,3],[-3,3]].every(([a,b])=>inside(mx+nx*1.2+(u+a)*co+(v+b)*si,mz+nz*1.2-(u+a)*si+(v+b)*co))){box(g,i%3?steel:skin,u,h+.1,v,5,2,3);if(i%3===0)box(g,steel,u,h-.2,v-5,1,1,8)}}
  }
  // A ring between two superellipses, at two heights.
  function band(parent,material,a0,b0,y0,a1,b1,y1,from=0,to=1){
@@ -280,26 +360,10 @@ export function city(scene,t,prefs){
   for(const s of [-1,1]){const px=s*Math.min(52,(L-30)/2);for(const u of [-3.7,3.7])rod(g,white,[px,0,u],[px,2.5,u],.1,.1,5);rod(g,white,[px,2.5,-3.7],[px,2.5,3.7],.1,.1,5)}
  }
  const dome=new T.SphereGeometry(1,20,8,0,tau,0,pi/2)
+ // Seen as part of the great set below; this copy only tells the aircraft what is solid.
  function mosque(extra,o,[x,z,angle,size]){
-  const g=group(extra,x-o.x,t.meshHeight(x,z),z-o.z);g.rotation.y=-angle
-  const w=size*.72,h=size*.3,r=w*.3
-  const cap=(px,py,pz,rr,rh)=>{const m=mesh(g,dome,lead,px,py,pz);m.scale.set(rr,rh,rr)}
-  box(g,stone,0,h/2-1,0,w,h+2,w);box(g,stone,0,h+size*.05,0,w*.72,size*.1,w*.72)
-  rod(g,stone,[0,h+size*.1,0],[0,h+size*.19,0],r*1.02,r*1.02,20);cap(0,h+size*.19,0,r,r*.86)
-  rod(g,gold,[0,h+size*.19+r*.86,0],[0,h+size*.27+r*.86,0],.5,.08,6)
-  for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){cap(a*w*.34,h+size*.06,b*w*.34,w*.17,w*.14);for(let k=-2;k<=2;k++)box(g,dark,a*(w/2+.05)+(a?0:k*w*.16),h*.55,b*(w/2+.05)+(b?0:k*w*.16),a?.2:w*.05,h*.42,b?.2:w*.05)}
-  for(const a of [-1,1])for(const b of [-1,1])cap(a*w*.38,h,b*w*.38,w*.1,w*.1)
-  // Courtyard with its arcade.
-  for(const s of [-1,1]){box(g,stone,w/2+w*.36,size*.07,s*w*.46,w*.72,size*.14,w*.08);for(let k=0;k<5;k++)cap(w*.58+k*w*.13,size*.14,s*w*.46,w*.045,w*.04)}
-  box(g,stone,w*1.22,size*.07,0,w*.08,size*.14,w)
-  rod(g,stone,[w*.86,0,0],[w*.86,size*.08,0],size*.06,size*.06,10);cap(w*.86,size*.11,0,size*.07,size*.04)
-  const posts=size>46?[[-1,-1],[-1,1],[1,-1],[1,1]]:[[1,-1],[1,1]]
-  for(const [a,b] of posts){
-   const px=a>0?w*(size>52?1.2:.54):-w*.54,pz=b*w*.54,H=size*(a>0&&size>52?1.15:1.45)
-   rod(g,stone,[px,-1,pz],[px,H,pz],size*.028,size*.022,10)
-   for(const k of size>46?[.55,.72,.87]:[.66,.85])rod(g,stone,[px,H*k,pz],[px,H*k+size*.022,pz],size*.024,size*.046,10)
-   rod(g,lead,[px,H,pz],[px,H+size*.22,pz],size*.028,.06,10)
-  }
+  const g=group(o.root,x-o.x,t.meshHeight(x,z),z-o.z);g.rotation.y=-angle;g.scale.setScalar(size/70)
+  for(const [geometry,material] of t.shrines.uluk){const m=mesh(g,geometry,material);m.castShadow=m.receiveShadow=false;m.layers.set(keepOut);m.userData.shared=true}
  }
  const shapes={
   mosque,stadium,
@@ -338,7 +402,7 @@ export function city(scene,t,prefs){
  function build(b){
   const holder=b.root=group(root,b.x,0,b.z),extra=new T.Group()
   holder.add(extra)
-  const acc=[0,1,2,3,4,5].map(()=>({x:b.x,z:b.z,p:[],n:[],t:[],c:[]}));for(const a of acc)a.top=acc[4]
+  const acc=[0,1,2,3,4,5].map(()=>({x:b.x,z:b.z,p:[],n:[],t:[],c:[],f:[],base:0}));for(const a of acc)a.top=acc[4]
   let n=0
   for(const [kind,item] of b.items){
    if(kind==='tower')tower(acc,extra,item,n++)
@@ -353,6 +417,7 @@ export function city(scene,t,prefs){
  function release(b){
   t.solids?.drop(b.solid);b.solid=null
   root.remove(b.root);b.root.traverse(o=>{if(!o.isMesh)return
+   if(o.userData.shared)return
    o.geometry.dispose();if(o.material.userData.own){o.material.map.dispose();o.material.dispose()}
   });b.root=null
  }
@@ -393,9 +458,11 @@ export function city(scene,t,prefs){
   })
  }
  let bridged=false
+ const grand=greatMosques(root,t,data.c.filter(v=>!surveyed(v[0],v[1])),mobile)
  function update(p,all){
   if(!bridged){bridged=true;data.u.forEach(bridge)}
   const reach=mobile||prefs.fast?7500:8000+9000*prefs.range
+  grand(p,reach+1500)
   let next,near=Infinity
   for(const b of bins.values()){
    const d=Math.hypot(b.x-p.x,b.z-p.z)

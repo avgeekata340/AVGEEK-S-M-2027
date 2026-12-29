@@ -97,7 +97,7 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
   if(i===hx&&j===hz&&ax===-scene.position.x&&az===-scene.position.z)return
   hx=i;hz=j;ax=-scene.position.x;az=-scene.position.z
   const d=heights.image.data;for(let k=0;k<HN;k++)row(i,j+k,HN,d,k*HN)
-  if(t.landmark?.yard)for(let k=0,q=0;k<HN;k++)for(let e=0;e<HN;e++,q++)if(t.landmark.yard((i+e)*step,(j+k)*step,step*.72))d[q]-=20000
+  for(const [x,z,rad] of t.landmark?.yards||[]){const R=rad+step*.72,a=Math.max(0,Math.ceil((x-R)/step)-i),b=Math.min(HN-1,Math.floor((x+R)/step)-i),c=Math.max(0,Math.ceil((z-R)/step)-j),e=Math.min(HN-1,Math.floor((z+R)/step)-j);for(let k=c;k<=e;k++)for(let l=a;l<=b;l++){const q=k*HN+l;if(d[q]>-9000&&((i+l)*step-x)**2+((j+k)*step-z)**2<R*R)d[q]-=20000}}
   heights.needsUpdate=true;u.corner0.value.set(i*step-ax,j*step-az);u.anchor.value.set(ax,az)
  }
  function clear(p,time,cells){
