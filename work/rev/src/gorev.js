@@ -99,7 +99,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   if(task.id==='egitim'){multi.fight(null);w=null;f.reset('runway','LTAN-01L');LESSON[0].begin?.();return}
   if(task.hour!==undefined){was??=[day.minutes,day.speed];setTime(task.hour*60,0)}else home()
   const kind=f.lightning?2:f.kind,t=task
-  const arm=()=>{w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:f.heavy?Array(7).fill(-1):t.kit?groundKit(kind,t.kit==='sead'&&t.kind==='yer'?'ground':t.kit):airKit(kind),local:{fell},blast:army.strike};multi.fight(w)}
+  const arm=()=>{w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:f.heavy?Array(7).fill(-1):t.kit?groundKit(kind,t.kit==='sead'&&t.kind==='yer'&&!t.step?'ground':t.kit):airKit(kind),local:{fell},blast:army.strike};multi.fight(w)}
   if(t.kind==='gosteri'||t.kind==='izle'){multi.fight(null);w=null;fly([0,0],[1,1],300,205);const v=show.start();f.frame.setFromUnitVectors(axis_,tilt.copy(f.vel).normalize());f.speed=v;f.orient();show.begin(t.kind);return}
   if(['ver','gozcu','koru'].includes(t.kind)){
    const c=open(t.where);memo.goal=[c.x,c.z];if(t.foes)arm();else{multi.fight(null);w=null}

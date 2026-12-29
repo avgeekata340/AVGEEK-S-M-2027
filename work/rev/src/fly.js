@@ -68,6 +68,7 @@ async function init(profile){
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
  f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy;f.hornet=!!profile.hornet
  if(f.lightning)el("chute").textContent="VTOL"
+ if(f.hornet)el("chute").style.display="none" // it has a hook, no braking parachute
  if(f.heavy){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])el(id).style.display="none"}
  const fingers=new Map()
  const {action,key:keyName}=controls(el,clear,f.lightning,f.heavy)

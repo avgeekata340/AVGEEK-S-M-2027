@@ -5,9 +5,9 @@ import {deckAt,deck,sea,shipRoute,localPoint,byKey} from './src/airports.js'
 import {advance,STANDS} from './src/taxi.js'
 import {stands} from './src/yer.js'
 const floor=(x,z)=>deckAt({x,z})??0,dt=1/120
-function make(kind){const f=new Flight(floor);f.phantom=kind===1;f.lightning=kind===4;f.kind=kind;return f}
+function make(kind){const f=new Flight(floor);f.phantom=kind===1;f.lightning=kind===4;f.hornet=kind===7;f.kind=kind;return f}
 assert.equal(byKey('TCGA-28'),shipRoute)
-for(const kind of [1,4]){
+for(const kind of [1,4,7]){
  // Stand to launch line, by itself.
  let f
  for(const k of [2,1,0]){

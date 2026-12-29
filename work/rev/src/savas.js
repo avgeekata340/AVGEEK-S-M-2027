@@ -14,12 +14,12 @@ import {sideOf} from './yerel.js'
 import {deploy,NAMES} from './kara.js'
 const FILES=['jet','phantom','f22','typhoon','f35b',,,'hornet'],FLAG='avgeek.savas',rad=Math.PI/180
 const id=name=>items.findIndex(o=>o.name===name)
-const SHORT=[['AIM-9X Sidewinder','AIM-9M Sidewinder','AIM-9L Sidewinder','BOZDOĞAN'],['AIM-9M Sidewinder','AIM-9L Sidewinder','AIM-4 Falcon'],['AIM-9X Sidewinder','AIM-9M Sidewinder'],['ASRAAM'],['AIM-9X Sidewinder']].map(l=>l.map(id))
-const LONG=[['AIM-120C AMRAAM','AIM-120B AMRAAM','AIM-7 Sparrow','GÖKDOĞAN'],['AIM-7 Sparrow'],['AIM-120C AMRAAM','AIM-120B AMRAAM'],['Meteor','AIM-120C AMRAAM'],['AIM-120C AMRAAM']].map(l=>l.map(id))
+const SHORT=[['AIM-9X Sidewinder','AIM-9M Sidewinder','AIM-9L Sidewinder','BOZDOĞAN'],['AIM-9M Sidewinder','AIM-9L Sidewinder','AIM-4 Falcon'],['AIM-9X Sidewinder','AIM-9M Sidewinder'],['ASRAAM'],['AIM-9X Sidewinder'],[],[],['AIM-9X Sidewinder','AIM-9M Sidewinder']].map(l=>l.map(id))
+const LONG=[['AIM-120C AMRAAM','AIM-120B AMRAAM','AIM-7 Sparrow','GÖKDOĞAN'],['AIM-7 Sparrow'],['AIM-120C AMRAAM','AIM-120B AMRAAM'],['Meteor','AIM-120C AMRAAM'],['AIM-120C AMRAAM'],[],[],['AIM-120C AMRAAM','AIM-120B AMRAAM','AIM-7 Sparrow']].map(l=>l.map(id))
 // What each of them drops on the ground; the F-35 of this game carries only its missiles.
-const GROUND=[['AGM-65 Maverick','AGM-88 HARM','GBU-12 Paveway','GBU-38 JDAM','GBU-39 SDB','SOM-J','TEBER','CBU-105'],['AGM-65D Maverick','AGM-78 Standard','GBU-12 Paveway','Mk-82'],['GBU-39 SDB','GBU-32 JDAM'],['Brimstone','Storm Shadow','Paveway IV'],[]].map(l=>l.map(id))
+const GROUND=[['AGM-65 Maverick','AGM-88 HARM','GBU-12 Paveway','GBU-38 JDAM','GBU-39 SDB','SOM-J','TEBER','CBU-105'],['AGM-65D Maverick','AGM-78 Standard','GBU-12 Paveway','Mk-82'],['GBU-39 SDB','GBU-32 JDAM'],['Brimstone','Storm Shadow','Paveway IV'],[],[],[],['AGM-65 Maverick','AGM-88 HARM','AGM-154 JSOW','AGM-84 SLAM-ER','GBU-12 Paveway','GBU-31 JDAM','Mk-83']].map(l=>l.map(id))
 // [heat seeker, how many, radar missile, how many, ground weapon, how many]
-const kit=(plane,land=false)=>land&&GROUND[plane].length?[SHORT[plane][0],1,LONG[plane][0],1,GROUND[plane][0],4]:[SHORT[plane][0],2,LONG[plane][0],4,-1,0]
+const kit=(plane,land=false)=>land&&plane===7?[SHORT[7][0],2,LONG[7][0],1,GROUND[7][0],3]:land&&GROUND[plane].length?[SHORT[plane][0],1,LONG[plane][0],1,GROUND[plane][0],4]:[SHORT[plane][0],2,LONG[plane][0],4,-1,0]
 const seat=(who,plane,rank=0,load=kit(plane))=>({who,plane,rank,load:load.slice()})
 // The ready-made scenarios. Every one can be changed; the change is kept on this device.
 const PRESETS=[

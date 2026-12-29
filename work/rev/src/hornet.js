@@ -6,7 +6,6 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {V,clamp,glow,blob,flashes,group} from './geo.js'
 import {aircraftFinish} from './finish.js'
 import {exhausts} from './plume.js'
-import {model} from './models.js'
 import {ease} from './asena.js'
 const deg=Math.PI/180
 export const hornet={
@@ -23,7 +22,7 @@ export const NAVY=[...Object.keys(ART),'Kızılötesi kamera']
 // Wing tips take only the Sidewinder; tanks go on the centre line and the inner wing.
 export const fits=(name,i)=>i===0||i===6?/^AIM-9/.test(name):name==='Drop tank'?i>1&&i<5:name==='Kızılötesi kamera'?i===3:!/^AIM-9/.test(name)&&(i!==3||/AIM-120|Mk-8|JDAM|GBU-12/.test(name))
 let shelf=null
-const arsenal=()=>shelf||=model('donanma').then(d=>new GLTFLoader().parseAsync(d,'')).then(g=>g.scene).catch(()=>{shelf=null;return null})
+const arsenal=()=>shelf||=import('./models.js').then(m=>m.model('donanma')).then(d=>new GLTFLoader().parseAsync(d,'')).then(g=>g.scene).catch(()=>{shelf=null;return null})
 export function navyStore(name){
  const g=new T.Group();g.userData.done=arsenal().then(s=>{const o=s?.getObjectByName(ART[name]);if(!o)return;const c=o.clone();c.position.set(0,0,0);c.traverse(m=>{if(m.isMesh)m.castShadow=true});g.add(c);g.userData.ready=true});g.userData.tail=1.9;return g
 }
@@ -48,7 +47,7 @@ export function hornetFrame(scene,jet,studio,profile){
  const legs=['L','R'].map((k,i)=>{const s=i?1:-1,leg=pivot('Main'+k),axle=part('Axle'+k),down=basis(axle.position,V(1,0,0)),up=basis(V(-s*.1,.05,1),V(0,-s,0));return {s,leg,axle,stow:up.multiply(down.invert())}})
  const nose=pivot('Nose'),steer=part('Steer'),axleN=part('AxleN'),stay=pivot('BraceN'),nDoors=['L','R'].map(k=>part('NoseDoor'+k)),mDoors=['L','R'].map(k=>part('MainDoor'+k))
  const at=V(0,.98,-5.07),from=V(),to=V(),none=new T.Quaternion(),pair=n=>[part(n+'L'),part(n+'R')]
- const flaps=pair('Flap'),ail=pair('Aileron'),lef=[...pair('Lef1'),...pair('Lef2')],stabs=pair('Stab'),rud=pair('Rudder'),hook=part('Hook'),gear=part('Gear');hook.userData.l=2.38
+ const flaps=pair('Flap'),ail=pair('Aileron'),lef=[...pair('Lef1'),...pair('Lef2')],stabs=pair('Stab'),rud=pair('Rudder'),hook=part('Hook'),gear=part('Gear'),wells=[];part('Airframe').traverse(o=>{if(o.isMesh&&o.material.name==='Bay')wells.push(o)});hook.userData.l=2.38
  const fire=exhausts(jet,profile)
  const nav=[[-6.47,2.03,.7],[6.47,2.03,.7],[1.8,4.62,5.5]].map((p,i)=>glow(body,...p,[0xff2e1a,0x00ffa3,0xffffff][i],i<2?.34:.3,spark)),strobe=[[-1.8,4.62,5.5],[0,1.02,-1.6]].map(p=>glow(body,...p,0xff2710,.8,spark)),shine=glow(steer,0,.42,-.2,0xfff3d8,.8,spark)
  let bank=0,pull=0,yaw=0
@@ -56,7 +55,7 @@ export function hornetFrame(scene,jet,studio,profile){
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
    root.position.y+=1.1*clamp(Math.sin(f.pitch||0))*clamp(1-(f.agl||0)/1.3)-(f.touch||0)*.05
-   const g=f.gear??1,down=g>.004,sw=1-ease(g,.22,.82),open=ease(g,.02,.24);gear.visible=down
+   const g=f.gear??1,down=g>.004,sw=1-ease(g,.22,.82),open=ease(g,.02,.24);gear.visible=down;for(const o of wells)o.visible=down
    for(const l of legs){l.leg.quaternion.slerpQuaternions(none,l.stow,sw);l.leg.position.copy(l.leg.userData.home);l.leg.position.y+=.22*sw;l.leg.position.z-=.35*sw;l.leg.position.x-=l.s*.13*sw;l.axle.rotation.x=-(f.spin||0)}
    nose.rotation.x=sw*Math.PI/2;from.copy(at).sub(stay.userData.home);to.copy(at).sub(nose.userData.home).applyQuaternion(nose.quaternion).add(nose.position).sub(stay.userData.home)
    stay.rotation.x=Math.atan2(to.z,to.y)-Math.atan2(from.z,from.y);stay.scale.setScalar(to.length()/from.length())

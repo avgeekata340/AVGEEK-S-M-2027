@@ -9,7 +9,7 @@ import {kts,feet} from './flight.js'
 
 export function hornetPit(camera){
  const cabin=group(camera),shell=group(cabin)
- const graphite=mat(0x1c2024,.18,.74),rubber=mat(0x0a0c0e,.1,.84),edge=mat(0x3a4046,.3,.56),key=mat(0x4b4f54,.24,.6),metal=mat(0x7f848a,.6,.45)
+ const graphite=mat(0x6d747a,.05,.8),rubber=mat(0x23272b,.05,.86),edge=mat(0x858c92,.1,.6),key=mat(0x8f959a,.1,.6),metal=mat(0x7f848a,.6,.45)
  const glass=mat(0xc4cfae,.15,.4,{transparent:true,opacity:.05,depthWrite:false})
  const face=(g,x,y,z,w,h,m)=>mesh(g,new T.PlaneGeometry(w,h),m,x,y,z)
  const slab=(pts,z,depth,m)=>mesh(cabin,new T.ExtrudeGeometry(new T.Shape(pts.map(([x,y])=>new T.Vector2(x,y))),{depth,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:2}),m,0,0,z)

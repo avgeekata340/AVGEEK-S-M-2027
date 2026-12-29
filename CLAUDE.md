@@ -64,6 +64,11 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Arka motor kısmı ince, egzoz kısa ve küçük; tombul olmaz. Kanat omuzdan başlar.
   - Art yakıcı kapalıyken motorun içi F-16'daki gibi: ortada koni, halkalar, kanatçıklar, arkası karanlık. Düz gri kapak görünmez.
   - Kontrol yüzeyleri ve dikey iniş kapakları kare durmaz: gerçek şekilde, testere dişli ve kalınlığı belli.
+- **F/A-18E Super Hornet** (ABD Donanması, VFA-143, kuyruk AG, numara 105, telsiz adı HORNET 105):
+  - Dış ölçüler gerçek çizim ve fotoğrafla birebir (18,38 m boy, 13,62 m açıklık, 4,88 m yükseklik); her açıdan bindirilerek ölçüldü.
+  - Boya gerçek düşük görünürlüklü gri; işaretler gerçek uçaktaki yerinde. Cam koyu, pilot yalnız hafif silüet olarak seçilir.
+  - Yalnız gerçekte taktığı silahlar ve 480 galonluk yakıt tankı; uçlarda AIM-9X, sol yanakta sabit kızılötesi kamera (ATFLIR).
+  - Gemiye kancayla iner; yakıtı hortumdan, sağ burundan çıkan boruyla alır. Fren paraşütü yok (gerçekte de yok).
 - **KC-135R Asena** (sürülebilen tanker, telsiz adı ASENA 01):
   - Flap ve iniş takımı var; hava freni, fren paraşütü, art yakıcı ve silah **yok** (gerçekte de yok). Flare ve chaff var.
   - Kolu ve hortumları oyuncu düğmeyle (U) indirir; gelen uçaklar sırayla yakıt alır, operatör kamerası var.
@@ -74,7 +79,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - 737 kokpiti: altı ekran çalışır; boş, görünmez ya da hatalı panel olmaz. Türk bayrağı kaymaz.
   - Radar konsolu (U): temasa kimlik sorar, düşmana önleme verir, yönünü kaybeden pilotu eve yönlendirir. Görevlerde öbür uçaklar aynı resmi veri bağıyla görür.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
-- Bütün uçaklarda flare, chaff ve paraşüt var.
+- Bütün uçaklarda flare ve chaff var; paraşüt gerçekte olanlarda (F/A-18E, tanker ve E-7T'de yok).
 - **Tanklar oyuncuya hiçbir şey yapmaz**: namlu en fazla 20° kalkar, gerçek top mermisiyle yalnız birbirlerine ve yer hedeflerine atarlar. Uçağa füzeyi yalnız **hava savunma sistemi** atar (büyük füze, dik fırlatma).
 - Story Mode'da iki takıma da tank ve hava savunma eklenebilir. Arkadaşla maç kolay olur: nick yaz, kendi uçağıyla katılsın.
 - Hesap tarayıcıda saklanır; kayıt ve giriş sunucu olmasa da, sunucu silinse de çalışır.
@@ -88,13 +93,13 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Son 1 dakikayı farklı kameralardan izleyip kaydetme.
 - Havada yakıt ikmali: hem görevlerde hem serbest uçuşta (oyuncu seçer). Tanker KC-135R, oyuncu uçakları kadar iyi modellenir; kol uçuşu mesafesinden bakınca hiçbir yeri tuhaf durmaz. Uçaklarda ikmal ağzı ya da borusu gerçekteki yerinde olur.
 - **Kendi senaryon** (eğitim kısmı, `senaryo.js`): oyuncu her şeyi − ve + ile kendi belirler (yalnız yakıt da olur, büyük savaş da). Kol arkadaşı tankerin bir kanadındaki hortumdan dolarken oyuncu öbür tarafta dolar. Sınırlar geniş tutulur.
-- İkmal `ikmal.js` içinde: F-16, F-4, F-22 kolla (sırttaki ağız); Eurofighter ve F-35B hortumdaki sepetle. Eurofighter ve F-35B'nin yakıt borusu iniş takımı gibi düğmeyle (U) çıkıp girer; normal uçuşta hiç görünmez.
+- İkmal `ikmal.js` içinde: F-16, F-4, F-22 kolla (sırttaki ağız); Eurofighter, F-35B ve F/A-18E hortumdaki sepetle. Bu üçünün yakıt borusu iniş takımı gibi düğmeyle (U) çıkıp girer; normal uçuşta hiç görünmez.
 - **Yakıt kamerası**: takip kamerasında tankere yaklaşınca düğmesi çıkar. Kolun ucunun biraz gerisinden, olabildiğince yukarıdan ve geniş açı; V kanatçıktaki ASENA yazısı ve uçağın tamamı görünür.
 - Kopan parça uçağın yanında asılı kalmaz, yere düşer; sonrasında denge yavaş yavaş bozulur.
 - **Vurulma yeri önemli**: füze hangi tarafa denk gelirse orası bozulur (sağ kanat vurulursa kanadın ucu kopar, hidrolik arızası olur, uçak o yana çeker). Arızalı uçak indirilebilir.
 - **Arkadaşla aynı tankerden yakıt**: çevrimiçi arkadaş aynı tankeri görür, kendi uçağıyla dolar.
 - **TCG Anadolu** gemisi: yeri gerçekte olduğu gibi İzmir tarafı, kıyıdan biraz açıkta; haritada her zaman görünür ve havalimanı gibi hem kalkışta hem varışta seçilir (serbest uçuş ve eğitim). İzmir'deki tersane de detaylı.
-  - Gemiye yalnız deniz kuvvetleri versiyonu olan uçaklar iner: F-4 ve F-35. İkisinde de küçük kuyruk kancası var; iniş kesinleşip yaklaşınca kendiliğinden iner ve halatı tutar.
+  - Gemiye yalnız deniz kuvvetleri versiyonu olan uçaklar iner: F-4, F-35 ve F/A-18E. Hepsinde küçük kuyruk kancası var; iniş kesinleşip yaklaşınca kendiliğinden iner ve halatı tutar.
   - Gemide de insanlar yaşar (güverte ekibi); ayrıntısı iyi olur. Geminin apronu adanın önündeki sağ taraftır: uçak orada durur, ekip orada yakıt doldurur. Apron geniştir: aynı anda üç arkadaş park eder, uçaklar kendi çizgisinin içinde kalır, kenardan taşmaz. Geminin kendi telsizi var ("Anadolu Kule").
 - **Üste hayat**: yer ekibi, yakıt tankeri, piste yönlendiren görevli; insanlar gerçekçi durur.
 - **SOLOTÜRK gösterisi** Konya'da: tribün, seyirciler, üç kişilik jüri, dev ekran; oyuncu yedi figür uçar ya da seyircilerin arasından izler.
@@ -109,6 +114,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Uçak modelleri `work/rev/paketle.py` ile kayıpsız paketlenir (`.glb` → `.bin`); bir `.glb` değişince yeniden çalıştır.
 - Sürülebilen tanker: uçak `asena.js` (model `tanker.py`, iniş takımı `tanker_gear.py`), uçuş `flight.js` (`f.tanker`), kokpit `tankerpit.js` (model ve pişmiş ışık `tankerpit.py` → `konya/tankerpit.bin`, `tankerpitA.webp`, `tankerpitB.webp`), yakıt verme `verici.js`, menüdeki İncirlik apronu `tankerapron.js` (`bay.js` içinde).
 - E-7T: model `kartal.py` → `konya/kartal.bin`, kokpit `tankerpit.py 40 kartal` → `konya/kartalpit.bin`, `kartalpitA/B.webp`; `f.heavy` ağır uçaklar, `f.awacs` yalnız E-7T. Radar ve veri bağı `veri.js`, gösteri `gosteri.js`, uçağa özel görevler `diziler.js` (akış `gorev.js`, tankerin görev uçakları `verici.js` `serve`).
+- F/A-18E: model `hornet.py` (iniş takımı `hornet_gear.py`, boya `hornet_paint.py` → `texture/hornet.jpg`) → `konya/hornet.bin`; oyundaki kısmı `hornet.js`, kokpit `hornetpit.js`, silahları `donanma.py` → `konya/donanma.bin`. Oyundaki numarası 7 (`f.hornet`), savaş modunda da seçilir.
 - Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
 - 50 görevin tablosu `seferler.js` (yer, hedef sayısı, süre, saat, konuşma). Rütbe basamakları dört yerde aynı olmalı: `ranks.js`, `yerel.js`, `api/oyun.php`, `story-server.mjs`.
 - Fırlatma koltuğu ve pilot paraşütü `koltuk.js` (model `koltuk.py`); radar uyarı ekranı ve kol emirleri (O tuşu) `emir.js`.
