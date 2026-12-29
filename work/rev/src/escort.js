@@ -20,7 +20,7 @@ const duration=96, V=()=>new T.Vector3(), ease=T.MathUtils.smoothstep
 export function escort({scene,f,profile,refueller,el,multi,air,notify,cams,audio,prefs}){
  const call=el('uavCall'),box=el('uav'),radar=el('uavRadar'),order=el('uavOrder'),track=el('uavTrack')
  const pair=[-1,1].map((side,i)=>({id:-9101-i,sideSign:side,name:'KIZILELMA '+(i+1),pos:V(),vel:V(),att:new T.Quaternion(),ground:false,stopped:false}))
- let loaded,active=false,delay=0,time=0,relay=false,progress=-1,selected=0
+ let wide=0,loaded,active=false,delay=0,time=0,relay=false,progress=-1,selected=0
  // Use only an installed Turkish voice. No flight data leaves the device.
  const radio=text=>{
   const speech=globalThis.speechSynthesis
@@ -96,7 +96,6 @@ export function escort({scene,f,profile,refueller,el,multi,air,notify,cams,audio
  // Allow for the UAV half-span, stores and a gap outside the leader's wing.
  const halfSpan=profile?.wing.tip[0]??(f.tanker?19.6:5.3)
  const station=Math.max(12.8,halfSpan+9.5),right=V()
- let wide=0
  const offset=V(),correction=V(),q=new T.Quaternion(),rot=new T.Euler()
  function update(dt,show){
   box.hidden=!show||f.onGround||!!f.crash
