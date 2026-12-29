@@ -14,7 +14,7 @@ const U='Üsteğmen, ',Y='Yüzbaşı, ',B='Binbaşı, ',L='Yarbay, ',A='Albay, '
 const rows=[
  ['rota',[[37.98,32.6],[38.35,32.95],[38.05,33.45]],'İlk uçuş',U+'filoya hoş geldin. Üç noktadan sırayla geç, bölgeyi tanı.'],
  ['rota',[[37.9,33.1],[37.72,33.6],[37.5,33.95],[37.75,34.3]],'Alçak geçiş',U+'dört noktanın üstünden 300 metrenin altında geç. Yüksekten geçersen sayılmaz.',{low:300}],
- ['inis','LTAN-01','Temiz iniş',U+'Konya’ya in. En az 60 puanlık bir iniş istiyorum.',{mark:60}],
+ ['inis','LTAN-01L','Temiz iniş',U+'Konya’ya in. En az 60 puanlık bir iniş istiyorum.',{mark:60}],
  ['hiz','konya','Ses duvarı',U+'uçağı 1,2 Mach’ın üstünde 20 saniye tut. Önce tırman, hava yukarıda incedir.'],
  ['foto','aksaray','Yol keşfi',U+'yolda duran bir konvoy var. Üstünden 1.200 metrenin altında geç, fotoğrafını al. Ateş yok.',{fuel:3,tank:0}],
  ['ikmal','konya','Havada yakıt',U+'Asena 01 seni bekliyor. Yanaş ve depoyu doldur.'],
@@ -70,7 +70,7 @@ export const ORDERS=rows.map(([kind,where,title,text,more={}],i)=>({id:'s'+(i+1)
 export const HOURS=[['Gündüz',11.5],['Gün batımı',18.6],['Gece',22.5]],LEVELS=['Kolay','Orta','Zor']
 export const DRILLS=[
  ['ikmal','konya','Havada yakıt ikmali','Asena 01’e yanaş, bağlan ve depoyu doldur. Otomatik yanaşma ve yakıt kamerası açık.',{left:[.5,.3,.12]}],
- ['inis','LTAN-01','İniş','Konya’ya son yaklaşmadasın. İnince not alırsın.',{mark:[40,65,85]}],
+ ['inis','LTAN-01L','İniş','Konya’ya son yaklaşmadasın. İnince not alırsın.',{mark:[40,65,85]}],
  ['kac','polatli','Füzeden kaçma','Hava savunmanın üstünde iki dakika hayatta kal. Dön, alçal, flare ve chaff at.',{sam:[1,2,4],radar:1}],
  ['hava','konya','Teke tek','Tek düşman uçağı. Zorlaştıkça pilot ustalaşır.',{foes:[[1,0],[1,3],[1,7]]}],
  ['hava','cukurova','Kalabalık hava savaşı','Birden fazla uçağa karşı.',{foes:[[2,0],[3,2],[4,5]]}],

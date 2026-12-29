@@ -53,7 +53,7 @@ const rows={
   ['rota',[[38.2,32.8],[38.6,33.4],[38.2,34],[37.8,33.4]],'Gözetleme hattı',K+'gözetleme hattını uç. Dört noktadan sırayla geç.'],
   ['gozcu','konya','Kim o?',K+'beş temasın kimliğini sor. Yolcu uçağına füze attırma.',{goal:{named:5},sky:{first:['civil','foe','civil'],every:22,mix:['civil','civil','foe'],near:70000}}],
   ['gozcu','konya','İlk önleme',K+'iki düşman uçağını önlet. Kimlik sor, hedefi ver, gerisini Kartallar yapar.',{goal:{kills:2},leaks:2,sky:{first:['foe','civil'],every:40,mix:['foe','civil'],near:85000}}],
-  ['inis','LTAN-01','Yuvaya dönüş',K+'Konya’ya in. En az 55 puan istiyorum.',{mark:55}],
+  ['inis','LTAN-01L','Yuvaya dönüş',K+'Konya’ya in. En az 55 puan istiyorum.',{mark:55}],
   ['gozcu','aksaray','ACİL · Kayıp pilot',K+'acil. İki pilotumuz pusulasız kaldı, yakıtları az. Onları bul ve eve yönlendir.',{hour:21,goal:{saved:2},lost:2,sky:{first:['civil'],every:70,mix:['civil'],fuel:560}}],
   ['gozcu','kayseri','Alçaktan gelenler',K+'alçaktan uçuyorlar, radar onları geç görür. Üç düşman uçağını düşürt.',{goal:{kills:3},leaks:2,sky:{first:[['foe',true]],every:38,mix:['foe','foe','civil'],low:.7,near:90000}}],
   ['koru','konya','Göz hedefte',K+'iki uçak doğrudan sana geliyor. Sen düşersen bütün filo kör kalır.',{foes:[2,2],guard:2}],

@@ -76,7 +76,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  }
  function fly(from,to,height,speed=235){
   const dx=to[0]-from[0],dz=to[1]-from[1],d=Math.hypot(dx,dz)||1
-  f.reset('runway','LTAN-01');f.pos.set(from[0],f.surface(...from)+height,from[1]);f.vel.set(dx/d*speed,0,dz/d*speed);f.onGround=false;f.hasFlown=true;f.gear=0;f.gearDown=false;f.power=f.spool=.8;f.speed=speed;f.ias=200;f.aoa=.03;f.agl=height;f.frame?.identity?.();f.orient()
+  f.reset('runway','LTAN-01L');f.pos.set(from[0],f.surface(...from)+height,from[1]);f.vel.set(dx/d*speed,0,dz/d*speed);f.onGround=false;f.hasFlown=true;f.gear=0;f.gearDown=false;f.lever=f.flap=0;f.power=f.spool=.8;f.speed=speed;f.ias=200;f.aoa=.03;f.agl=height;f.frame?.identity?.();f.orient()
  }
 
  // Open ground of an order: found once, the same every time.
@@ -93,7 +93,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  function place(){scene();pair()}
  function scene(){
   show?.end();clean();closing=0;verdict='';step=0;memo={};friend=null;bombers=[];clock=0;hud.classList.remove('won','lost')
-  if(task.id==='egitim'){multi.fight(null);w=null;f.reset('runway','LTAN-01');LESSON[0].begin?.();return}
+  if(task.id==='egitim'){multi.fight(null);w=null;f.reset('runway','LTAN-01L');LESSON[0].begin?.();return}
   if(task.hour!==undefined){was??=[day.minutes,day.speed];setTime(task.hour*60,0)}else home()
   const kind=f.lightning?2:f.kind,t=task
   const arm=()=>{w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:f.heavy?Array(7).fill(-1):t.kit?groundKit(kind,t.kit==='sead'&&t.kind==='yer'?'ground':t.kit):airKit(kind),local:{fell},blast:army.strike};multi.fight(w)}
