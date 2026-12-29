@@ -42,11 +42,11 @@ export function interior(cabin,shell,{graphite,rubber,edge,key,metal},profile){
  for(const s of [-1,1]){
   const x=.727*s
   box(shell,graphite,x,-.853,-.209,.606,.392,1.52)
-  box(shell,rubber,s*.94,-.535,-.2,.14,.489,1.65)
-  box(shell,edge,s*.907,-.296,-.19,.091,.04,1.61)
-  rod(shell,graphite,[s*.902,-.265,-1.03],[s*.902,-.265,.72],.028)
-  pipe(shell,edge,[[s*.72,-.31,-.94],[s*.842,-.3,-.65],[s*.856,-.265,-.26],[s*.856,-.265,.56]],.016)
-  for(let j=0;j<14;j++)rod(shell,metal,[s*.89,-.278,-.89+j*.104],[s*.89,-.27,-.89+j*.104],.007,.006,6)
+  box(shell,rubber,s*.94,-.535,-.465,.14,.489,1.12)
+  box(shell,edge,s*.907,-.296,-.45,.091,.04,1.09)
+  rod(shell,graphite,[s*.902,-.265,-1.03],[s*.902,-.265,.07],.028)
+  pipe(shell,edge,[[s*.72,-.31,-.94],[s*.842,-.3,-.65],[s*.856,-.265,-.26],[s*.856,-.265,.07]],.016)
+  for(let j=0;j<10;j++)rod(shell,metal,[s*.89,-.278,-.89+j*.104],[s*.89,-.27,-.89+j*.104],.007,.006,6)
   const g=new T.PlaneGeometry(.342,1.445),uv=g.attributes.uv
   for(let i=0;i<uv.count;i++)uv.setX(i,(uv.getX(i)+(s>0?1:0))*.5)
   mesh(shell,g,legend,s*.694,-.651,-.17).rotation.x=-pi/2
