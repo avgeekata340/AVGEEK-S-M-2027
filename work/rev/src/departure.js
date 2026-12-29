@@ -1,6 +1,6 @@
 import {twinOf} from './hasar.js'
 import * as T from 'three'
-import {advance,sample,startup} from './taxi.js'
+import {advance,sample,startup,taxiRoute} from './taxi.js'
 import {ways as routes} from './airports.js'
 import {rad} from './geo.js'
 const key='avgeek.cukurova.flight.1'
@@ -33,7 +33,7 @@ export function restore(f,v){
  for(const [name,value] of Object.entries(v.state)){
   if((typeof value==='boolean'||Number.isFinite(value))&&(typeof value===typeof f[name]||f[name]===null))f[name]=value
  }
- if(!v.taxi)f.taxi=null
+ if(!v.taxi)f.taxi=null;else if(f.taxi)f.taxi=taxiRoute(f.origin,f.slot)
  f.pos.fromArray(v.pos);f.vel.fromArray(v.vel);f.frame.fromArray(v.frame).normalize();f.orient()
  if(v.point)f.touchPoint=new T.Vector3().fromArray(v.point)
  f.touchdown=routes.find(r=>r.key===v.touchdown)

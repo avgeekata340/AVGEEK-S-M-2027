@@ -67,16 +67,17 @@ export const sea=(()=>{
  return {code:'TCGA',icao:'TCGA',name:'TCG Anadolu',kind:'civil',role:'Gemi',sea:true,h:19,heading,n:'28',length:202,width:32,pair:0,half:16,x,z,arp:{x,z},lat,lon,dx:Math.sin(heading*rad),dz:-Math.cos(heading*rad)}
 })()
 export const LINE=-6.5,WIRES=[-75,-65,-55,-45]
-const RAMP=41,BOW=89,ROUND=48/Math.sin(12*rad)
+// The ramp keeps to the port side; to starboard, ahead of the island, the deck widens into the apron.
+const RAMP=41,BOW=89,SIDE=.5,ROUND=48/Math.sin(12*rad)
 // Height of the flight deck under a point, or null beside the ship.
 export function deckAt(p){
  const u=p.x-sea.x,v=p.z-sea.z;if(u>130||u<-130||v>130||v<-130)return null
  const x=-sea.dz*u+sea.dx*v,s=sea.dx*u+sea.dz*v
- if(x<-16||x>16||s<-113||s>(x<3?BOW:80))return null
- return sea.h+(x<3&&s>RAMP?ROUND-Math.sqrt(ROUND*ROUND-(s-RAMP)**2):0)
+ if(x<-16||s<-113||s>(x<SIDE?BOW:88)||x>16+Math.max(0,Math.min(7,s-35)))return null
+ return sea.h+(x<SIDE&&s>RAMP?ROUND-Math.sqrt(ROUND*ROUND-(s-RAMP)**2):0)
 }
 // Upward slope of the ramp at the bow, in radians.
-export function deckSlope(p){const {cross:x,along:s}=localPoint(sea,p);return x<3&&s>RAMP?Math.asin(Math.min(1,(s-RAMP)/ROUND)):0}
+export function deckSlope(p){const {cross:x,along:s}=localPoint(sea,p);return x<SIDE&&s>RAMP?Math.asin(Math.min(1,(s-RAMP)/ROUND)):0}
 export const deck={...sea,...worldPoint(sea,LINE,-12),offset:0,shift:0,side:0,id:'TCGA28',ends:['28','10']}
 export const shipRoute={...deck,sign:1,threshold:worldPoint(sea,LINE,-113),key:'TCGA-28',number:'28',label:'TCG Anadolu 28'}
 // Everything one can leave from or arrive at, the ship included.

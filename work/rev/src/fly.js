@@ -1,5 +1,6 @@
 import {ambientOcclusion} from './occlusion.js'
 import {effects} from './efekt.js'
+import {stands} from './yer.js'
 import {wrecks} from './enkaz.js'
 import {forces} from './kara.js'
 import {progress,summary} from './hasar.js'
@@ -144,7 +145,7 @@ async function init(profile){
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena
  // Ground crew, truck and marshaller around the parked aircraft.
  const crewmen=groundCrew({scene,f,touch,notify})
- const ship=anadolu({scene,f,t,ac,touch,floor,shine:wreck.deck})
+ const seats=stands({f,multi,notify,moved:()=>{crewmen.clear();cams.reset?.()}}),ship=anadolu({scene,f,t,ac,touch,floor,shine:wreck.deck})
  // Explosions are noted so that the replay shows them again.
  const film=replay({f,el,scene,studio,touch,cam,cams,canvas,others:()=>multi.pilots,missiles:()=>stores?.air.all||[]}),{fireball,down}=wreck
  wreck.fireball=(p,v,...more)=>{const at=p.clone(),go=v.clone();film.mark(()=>fireball(at,go,...more));return fireball(p,v,...more)}
@@ -497,7 +498,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
-  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out);crewmen.update(flying?dt:0,cam);ship.update(flying?dt:0,cam)
+  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out);if(flying)seats.update(dt);crewmen.update(flying?dt:0,cam);ship.update(flying?dt:0,cam)
   if(flying||(dirty&&!el('mapDialog').open)){
    const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);torn.update(flying?dt:0,f.harm,f.vel);torn.place();if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){

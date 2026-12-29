@@ -6,11 +6,11 @@ import {clamp,rad,up} from './geo.js'
 export const ramp=r=>r.ramp?r.ramp:r.code==='LTAN'?(r.side<0?[-258,-436,-1000]:[258,452,300]):
  {LTAG:[236,362,45],LTAF:[205,383,956],LTFG:[118,212,450]}[r.code]
 // LTDB uses the opposite strip for backtracking in this single-aircraft game.
-// On the ship: from the stand ahead of the island, aft along the deck, round
-// and up to the launch line.
-export const STAND=[9.4,61]
-function deckRoute(){
- const knots=[STAND,[9.4,49],[1,35],[.6,-52],[3.6,-66],[-6.6,-68],[-6.5,-50],[-6.5,-42]],path=[],put=([x,s])=>path.push(worldPoint(sea,x,s));let length=0
+// On the ship: three stands side by side ahead of the island, noses inboard.
+// From there aft along the deck, round and up to the launch line.
+export const SEATS=3,STANDS=[[11.6,45],[11.6,61],[11.6,77]]
+function deckRoute(k){
+ const [x0,s0]=STANDS[k],knots=[[x0,s0],...(k?[[7.2,s0-2.54],[6.8,47]]:[[5.2,41.3]]),[.8,34],[.6,-52],[3.6,-66],[-6.6,-68],[-6.5,-50],[-6.5,-42]],path=[],put=([x,s])=>path.push(worldPoint(sea,x,s));let length=0
  put(knots[0])
  for(let i=1;i<knots.length-1;i++){
   const [p,q,r]=[knots[i-1],knots[i],knots[i+1]],edge=b=>{const d=Math.hypot(b[0]-q[0],b[1]-q[1]),k=Math.min(9,d*.48)/d;return q.map((v,j)=>v+(b[j]-v)*k)},u=edge(p),v=edge(r)
@@ -19,8 +19,9 @@ function deckRoute(){
  put(knots.at(-1));path.forEach((p,i)=>{if(i)length+=Math.hypot(p.x-path[i-1].x,p.z-path[i-1].z);p.s=length})
  return {a:sea,knots,path,length}
 }
-export function taxiRoute(r){
- if(r.sea)return deckRoute()
+// `seat` 0 is the stand itself; the others on land wait further along the same line.
+export function taxiRoute(r,seat=0){
+ if(r.sea)return deckRoute(seat)
  const a=airports.find(v=>v.code===r.code),dir=r.sign
  const entry=(r.shift||0)-dir*(r.length/2-(r.code==='LTDB'?32:52)),axis=r.code==='LTDB'?0:r.offset
  let knots
@@ -52,6 +53,8 @@ export function taxiRoute(r){
   if(i)length+=Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z)
   path[i].s=length
  }
+ const from=Math.min(36*seat,length-150)
+ if(from>0){const p=sample({path},from),rest=path.filter(q=>q.s>from+1);path.splice(0,path.length,{...p,s:0},...rest.map(q=>({...q,s:q.s-from})));length-=from}
  return {a,knots,path,length}
 }
 export function sample(route,s){
@@ -96,7 +99,7 @@ export function groundControls(f,dt,u){
  const yaw=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*5.2,-1,1)
  const left=route.length-s
  const bend=route.path.some((p,i)=>i>0&&i<route.path.length-1&&p.s>=s&&p.s-s<45)
- const target=left<(route.a.sea?3:12)?0:route.a.sea?2.7:bend||left<60?4.1:9.4
+ const target=f.hold||left<(route.a.sea?3:12)?0:route.a.sea?2.7:bend||left<60?4.1:9.4
  f.power=clamp(.04+.068*(target-f.speed),0,.34)
  return {...u,yaw,brake:f.speed>target+.55||target===0}
 }

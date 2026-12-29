@@ -73,7 +73,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - **Arkadaşla aynı tankerden yakıt**: çevrimiçi arkadaş aynı tankeri görür, kendi uçağıyla dolar.
 - **TCG Anadolu** gemisi: yeri gerçekte olduğu gibi İzmir tarafı, kıyıdan biraz açıkta; haritada her zaman görünür ve havalimanı gibi hem kalkışta hem varışta seçilir (serbest uçuş ve eğitim). İzmir'deki tersane de detaylı.
   - Gemiye yalnız deniz kuvvetleri versiyonu olan uçaklar iner: F-4 ve F-35. İkisinde de küçük kuyruk kancası var; iniş kesinleşip yaklaşınca kendiliğinden iner ve halatı tutar.
-  - Gemide de insanlar yaşar (güverte ekibi); ayrıntısı iyi olur. Geminin apronu adanın önündeki sağ taraftır: uçak orada durur, ekip orada yakıt doldurur. Geminin kendi telsizi var ("Anadolu Kule").
+  - Gemide de insanlar yaşar (güverte ekibi); ayrıntısı iyi olur. Geminin apronu adanın önündeki sağ taraftır: uçak orada durur, ekip orada yakıt doldurur. Apron geniştir: aynı anda üç arkadaş park eder, uçaklar kendi çizgisinin içinde kalır, kenardan taşmaz. Geminin kendi telsizi var ("Anadolu Kule").
 - **Üste hayat**: yer ekibi, yakıt tankeri, piste yönlendiren görevli; insanlar gerçekçi durur.
 - Yolcu uçağı trafiği ve tekrar videosuna ses istenmiyor.
 - İlk giren için tuşları tek tek açan tanıtım istenmiyor.
@@ -87,6 +87,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Fırlatma koltuğu ve pilot paraşütü `koltuk.js` (model `koltuk.py`); radar uyarı ekranı ve kol emirleri (O tuşu) `emir.js`.
 - Kopan kanat `kanat.js` (parça gerçek kanat ucudur, kopup yere düşer), hasar ve yavaş yavaş artan yana çekme `hasar.js`.
 - İnsanlar: model `insan.py` → `konya/insan.bin`, kıyafet ve hareketler `insan.js`, uçağın etrafındaki ekip ve yakıt tankeri `ekip.js`.
+- Park yerleri ve öndeki uçağı bekleme `yer.js` (gemide ve havalimanlarında üç yer), taksi yolları `taxi.js`.
 - Gemi ve tersane: model `gemi.py`, oyundaki kısmı `gemi.js` (ekip, halat, kanca), yeri ve güverte yüksekliği `airports.js` (`sea`, `deckAt`), fırlatma ve halatla durma `flight.js` (`board`), telsiz sesleri `gemises.py` (`betty.py`'den sonra), test `gemi-test.mjs`.
 - Ortak tanker: arkadaşa 'cm' olayının 8 numaralı türüyle bildirilir (`multiplayer.js`), sunucu değişmez.
 - Son 1 dakika tekrarı ve video kaydı `tekrar.js` (duraklatma ve bitiş ekranındaki düğme).

@@ -74,17 +74,17 @@ def font(n, b=True): return ImageFont.truetype('/usr/share/fonts/truetype/dejavu
 
 # ---------------------------------------------------------------- deck paint
 def paint():
-    K = 18; W, H = int(202 * K), 32 * K; rnd = np.random.RandomState(4)
+    K = 18; W, H = int(202 * K), 39 * K; rnd = np.random.RandomState(4)
     X = lambda s: (s - AFT) * K; Y = lambda x: (x + 16) * K  # image: right = forward, down = starboard
     g = rnd.normal(0, 1, (H, W)); g = np.asarray(Image.fromarray((g * 20 + 128).clip(0, 255).astype('u1')).filter(ImageFilter.GaussianBlur(.8)), float) - 128
     big = np.asarray(Image.fromarray((rnd.rand(H // 60 + 2, W // 60 + 2) * 255).astype('u1')).resize((W, H), Image.BICUBIC), float) / 255 - .5
     base = np.stack([c + g * .55 + big * 12 for c in (70, 75, 78)], -1); im = Image.fromarray(base.clip(0, 255).astype('u1')); d = ImageDraw.Draw(im)
     def line(a, b, w, c): d.line([(X(a[1]), Y(a[0])), (X(b[1]), Y(b[0]))], fill=c, width=max(1, int(w * K)))
     white, yel, dk = (222, 224, 220), (222, 178, 40), (52, 56, 58)
-    for s in np.arange(AFT + 6, FORE, 6): line((-16, s), (16, s), .035, dk)  # plate seams
-    for x in (-11, -1, 5, 11): line((x, AFT), (x, FORE), .035, dk)
+    for s in np.arange(AFT + 6, FORE, 6): line((-16, s), (23, s), .035, dk)  # plate seams
+    for x in (-11, -1, 5, 11, 17): line((x, AFT), (x, FORE), .035, dk)
     for s in np.arange(AFT + 3, FORE, 3):  # tie-down points
-        for x in np.arange(-14.5, 15, 3): d.ellipse([X(s) - 2, Y(x) - 2, X(s) + 2, Y(x) + 2], fill=(38, 41, 43))
+        for x in np.arange(-14.5, 23, 3): d.ellipse([X(s) - 2, Y(x) - 2, X(s) + 2, Y(x) + 2], fill=(38, 41, 43))
     T = -6.5
     line((T, AFT + 2), (T, FORE), .45, white)
     for s in np.arange(AFT + 2, FORE, 4): line((T - 6.2, s), (T - 6.2, s + 2.2), .18, white); line((T + 6.2, s), (T + 6.2, s + 2.2), .18, white)
@@ -94,12 +94,17 @@ def paint():
         line((T - 4.6, s), (T + 4.6, s), .2, white); f = font(int(2.6 * K)); t = Image.new('L', (3 * K, 3 * K)); ImageDraw.Draw(t).text((K * .5, 0), str(6 - i), 255, f); im.paste(Image.new('RGB', t.size, white), (int(X(s) + 5.2 * K), int(Y(T) - 4.6 * K)), t.rotate(-90))
     def lift(x0, x1, s0, s1):
         d.rectangle([X(s0), Y(x0), X(s1), Y(x1)], outline=yel, width=int(.3 * K)); d.rectangle([X(s0) + 6, Y(x0) + 6, X(s1) - 6, Y(x1) - 6], outline=(30, 32, 34), width=3)
-    lift(-6.8, 6.8, AFT + .8, AFT + 14); lift(5.6, 15.6, 40.5, 57.5)
-    for i in range(12): line((-15.8, RAMP - 1.6 + i * 0), (3, RAMP - 1.6), .22, yel)
-    for k in range(10): s = RAMP - 1.2; x = -15.6 + k * 1.95; d.polygon([(X(s), Y(x)), (X(s + .8), Y(x + .9)), (X(s + .8), Y(x + 1.8)), (X(s), Y(x + .9))], fill=yel)
-    line((9.4, 72), (9.4, 50), .2, yel); line((9.4, 50), (6, 42), .2, yel); line((6, 42), (1, 35), .2, yel); line((7.6, 61), (11.2, 61), .2, yel); line((4.4, 73), (4.4, 47), .16, (190, 30, 24))
-    f = font(int(8.2 * K)); t = Image.new('L', (int(17 * K), int(10 * K))); ImageDraw.Draw(t).text((K * .3, 0), '400', 255, f); t = t.rotate(-90, expand=True); im.paste(Image.new('RGB', t.size, white), (int(X(62)), int(Y(-15.3))), t)
-    line((-15.7, AFT + .3), (15.7, AFT + .3), .5, white); line((-15.75, AFT), (-15.75, FORE), .25, white); line((15.75, AFT), (15.75, FORE - 9), .25, white)
+    lift(-6.8, 6.8, AFT + .8, AFT + 14); d.rectangle([X(40.5), Y(5.6), X(57.5), Y(15.6)], outline=(34, 36, 38), width=4)
+    for i in range(12): line((-15.8, RAMP - 1.6 + i * 0), (.5, RAMP - 1.6), .22, yel)
+    for k in range(8): s = RAMP - 1.2; x = -15.6 + k * 1.95; d.polygon([(X(s), Y(x)), (X(s + .8), Y(x + .9)), (X(s + .8), Y(x + 1.8)), (X(s), Y(x + .9))], fill=yel)
+# Three wide stands, each aircraft between two lines and well inside the edge.
+    for s in (45, 61, 77):
+        P = lambda lat, fwd: (11.6 - .5 * lat - .866 * fwd, s + .866 * lat - .5 * fwd)
+        line(P(0, 7.5), P(0, -9), .2, yel); line(P(-1.6, -1.2), P(1.6, -1.2), .2, yel); line(P(-1.2, 7.5), P(1.2, 7.5), .2, yel)
+        for q in (-6.93, 6.93): line(P(q, 6.2), P(q, -9.6), .2, white)
+    line((6.8, 74), (6.8, 47), .2, yel); line((6.8, 47), (.8, 34), .2, yel); line((1.3, 88), (1.3, 41), .2, (190, 30, 24))
+    f = font(int(7.1 * K)); t = Image.new('L', (int(15.2 * K), int(9 * K))); ImageDraw.Draw(t).text((K * .3, 0), '400', 255, f); t = t.rotate(-90, expand=True); im.paste(Image.new('RGB', t.size, white), (int(X(62)), int(Y(-15.3))), t)
+    line((-15.7, AFT + .3), (15.7, AFT + .3), .5, white); line((-15.75, AFT), (-15.75, FORE), .25, white); line((15.75, AFT), (15.75, 35), .25, white); line((15.75, 35.5), (22.75, 42), .25, white); line((22.75, 42), (22.75, 85.4), .3, white); line((22.75, 85.4), (20.8, 88), .3, white); line((20.8, 88.1), (.5, 88.1), .3, white)
     a = np.asarray(im, float); y = np.abs((np.arange(H) / K - 16) - T); sk = np.exp(-(np.abs(y - 1.3) / .5) ** 2) + np.exp(-(y / .35) ** 2); xx = np.arange(W) / K; a *= (1 - .3 * sk[:, None] * (np.exp(-((xx - 50) / 34) ** 2) + .35)[None])[..., None]
     a += rnd.normal(0, 2.2, a.shape); return Image.fromarray(a.clip(0, 255).astype('u1'))
 def flag():
@@ -131,18 +136,23 @@ def hull(k):
         l = [(side * b, s) for b, s in pts]
         for a, b in zip(l, l[1:]): q = [(a[0], a[1], 12.5), (b[0], b[1], 12.5), (b[0] * 1.01, b[1] + .15, 13.75), (a[0] * 1.01, a[1] + .15, 13.75)]; k.add('hull', q + [(x * .985, s - .12, z) for x, s, z in q], [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7)] if side > 0 else [(3, 2, 1, 0), (4, 5, 6, 7), (7, 6, 2, 3)])
     # Upper works up to the flight deck; the front is rounded and leans forward.
-    lo = [(15.85, AFT), (15.85, 60), (15.2, 72), (12.6, 80), (6, 85), (-6, 87), (-12.6, 85.5), (-15.4, 78), (-15.85, 66), (-15.85, AFT)]; hi = [(16, AFT), (16, 62), (15.8, 76), (14.6, 80), (3, 80.6), (3, FORE), (-15.6, FORE), (-16, 80), (-16, 66), (-16, AFT)]
-    n = len(lo); k.add('hull', [(x, s, 12.6) for x, s in lo] + [(x, s, DECK - .35 + (ramp(s) - .3 if x < 3.1 and s > RAMP else 0)) for x, s in hi], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)])
+    lo = [(15.85, AFT), (15.85, 32), (15.85, 45), (15.2, 72), (12.6, 80), (6, 85), (-6, 87), (-12.6, 85.5), (-15.4, 78), (-15.85, 66), (-15.85, AFT)]; hi = [(16, AFT), (16, 35), (23, 42), (23, 85.5), (21, 88.4), (.55, 88.6), (.5, FORE), (-15.6, FORE), (-16, 80), (-16, 66), (-16, AFT)]
+    n = len(lo); k.add('hull', [(x, s, 12.6) for x, s in lo] + [(x, s, DECK - .35 + (ramp(s) - .3 if x < .52 and s > RAMP else 0)) for x, s in hi], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)])
     # Ramp side walls.
     q = [RAMP + 48 * i / 16 for i in range(17)]
-    for x, flip in ((-16, 1), (3, 0)):
+    for x, flip in ((-16, 1), (.5, 0)):
         v = [(x, s, DECK - .5) for s in q] + [(x, s, DECK + ramp(s) - .02) for s in q]; f = [(i, i + 1, 18 + i, 17 + i) for i in range(16)]; k.add('hull', v, [t[::-1] for t in f] if flip else f)
-    k.add('hull', [(-16, FORE, DECK - .8), (3, FORE, DECK - .8), (3, FORE, DECK + ramp(FORE)), (-16, FORE, DECK + ramp(FORE))], [(3, 2, 1, 0), (0, 1, 2, 3)])
+    k.add('hull', [(-16, FORE, DECK - .8), (.5, FORE, DECK - .8), (.5, FORE, DECK + ramp(FORE)), (-16, FORE, DECK + ramp(FORE))], [(3, 2, 1, 0), (0, 1, 2, 3)])
     # Flight deck.
-    U = lambda x, s: ((s - AFT) / 202, 1 - (x + 16) / 32)
+    U = lambda x, s: ((s - AFT) / 202, 1 - (x + 16) / 39)
     def sheet(x0, x1, ss, h): v = [(x, s, DECK + h(s)) for s in ss for x in (x0, x1)]; k.add('deck', v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(ss) - 1)], [U(x, s) for x, s, _ in v])
-    sheet(-16, 3, [AFT, -60, -10, RAMP] + q[1:], ramp); sheet(3, 16, [AFT, -60, -10, RAMP, 66, 76], lambda s: 0); sheet(3, 14.6, [76, 80.4], lambda s: 0)
-    for x in (-16.05, 16.05): k.box('hull', x, (AFT + (RAMP if x < 0 else 76)) / 2, DECK - .5, .25, (RAMP if x < 0 else 76) - AFT, .52)
+    sheet(-16, .5, [AFT, -60, -10, RAMP] + q[1:], ramp); sheet(.5, 16, [AFT, -60, -10, 35], lambda s: 0)
+    v = [(x, s, DECK) for s, e in ((35, 16), (42, 23), (60, 23), (85.5, 23), (88.4, 21)) for x in (.5, e)]; k.add('deck', v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(4)], [U(x, s) for x, s, _ in v])
+    k.box('hull', 23.05, 63.75, DECK - .5, .25, 43.5, .52); k.box('hull', 10.8, 88.5, DECK - .5, 20.4, .25, .52)
+    for a, b in (((16.1, 34.9), (23.1, 41.9)), ((23.1, 85.4), (21, 88.5))): k.add('hull', [(a[0], a[1], DECK - .8), (b[0], b[1], DECK - .8), (b[0], b[1], DECK + .02), (a[0], a[1], DECK + .02)], [(0, 1, 2, 3), (3, 2, 1, 0)])
+    for s in np.arange(44, 86, 3): k.box('net', 23.8, s + 1.5, DECK - .62, 1.35, 2.9, .05, turn=0); k.rod('steel', (23.05, s, DECK - .75), (24.45, s, DECK - .45), .045, n=4)
+    for s in np.arange(44, 86, 8): k.box('lamp', 22.95, s, DECK, .16, .3, .09)
+    for x in (-16.05, 16.05): k.box('hull', x, (AFT + (RAMP if x < 0 else 35)) / 2, DECK - .5, .25, (RAMP if x < 0 else 35) - AFT, .52)
 def sides(k):
     # Openings with boats, vents, ladders and doors along both sides.
     for sd in (-1, 1):
@@ -158,9 +168,9 @@ def sides(k):
             if (i // 4) % 2: continue
             k.rod('white', (x + sd * .75, s - .75, 17.55), (x + sd * .75, s + .75, 17.55), .42, n=12); k.box('steel', x + sd * .5, s, 17.0, 1.3, .12, .12)
         # Catwalk and safety net below the deck edge.
-        for s in np.arange(AFT + 2, 60 if sd > 0 else RAMP, 3): k.box('net', sd * 16.75, s + 1.5, DECK - .62, 1.35, 2.9, .05, turn=0); k.rod('steel', (sd * 16.05, s, DECK - .75), (sd * 17.45, s, DECK - .45), .045, n=4)
-        k.box('steel', sd * 17.42, (AFT + (60 if sd > 0 else RAMP)) / 2, DECK - .5, .07, (60 if sd > 0 else RAMP) - AFT, .07)
-        for s in np.arange(AFT + 4, 74, 9.2): k.box('lamp', sd * 15.98, s, DECK, .16, .3, .09)
+        for s in np.arange(AFT + 2, 33 if sd > 0 else RAMP, 3): k.box('net', sd * 16.75, s + 1.5, DECK - .62, 1.35, 2.9, .05, turn=0); k.rod('steel', (sd * 16.05, s, DECK - .75), (sd * 17.45, s, DECK - .45), .045, n=4)
+        k.box('steel', sd * 17.42, (AFT + (33 if sd > 0 else RAMP)) / 2, DECK - .5, .07, (33 if sd > 0 else RAMP) - AFT, .07)
+        for s in np.arange(AFT + 4, 34 if sd > 0 else 74, 9.2): k.box('lamp', sd * 15.98, s, DECK, .16, .3, .09)
         for s in (-70, -30, 30): k.rod('white', (sd * 16.6, s, DECK - .4), (sd * 24.5, s, DECK + 1.4), .07, .02, 6)  # whip aerials, laid out
         bx = lambda q, zz: (lambda t: (14.6 + 1.25 * t ** .8) * (1 - ((q - 8 - 34 * t) / (97 + 21.5 * t ** 1.25 - 8 - 34 * t)) ** (1.75 + .75 * t)) ** (1 - .1 * t))(zz / 12.6); k.box('dark', sd * (bx(95, 9) + .02), 95, 8.4, .7, 1.7, 1.5); k.rod('dark', (sd * (bx(95, 8.6) + .3), 95, 9), (sd * (bx(95, 6.4) + .4), 95, 6.2), .24, n=8); k.box('dark', sd * (bx(95, 6) + .35), 95, 5.8, .4, 2.3, .7)
     # Stern: the dock gate, two doors, mooring openings.
@@ -243,9 +253,9 @@ def clear():
 def save(name):
     bpy.ops.export_scene.gltf(filepath=str(root / 'konya' / (name + '.glb')), export_format='GLB', export_image_format='WEBP', export_image_quality=88, export_yup=True, export_apply=True); print(name, (root / 'konya' / (name + '.glb')).stat().st_size, sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'))
 def ship():
-    clear(); k = Kit(); hull(k); sides(k); island(k); ciws(k, 13, 78.4, DECK - .1); ciws(k, -13.4, -104, DECK - 1.2, pi)
+    clear(); k = Kit(); hull(k); sides(k); island(k); ciws(k, 7.4, 93.6, 12.6); ciws(k, -13.4, -104, DECK - 1.2, pi)
     tb3(k, 12.2, -97, .1); tb3(k, 12.2, -107, .1); helicopter(k, 11.6, -62, .16); helicopter(k, 11.4, -82, .16); tractor(k, 6.4, -47, .4); 
-    k.box('yellow', 14.7, 73.5, DECK, 1.5, 3, 1.5, .9); k.box('flag', 14, -52, DECK, 1.8, 3, 1.5, .9)
+    k.box('flag', 14, -52, DECK, 1.8, 3, 1.5, .9)
     # Arresting wires (the game's own addition).
     for s in (-75, -65, -55, -45): [k.box('dark', x, s, DECK, .7, .9, .16, .8, .8) for x in (-15.5, 2.7)]
     # Names and numbers on the sides.

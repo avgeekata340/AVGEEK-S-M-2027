@@ -20,7 +20,8 @@ export class Flight {
   // At sea: on board, hook (0 up, 1 down), the wire it has caught, launch in hand.
   this.sea=!!r.sea&&!final;this.hook=0;this.wire=null;this.boost=false;this.tilt=0
   this.mode=mode
-  this.taxi=mode==='apron'?taxiRoute(r):null
+  this.hold=false;this.slot=mode==='apron'&&this.choose?.(r)||0
+  this.taxi=mode==='apron'?taxiRoute(r,this.slot):null
   this.autoTaxi=false;this.phase=this.taxi?0:5;this.rpm=this.taxi?0:60
   this.linedUp=false;this.progress=0;this.deviation=0
   if(this.taxi){
@@ -45,6 +46,11 @@ export class Flight {
    crash:'',vertical:final?-4.05*fast:0,pitch:0,roll:0,mach:0,agl:final?y0-this.surface(start.x,start.z):0,contactId:0})
   if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.193;this.flap=20}
   this.orient()
+ }
+ // Over to another stand of the same apron, before the engine is running.
+ seat(k){
+  this.slot=k;this.taxi=taxiRoute(this.origin,k);const [a,b]=this.taxi.path
+  this.frame.setFromAxisAngle(up,-Math.atan2(b.x-a.x,a.z-b.z));this.pos.set(a.x,this.surface(a.x,a.z),a.z);this.vel.set(0,0,0);this.orient()
  }
  toggleChute(){
   if(this.lightning)return 'F-35B · VTOL kullan'

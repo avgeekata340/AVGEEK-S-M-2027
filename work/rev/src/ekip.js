@@ -66,7 +66,7 @@ export function groundCrew({scene,f,touch,notify}){
  const spot=V(),rel=V(),q=new T.Quaternion(),up=V(0,1,0)
  let aboard=false,cart=null
  // Nobody steps over the edge of the deck or into the island.
- const keep=o=>{const p=localPoint(sea,o);let x=Math.max(-14.8,Math.min(15,p.cross)),s=Math.min(79,p.along);if(x>6.6&&s<37.5&&s>-41)if(37.5-s<x-6.6)s=37.5;else x=6.6;const w=worldPoint(sea,x,s);o.x=w.x;o.z=w.z}
+ const keep=o=>{const p=localPoint(sea,o);let s=Math.min(87,p.along),x=Math.max(-14.8,Math.min(s>43?22:15,p.cross));if(x>6.6&&s<37.5&&s>-41)if(37.5-s<x-6.6)s=37.5;else x=6.6;const w=worldPoint(sea,x,s);o.x=w.x;o.z=w.z}
  const load=()=>{if(wanted)return;wanted=true;people().then(p=>{made=p}).catch(()=>{wanted=false})}
  // Places are in the aircraft's axes at the stand: + right, + ahead.
  const world=(x,a,o=spot)=>{o.set(at.x+Math.cos(face)*x+Math.sin(face)*a,0,at.z+Math.sin(face)*x-Math.cos(face)*a);if(aboard)keep(o);o.y=f.surface(o.x,o.z);return o}
@@ -76,7 +76,7 @@ export function groundCrew({scene,f,touch,notify}){
   if(aboard){men=[];for(const [i,c] of [[1,0xd9a916],[2,0x7a4a26],[0,0x6b2f8c],[3,0x1f7a3d],[2,0x2458a8]].slice(0,touch?4:5))add(i===1?{...OUTFITS.deck(i,c),wand:0x1a1a1a,glow:0xff5a10}:OUTFITS.deck(i,c),0,0,0,'stand')}
   else{men=[];add(OUTFITS.marshal(1),-5.5,nose+15,180,'stand');add(OUTFITS.crew(1),1.7,nose-1.5,-65,'board');add(OUTFITS.fuel(0),wing+1.1,-2.2,-90,'hold');add(OUTFITS.crew(2),-3.1,-1.2,75,'kneel')
   if(!touch)add(OUTFITS.crew(3),wing+8.6,3,-80,'stand')}
-  truck=fuelTruck();{const o=shade(11,4.6,.85);truck.add(o)}root.add(truck);if(aboard){cart=hoseCart();root.add(cart)}truck.userData.home=aboard?[wing+3.3,-5.4]:[wing+6.2,-3.4]
+  truck=fuelTruck();{const o=shade(11,4.6,.85);truck.add(o)}root.add(truck);if(aboard){cart=hoseCart();root.add(cart)}truck.userData.home=aboard?[5.2,3.6]:[wing+6.2,-3.4]
   const mat=M(0x17181a,.75);hose=new T.Mesh(new T.BufferGeometry(),mat);hose.castShadow=true;root.add(hose)
   wedges=new T.Group();const w=M(0xd8a712,.7);for(const s of [-1,1])for(const k of [-1,1]){const o=new T.Mesh(chock(),w);o.position.set(s*1.25,.0,.36*k+.62);o.castShadow=true;wedges.add(o)}root.add(wedges)
  }
@@ -87,7 +87,7 @@ export function groundCrew({scene,f,touch,notify}){
   hose.geometry.dispose();hose.geometry=new T.TubeGeometry(new T.CatmullRomCurve3([a,a.clone().add(V(0,-.6,0)).lerp(mid,.25),mid,mid2,b,c]),44,.034,8);hose.visible=true
  }
  function drive(d){const [x,a]=truck.userData.home;world(x,a+d,truck.position);truck.rotation.y=Math.PI/2-face;away=d;if(cart){world(x,a,cart.position);cart.rotation.y=-face}}
- function come(){load();if(!made)return false;if(aboard!==!!f.sea&&men.length){for(const m of men){root.remove(m.p.g);m.p.dispose()}for(const o of [truck,hose,wedges,cart])if(o)root.remove(o);men=[];cart=null}aboard=!!f.sea;if(!men.length)build();at.copy(f.pos);face=f.heading*Math.PI/180;time=since=0;const [nose,wing]=SIZE[f.kind]||SIZE[0];const l=[[-5.5,nose+15,180,'stand'],[1.7,nose-1.5,-65,'board'],[wing+1.1,-2.2,-90,'hold'],[-3.1,-1.2,75,'kneel'],aboard?[wing+2.4,5.5,-100,'thumbs']:[wing+8.6,3,-80,'stand']];if(aboard)l[0][1]=nose+10;men.forEach((m,i)=>{[m.x,m.a,m.turn,m.want]=l[i];m.goal=null});place();truck.visible=!aboard;wedges.visible=true;root.visible=true;stage='work';return true}
+ function come(){load();if(!made)return false;if(aboard!==!!f.sea&&men.length){for(const m of men){root.remove(m.p.g);m.p.dispose()}for(const o of [truck,hose,wedges,cart])if(o)root.remove(o);men=[];cart=null}aboard=!!f.sea;if(!men.length)build();at.copy(f.pos);face=f.heading*Math.PI/180;time=since=0;const [nose,wing]=SIZE[f.kind]||SIZE[0];const l=[[-5.5,nose+15,180,'stand'],[1.7,nose-1.5,-65,'board'],[wing+1.1,-2.2,-90,'hold'],[-3.1,-1.2,75,'kneel'],aboard?[3.4,7.6,-110,'thumbs']:[wing+8.6,3,-80,'stand']];if(aboard)l[0][0]=-4.5,l[0][1]=nose+3.5;men.forEach((m,i)=>{[m.x,m.a,m.turn,m.want]=l[i];m.goal=null});place();truck.visible=!aboard;wedges.visible=true;root.visible=true;stage='work';return true}
  function clear(){stage='off';root.visible=false}
  const send=(m,x,a,turn,then='stand')=>{m.goal=[x,a,turn,then]}
  return {root,clear,get stage(){return stage},get men(){return men},come,
@@ -101,7 +101,7 @@ export function groundCrew({scene,f,touch,notify}){
    const far=at.distanceTo(f.pos);if(far>420||f.crash&&far>60||!f.onGround&&far>150)return clear()
    time+=dt;since+=dt
    const [nose,wing]=SIZE[f.kind]||SIZE[0],turning=f.phase>=1&&!(f.hasFlown&&f.power<.1&&f.speed<.3)
-   if(stage==='work'&&turning){stage='clear';since=0;if(aboard){send(men[1],wing+4.5,7,-90);send(men[2],wing+3.6,-2.6,-80);send(men[3],wing+6,3,-85)}else{send(men[1],-12.5,nose+4,70);send(men[2],wing+4.6,2.2,-80);send(men[3],-13.5,nose+1,70)}wedges.visible=false;hose.visible=false}
+   if(stage==='work'&&turning){stage='clear';since=0;if(aboard){send(men[1],wing+3.2,3,-90);send(men[2],wing+2.6,2.5,-80);send(men[3],wing+6,3,-85)}else{send(men[1],-12.5,nose+4,70);send(men[2],wing+4.6,2.2,-80);send(men[3],-13.5,nose+1,70)}wedges.visible=false;hose.visible=false}
    if(stage==='clear'&&!aboard){if(since>5&&truck.visible)drive(Math.min(200,(since-5)**2*.55*(since<14?1:1)));if(away>150)truck.visible=false
     if(since>4&&men[2].goal===null&&men[2].x<wing+16)send(men[2],wing+16.5,4,-75)}
    rel.copy(f.pos).sub(men[0].p.g.position);const head=f.heading*Math.PI/180,ahead=-(rel.x*Math.sin(head)-rel.z*Math.cos(head)),side_=rel.x*Math.cos(head)+rel.z*Math.sin(head)
