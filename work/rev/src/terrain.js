@@ -174,7 +174,7 @@ export function terrain(scene,r,t,prefs){
    reflectedLight.indirectSpecular*=1.-.95*wet;reflectedLight.directSpecular*=1.-.9*wet;
   #endif`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-${seaShade}
+${seaShade(!mobile)}
   if(night>.01){
    // Distant towns shine beyond the last street lamp, and landing lights reach the runway.
    float blocks=speck(floor(wide/90.))*.55+speck(floor(wide/310.))*.45;

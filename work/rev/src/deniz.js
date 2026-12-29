@@ -5,67 +5,109 @@ import {clamp} from './geo.js'
 // the water, a true mirror image of a low aircraft, and the spray and the white
 // wake that its pressure and exhaust tear out of the surface.
 export const seaUniforms={mirrorMap:{value:null},mirrorAt:{value:new T.Matrix4()},mirrorOn:{value:0},craft:{value:new T.Vector4(0,0,0,1)},churn:{value:new T.Vector4()}}
-const waves=[[67,.35,.036],[41,.95,.046],[25,-.12,.058],[15.3,1.25,.068],[9.1,-.5,.08],[5.3,.7,.09],[3.1,1.6,.092],[1.8,-.3,.085]]
+// Three sheets of real wind waves, drawn anew every frame: each holds dozens of
+// wave trains whose sizes, headings and speeds follow the spectrum of the sea.
+// Red and green: slope (east, north). Blue: height in metres. Alpha: the squared
+// slope, so that far water still knows how rough it is when the waves melt away.
+// The sizes divide the 100 km step of the map anchor, so nothing ever jumps.
+const sheets=[{size:250,low:3,high:30,rough:.082,long:62},{size:100000/1880,low:5,high:33,rough:.108},{size:100000/8700,low:6,high:42,rough:.112}]
+for(let i=0;i<3;i++)seaUniforms['swell'+i]={value:null}
 export const seaCode=(rich,cloudBase='1900.')=>`
-uniform sampler2D mirrorMap;uniform mat4 mirrorAt;uniform float mirrorOn;uniform vec4 craft,churn;uniform vec3 sunDir,sunLight,skyLight;
-// Slope of the surface (east, north) and height of the crests, in p metres.
-vec3 seaSwell(vec2 p,float time,float px,float force){
- vec3 s=vec3(0.);float w1=patches(p/83.)*11.,w2=patches(p.yx/31.+9.)*10.,groups=(.5+patches(p/171.+3.))*force,h,fade;
- ${waves.slice(0,rich?8:5).map(([l,a,s],i)=>{const k=2*Math.PI/l,w=Math.sqrt(9.81*k);return `fade=1.-smoothstep(${(l*.16).toFixed(2)},${(l*.5).toFixed(2)},px);if(fade>0.){h=dot(p,vec2(${(k*Math.cos(a)).toFixed(5)},${(k*Math.sin(a)).toFixed(5)}))-time*${w.toFixed(4)}+${i%2?'w2':'w1'};s+=vec3(vec2(${Math.cos(a).toFixed(4)},${Math.sin(a).toFixed(4)})*cos(h),sin(h)*1.)*${s.toFixed(3)}*fade*groups;}`}).join('\n ')}
- return s;
-}
+uniform sampler2D mirrorMap,swell0,swell1,swell2;uniform mat4 mirrorAt;uniform float mirrorOn;uniform vec4 craft,churn;uniform vec3 sunDir,sunLight,skyLight;
 vec3 seaSky(vec3 R,vec2 at){
- float y=max(R.y,.015);vec3 c=mix(skyLight*vec3(.5,.55,.6),skyLight*vec3(.15,.225,.36),smoothstep(0.,.5,y));
+ float y=max(R.y,.015);vec3 c=mix(skyLight*vec3(.46,.52,.58),skyLight*vec3(.12,.195,.34),smoothstep(0.,.55,y));
  vec2 above=at+R.xz*vec2(1.,-1.)/max(y,.12)*${cloudBase};
  float cloud=cloudiness(vec2(above.x,-above.y)+cloudShift.xy-sunDir.xz/max(.14,sunDir.y)*2100.);
- return mix(c,skyLight*.62+sunLight*.07,cloud*.75*smoothstep(.015,.16,y));
+ return mix(c,skyLight*.55+sunLight*.06,cloud*.6*smoothstep(.015,.2,y));
 }`
 // Runs where the ground's normal is known; 'wet' is the share of water.
-export const seaShade=`
+export const seaShade=(rich)=>`
  if(wet>.02){
-  float px=max(df.x,df.y),open1=mix(.3,1.,sea)*smoothstep(.2,.9,wet),afar=smoothstep(1500.,16000.,range);
-  vec3 sw=seaSwell(plan,flow,px,open1);
-  vec2 rip=(texture2D(map,plan*.061+flow*vec2(.012,.007)).rg+texture2D(map,plan.yx*.187-flow*vec2(.017,.012)).rg*.8-vec2(.153,.15)*1.8)*(1.-smoothstep(90.,900.,range));
-  vec2 slopeW=sw.xy+rip*.55*(.4+.6*open1);
+  vec3 Vw=normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);vec2 lean=vec2(Vw.x,-Vw.z)/max(Vw.y,.16);
+  // Wind falls in gusts: rough dark fields beside smooth bright lanes.
+  float gust=mix(.68,1.22,smoothstep(.25,.75,patches(plan/410.+flow*.006)*.6+patches(plan.yx/1370.+4.)*.4)),open1=mix(.38,1.,sea)*smoothstep(.15,.9,wet)*gust;
+  vec2 ps=plan;
+  ${rich?'if(range<900.){ps+=lean*texture2D(swell0,ps/250.).b*open1;ps+=lean*(texture2D(swell0,ps/250.).b*.5+texture2D(swell1,ps*.0188).b)*open1;}':''}
+  vec4 s0=texture2D(swell0,ps/250.),s1=texture2D(swell1,ps*.0188),s2=${rich?'texture2D(swell2,ps*.087)':'vec4(0.,0.,0.,.0125)'};
+  // Far away the sheets would show their repeats; there only the roughness stays.
+  float calm=1.-smoothstep(1800.,7000.,range);s0.rgb*=calm;s1.rgb*=calm;
+  vec2 slopeW=(s0.rg+s1.rg+s2.rg)*open1;
+  // What is too fine for a pixel stays as roughness.
+  float rest=(max(s0.a-dot(s0.rg,s0.rg),0.)+max(s1.a-dot(s1.rg,s1.rg),0.)+max(s2.a-dot(s2.rg,s2.rg),0.))*open1*open1+.0016,sig=sqrt(rest);
+  float high=(s0.b*1.5+s1.b*2.6)*open1,froth=patches(ps*1.3+s2.rg*3.)*.5+patches(ps*4.7+s2.rg*4.)*.3+patches(ps*.31)*.2;
   vec2 rel=plan-craft.xy,head=craft.zw;float back=-dot(rel,head),side=dot(rel,vec2(head.y,-head.x)),white=0.;
   if(churn.x>.003){
-   // Rings of pressure under the aircraft, torn water in two rows behind it.
-   float r1=length(rel),ring=sin(r1*1.9-flow*17.)*exp(-r1*.06)*churn.x;slopeW+=rel/max(r1,1.)*ring*.32;
-   float wide1=1.6+max(back,0.)*.075,tail=smoothstep(-3.,9.,back)*exp(-max(back,0.)/(60.+230.*churn.y))*churn.x;
-   float rows=exp(-pow((abs(side)-wide1)/(.8+max(back,0.)*.03),2.))+.55*exp(-side*side/(wide1*wide1*.6));
-   float torn=patches(rel*vec2(.7)+vec2(back*.0,flow*.9))*.4+patches(plan*2.3)*.34+patches(plan*6.1)*.26;
-   white=clamp(tail*rows*1.25*smoothstep(.45,.78,torn+.16*tail),0.,.86);
-   // A hover presses a bowl and drives foam outwards.
-   white=max(white,churn.z*smoothstep(.35,.8,torn+.3*sin(r1*.8-flow*9.))*smoothstep(3.,8.,r1)*(1.-smoothstep(16.,30.,r1)));
+   // Torn water behind a low aircraft: a ragged, fading streak.
+   float wide1=1.4+max(back,0.)*.06,tail=smoothstep(-2.,14.,back)*exp(-max(back,0.)/(45.+150.*churn.y))*churn.x;
+   float rows=exp(-pow((abs(side)-wide1+(froth-.5)*2.4)/(.9+max(back,0.)*.035),2.))+.4*exp(-side*side/(wide1*wide1*.7));
+   float lace=patches(ps*vec2(9.7)+s2.rg*5.)*.55+patches(ps*21.)*.45;lace=mix(lace,.5,smoothstep(.03,.14,max(df.x,df.y)));white=clamp(tail*rows*(.75*smoothstep(.47,.72,froth+.1*tail+.12*high)*(.35+.9*lace)+.16*lace),0.,.62);rest+=.03*tail*rows;
+   float r1=length(rel);
+   white=max(white,churn.z*smoothstep(.42,.75,froth+.12*sin(r1*.55-flow*7.+froth*5.))*smoothstep(3.,8.,r1)*(1.-smoothstep(13.,30.,r1))*.8);
   }
-  vec3 Nw=normalize(vec3(-slopeW.x,1.,slopeW.y)),Vw=normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
-  float nv=max(dot(Nw,Vw),.02),F=.02+.98*pow(1.-nv,5.)*mix(1.,.62,afar);
-  vec3 R=reflect(-Vw,Nw);R.y=abs(R.y);
-  // Whitecaps where the crests steepen, and lines of surf along the shore.
-  float crest=smoothstep(.17,.36,sw.z),spume=patches(plan*vec2(.5,.34)+sw.xy*3.)*.42+patches(plan*1.7)*.3+patches(plan*5.3)*.28*(1.-smoothstep(.1,.4,px))+.14*smoothstep(.1,.4,px);
-  float caps=.85*crest*smoothstep(.5,.72,spume)*sea*(1.-smoothstep(500.,2600.,range))+.05*sea*smoothstep(.62,.7,patches(plan/7.+flow*.05)*patches(plan/43.)*1.7)*smoothstep(300.,900.,range)*(1.-smoothstep(2500.,9000.,range));
-  float surf=smoothstep(.1,.45,wet)*(1.-smoothstep(.7,.995,wet))*sea*smoothstep(.25,.9,sin(wet*19.+flow*.75+spume*3.)*.5+.5)*(1.-smoothstep(1500.,7000.,range))*(.35+.65*spume);
+  vec3 Nw=normalize(vec3(-slopeW.x,1.,slopeW.y));
+  float nv=max(dot(Nw,Vw),.03),F=.02+.98*pow(1.-nv,5.*exp(-2.69*sig))/(1.+22.7*pow(sig,1.5));
+  // Of all the unseen facets, those that lean towards the eye are seen most.
+  vec3 R=reflect(-Vw,normalize(Nw+vec3(Vw.x,0.,Vw.z)*sig*.9*(1.-nv)));R.y=abs(R.y)+.05*sig;R=normalize(R);
+  // Foam only on the steepest crests of the gusts, thinning out behind them.
+  float caps=sea*smoothstep(.95,1.75,high*gust)*smoothstep(.46,.66,froth)*.75*(1.-smoothstep(700.,3500.,range));
+  float surf=smoothstep(.1,.45,wet)*(1.-smoothstep(.7,.995,wet))*sea*smoothstep(.35,.95,sin(wet*17.+flow*.6+froth*4.)*.5+.5)*(1.-smoothstep(1200.,5000.,range))*smoothstep(.35,.62,mix(froth,patches(plan/19.+flow*.04)*.8+.1,smoothstep(200.,900.,range)))*.7;
   white=max(white,max(caps,surf));
   vec3 mirror1=seaSky(R,wide);float seen=F;
+  // Deep water is dark; light glows green only through the thin tops of waves.
+  float deep1=smoothstep(.55,1.,wet);
+  diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*.62,vec3(.010,.042,.062),.5*sea),deep1);
+  diffuseColor.rgb+=wet*vec3(.0,.022,.02)*clamp(high*.8,0.,1.)*sea*daylight*(1.-smoothstep(300.,2500.,range));
   if(mirrorOn>.01&&range<700.){
    vec3 P=vec3(plan.x,heightM,-plan.y);vec4 image=vec4(0.);
-   for(int k=0;k<3;k++){vec4 q=mirrorAt*vec4(P+vec3(slopeW.x,0.,-slopeW.y)*(1.2+2.4*float(k)),1.);vec2 at=q.xy/q.w;if(q.w>0.&&at.x>0.&&at.x<1.&&at.y>0.&&at.y<1.)image+=texture2D(mirrorMap,at);}
-   image/=3.;float a=clamp(image.a,0.,1.)*mirrorOn;mirror1=mix(mirror1,image.rgb/max(image.a,.001),a);seen=mix(F,max(F,.42),a);
-   diffuseColor.rgb*=1.-.45*a;
+   for(int k=0;k<${rich?5:3};k++){float far1=.8+1.5*float(k);vec4 q=mirrorAt*vec4(P+vec3(slopeW.x,-.1*float(k),-slopeW.y)*far1*.62,1.);vec2 at=q.xy/q.w;if(q.w>0.&&at.x>0.&&at.x<1.&&at.y>0.&&at.y<1.)image+=texture2D(mirrorMap,at);}
+   image/=${rich?'5.':'3.'};float a=clamp(image.a,0.,1.)*mirrorOn;mirror1=mix(mirror1,image.rgb/max(image.a,.001),a);seen=mix(F,max(F,.5),a);
+   diffuseColor.rgb*=1.-.6*a;
   }
-  // Light shines through the thin tops of the waves.
-  diffuseColor.rgb+=wet*(1.-afar)*vec3(.0,.055,.05)*clamp(sw.z*3.,-.3,1.)*sea*daylight;
-  vec3 H=normalize(Vw+sunDir);float tight=mix(760.,90.,smoothstep(30.,2600.,range)),glint=pow(max(dot(Nw,H),0.),tight)*(tight+8.)/25.*(1.-night*.5);
+  // The sun in thousands of facets: sharp sparks close by, a broad path far off.
+  vec3 H=normalize(Vw+sunDir);float nh=max(dot(Nw,H),.05),n2=nh*nh,spark=max(rest,.0035);
+  float glint=exp(-(1.-n2)/(n2*spark))/(3.1416*spark*n2*n2)*(.02+.98*pow(1.-max(dot(H,Vw),0.),5.))/(4.*max(nv,.12));
   float shadeC=1.-cloudShift.w*cloudiness(vec2(wide.x,-wide.y)+cloudShift.xy);
-  totalEmissiveRadiance+=wet*(1.-white)*(mirror1*seen*(1.-.55*night)+sunLight*min(glint,24.)*(.03+F)*shadeC*.5);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.79,.8),clamp(white,0.,1.)*wet);
+  totalEmissiveRadiance+=wet*(1.-white)*(mirror1*seen*(1.-.55*night)+sunLight*min(glint*max(sunDir.y,.05)*1.1,9.)*shadeC*(1.-.5*night));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.71,.72),clamp(white,0.,1.)*wet);
   normal=normalize(mix(normal,normalize((viewMatrix*vec4(Nw,0.)).xyz),wet));
  }`
+
+// Draws the sheets. The phases are worked out here, so they stay exact for hours.
+function swells(r,mobile){
+ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647}
+ const count=mobile?26:44,wind=.45,n=mobile?128:256
+ const scene=new T.Scene(),cam=new T.Camera(),quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;scene.add(quad)
+ const list=sheets.slice(0,mobile?2:3).map((s,i)=>{
+  const waves=[],used=new Set();let sum=0,guard=0
+  while(waves.length<count&&guard++<4000){
+   const k=s.low*Math.pow(s.high/s.low,(waves.length+rnd())/count),turn=(rnd()+rnd()+rnd()-1.5)*(i?1.5:.85),x=Math.round(k*Math.cos(wind+turn)),y=Math.round(k*Math.sin(wind+turn)),key=x+','+y
+   if(!x&&!y||used.has(key))continue
+   used.add(key);const q=Math.hypot(x,y),l=s.size/q,a=(.6+.8*rnd())*(s.long?Math.exp(-.6*(l/s.long)**4)*Math.min(1.25,(l/12)**.25):1)
+   waves.push({x,y,q,a,w:Math.sqrt(9.81*2*Math.PI/l),p:rnd()*6.283});sum+=a*a/2
+  }
+  const scale=s.rough/Math.sqrt(sum),rt=new T.WebGLRenderTarget(n,n,{type:T.HalfFloatType,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,depthBuffer:false,anisotropy:mobile?2:8})
+  seaUniforms['swell'+i].value=rt.texture
+  const wave=waves.map(o=>new T.Vector4(o.x*2*Math.PI,o.y*2*Math.PI,0,o.a*scale)),m=new T.ShaderMaterial({uniforms:{wave:{value:wave}},depthTest:false,depthWrite:false,toneMapped:false,blending:T.NoBlending,
+   vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}',
+   // Crests are narrower than troughs, as in wind waves.
+   fragmentShader:`precision highp float;varying vec2 q;uniform vec4 wave[${waves.length}];void main(){vec2 s=vec2(0.);float h=0.;
+    for(int i=0;i<${waves.length};i++){vec4 w=wave[i];float a=dot(w.xy,q)-w.z,sn=sin(a),k=length(w.xy),e=exp(.55*(sn-.28));s+=w.xy/k*cos(a)*e*w.w;h+=(e-1.)/.55*w.w/k;}
+    gl_FragColor=vec4(s,h*${s.size.toFixed(4)},dot(s,s));}`})
+  return {waves,wave,m,rt}
+ })
+ return time=>{
+  const was=r.getRenderTarget(),auto=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false
+  for(const s of list){s.waves.forEach((o,i)=>{s.wave[i].z=(time*o.w+o.p)%(2*Math.PI)});quad.material=s.m;r.setRenderTarget(s.rt);r.render(scene,cam)}
+  r.setRenderTarget(was);r.shadowMap.autoUpdate=auto
+ }
+}
 
 const LAYER=9
 export function water({scene,r,t,cam,mobile}){
  const u=seaUniforms,eye=new T.PerspectiveCamera(),bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
- let rt,lights
+ const roll=swells(r,mobile);let rt,lights,drawn=false,near=true,looked=-9,odd=0
+ // Is there water within sight? Checked now and then, not in every frame.
+ function shore(p){for(const d of [0,400,1500,4000,9000,18000])for(let i=0;i<(d?8:1);i++)if((t.coverAt(p.x+Math.cos(i*.785)*d,p.z+Math.sin(i*.785)*d)>>4&3)>=1)return true;return false}
  const pos=new T.Vector3(),look=new T.Vector3(),turn=new T.Quaternion(),clear=new T.Color(),size=new T.Vector2()
  // Spray: soft puffs of mist and a few heavy drops.
  const MAX=mobile?150:460,at=new Float32Array(MAX*3),info=new Float32Array(MAX*3),pool=Array.from({length:MAX},()=>({p:new T.Vector3(),v:new T.Vector3(),age:1,life:0,size:1,dense:0,seed:0,floor:0}))
@@ -76,7 +118,7 @@ export function water({scene,r,t,cam,mobile}){
   fragmentShader:`uniform float uLight;varying float a,s;
    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
    void main(){vec2 c=gl_PointCoord-.5;float d=length(c)*2.,m=n(c*4.+s*17.)*.6+n(c*11.+s*31.)*.4,k=a*(1.-smoothstep(.1,.95,d+.7*(m-.4)))*(.35+1.1*m);if(k<.006)discard;
-    gl_FragColor=vec4(vec3(.93,.96,.98)*(.78+.3*(.5-c.y)*m+.12*m)*uLight,k);}`}))
+    gl_FragColor=vec4(vec3(.90,.94,.97)*(.74+.34*(.5-c.y)*m+.14*m)*uLight,k*.8);}`}))
  mist.frustumCulled=false;mist.renderOrder=4;mist.visible=false;scene.add(mist)
  mist.onBeforeRender=(q,_,c)=>{q.getDrawingBufferSize(size);pu.uScale.value=c.projectionMatrix.elements[5]*size.y*.5}
  let next=0,due=0,power=0,hover=0,wetAt=false,checked=-1
@@ -94,13 +136,15 @@ export function water({scene,r,t,cam,mobile}){
  }
  return {
   update(f,dt,light){
+   if(Math.abs(f.time-looked)>2){looked=f.time;near=!f.training&&shore(f.pos)}
+   if(!drawn||near&&(!mobile||++odd%2)){drawn=true;roll(f.time)}
    const now=Math.floor(f.time*6);if(now!==checked){checked=now;wetAt=!f.training&&!f.aboard?.()&&(t.coverAt(f.pos.x,f.pos.z)>>4&3)>=2}
    const speed=Math.hypot(f.vel.x,f.vel.z),low=wetAt&&!f.onGround&&!f.crash?clamp((24-f.agl)/19):0
    const p=low*clamp((speed-55)/75),q=wetAt&&!f.onGround?clamp((30-f.agl)/22)*clamp((38-speed)/20):0
    power+=(p-power)*Math.min(1,dt*5);hover+=(q-hover)*Math.min(1,dt*3)
    const sx=speed>1?f.vel.x/speed:Math.sin(f.heading*Math.PI/180),sz=speed>1?f.vel.z/speed:-Math.cos(f.heading*Math.PI/180),h=power+hover>.01?t.meshHeight(f.pos.x,f.pos.z):0
    u.craft.value.set(f.pos.x+scene.position.x,-(f.pos.z+scene.position.z),sx,-sz);u.churn.value.set(Math.max(power,hover*.5),clamp(speed/250),hover,0)
-   due+=dt*(power*(mobile?80:250)+hover*(mobile?50:150));let made=0
+   due+=dt*(power*(mobile?80:300)+hover*(mobile?50:150));let made=0
    while(due>=1){due--;if(made++<14)throwUp(f,h,sx,sz,hover>power)}
    let alive=0;pu.uLight.value=.05+.95*light
    for(const [i,o] of pool.entries()){

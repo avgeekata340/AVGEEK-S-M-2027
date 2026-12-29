@@ -175,11 +175,11 @@ export const fields=`
     vec2 id=floor(q),m=(fract(q)-.5)*vec2(23.,31.),e=vec2(11.5,15.5)-abs(m);
     float kind1=speck(id+block*7.),tone=speck(id+19.),px=max(.05,footprint),edge1=min(e.x,e.y),sharp=1.-smoothstep(.25,1.3,px);
     vec3 soil1;
-    if(kind1<.36){
+    if(kind1<.5){
      float path=1.-smoothstep(.7,.7+px,abs(m.x-3.*(tone-.5))),bush=smoothstep(.58,.7,patches(wide*.43+7.))*(1.-smoothstep(1.2,3.6,edge1)*.7);
      soil1=mix(vec3(.088,.125,.036),vec3(.15,.158,.055),tone)*(.75+detail*.9+.5*grass.g);
      soil1=mix(soil1,vec3(.034,.06,.02),bush*.8);soil1=mix(soil1,vec3(.27,.245,.21),path*.85);
-    }else if(kind1<.62){
+    }else if(kind1<.76){
      vec2 slab=abs(fract(m/2.)-.5)*2.;float gap=smoothstep(.93-px*.5,.99,max(slab.x,slab.y))*sharp;
      soil1=mix(vec3(.225,.21,.185),vec3(.25,.18,.145),step(.6,tone))*(.78+.55*detail+.12*speck(floor(m/2.)+id))*(1.-.35*gap);
     }else if(kind1<.94){

@@ -286,19 +286,19 @@ export function settlements(scene,t,prefs,r){
  const ground=[[0x5f6a40,0x6b7046,0x586338,0x77754c],[0x6d6c69,0x77746e,0x857f73],[0x8f8b82,0x7f8a72],[0x4d7a56,0x9c5a44,0x4f6f8f]].map(l=>l.map(c=>new T.Color(c)))
  // At night every street lamp lays a warm pool on the road below it.
  // 'lit' holds metres along the road, and is negative where there are no lamps.
- const pools=s=>{
+ const pools=(s,even)=>{
   s.uniforms.night=day.uniforms.night
   s.vertexShader='attribute float lit;varying float lamp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lamp=lit;')
   s.fragmentShader='uniform float night;varying float lamp;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
    if(night>.01&&lamp>0.){
-    float c=abs(fract(lamp/58.)-.5)*58.,wash=mix(.12+1.1*smoothstep(27.,2.,c),.5,smoothstep(14.,58.,fwidth(lamp)));
+    float c=abs(fract(lamp/58.)-.5)*58.,wash=mix(${even?'.44+.2':'.12+1.1'}*smoothstep(27.,2.,c),.5,smoothstep(14.,58.,fwidth(lamp)));
     totalEmissiveRadiance+=night*wash*vec3(.34,.185,.066)*(.55+1.6*diffuseColor.r);
    }`)
  }
  // Carriageways: patched asphalt, worn wheel tracks, manholes, lanes by width,
  // zebra crossings and stop lines before a junction. Lengths are in metres.
  const carriage=major=>s=>{
-  pools(s)
+  pools(s,major)
   s.vertexShader='attribute vec2 wide;varying vec2 wideV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wideV=wide;')
   s.fragmentShader=`varying vec2 wideV;
    float bit(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
