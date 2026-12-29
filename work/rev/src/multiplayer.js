@@ -167,6 +167,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   data=data.map(v=>+v.toFixed(2));out.push([kind,data,id]);soon();receive({from:id,name,kind,d:data})
  }
  const nameOf=id=>id===own()?me?.name||'Sen':story?.nameOf(id)||fleet.pilots.get(id)?.name||''
+ let hose=null
  let visual=()=>{},shield=null,verdict=()=>null
  const talk=chat(el,{clear,notify,ready:active,send:text=>{out.push(['chat',[text]]);soon()}})
  function receive({from,name,kind,d}){
@@ -174,6 +175,8 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   if(kind==='chat'){if(typeof d[0]==='string')talk.add(name,d[0]);return}
   const mine=own(),at=V(d[1],d[2],d[3])
   if(kind==='cm'){
+   // 8: not a decoy, but the tanker this pilot has called.
+   if(d[0]===8){const o=fleet.pilots.get(from);if(o&&!war&&flying()&&!frozen())hose?.shared(from,name,at,d[4],d[5],o.at+(d[6]-o.last[0]));return}
    if(shield&&(war||flying())){const k=d[0]&1?'chaff':'flare';visual('cm',k,shield.remote(k,at,V(d[4],d[5],d[6])),from,null,{worked:d[0]>1})}
   }else if(kind==='shot'){
    // Nothing is said here: the warning comes when this aircraft notices the missile.
@@ -190,7 +193,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    if(d[4]===mine&&items[d[0]].type==='air'){
     const why=verdict(from,d[0]);if(why){notify(why);return}
    }
-   if(d[4]===mine?gap<4000:bomb&&f.onGround&&gap<110*items[d[0]].scale)hurt(from,name,d[0])
+   if(d[4]===mine?gap<4000:bomb&&f.onGround&&gap<110*items[d[0]].scale)hurt(from,name,d[0],at)
   }else if(kind==='down'){
    const land=from<0&&war?.targets?.some(o=>o.id===from)
    at.set(d[2],d[3],d[4]);visual('down',from,at,null,null,land?{land}:fleet.release(from)||{});absent.set(from,performance.now()+5000)
@@ -203,8 +206,9 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  }
  // A hit takes something away; only the last one ends the flight.
  let blame=null
- function hurt(from,name,id){
-  f.harm??=fresh();const said=strike(f.harm,id,twinOf(f));visual('hurt',id);blame={from,name,id}
+ const place=new T.Vector3(),turn=new T.Quaternion()
+ function hurt(from,name,id,at){
+  f.harm??=fresh();const said=strike(f.harm,id,twinOf(f),Math.random,at&&id!==gun?place.copy(at).sub(f.pos).applyQuaternion(turn.copy(f.att).invert()).toArray():null);visual('hurt',id);blame={from,name,id}
   if(f.harm.hp<=0)shotDown(from,name,id);else if(said.length||id!==gun)notify(said.join(' · ')||'İsabet aldın');soon()
  }
  function shotDown(from,name,id){
@@ -257,5 +261,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   get me(){return me},get asking(){return asking},get group(){return group},get fleet(){return fleet},get plan(){return war?.plan},get spare(){return war?.spare},get match(){return !!war},get bots(){return war?.bots?.crew},get side(){return war?.side??0},
   // Who gets the credit when a damaged aircraft is lost later on.
   get blame(){return f.harm?blame:null},lost(){const b=f.harm&&blame;if(b&&!war){report('down',[b.from,b.id,f.pos.x,f.pos.y,f.pos.z]);sync()}blame=null},update,names,target,report,countermeasure,guard,chat:talk,reflections:fleet.reflections,open,get active(){return active()},get armed(){return can()},get id(){return war?.local?own():me?.id||0},
-  get pilots(){return active()?[...fleet.pilots.values(),...war?.targets||[]]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn},set verdict(fn){verdict=fn}}
+  get pilots(){return active()?[...fleet.pilots.values(),...war?.targets||[]]:[]},begin(){safe=performance.now()+8000;sync()},show(fn){visual=fn},set verdict(fn){verdict=fn},
+  // The tanker of this player, told to everybody nearby in the clock of `pack`.
+  set tanker(o){hose=o},get online(){return active()&&!war},tell(p,heading,speed){if(active()&&!war){out.push(['cm',[8,+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2),+heading.toFixed(5),+speed.toFixed(2),Math.round(performance.now()-started)]]);soon()}}}
 }

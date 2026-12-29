@@ -647,6 +647,9 @@ export function settlements(scene,t,prefs,r){
   })
   yield
   // Roads. Cut at every ground triangle so that ribbons follow the slope.
+  // A lane only stands where somebody lives: no empty street grids in the fields.
+  const homes=new Set(),lived=(x,v)=>{const i=Math.floor(x/110),j=Math.floor(v/110);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(homes.has((i+a)*4096+j+b))return true;return false}
+  for(const l of lots)homes.add(Math.floor(l[0]/110)*4096+Math.floor(l[1]/110))
   const buffers=paving.map(()=>({p:[],uv:[],lit:[],idx:[]})),step=t.step;let work=0
   for(const [k,p] of strips){
    if(k<4&&p.length>1)z.main.push(p.map(([x,v])=>[x+ox,v+oz]))
@@ -655,7 +658,7 @@ export function settlements(scene,t,prefs,r){
    let gone=1
    for(let e=1;e<p.length;e++){
     const ax=p[e-1][0]+ox,az=p[e-1][1]+oz,dx=p[e][0]+ox-ax,dz=p[e][1]+oz-az,d=Math.hypot(dx,dz)
-    if(d<.5)continue
+    if(d<.5||(k===5||k===7)&&!lived(ax-ox+dx/2,az-oz+dz/2))continue
     const lamps=k<6&&(o.core||(t.coverAt(o.X+(ax-ox+dx/2)*o.fx,o.Z+(az-oz+dz/2)*o.fz)&3)>0||k<2),start=gone;gone+=d
     const cuts=[0,1]
     for(const [s,f] of [[ax,dx],[az,dz],[ax+az,dx+dz]]){
@@ -697,6 +700,7 @@ export function settlements(scene,t,prefs,r){
    for(let e=1;e<p.length;e++){
     const [x,v]=p[e-1],dx=p[e][0]-x,dz=p[e][1]-v,d=Math.hypot(dx,dz)
     for(;left<d;left+=gap){
+     if(k===5&&!lived(x+dx*left/d,v+dz*left/d))continue
      const a=x+dx*left/d-dz/d*widths[k]*.55,b=v+dz*left/d+dx/d*widths[k]*.55,id=Math.floor(a/24)*4096+Math.floor(b/24)
      // Country roads are dark; only settled ground has lamps.
      const c=o.core?(k<6?3:0):t.coverAt(o.X+a*o.fx,o.Z+b*o.fz)&3

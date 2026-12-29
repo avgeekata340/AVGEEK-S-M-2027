@@ -83,6 +83,12 @@ export const fields=`
     bush=mix(bush,.33,smoothstep(1.2,4.5,footprint));
     farm=mix(vec3(.245,.172,.086)*(.75+mottle*.5),vec3(.03,.082,.022)*(.8+detail*.6),bush);
   }
+  // Parcels narrower than a few pixels melt into the colour of the plain, or
+  // the distance turns into a chequerboard with stepped edges. Haze and mixed
+  // stands take the hard contrast out of the nearer ones too.
+  float small1=smoothstep(.10,.62,footprint/min(span.x,span.y)),away1=smoothstep(2500.,26000.,range);
+  vec3 plain1=mix(vec3(.118,.128,.05),vec3(.205,.172,.092),smoothstep(.3,.7,patches(wide/2300.+9.)*.65+patches(wide/760.)*.35))*(.72+mottle*.5+variation*.25);
+  farm=mix(farm,plain1,max(small1*.86,.16+.42*away1));
   farm=mix(farm,vec3(.058,.088,.017),furrow*.83);
   farm=mix(farm,vec3(.41,.319,.189),track*.86);
   float hedge=dash(border-1.8,3.+broad.r*9.,footprint);

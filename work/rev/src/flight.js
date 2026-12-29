@@ -121,16 +121,18 @@ export class Flight {
   this.bank=approach(this.bank,clamp((u.roll||0)+(ground?0:this.loadBalance*.003),-1,1),agile?12:6,dt)
   this.yaw=approach(this.yaw,u.yaw||0,5,dt)
   this.brake=approach(this.brake,u.brake?1:0,9,dt)
-  this.gear=clamp(this.gear+dt*(this.gearDown?.31:-.31))
+  this.gear=clamp(this.gear+dt*(this.gearDown?.31:-.31)*(hurt?hurt.slow:1))
   this.flap=approach(this.flap,this.gearDown?20*clamp((270-this.ias*kts)/50):0,1.95,dt)
   // Gear extension limits the boards until the nose has settled on rollout.
   const limit=this.gearDown&&!(ground&&this.power<.1&&Math.abs(this.pitch)<.045)?43:60
-  const command=this.speedbrake?limit:0
+  const command=this.speedbrake?limit*(hurt?hurt.slow:1):0
   this.speedBrakeAngle+=clamp(command-this.speedBrakeAngle,-54*dt,42*dt)
   this.cord=clamp(this.cord+dt*(this.deployed?1.5:-4))
   this.chute=approach(this.chute,this.deployed?clamp((this.cord-.68)*3.125)*clamp((v-2)/16):0,4.2,dt)
   this.touch*=Math.exp(-dt*4.1)
   this.shake*=Math.exp(-dt*5.4)
+  // Broken air over the open edge of a torn wing.
+  if(hurt?.shake&&!ground)this.shake=Math.max(this.shake,.1*hurt.shake*clamp(this.ias/170,.3,1.4))
   let rotation=(this.yaw+.68*this.bank)*clamp(v/5)*(.43/(1+v*.064))
   if(ground){
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
@@ -191,7 +193,7 @@ export class Flight {
    const field=!stripAt(this.pos,5)
    const soft=field&&!(this.taxi&&this.deviation<16)&&!this.paved?.(this.pos)
    let roll=soft ? .14 : .018
-   force-=Math.min(mass*g*(roll+this.brake*.44*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
+   force-=Math.min(mass*g*(roll+this.brake*.44*(this.harm?.hyd?.35+.65*this.harm.press:1)*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
    this.vel.addScaledVector(fwd,force*dt/mass)
    if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24;this.vel.x-=wx;this.vel.z-=wz}
    if(this.taxi&&v>24)this.crash='Taksi hızı aşıldı'

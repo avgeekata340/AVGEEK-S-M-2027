@@ -88,6 +88,8 @@ export function heavens(scene,r,noise,coarse){
    // Fine high ice cloud, lit from below long after the ground is dark.
    if(d.y>.012&&high>.01&&eyeY<10800.){
     float far=(11000.-eyeY)/(d.y+.035);vec2 q=(d.xz*far+drift)/64000.;
+    // Bent by two sizes of swirl first, so no streak ends in a corner.
+    vec2 bend=(veil(q*.9+.4).rb-.5)*.075+(veil(vec2(q.y,-q.x)*2.7+.13).br-.5)*.011;q+=bend;
     vec4 w=veil(q*1.35),w2=veil(q*3.9+.21);
     // Combed by the wind: long thin fibres inside soft-edged veils.
     vec2 comb=vec2(q.x*.82+q.y*.57,q.y*.82-q.x*.57);

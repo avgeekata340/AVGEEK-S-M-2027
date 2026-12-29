@@ -61,7 +61,7 @@ export function cockpit({f,el,comms,notify}){
   if(f.burns){const left=f.fuel/f.fuelMax,n=left<.1?2:left<.25?1:0;if(n>bingo)say(n===2?'fuel':'bingo',true);bingo=n}
   // --- damage
   const h=f.harm;if(!h)hurt=0;else{
-   const n=(h.fire?8:0)+(h.engine?4:0)+(h.control>.2?2:0)+1,more=n&~hurt
+   const n=(h.fire?8:0)+(h.engine?4:0)+(h.control>.2||h.hyd?2:0)+1,more=n&~hurt
    if(h.fire)say('fire',!!(more&8));else if(more)say(more&4?'warning':more&2?'hyd':'caution',true)
    hurt=n
   }

@@ -17,7 +17,7 @@ export function orders(text,audio,prefs){
  const voice=s.getVoices().find(v=>v.localService&&/^tr/i.test(v.lang));if(!voice)return
  const u=new SpeechSynthesisUtterance(text.replace('GİZLİ · ','').replace('ACİL · ',''));u.voice=voice;u.lang='tr-TR';u.volume=Math.min(1,prefs.radio)*.72;u.rate=1.05;s.speak(u)
 }
-export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams}){
+export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi=null}){
  const call=el('tankerCall'),auto=el('tankerAuto'),lens=el('tankerCam'),pipe=el('probe'),hud=el('tankHud'),line=el('tankText'),bar=el('tankBar')
  const root=group(scene);root.visible=false
  const pos=V(),vel=V(),att=new T.Quaternion(),inv=new T.Quaternion(),a=V(),b=V(),c=V(),rel=V(),q=new T.Quaternion(),q2=new T.Quaternion(),mouth=V(),aim=V(),way=V(),way2=V()
@@ -141,6 +141,8 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
  }
  function reset(){
   dismiss()
+  if(host)refused=performance.now()+(state==='done'||f.crash||f.onGround?20000:90000)
+  host=0;report=null;lane=1;for(const o of multi?.pilots||[])if(o.pipe){root.remove(o.pipe);o.pipe=null}
   state='off';open=false;joined=flying=false;watching=0;root.visible=false;hud.hidden=auto.hidden=lens.hidden=true;call.textContent='Tanker çağır';call.disabled=false; if(slip)slip.visible=false
  }
  // The refuelling probe works like the landing gear: out and in on command, hidden otherwise.
@@ -166,7 +168,7 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
  auto.onclick=()=>{flying=!flying;hard=0;if(flying)say('auto','Otomatik yanaşma açık. Kola dokunursan uçak yine sende.');else told=''}
  // Fuel camera: first from the tip of the boom (or hose), then from the operator's window.
  lens.onclick=()=>{watching=(watching+1)%3;fresh=true;notify(['Takip kamerası','Yakıt kamerası · Kolun ucu','Yakıt kamerası · İkmal operatörü'][watching])}
- reset()
+ queueMicrotask(reset)
  const point=new T.Vector3()
  // The receiver's mouth in the tanker's axes.
  const local=v=>v.applyQuaternion(f.att).add(f.pos).sub(pos).applyQuaternion(inv)
@@ -200,15 +202,19 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
   if(Math.floor(time/3)!==Math.floor((time-dt)/3))height=Math.min(9000,Math.max(clear(pos.x,pos.z,26000)+1200,height))
   const far=pos.distanceTo(f.pos),v=airspeed()
   // It waits a little while the receiver is still far behind.
-  const slow=state==='join'?clamp((far-900)/2500)*.16:0
+  if(host&&report&&performance.now()-report.heard>14000){host=0;report=null;drift.set(0,0,0)} // its caller has gone: it stays with us
+  if(host)settle(dt)
+  const slow=!host&&state==='join'?clamp((far-900)/2500)*.16:0
   vel.set(Math.sin(heading)*v*(1-slow),clamp((height-pos.y)*.05,-3,6),-Math.cos(heading)*v*(1-slow))
+  if(host&&report){vel.set(Math.sin(heading)*report.speed,0,-Math.cos(heading)*report.speed).add(drift)}
+  else if(multi?.online&&(telling-=dt)<=0){telling=mates_().length?1.6:2.6;multi.tell(pos,heading,v*(1-slow))}
   const sway=.004*Math.sin(time*.43),bob=.05*Math.sin(time*.61)
   // It flies in the same moving air as the receiver.
   const breeze=clamp(.6+f.agl/950,.6,2.6)*dt;pos.addScaledVector(vel,dt);pos.x+=f.windX*breeze;pos.z+=f.windZ*breeze;root.position.copy(pos);root.position.y+=bob
   att.setFromAxisAngle(a.set(0,1,0),-heading).multiply(q.setFromAxisAngle(b.set(0,0,1),sway)).multiply(q.setFromAxisAngle(b.set(1,0,0),.022));root.quaternion.copy(att);inv.copy(att).invert()
   // ---- where the receiver should be
   const drogue=kind()==='probe'
-  const nominal=drogue?way.set(POD.x,POD.y-4.4,POD.z+HOSE):way.set(0,HINGE.y-Math.sin(30*deg)*(REACH+3),HINGE.z+Math.cos(30*deg)*(REACH+3))
+  const nominal=drogue?way.set(lane*POD.x,POD.y-4.4,POD.z+HOSE):way.set(0,HINGE.y-Math.sin(30*deg)*(REACH+3),HINGE.z+Math.cos(30*deg)*(REACH+3))
   // The receiver sits a little nose up; its mouth is what counts.
   rel.copy(local(aim.copy(mouth))).sub(nominal) // + right, + up, + behind
   const near=rel.length(),close=near<260
@@ -236,6 +242,7 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
    f.vel.addScaledVector(b.applyQuaternion(att),-dt*(joined?1.3:.5)*k);f.vel.addScaledVector(b.copy(bias).applyQuaternion(att),dt*k)
    steady(dt,.8*k)
   }
+  friends(dt)
   // ---- boom or basket
   const ready=close&&state!=='done'
   if(!drogue)fly(dt,ready);else trail(dt,ready)
@@ -258,6 +265,7 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
   bar.style.width=100*f.fuel/f.fuelMax+'%'
   const pct='Yakıt %'+Math.floor(100*f.fuel/f.fuelMax+1e-6)
   if(state==='flow')hudText('BAĞLANDI · '+pct)
+  else if(boomTaken&&!drogue&&far<420)hudText(boomTaken.name+' dolduruyor · Yanında sıranı bekle')
   else if(state==='done')hudText('DEPO DOLU · Aşağı ve geri ayrıl')
   else if(far>420){
    const w=b.copy(pos).sub(f.pos),turn=((Math.atan2(w.x,-w.z)/deg-f.heading+540)%360)-180,dy=w.y
@@ -282,6 +290,8 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
   const hinge=b.copy(HINGE),to=c.copy(aim).sub(hinge),reach=to.length(),dir=to.normalize()
   const down=Math.asin(-dir.y)/deg,sideways=Math.atan2(dir.x,dir.z)/deg,ok=ready&&down>17&&down<43&&Math.abs(sideways)<13&&dir.z>0
   const inside=ok&&reach>REACH+.3&&reach<REACH+6
+  const other=boomTaken&&!joined&&q4.copy(boomTaken.at).sub(HINGE),reach2=other?other.length():0
+  if(other){look.lerp(other.normalize(),1-Math.exp(-dt*6)).normalize();ext=approachBy(ext,clamp(reach2-REACH,0,6),1.9*dt);parts.boom.quaternion.setFromUnitVectors(q4.set(0,0,1),look);parts.nozzle.position.z=8.5+ext;parts.hose.o.visible=parts.basket.visible=false;arm=0;return}
   const goal=ok&&rel.length()<14?dir:ready?q3.set(0,-Math.sin(28*deg),Math.cos(28*deg)):side
   look.lerp(goal,1-Math.exp(-dt*(joined?30:1.5))).normalize()
   const on=look.angleTo(dir)/deg
@@ -294,14 +304,15 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
  function trail(dt,ready){
   // Hose out as the receiver comes near; the basket dances a little in the wake.
   dish=approachBy(dish,ready||pos.distanceTo(f.pos)<1500?1:0,dt/9)
-  look.lerp(side,1-Math.exp(-dt)).normalize();parts.boom.quaternion.setFromUnitVectors(q4.set(0,0,1),look);parts.nozzle.position.z=8.5
-  end.set(POD.x+.16*Math.sin(time*.9)+.06*Math.sin(time*2.3),POD.y-4.4*dish**1.3+.14*Math.sin(time*1.13+1),POD.z-.1+HOSE*dish)
+  if(boomTaken){q4.copy(boomTaken.at).sub(HINGE);ext=approachBy(ext,clamp(q4.length()-REACH,0,6),1.9*dt);look.lerp(q4.normalize(),1-Math.exp(-dt*6)).normalize()}else{ext=approachBy(ext,0,dt*2);look.lerp(side,1-Math.exp(-dt)).normalize()}
+  parts.boom.quaternion.setFromUnitVectors(q4.set(0,0,1),look);parts.nozzle.position.z=8.5+ext
+  end.set(lane*POD.x+.16*Math.sin(time*.9)+.06*Math.sin(time*2.3),POD.y-4.4*dish**1.3+.14*Math.sin(time*1.13+1),POD.z-.1+HOSE*dish)
   const gap=aim.distanceTo(end)
   if(joined){if(gap>3.2||hard>.45){joined=false;arm=0}}
   else if(dish>=1&&gap<.75&&out>=1&&f.fuel<f.fuelMax*.995){arm+=dt;if(arm>.4)joined=true}else arm=0
   hook=approachBy(hook,joined?1:gap<2.2&&dish>=1&&out>=1?.75*(1-gap/2.2):0,dt*1.4);end.lerp(aim,hook)
   parts.hose.o.visible=dish>.01;parts.basket.visible=true;parts.basket.position.copy(end);parts.basket.rotation.set(-.12*dish,.03*Math.sin(time*1.7),0);parts.basket.position.z-=joined?.05:0
-  if(dish>.01)parts.hose.lay(POD,q4.copy(end).setZ(end.z-.4),-.25*dish)
+  if(dish>.01)parts.hose.lay(spare.set(lane*POD.x,POD.y,POD.z),q4.copy(end).setZ(end.z-.4),-.25*dish)
  }
  const eye=V(),aimAt=V(),seen=V(),stood=V(),upward=V()
  function camera(cam,dt){
@@ -318,6 +329,53 @@ export function tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
   cam.up.set(0,1,0);cam.lookAt(seen);cam.near=.12;cam.fov=watching===1?(drogue?78:84):clamp(3200/Math.max(30,aimAt.distanceTo(eye)*3),24,62);if(cam.aspect<1)cam.fov=Math.min(88,cam.fov*1.25);cam.updateProjectionMatrix()
   return true
  }
+ // ---- One tanker for everybody who flies together. The pilot who called it
+ // tells the others where it is; they fly behind the very same aircraft.
+ let stamp=0,host=0,hostName='',report=null,refused=0,telling=0,lane=1
+ const drift=V(),far_=V(),tipOf=V()
+ function shared(id,who,at,h,speed,when){
+  if(f.onGround||f.crash||!f.burns||performance.now()<refused)return
+  if(state==='wait'||host&&host!==id)return
+  if(state!=='off'&&!host&&(joined||multi.id<id))return
+  if(state==='off'&&at.distanceTo(f.pos)>45000)return
+  const first=!host;host=id;hostName=who;report={at:at.clone(),h,speed,when,heard:performance.now()}
+  if(state==='off'){state='wait';load().then(()=>{if(state!=='wait'||!parts)return;if(f.onGround||f.crash||!report)return reset();appear();told='call';settle(0,true);call.textContent='Tankerden ayrıl';notify(hostName+' tankeri çağırdı · Sen de doldurabilirsin')})}
+  else if(first)settle(0,true)
+ }
+ // Where the shared tanker is now; small differences fade slowly, so that a
+ // connected aircraft is never pulled out of the basket.
+ function settle(dt,snap){
+  if(!report)return
+  // After a hitch the whole formation has moved on: this aircraft goes with it.
+  const nowT=performance.now(),missed=clamp((nowT-stamp)/1000-dt,0,6);stamp=nowT
+  if(!snap&&missed>.02&&pos.distanceTo(f.pos)<120){far_.set(Math.sin(report.h),0,-Math.cos(report.h)).multiplyScalar(report.speed*missed);f.pos.add(far_);pos.add(far_)}
+  far_.set(Math.sin(report.h),0,-Math.cos(report.h)).multiplyScalar(report.speed*Math.min(9,(performance.now()-report.when)/1000)).add(report.at).sub(pos)
+  if(snap||far_.length()>420){pos.add(far_);heading=report.h;height=pos.y;drift.set(0,0,0);return}
+  heading=report.h;height=report.at.y;const close=pos.distanceTo(f.pos)<90
+  far_.multiplyScalar(close?.25:.8).clampLength(0,close?1.3:60);drift.lerp(far_,1-Math.exp(-dt*3))
+ }
+ const mates_=()=>multi?.online?multi.pilots.filter(o=>!o.over&&!o.ground&&o.pos.distanceTo(pos)<130):[]
+ // The real friends at the same tanker: which hose they hold, and the boom.
+ let boomTaken=null
+ function friends(dt){
+  boomTaken=null;const l=mates_(),drogue=kind()==='probe';let left=false,right=false
+  for(const o of l){
+   const p=PROBE[o.kind];tipOf.set(...(p?p.tip:[0,2.6,SLIP[o.kind]??1])).applyQuaternion(o.att).add(o.pos).sub(root.position).applyQuaternion(inv)
+   if(p){
+    const s=tipOf.x<0?1:-1,line=Math.abs(tipOf.x-s*POD.x);if(line<9&&tipOf.z>0&&tipOf.z<75){if(s<0)left=true;else right=true}
+    // Its probe comes out as soon as it is behind a hose.
+    if(line<4&&tipOf.z>8&&tipOf.z<45){o.pipe??=pipeline(root,p.root,p.tip);o.pipe.visible=true;o.pipe.quaternion.copy(o.att).premultiply(inv);o.pipe.position.copy(far_.copy(o.pos).sub(root.position).applyQuaternion(inv));o.pipeAt=time}
+    if(drogue&&s===lane)continue
+    if(mates.length)continue
+    const h=line_(-s);h.dish=approachBy(h.dish,1,dt/8);h.end??=V();h.end.set(s*POD.x+.13*Math.sin(time*.8+s),POD.y-4.4*h.dish**1.3+.12*Math.sin(time*1.07+s),POD.z-.1+HOSE*h.dish);if(h.dish>=1&&h.end.distanceTo(tipOf)<3.4)h.end.lerp(tipOf,.96)
+    h.used=time;h.hose.o.visible=h.basket.visible=true;h.basket.position.copy(h.end);h.basket.rotation.set(-.12*h.dish,0,0);if(h.dish>.01)h.hose.lay(spare.set(s*POD.x,POD.y,POD.z),q4.copy(h.end).setZ(h.end.z-.4),-.25*h.dish)
+   }else if(far_.copy(tipOf).sub(HINGE).length()<REACH+9&&Math.abs(tipOf.x)<4&&tipOf.z>HINGE.z+6&&(!joined||drogue))boomTaken={name:o.name,at:tipOf.clone()}
+  }
+  for(const o of multi?.pilots||[])if(o.pipe&&o.pipeAt!==time){root.remove(o.pipe);o.pipe=null}
+  if(!mates.length)for(const h of lines.values())if(h.used!==time){h.dish=approachBy(h.dish,0,dt/8);if(h.dish<=.01)h.hose.o.visible=h.basket.visible=false}
+  // Take the free hose.
+  if(drogue&&!joined&&rel.length()>14){const want=lane>0?right&&!left?-1:1:left&&!right?1:right?-1:1;if(want!==lane){lane=want;dish=0;notify(want>0?'Sol hortum senin':'Sağ hortum senin')}}
+ }
  const approachBy=(x,to,step)=>x<to?Math.min(to,x+step):Math.max(to,x-step)
- return {update,reset,camera,probe:probeNow,escort,get mates(){return mates},get mateText(){return mateText()},get watching(){return watching},get state(){return state},get rel(){return rel},pos,vel,get flying(){return flying},call,auto,root,mouth}
+ return {update,reset,camera,shared,get host(){return host},get lane(){return lane},probe:probeNow,escort,get mates(){return mates},get mateText(){return mateText()},get watching(){return watching},get state(){return state},get rel(){return rel},pos,vel,get flying(){return flying},call,auto,root,mouth}
 }

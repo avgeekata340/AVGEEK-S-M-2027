@@ -10,6 +10,7 @@ import {strips} from './airports.js'
 import {windFor,windKnots} from './traffic-control.js'
 import {escort} from './escort.js'
 import {cockpit as warnings,landing} from './uyari.js'
+import {groundCrew} from './ekip.js'
 import {tanker,orders} from './ikmal.js'
 import {savas} from './savas.js'
 import {missions} from './gorev.js'
@@ -22,6 +23,7 @@ import {hangar} from './fleet.js'
 import {ejection} from './koltuk.js'
 import {warner,wingman} from './emir.js'
 import {replay} from './tekrar.js'
+import {tornWing} from './kanat.js'
 import {model} from './models.js'
 import {phantomFrame} from './phantom.js'
 import {vapor,tyreSmoke} from './vapor.js'
@@ -136,7 +138,9 @@ async function init(profile){
  stores.onCallout=k=>comms.call(k)
  const support=escort({scene,f,el,multi,air:stores.air,notify,cams,audio,prefs});multi.support=support
  const alerts=warnings({f,el,comms,notify})
- const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams})
+ const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena
+ // Ground crew, truck and marshaller around the parked aircraft.
+ const crewmen=groundCrew({scene,f,touch,notify})
  // Explosions are noted so that the replay shows them again.
  const film=replay({f,el,scene,studio,touch,cam,cams,canvas,others:()=>multi.pilots,missiles:()=>stores?.air.all||[]}),{fireball,down}=wreck
  wreck.fireball=(p,v,...more)=>{const at=p.clone(),go=v.clone();film.mark(()=>fireball(at,go,...more));return fireball(p,v,...more)}
@@ -319,7 +323,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   }
  }
  // Smoke, warnings and repairs of a damaged aircraft, and the smoke of the others.
- const harm=el('harm'),clock_={}
+ const harm=el('harm'),clock_={},torn=tornWing({scene,root:ac.root,wing:profile.wing,renderer:r,surface:(x,z)=>f.surface(x,z),dust:p=>{for(let i=0;i<9;i++)wreck.dirt(p,3)}})
  function damage(dt){
   const word=progress(f,dt)
   if(word==='yandi'){f.crash='Uçak yanarak düştü'}else if(word)notify(word)
@@ -489,9 +493,9 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
-  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out)
+  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out);crewmen.update(flying?dt:0,cam)
   if(flying||(dirty&&!el('mapDialog').open)){
-   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
+   const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);torn.update(flying?dt:0,f.harm,f.vel);torn.place();if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
     cam.fov=Math.max(touch?35:33,Math.min(50,59/cam.aspect))
     cam.setViewOffset(innerWidth,innerHeight,-Math.min(232,innerWidth*.171),0,innerWidth,innerHeight)

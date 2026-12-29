@@ -68,9 +68,12 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - **Kendi senaryon** (eğitim kısmı, `senaryo.js`): oyuncu her şeyi − ve + ile kendi belirler (yalnız yakıt da olur, büyük savaş da). Kol arkadaşı tankerin bir kanadındaki hortumdan dolarken oyuncu öbür tarafta dolar. Sınırlar geniş tutulur.
 - İkmal `ikmal.js` içinde: F-16, F-4, F-22 kolla (sırttaki ağız); Eurofighter ve F-35B hortumdaki sepetle. Eurofighter ve F-35B'nin yakıt borusu iniş takımı gibi düğmeyle (U) çıkıp girer; normal uçuşta hiç görünmez.
 - **Yakıt kamerası**: takip kamerasında tankere yaklaşınca düğmesi çıkar. Kolun ucunun biraz gerisinden, olabildiğince yukarıdan ve geniş açı; V kanatçıktaki ASENA yazısı ve uçağın tamamı görünür.
+- Kopan parça uçağın yanında asılı kalmaz, yere düşer; sonrasında denge yavaş yavaş bozulur.
 - **Vurulma yeri önemli**: füze hangi tarafa denk gelirse orası bozulur (sağ kanat vurulursa kanadın ucu kopar, hidrolik arızası olur, uçak o yana çeker). Arızalı uçak indirilebilir.
 - **Arkadaşla aynı tankerden yakıt**: çevrimiçi arkadaş aynı tankeri görür, kendi uçağıyla dolar.
-- **TCG Anadolu** gemisi: F-35B kısa kalkış ve dikey iniş yapar.
+- **TCG Anadolu** gemisi: yeri gerçekte olduğu gibi İzmir tarafı, kıyıdan biraz açıkta; haritada her zaman görünür ve havalimanı gibi hem kalkışta hem varışta seçilir (serbest uçuş ve eğitim). İzmir'deki tersane de detaylı.
+  - Gemiye yalnız deniz kuvvetleri versiyonu olan uçaklar iner: F-4 ve F-35. İkisinde de küçük kuyruk kancası var; iniş kesinleşip yaklaşınca kendiliğinden iner ve halatı tutar.
+  - Gemide de insanlar yaşar (güverte ekibi); ayrıntısı iyi olur.
 - **Üste hayat**: yer ekibi, yakıt tankeri, piste yönlendiren görevli; insanlar gerçekçi durur.
 - Yolcu uçağı trafiği ve tekrar videosuna ses istenmiyor.
 - İlk giren için tuşları tek tek açan tanıtım istenmiyor.
@@ -82,6 +85,9 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
 - 50 görevin tablosu `seferler.js` (yer, hedef sayısı, süre, saat, konuşma). Rütbe basamakları dört yerde aynı olmalı: `ranks.js`, `yerel.js`, `api/oyun.php`, `story-server.mjs`.
 - Fırlatma koltuğu ve pilot paraşütü `koltuk.js` (model `koltuk.py`); radar uyarı ekranı ve kol emirleri (O tuşu) `emir.js`.
+- Kopan kanat `kanat.js` (parça gerçek kanat ucudur, kopup yere düşer), hasar ve yavaş yavaş artan yana çekme `hasar.js`.
+- İnsanlar: model `insan.py` → `konya/insan.bin`, kıyafet ve hareketler `insan.js`, uçağın etrafındaki ekip ve yakıt tankeri `ekip.js`.
+- Ortak tanker: arkadaşa 'cm' olayının 8 numaralı türüyle bildirilir (`multiplayer.js`), sunucu değişmez.
 - Son 1 dakika tekrarı ve video kaydı `tekrar.js` (duraklatma ve bitiş ekranındaki düğme).
 - Eğitim ve görevler `gorev.js`, eğitim sahası `saha.js`; tank, hava savunma ve radar: davranış `kara.js`, modeller `zirhli.js`; hesabın tarayıcı kaydı `yerel.js`; oyun kolu `kol.js`; yakıt ve rüzgâr `flight.js` + `fly.js` (yalnız serbest uçuşta).
 - Testler: `fields-test`, `fields-test --phantom`, `country-test`, `savas-test`, `check-v3`, `games-test` (`work/rev`).
