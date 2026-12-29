@@ -1,3 +1,5 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from "three"
 // Keep the actual wing, tail and control surfaces around the cockpit.
 // Clip just the near exterior shell around the pilot, in camera metres.
@@ -26,6 +28,7 @@ export function cockpitSkin(root,profile,cam){
  const rim=new T.Group();rim.visible=false
  cam.add(rim)
  if(!profile.tanker){
+  seatBack(rim,profile)
   const positions=[],indices=[],colors=[]
   // One continuous sill, tangent to the straight rails on both sides.
   // Sweep the rubber seal, groove and backing as one indexed surface.
@@ -42,10 +45,10 @@ export function cockpitSkin(root,profile,cam){
   for(let j=-1;j<=steps+1;j++){
    const t=Math.PI*(T.MathUtils.clamp(j/steps,0,1)-.5)
    const x=Math.sin(t),z=Math.cos(t),front=j<0||j>steps
-   const top=-.235-.154*z*z+(profile.file==="jet" ? .284 : .191)*z**18-.09*(front?1:0)
+   const top=-.237-.22*z*z+(profile.file==="jet" ? .292 : .16)*z**18-.09*(front?1:0)
    for(const [offset,h,l] of section){
     const k=positions.length/3,a=k-section.length
-    positions.push(x*(span+offset+(front ? .19 : 0)),top+h,front?-.89:.07+z*(.72+offset))
+    positions.push(x*(span+offset+(front ? .19 : 0)),top+h,front?-1.35:.07+z*(.72+offset))
     const v=l*(.81+.19*z)
     colors.push(v*.13,v*.16,v*.20)
     if(j>=0&&k%section.length)indices.push(a-1,a,k,k,k-1,a-1)
@@ -63,4 +66,43 @@ export function cockpitSkin(root,profile,cam){
   cut.value=inside?radius:0
   return false
  }
+}
+
+// Solid rear pressure panel and ejection seat, fixed in the pilot's frame.
+// Bake the small fittings into the same draw as the headbox.
+function seatBack(rim,profile){
+ const parts=[]
+ function pad(x,y,z,w,h,d,r,tint,roll=0,lean=0){
+  const g=new RoundedBoxGeometry(w,h,d,3,r)
+  g.rotateZ(roll);g.rotateX(lean);g.translate(x,y,z)
+  const p=g.attributes.position,n=g.attributes.normal,c=new Float32Array(3*p.count),base=new T.Color(tint)
+  for(let i=0;i<p.count;i++){
+   const light=(.68+.28*n.getY(i)-.13*n.getZ(i))*T.MathUtils.clamp(1+p.getY(i)*.62,.42,1.1)
+   c[3*i]=base.r*light;c[3*i+1]=base.g*light;c[3*i+2]=base.b*light
+  }
+  g.setAttribute('color',new T.BufferAttribute(c,3))
+  parts.push(g)
+ }
+ const graphite=0x30363c,seal=0x171c20,alloy=0x626b71
+ const half=profile.typhoon ? .49:.65
+ pad(0,-1.18,-.43,2.08,.12,2.3,.045,seal)
+ pad(0,-.923,-1.39,2.12,1.06,.18,.055,graphite)
+ pad(0,-.635,.615,2*half,.87,.13,.055,graphite)
+ pad(0,-.54,.475,.63,.84,.18,.066,seal)
+ pad(0,-.045,.447,.42,.487,.235,.052,graphite,0,.14)
+ pad(0,-.025,.332,.37,.388,.098,.046,seal,0,.14)
+ pad(0,-.025,.302,.344,.355,.079,.038,0x343536,0,.14)
+ for(const s of [-1,1]){
+  pad(s*.23,-.17,.46,.053,.631,.114,.019,seal,0,.13)
+  pad(s*.229,-.16,.421,.038,.566,.049,.012,alloy,0,.13)
+  pad(s*.222,.068,.394,.069,.076,.048,.013,graphite)
+  pad(s*.222,.068,.367,.022,.022,.012,.006,0x9ca1a4,.78)
+  pad(s*.246,-.217,.354,.176,.141,.109,.028,graphite,-s*.43)
+  pad(s*.179,-.427,.302,.097,.493,.039,.016,0x514f3c,s*.18,.08)
+  pad(s*.206,-.296,.289,.108,.06,.033,.009,alloy,s*.18)
+  pad(s*.206,-.296,.269,.083,.032,.012,.005,seal,s*.18)
+ }
+ const seat=new T.Mesh(mergeGeometries(parts),new T.MeshBasicMaterial({vertexColors:true}))
+ seat.position.z=.135;seat.scale.x=.93
+ rim.add(seat)
 }
