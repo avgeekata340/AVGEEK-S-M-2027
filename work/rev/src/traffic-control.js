@@ -1,4 +1,4 @@
-import {localPoint,stripAt,routes,airports} from './airports.js'
+import {localPoint,stripAt,ways as routes,places as airports} from './airports.js'
 import bands from './frekans.json' with {type:'json'}
 // Units, their frequencies and who works which piece of sky.
 // Published frequencies (work/maps/frekans.py). A field without one of its own
@@ -17,6 +17,7 @@ export const radars={istanbul:at('İstanbul Yaklaşma','120.5',41.2,28.9,170000)
 export const home={LTAG:'adana',LTAF:'adana',LTDB:'adana',LTFG:'antalya',LTAN:'konya'}
 for(const a of airports){
  const f=published(a);towers[a.code]=tuned(f.twr||f.app||122.1)
+ if(a.sea)home[a.code]='izmir'
  if(!a.generic)continue
  home[a.code]=Object.keys(radars).filter(k=>radars[k].r).sort((p,q)=>Math.hypot(a.x-radars[p].x,a.z-radars[p].z)/radars[p].r-Math.hypot(a.x-radars[q].x,a.z-radars[q].z)/radars[q].r)[0]
 }
@@ -44,9 +45,9 @@ export function sector(p,now){
 // touchdown invalidates queued calls from the previous flight segment.
 // unit: 'LTAG' (tower) or a radar key. A line is 'role token token…'.
 export function controller(transmit){
- let state='',arrival='',lastContact=0,departed=false,low=Infinity,prior=null,unit='',calls=0,last=null,told=0,vector='',speed=0,height=Infinity,gear=true
+ let state='',arrival='',lastContact=0,departed=false,low=Infinity,prior=null,unit='',calls=0,last=null,told=0,vector='',speed=0,height=Infinity,gear=true,hooked=false
  function reset(f,restored=false){
-  state='';arrival='';prior=null;low=Infinity;lastContact=f.contactId;calls=0;last=null;told=f.time;vector='';speed=0;height=Infinity;gear=f.gearDown
+  hooked=false;state='';arrival='';prior=null;low=Infinity;lastContact=f.contactId;calls=0;last=null;told=f.time;vector='';speed=0;height=Infinity;gear=f.gearDown
   departed=f.mode==='landing'||(restored&&f.hasFlown)
   unit=departed&&!f.onGround?(f.agl<1100?f.target.code:sector(f.pos)):f.origin.code
   if(restored&&f.onGround&&f.hasFlown)state='landed'
@@ -71,7 +72,8 @@ export function controller(transmit){
   if(f.onGround){
    if(f.contactId!==lastContact){
     lastContact=f.contactId
-    if(f.touchdown)send('landed',f.touchdown,['p id touch','k id touch','p vacate id.'],true)
+    if(f.touchdown?.sea)send('landed',f.touchdown,f.vtol?['k id sea.vert','p roger id.']:['p id sea.touch','k id sea.wire'],true)
+    else if(f.touchdown)send('landed',f.touchdown,['p id touch','k id touch','p vacate id.'],true)
     return
    }
    if(f.hasFlown){
@@ -86,6 +88,15 @@ export function controller(transmit){
     const got=published(airports.find(a=>a.code===origin.code))
     if(state||!got.atis)return lines
     return ['tune atis:'+origin.code,'r atis.'+icao(origin.code)+' inuse runway wind.'+windFor(origin)+' wx','tune '+unit,'p atisok id.',...lines]
+   }
+   // The ship has a deck of its own way: fuel, the marshaller, the line, the launch.
+   if(origin.sea){
+    const left=f.taxi?f.taxi.length-f.progress:0
+    if(f.taxi&&f.phase<4){if(state!=='start')send('start',origin,['tune '+unit,'p tower id sea.ready','k id sea.start','p startok id.'])}
+    else if(f.taxi&&left>70)send('taxi',origin,['p id sea.taxi','k id sea.taxi','p roger id.'])
+    else if(f.taxi)send('line',origin,['p id sea.line','k id sea.line'],true)
+    else send('takeoff',origin,['p tower id ready','k id '+wind(origin)+' sea.go','p go id.'])
+    return
    }
    if(f.taxi){
     const left=f.taxi.length-f.progress,g=ground(origin),call=g===origin.code?'tower':'ground'
@@ -136,12 +147,13 @@ export function controller(transmit){
    if(settled&&d<5000&&cross<Math.max(70,.12*d)&&towards>f.speed*.89&&f.agl<550&&f.vel.y<3){
     low=f.agl
     const join=unit!==r.code?handoff(r.code):[]
-    send('final',r,[...join,'p tower id runway final','k id '+wind(r)+' runway land','p runway land id.'],true)
+    if(r.sea)send('final',r,[...join,'p tower id sea.final','k id '+wind(r)+' sea.land','p land id.'],true)
+    else send('final',r,[...join,'p tower id runway final','k id '+wind(r)+' runway land','p runway land id.'],true)
     return
    }
    if(settled&&d<19000&&d>5200&&cross<4500&&towards>f.speed*.55&&state!=='inbound'){
     const join=unit!==r.code?handoff(r.code,['here']):[]
-    send('inbound',r,[...join,'p tower id runway inbound','k id tower cont','p cont id.'])
+    send('inbound',r,[...join,r.sea?'p tower id inbound':'p tower id runway inbound',r.sea?'k id sea.cont':'k id tower cont','p cont id.'])
     return
    }
   }
@@ -185,6 +197,7 @@ export function controller(transmit){
   if(!f.onGround){
    if(gear&&!f.gearDown&&f.agl>8&&f.vel.y>1&&f.agl<900)say('positive')
    if(!gear&&f.gearDown)say('down')
+   if(f.hook>.9&&!hooked){hooked=true;say('hook')}
    gear=f.gearDown
    if(f.gearDown&&f.vel.y<-.5)for(const v of [1000,500,200,100,50,30,10])if(height>v/feet&&f.agl<=v/feet){say('h.'+v,v<=100);break}
    height=f.vel.y<-.5?f.agl:Infinity

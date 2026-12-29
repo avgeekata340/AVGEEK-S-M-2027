@@ -6,7 +6,7 @@ const pick=(names,start=0)=>({from:0,to:names.length-1,step:1,start,show:i=>name
 const areas=Object.keys(PLACES),tr=(v,k)=>v.toFixed(k).replace('.',',')
 const hour=v=>String(Math.floor(v)).padStart(2,'0')+':'+(v%1?'30':'00')
 export const GROUPS=[
- ['Uçuş',{air:['Başlangıç',pick(['Pistte','Havada'],1)],area:['Yer',pick(areas.map(a=>PLACES[a][2]))],hour:['Saat',{...n(0,23.5,.5,11.5,hour),turn:true}],height:['İrtifa',n(300,12000,300,3000,v=>v.toLocaleString('tr')+' m')],fuel:['Yakıt',n(5,100,5,60,v=>'%'+v)],wind:['Rüzgâr',n(0,60,5,0,v=>v?v+' kt':'Yok')]}],
+ ['Uçuş',{air:['Başlangıç',pick(['Pistte','Havada','TCG Anadolu’da','Gemiye inişte'],1)],area:['Yer',pick(areas.map(a=>PLACES[a][2]))],hour:['Saat',{...n(0,23.5,.5,11.5,hour),turn:true}],height:['İrtifa',n(300,12000,300,3000,v=>v.toLocaleString('tr')+' m')],fuel:['Yakıt',n(5,100,5,60,v=>'%'+v)],wind:['Rüzgâr',n(0,60,5,0,v=>v?v+' kt':'Yok')]}],
  ['Yakıt ikmali',{tanker:['Tanker',pick(['Yok','Var'],1)],mates:['Kanattaki kol arkadaşı',n(0,4,1,1)],mate:['Arkadaşın uçağı',pick(['Eurofighter','F-35B'])]}],
  ['Hava',{ours:['Bizim savaş uçağı',n(0,12,1,0)],foes:['Düşman uçağı',n(0,24,1,0)],skill:['Düşman pilotu',pick(RANKS,1)]}],
  ['Yer',{leopard:['Bizim tank',n(0,30,1,0)],tank:['Düşman tankı',n(0,40,1,0)],sam:['Hava savunma',n(0,12,1,0)],radar:['Radar',n(0,8,1,0)],truck:['Yakıt tankeri (araç)',n(0,20,1,0)],store:['Konteyner',n(0,20,1,0)]}],

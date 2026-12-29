@@ -1,4 +1,4 @@
-import {airports,localPoint,worldPoint,stripAt} from './airports.js'
+import {airports,localPoint,worldPoint,stripAt,sea} from './airports.js'
 import {clamp,rad,up} from './geo.js'
 
 // Taxi lines, in the airport's cross / along reference frame.
@@ -6,7 +6,21 @@ import {clamp,rad,up} from './geo.js'
 export const ramp=r=>r.ramp?r.ramp:r.code==='LTAN'?(r.side<0?[-258,-436,-1000]:[258,452,300]):
  {LTAG:[236,362,45],LTAF:[205,383,956],LTFG:[118,212,450]}[r.code]
 // LTDB uses the opposite strip for backtracking in this single-aircraft game.
+// On the ship: from the stand ahead of the island, aft along the deck, round
+// and up to the launch line.
+export const STAND=[9.4,61]
+function deckRoute(){
+ const knots=[STAND,[9.4,49],[1,35],[.6,-52],[3.6,-66],[-6.6,-68],[-6.5,-50],[-6.5,-42]],path=[],put=([x,s])=>path.push(worldPoint(sea,x,s));let length=0
+ put(knots[0])
+ for(let i=1;i<knots.length-1;i++){
+  const [p,q,r]=[knots[i-1],knots[i],knots[i+1]],edge=b=>{const d=Math.hypot(b[0]-q[0],b[1]-q[1]),k=Math.min(9,d*.48)/d;return q.map((v,j)=>v+(b[j]-v)*k)},u=edge(p),v=edge(r)
+  for(let j=0;j<=10;j++){const t=j/10;put(q.map((x,k)=>u[k]*(1-t)**2+2*t*(1-t)*x+v[k]*t*t))}
+ }
+ put(knots.at(-1));path.forEach((p,i)=>{if(i)length+=Math.hypot(p.x-path[i-1].x,p.z-path[i-1].z);p.s=length})
+ return {a:sea,knots,path,length}
+}
 export function taxiRoute(r){
+ if(r.sea)return deckRoute()
  const a=airports.find(v=>v.code===r.code),dir=r.sign
  const entry=(r.shift||0)-dir*(r.length/2-(r.code==='LTDB'?32:52)),axis=r.code==='LTDB'?0:r.offset
  let knots
@@ -69,7 +83,7 @@ export function groundControls(f,dt,u){
  const route=f.taxi,{s,d}=nearest(route,f.pos)
  f.progress=s;f.deviation=d
  const error=Math.abs((f.heading-f.origin.heading+540)%360-180)
- if(stripAt(f.pos)?.id===f.origin.id&&error<4&&Math.abs(localPoint(f.origin,f.pos).cross)<6&&s>route.length-70){
+ if(stripAt(f.pos)?.id===f.origin.id&&error<4&&Math.abs(localPoint(f.origin,f.pos).cross)<6&&s>route.length-(route.a.sea?12:70)){
   if(!f.autoTaxi||f.speed<.35){
    if(f.autoTaxi){f.power=0;f.vel.set(0,0,0)}
    f.taxi=null;f.autoTaxi=false;f.linedUp=true
@@ -78,11 +92,11 @@ export function groundControls(f,dt,u){
  }
  if(!f.autoTaxi)return u
  if(u.yaw||u.roll||u.brake||u.gas||d>15){f.autoTaxi=false;f.power=0;return u}
- const p=sample(route,s+10),delta=Math.atan2(p.x-f.pos.x,f.pos.z-p.z)-f.heading*rad
+ const p=sample(route,s+(route.a.sea?5:10)),delta=Math.atan2(p.x-f.pos.x,f.pos.z-p.z)-f.heading*rad
  const yaw=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*5.2,-1,1)
  const left=route.length-s
  const bend=route.path.some((p,i)=>i>0&&i<route.path.length-1&&p.s>=s&&p.s-s<45)
- const target=left<12?0:bend||left<60?4.1:9.4
+ const target=left<(route.a.sea?3:12)?0:route.a.sea?2.7:bend||left<60?4.1:9.4
  f.power=clamp(.04+.068*(target-f.speed),0,.34)
  return {...u,yaw,brake:f.speed>target+.55||target===0}
 }

@@ -1,7 +1,7 @@
 import {twinOf} from './hasar.js'
 import * as T from 'three'
 import {advance,sample,startup} from './taxi.js'
-import {routes} from './airports.js'
+import {ways as routes} from './airports.js'
 import {rad} from './geo.js'
 const key='avgeek.cukurova.flight.1'
 // Store scalar state and the dynamic transforms. Rebuild geometry and the

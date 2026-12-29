@@ -7,6 +7,7 @@ const AGAIN={pull:1.5,sink:2.6,speed:4.5,gear:7,fire:9,bank:6}
 // The mark for a landing: softness, place on the runway, wings level, bounces.
 export function landing(f){
  const l=f.landing;if(!l)return null
+ if(l.sea)return aboard(l,f)
  const soft=clamp((l.rate-1.9)*13,0,45),side=clamp((Math.abs(l.cross)-1.5)*2.2,0,20),tilt=clamp((Math.abs(l.roll)*57.3-2)*2,0,10),jump=Math.min(24,l.bounces*12)
  const place=l.vtol?0:l.along<90?clamp((90-l.along)*.25,0,15):clamp((l.along-650)*.022,0,20),wheels=l.harm?6:0
  const mark=Math.max(5,Math.round(100-soft-side-tilt-jump-place-wheels))
@@ -14,6 +15,13 @@ export function landing(f){
  if(jump)words.push(l.bounces>1?l.bounces+' kez sekti':'bir kez sekti')
  words.push(Math.abs(l.cross)<2.5?'tam ortada':'orta çizginin '+Math.round(Math.abs(l.cross))+' m '+(l.cross>0?'sağında':'solunda'))
  if(!l.vtol)words.push(l.along<90?'pist başına çok yakın':l.along>1000?'geç teker koydun':'doğru yerde')
+ return {mark,name:mark>=95?'Kusursuz':mark>=85?'Çok iyi':mark>=70?'İyi':mark>=50?'Orta':'Zayıf',why:words.join(', ')}
+}
+// On the ship the wire decides: the third is the one to catch.
+function aboard(l,f){
+ const wire=f.wire,soft=clamp((l.rate-4)*9,0,30),side=clamp((Math.abs(l.cross)-1)*3,0,24),tilt=clamp((Math.abs(l.roll)*57.3-2)*2,0,10)
+ const mark=Math.max(5,Math.round(100-soft-side-tilt-Math.min(24,l.bounces*12)-(l.vtol?0:wire===null?25:[14,5,0,8][wire])-(l.harm?6:0)))
+ const words=[l.vtol?'dikey iniş':wire===null?'halat kaçtı':(wire+1)+'. halat',Math.abs(l.cross)<1.5?'tam ortada':'çizginin '+Math.round(Math.abs(l.cross))+' m '+(l.cross>0?'sağında':'solunda'),l.rate<2.5?'yumuşak':l.rate<5?'tam gemi inişi':'sert']
  return {mark,name:mark>=95?'Kusursuz':mark>=85?'Çok iyi':mark>=70?'İyi':mark>=50?'Orta':'Zayıf',why:words.join(', ')}
 }
 export function cockpit({f,el,comms,notify}){
@@ -38,7 +46,7 @@ export function cockpit({f,el,comms,notify}){
   const hit=f.touchdown;if(!hit||f.crash)return
   if(f.landing&&f.time-f.landing.at<9){f.landing.bounces++;f.landing.rate=Math.max(f.landing.rate,f.impact);f.landing.told=false;return}
   const p=localPoint(hit,f.touchPoint)
-  f.landing={at:f.time,rate:f.impact,cross:p.cross,along:p.along+hit.length/2,roll:f.roll,bounces:0,vtol:!!f.lightning&&f.touchSpeed<60,harm:!!f.harm,told:false}
+  f.landing={sea:!!hit.sea,at:f.time,rate:f.impact,cross:p.cross,along:p.along+hit.length/2,roll:f.roll,bounces:0,vtol:!!f.lightning&&f.touchSpeed<60,harm:!!f.harm,told:false}
  }
  function update(dt){
   if(f.crash){put('');return}

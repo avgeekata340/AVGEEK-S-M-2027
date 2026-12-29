@@ -6,7 +6,8 @@ export const rankAt=n=>UPTO.filter(v=>n>=v).length // rank after n orders flown
 // Corners between which open ground is looked for.
 export const PLACES={
  konya:[[37.62,33.05],[37.98,33.72],'Konya Ovası'],polatli:[[39.35,31.75],[39.7,32.35],'Polatlı'],cukurova:[[36.72,35.1],[37.12,35.75],'Çukurova'],harran:[[36.75,38.8],[37.15,39.4],'Harran'],
- trakya:[[41.2,26.8],[41.5,27.4],'Trakya'],erzurum:[[39.85,41],[40.05,41.6],'Erzurum'],igdir:[[39.85,43.8],[40.05,44.3],'Iğdır'],mus:[[38.65,41.4],[38.9,42],'Muş'],kayseri:[[38.6,35.2],[38.85,35.8],'Kayseri'],diyarbakir:[[37.7,40.1],[38,40.7],'Diyarbakır'],eskisehir:[[39.6,30.3],[39.85,30.9],'Eskişehir'],van:[[38.6,43.2],[38.95,43.7],'Van'],aksaray:[[38.2,33.6],[38.55,34.1],'Aksaray'],malatya:[[38.25,38.1],[38.5,38.6],'Malatya']}
+ trakya:[[41.2,26.8],[41.5,27.4],'Trakya'],erzurum:[[39.85,41],[40.05,41.6],'Erzurum'],igdir:[[39.85,43.8],[40.05,44.3],'Iğdır'],mus:[[38.65,41.4],[38.9,42],'Muş'],kayseri:[[38.6,35.2],[38.85,35.8],'Kayseri'],diyarbakir:[[37.7,40.1],[38,40.7],'Diyarbakır'],eskisehir:[[39.6,30.3],[39.85,30.9],'Eskişehir'],van:[[38.6,43.2],[38.95,43.7],'Van'],aksaray:[[38.2,33.6],[38.55,34.1],'Aksaray'],malatya:[[38.25,38.1],[38.5,38.6],'Malatya'],
+ izmir:[[38.53,26.96],[38.66,27.1],'İzmir (Menemen)']}
 // kind, place or way points, title, order. Then: tanks, radars, sam, fuel trucks, stores,
 // foes [how many, rank], ours (our tanks), limit in seconds, hour of the day.
 const U='Üsteğmen, ',Y='Yüzbaşı, ',B='Binbaşı, ',L='Yarbay, ',A='Albay, '

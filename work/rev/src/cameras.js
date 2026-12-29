@@ -51,7 +51,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
    if(snap||track!==strip.id){
     track=strip.id
     const dir=f.vel.x*strip.dx+f.vel.z*strip.dz<0?-1:1
-    const dz=strip.length*.5-120
+    const dz=Math.max(12,strip.length*.5-120)
     const at=worldPoint(strip,-(strip.side||1)*62,clamp(localPoint(strip,f.pos).along+dir*388,-dz,dz))
     spot.set(at.x,strip.h+2.45,at.z)
    }

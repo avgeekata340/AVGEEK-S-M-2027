@@ -1,5 +1,5 @@
 import {clamp,mix} from './geo.js'
-import {localPoint,fieldsNear} from './airports.js'
+import {localPoint,fieldsNear,inYard} from './airports.js'
 import {west,east,north,south} from './region.js'
 export function fieldMargin(x,z,a){
  const p=localPoint(a,{x,z})
@@ -48,7 +48,8 @@ export function elevations(dem,relief,country){
   }
   if(flat!==null)return flat
   if(!dem)return 0
-  const h=valley(x,z,raw(x,z))
+  let h=valley(x,z,raw(x,z))
+  if(h>1.4&&x<-718000&&x>-720500&&z<-163400&&z>-166000&&inYard(x,z,60))h=1.4+(h-1.4)*(inYard(x,z)?0:.45) // the quay of the naval yard
   if(edge===Infinity)return h
   const f=clamp(edge/fade)
   return mix(level,h,f*f*(3-2*f))

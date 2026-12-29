@@ -129,15 +129,18 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  }
  // The scene put together by the player.
  function own(s,kind){
-  const c=open(area(s)),land=s.tank+s.sam+s.radar+s.truck+s.store,kit=!land?airKit(kind):groundKit(kind,s.sam+s.radar&&!s.tank?'ground':s.tank>s.truck+s.store?'armour':'ground')
+  // The ship is for the naval aircraft; the others begin in the air instead.
+  const naval=f.phantom||f.lightning,ship=s.air>1&&naval,up=s.air===1||s.air>1&&!naval;if(s.air>1&&!naval)notify('Gemiye yalnız F-4 ve F-35B iner · Havada başlıyorsun')
+  const c=open(ship?'izmir':area(s)),land=s.tank+s.sam+s.radar+s.truck+s.store,kit=!land?airKit(kind):groundKit(kind,s.sam+s.radar&&!s.tank?'ground':s.tank>s.truck+s.store?'armour':'ground')
   w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},plan:f.lightning?airKit(2):kit,local:{fell},blast:army.strike}
   if(!s.harm)w.mock=()=>{if(clock-(memo.told??-9)>4){memo.told=clock;notify('Vuruldun · Hasar kapalı')}}
   multi.fight(w);memo.goal=[c.x,c.z]
-  if(s.air)fly([c.x-15000,c.z+4000],memo.goal,s.height,220)
+  if(ship){f.reset(s.air===2?'apron':'landing','TCGA-28');f.hasRoute=true}
+  else if(up)fly([c.x-15000,c.z+4000],memo.goal,s.height,220)
   else{let best=null,d=1e12;for(const p of routes){const e=Math.hypot(p.x-c.x,p.z-c.z);if(p.length>2300&&e<d){d=e;best=p}}f.reset('runway',best.key)}
   const sq=(k,i)=>[i%k,Math.floor(i/k)]
   for(let i=0;i<s.foes;i++){const [a,b]=sq(4,i);pilot(4+i,'Düşman '+(i+1),i%4,s.skill,[c.x+12000+b*1500,c.z-8000+a*1700],memo.goal,3000+a*250,235)}
-  for(let i=0;i<s.ours;i++){const [a,b]=sq(4,i),x=s.air?f.pos.x-b*900:c.x-14000,z=s.air?f.pos.z+(a%2?-1:1)*(500+500*(a>>1)):c.z+4000+a*900;pilot(60+i,'Kol '+(i+2),i%4,Math.max(3,s.skill),[x,z],memo.goal,Math.max(1200,s.height)+a*60,225,true,0)}
+  for(let i=0;i<s.ours;i++){const [a,b]=sq(4,i),x=up||ship?f.pos.x-b*900:c.x-14000,z=up||ship?f.pos.z+(a%2?-1:1)*(500+500*(a>>1)):c.z+4000+a*900;pilot(60+i,'Kol '+(i+2),i%4,Math.max(3,s.skill),[x,z],memo.goal,Math.max(1200,s.height)+a*60,225,true,0)}
   const all=[],put=(k,side,kind,cols,x,z,dx,dz,to)=>{for(let i=0;i<k;i++){const [a,b]=sq(cols,i);all.push([side,kind,c.x+x+b*dx,c.z+z+(a-(Math.min(k,cols)-1)/2)*dz,to])}}
   put(s.leopard,0,0,10,-1250,0,-130,95,90);put(s.tank,1,0,10,1250,0,130,95,270);put(s.sam,1,1,6,2300,300,420,520,250);put(s.radar,1,2,4,2700,-500,300,420,150);put(s.truck,1,3,5,2000,-1100,70,60,60);put(s.store,1,4,5,2150,1300,60,55,20)
   if(all.length)camp(all,{odds:.09})
@@ -146,7 +149,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  // Fuel, wind and the tanker follow once the flight has begun.
  function follow(s,dt){
   if(!memo.set){memo.set=true;f.fuel=f.fuelMax*s.fuel/100;const v=s.wind/kts/.6,a=(f.heading+55)*Math.PI/180;f.windX=-Math.sin(a)*v;f.windZ=Math.cos(a)*v}
-  if(s.tanker&&!memo.called&&(s.air?clock>1.2:!f.onGround&&f.agl>500)){memo.called=true;asena.escort(s.mates,3+s.mate);if(asena.state==='off')asena.call.onclick()}
+  if(s.tanker&&!memo.called&&(s.air===1?clock>1.2:!f.onGround&&f.agl>500)){memo.called=true;asena.escort(s.mates,3+s.mate);if(asena.state==='off')asena.call.onclick()}
   if(s.limit&&clock>s.limit*60)return end(!memo.enemies||!foes().length&&!foesUp().length,'Süre doldu')
   if(memo.enemies&&!memo.clear&&clock>2&&!foes().length&&!foesUp().length){memo.clear=true;notify('Düşman kalmadı · İstediğin kadar uçabilirsin')}
  }

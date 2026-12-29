@@ -53,7 +53,8 @@ for(const phantom of [false,true])for(const r of routes){
 }
 // Words the short flights do not reach.
 for(const a of airports)for(const k of ['k:tower.'+a.icao.toLowerCase(),'p:tower.'+a.icao.toLowerCase(),'r:to.'+a.icao.toLowerCase(),'p:to.'+a.icao.toLowerCase(),'r:for.'+a.icao.toLowerCase()])if(!clips[k])missing.add(k)
-const bands=Object.entries(towers).flatMap(([code])=>['gnd','atis'].map(k=>published({icao:airports.find(a=>a.code===code).icao})[k]&&station(k+':'+code).f)).filter(Boolean)
+// The ship has no published frequencies.
+const bands=Object.entries(towers).filter(([code])=>airports.some(a=>a.code===code)).flatMap(([code])=>['gnd','atis'].map(k=>published({icao:airports.find(a=>a.code===code).icao})[k]&&station(k+':'+code).f)).filter(Boolean)
 for(const f of [...Object.values(towers),...bands,...Object.values(radars).map(v=>v.f)])for(const role of 'pkr')if(!clips[role+':f.'+f])missing.add(role+':f.'+f)
 for(const k of Object.keys(radars))for(const c of ['p:radar.','r:radar.','k:to.','r:to.'])if(!clips[c+k])missing.add(c+k)
 for(const r of routes)for(const role of 'pk')if(!clips[role+':'+r.number])missing.add(role+':'+r.number)

@@ -4,6 +4,12 @@ export const TW=-875000,TE=875000,TN=-605000,TS=155000
 export function countryHeights(buf){
  const d=new Int16Array(buf),W=3501,H=1521,h=new Int16Array(W*H)
  for(let j=0,k=0;j<H;j++)for(let i=0,v=0;i<W;i++,k++){v=i?v+d[k]:d[k];h[k]=v}
+ // A few single wrong points in the survey stood up as needles, some out at sea.
+ for(let k=2*W+2;k<W*(H-2)-2;k++){
+  const v=h[k];if(v<=200||v<=h[k+2]*1.4||v<=h[k-2]*1.4||v<=h[k+2*W]*1.4||v<=h[k-2*W]*1.4)continue
+  let m=0;for(let y=-2;y<3;y++)for(let x=-2;x<3;x++)if(x*x>1||y*y>1)m=Math.max(m,h[k+y*W+x])
+  if(m<v*.35||v>m+600)h[k]=m
+ }
  return (x,z)=>{
   const u=clamp((x-TW)*.002,0,W-1.001),v=clamp((z-TN)*.002,0,H-1.001),i=Math.floor(u),j=Math.floor(v),k=j*W+i
   return mix(mix(h[k],h[k+1],u-i),mix(h[k+W],h[k+W+1],u-i),v-j)

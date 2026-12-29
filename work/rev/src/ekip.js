@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {V,clamp} from './geo.js'
 import {people,person,MOVES,OUTFITS} from './insan.js'
+import {sea,localPoint,worldPoint} from './airports.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const M=(c,r=.6,m=0,x={})=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,...x})
 // Half length ahead of the origin, half span and wing height, by aircraft.
@@ -52,45 +53,56 @@ export function shade(w,d,k=.6){
  const o=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:soot,color:0,transparent:true,opacity:k,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));o.rotation.x=-Math.PI/2;o.position.y=.025;o.renderOrder=1;return o
 }
 const chock=()=>{const s=new T.Shape([[-.14,0],[.14,0],[.05,.17],[-.05,.17]].map(p=>new T.Vector2(...p))),o=new T.ExtrudeGeometry(s,{depth:.5,bevelEnabled:false});o.translate(0,0,-.25);o.rotateY(Math.PI/2);return o}
+// On the ship nothing bigger than a hose cart fits beside the aircraft.
+function hoseCart(){
+ const g=new T.Group(),put=(geo,c,x,y,z,r=.6)=>{const o=new T.Mesh(geo,M(c,r));o.position.set(x,y,z);g.add(o);return o}
+ put(new T.BoxGeometry(1.5,.5,2.5),0xc79a14,0,.62,0);put(new T.BoxGeometry(1.4,.7,.8),0xc79a14,0,1.2,-.8);const reel=put(new T.CylinderGeometry(.46,.46,.9,20),0x1a1b1d,0,1.22,.45);reel.rotation.z=Math.PI/2
+ for(const s of [-1,1]){const d=put(new T.CylinderGeometry(.58,.58,.05,22),0xd8d8d2,s*.48,1.22,.45);d.rotation.z=Math.PI/2;for(const k of [-.8,.8]){const w=put(new T.CylinderGeometry(.3,.3,.2,16),0x141414,s*.68,.3,k,.9);w.rotation.z=Math.PI/2}}
+ put(new T.BoxGeometry(.5,.34,.06),0xe8e8e4,.3,1.35,-1.21);const o=shade(3.4,4,.7);g.add(o);return g
+}
 export function groundCrew({scene,f,touch,notify}){
  const root=new T.Group();root.visible=false;scene.add(root)
  let made=null,wanted=false,at=V(),face=0,men=[],truck=null,hose=null,wedges=null,time=0,stage='off',since=0,rested=0,away=0,seen=0
  const spot=V(),rel=V(),q=new T.Quaternion(),up=V(0,1,0)
+ let aboard=false,cart=null
+ // Nobody steps over the edge of the deck or into the island.
+ const keep=o=>{const p=localPoint(sea,o);let x=Math.max(-14.8,Math.min(15,p.cross)),s=Math.min(79,p.along);if(x>6.6&&s<37.5&&s>-41)if(37.5-s<x-6.6)s=37.5;else x=6.6;const w=worldPoint(sea,x,s);o.x=w.x;o.z=w.z}
  const load=()=>{if(wanted)return;wanted=true;people().then(p=>{made=p}).catch(()=>{wanted=false})}
  // Places are in the aircraft's axes at the stand: + right, + ahead.
- const world=(x,a,o=spot)=>{o.set(at.x+Math.cos(face)*x+Math.sin(face)*a,0,at.z+Math.sin(face)*x-Math.cos(face)*a);o.y=f.surface(o.x,o.z);return o}
+ const world=(x,a,o=spot)=>{o.set(at.x+Math.cos(face)*x+Math.sin(face)*a,0,at.z+Math.sin(face)*x-Math.cos(face)*a);if(aboard)keep(o);o.y=f.surface(o.x,o.z);return o}
  function build(){
   const add=(who,x,a,turn,move)=>{const p=person(made,who,{height:.97+.06*Math.random()});root.add(p.g);p.g.add(shade(1.05,.95,.62));const m={p,x,a,turn,move,goal:null,want:move,shift:Math.random()*9,next:null};p.pose(MOVES[move](0));men.push(m);return m}
   const [nose,wing]=SIZE[f.kind]||SIZE[0]
-  men=[];add(OUTFITS.marshal(1),-5.5,nose+15,180,'stand');add(OUTFITS.crew(1),1.7,nose-1.5,-65,'board');add(OUTFITS.fuel(0),wing+1.1,-2.2,-90,'hold');add(OUTFITS.crew(2),-3.1,-1.2,75,'kneel')
-  if(!touch)add(OUTFITS.crew(3),wing+8.6,3,-80,'stand')
-  truck=fuelTruck();{const o=shade(11,4.6,.85);truck.add(o)}root.add(truck);truck.userData.home=[wing+6.2,-3.4]
+  if(aboard){men=[];for(const [i,c] of [[1,0xd9a916],[2,0x7a4a26],[0,0x6b2f8c],[3,0x1f7a3d],[2,0x2458a8]].slice(0,touch?4:5))add(i===1?{...OUTFITS.deck(i,c),wand:0x1a1a1a,glow:0xff5a10}:OUTFITS.deck(i,c),0,0,0,'stand')}
+  else{men=[];add(OUTFITS.marshal(1),-5.5,nose+15,180,'stand');add(OUTFITS.crew(1),1.7,nose-1.5,-65,'board');add(OUTFITS.fuel(0),wing+1.1,-2.2,-90,'hold');add(OUTFITS.crew(2),-3.1,-1.2,75,'kneel')
+  if(!touch)add(OUTFITS.crew(3),wing+8.6,3,-80,'stand')}
+  truck=fuelTruck();{const o=shade(11,4.6,.85);truck.add(o)}root.add(truck);if(aboard){cart=hoseCart();root.add(cart)}truck.userData.home=aboard?[wing+3.3,-5.4]:[wing+6.2,-3.4]
   const mat=M(0x17181a,.75);hose=new T.Mesh(new T.BufferGeometry(),mat);hose.castShadow=true;root.add(hose)
   wedges=new T.Group();const w=M(0xd8a712,.7);for(const s of [-1,1])for(const k of [-1,1]){const o=new T.Mesh(chock(),w);o.position.set(s*1.25,.0,.36*k+.62);o.castShadow=true;wedges.add(o)}root.add(wedges)
  }
  function place(){
   for(const m of men){world(m.x,m.a,m.p.g.position);m.p.g.rotation.y=-(face+m.turn*Math.PI/180)}
   drive(0);wedges.position.copy(at);wedges.rotation.y=-face
-  const n=truck.userData.home,a=world(n[0]-1.25,n[1]-2.6,V()).add(V(0,.98,0)),b=world(men[2].x-.35,men[2].a,V()).add(V(0,1.08,0)),c=world((SIZE[f.kind]||SIZE[0])[1]*.2+.9,-1.2,V()).add(V(0,1.35,0)),mid=world((n[0]+men[2].x)/2-.6,men[2].a+1.3,V()).add(V(0,.05,0)),mid2=world((n[0]+men[2].x)/2-1.2,men[2].a+.4,V()).add(V(0,.05,0))
+  const n=truck.userData.home,a=aboard?world(n[0]-.5,n[1]+.5,V()).add(V(0,1.25,0)):world(n[0]-1.25,n[1]-2.6,V()).add(V(0,.98,0)),b=world(men[2].x-.35,men[2].a,V()).add(V(0,1.08,0)),c=world((SIZE[f.kind]||SIZE[0])[1]*.2+.9,-1.2,V()).add(V(0,1.35,0)),mid=world((n[0]+men[2].x)/2-.6,men[2].a+1.3,V()).add(V(0,.05,0)),mid2=world((n[0]+men[2].x)/2-1.2,men[2].a+.4,V()).add(V(0,.05,0))
   hose.geometry.dispose();hose.geometry=new T.TubeGeometry(new T.CatmullRomCurve3([a,a.clone().add(V(0,-.6,0)).lerp(mid,.25),mid,mid2,b,c]),44,.034,8);hose.visible=true
  }
- function drive(d){const [x,a]=truck.userData.home;world(x,a+d,truck.position);truck.rotation.y=Math.PI/2-face;away=d}
- function come(){load();if(!made)return false;if(!men.length)build();at.copy(f.pos);face=f.heading*Math.PI/180;time=since=0;const [nose,wing]=SIZE[f.kind]||SIZE[0];const l=[[-5.5,nose+15,180,'stand'],[1.7,nose-1.5,-65,'board'],[wing+1.1,-2.2,-90,'hold'],[-3.1,-1.2,75,'kneel'],[wing+8.6,3,-80,'stand']];men.forEach((m,i)=>{[m.x,m.a,m.turn,m.want]=l[i];m.goal=null});place();truck.visible=wedges.visible=true;root.visible=true;stage='work';return true}
+ function drive(d){const [x,a]=truck.userData.home;world(x,a+d,truck.position);truck.rotation.y=Math.PI/2-face;away=d;if(cart){world(x,a,cart.position);cart.rotation.y=-face}}
+ function come(){load();if(!made)return false;if(aboard!==!!f.sea&&men.length){for(const m of men){root.remove(m.p.g);m.p.dispose()}for(const o of [truck,hose,wedges,cart])if(o)root.remove(o);men=[];cart=null}aboard=!!f.sea;if(!men.length)build();at.copy(f.pos);face=f.heading*Math.PI/180;time=since=0;const [nose,wing]=SIZE[f.kind]||SIZE[0];const l=[[-5.5,nose+15,180,'stand'],[1.7,nose-1.5,-65,'board'],[wing+1.1,-2.2,-90,'hold'],[-3.1,-1.2,75,'kneel'],aboard?[wing+2.4,5.5,-100,'thumbs']:[wing+8.6,3,-80,'stand']];if(aboard)l[0][1]=nose+10;men.forEach((m,i)=>{[m.x,m.a,m.turn,m.want]=l[i];m.goal=null});place();truck.visible=!aboard;wedges.visible=true;root.visible=true;stage='work';return true}
  function clear(){stage='off';root.visible=false}
  const send=(m,x,a,turn,then='stand')=>{m.goal=[x,a,turn,then]}
  return {root,clear,get stage(){return stage},get men(){return men},come,
   update(dt,cam){
    if(stage==='off'){
     // Cold on the stand, or parked again after a flight.
-    if(!f.onGround||f.crash||f.training||f.sea){rested=0;return}
+    if(!f.onGround||f.crash||f.training){rested=0;return}
     const cold=f.phase===0&&f.speed<.3;rested=f.speed<.3&&f.hasFlown&&f.power<.1?rested+dt:0
     if(cold||rested>3)come();return
    }
    const far=at.distanceTo(f.pos);if(far>420||f.crash&&far>60||!f.onGround&&far>150)return clear()
    time+=dt;since+=dt
    const [nose,wing]=SIZE[f.kind]||SIZE[0],turning=f.phase>=1&&!(f.hasFlown&&f.power<.1&&f.speed<.3)
-   if(stage==='work'&&turning){stage='clear';since=0;send(men[1],-12.5,nose+4,70);send(men[2],wing+4.6,2.2,-80);send(men[3],-13.5,nose+1,70);wedges.visible=false;hose.visible=false}
-   if(stage==='clear'){if(since>5&&truck.visible)drive(Math.min(200,(since-5)**2*.55*(since<14?1:1)));if(away>150)truck.visible=false
+   if(stage==='work'&&turning){stage='clear';since=0;if(aboard){send(men[1],wing+4.5,7,-90);send(men[2],wing+3.6,-2.6,-80);send(men[3],wing+6,3,-85)}else{send(men[1],-12.5,nose+4,70);send(men[2],wing+4.6,2.2,-80);send(men[3],-13.5,nose+1,70)}wedges.visible=false;hose.visible=false}
+   if(stage==='clear'&&!aboard){if(since>5&&truck.visible)drive(Math.min(200,(since-5)**2*.55*(since<14?1:1)));if(away>150)truck.visible=false
     if(since>4&&men[2].goal===null&&men[2].x<wing+16)send(men[2],wing+16.5,4,-75)}
    rel.copy(f.pos).sub(men[0].p.g.position);const head=f.heading*Math.PI/180,ahead=-(rel.x*Math.sin(head)-rel.z*Math.cos(head)),side_=rel.x*Math.cos(head)+rel.z*Math.sin(head)
    if(stage!=='off'){

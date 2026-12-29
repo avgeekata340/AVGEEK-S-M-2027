@@ -1,6 +1,6 @@
 import {taxiRoute} from './taxi.js'
 import surfaces from './air.json'
-import {airports,strips,byKey,worldPoint,routes,onFinal} from './airports.js'
+import {airports,places as ports,lanes as strips,byKey,worldPoint,ways as routes,onFinal} from './airports.js'
 import towns from './towns.json'
 import lines from './chartlines.json'
 import country from './anayollar.json'
@@ -10,7 +10,7 @@ import {day,clock,phaseName,setTime,presets,speeds} from './daylight.js'
 import {west,east,north,south,surveyed} from './region.js'
 import {TW,TE,TN,TS} from './turkey.js'
 import provinces from './iller.json'
-const airportOf=r=>airports.find(a=>a.code===r.code)
+const airportOf=r=>ports.find(a=>a.code===r.code)
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function chart(el,f,clear){
  const dialog=el('mapDialog'),from=el('field'),to=el('destination'),view=el('chart'),layer=el('drawing')
@@ -90,7 +90,7 @@ export function chart(el,f,clear){
   sync()
  }
  view.onpointerup=view.onpointercancel=()=>pan=null
- const pins=airports.filter(a=>a.code===a.icao).flatMap(a=>a.sides?a.sides.map((name,i)=>({...a,name,side:i?1:-1})):[a])
+ const pins=ports.filter(a=>a.code===a.icao).flatMap(a=>a.sides?a.sides.map((name,i)=>({...a,name,side:i?1:-1})):[a])
  for(const a of pins){
   const b=document.createElement('button')
   b.type='button';b.innerHTML='<strong>'+a.code+'</strong> '+a.name;b.dataset.port=a.code;if(a.side)b.dataset.side=a.side
@@ -112,7 +112,7 @@ export function chart(el,f,clear){
  }
  const list=document.createElement('select');list.id='portList';list.setAttribute('aria-label','Havalimanı ara');view.append(list)
  list.add(new Option('Havalimanı seç…',''))
- for(const a of airports.filter(a=>a.code===a.icao).slice().sort((a,b)=>a.name.localeCompare(b.name,'tr')))list.add(new Option(a.name+' · '+a.icao,a.code))
+ for(const a of ports.filter(a=>a.code===a.icao).slice().sort((a,b)=>a.name.localeCompare(b.name,'tr')))list.add(new Option(a.name+' · '+a.icao,a.code))
  list.onchange=()=>{
   const a=pins.find(a=>a.code===list.value);if(!a)return
   choose(a);detail=false;focus=[a.x,a.z];zoom=Math.min(view.clientWidth/70000,view.clientHeight/55000)/base();list.value='';sync()
@@ -166,6 +166,10 @@ export function chart(el,f,clear){
    radars[home[ends[0].code]]&&radars[home[ends[0].code]].name+' '+mhz(radars[home[ends[0].code]].f)
   ].filter(Boolean).join(' · ')+(bands.twr?'':' · * yayınlanmış kule frekansı yok')
   el('mapNote').textContent=a.code==='LTDB'?'İki paralel pist · 210 m eksen aralığı':a.side?(a.side<0?'Askerî taraf':'Sivil taraf')+' · rakım 1.031 m':a.code==='LTFG'?'Tek pist · deniz ve Toroslar arasında':a.generic?a.role+' · rakım '+Math.round(a.h)+' m':'Tek pist · İki yön'
+  // Only the aircraft with a naval version may use the ship.
+  const barred=a.sea&&!f.phantom&&!f.lightning
+  if(a.sea)el('mapNote').textContent=barred?'Gemiye yalnız F-4 ve F-35B inip kalkabilir. Uçağını değiştir.':'İzmir Körfezi · güverte 202 × 32 m · 4 halat · '+(f.lightning?'kanca ya da dikey iniş':'kanca yaklaşınca kendisi iner')
+  el('dep').disabled=el('arr').disabled=barred
   names.forEach(({a,b})=>b.setAttribute('aria-pressed',String(a===choice)))
  }
  // Other pilots, exactly where they are.

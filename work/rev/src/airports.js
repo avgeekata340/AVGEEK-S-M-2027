@@ -60,15 +60,42 @@ export const routes=strips.flatMap(s=>s.ends.map((number,i)=>{
  const sign=i?-1:1,heading=s.heading+i*180,threshold=worldPoint(s,0,-sign*s.length/2)
  return {...s,sign,heading,dx:s.dx*sign,dz:s.dz*sign,threshold,key:s.code+'-'+number,number,label:(s.sides?s.sides[s.side>0?1:0]:s.name)+' '+number}
 }))
-export const byKey=key=>routes.find(r=>r.key===key)||routes[1]
+// ---- TCG Anadolu, at anchor in the Gulf of İzmir off the naval yard. Its own
+// axes: x to starboard, s towards the bow, both from amidships.
+export const sea=(()=>{
+ const heading=285,lat=38.432,lon=26.985,x=(lon-35.2)*89040,z=(36.97-lat)*110970
+ return {code:'TCGA',icao:'TCGA',name:'TCG Anadolu',kind:'civil',role:'Gemi',sea:true,h:19,heading,n:'28',length:202,width:32,pair:0,half:16,x,z,arp:{x,z},lat,lon,dx:Math.sin(heading*rad),dz:-Math.cos(heading*rad)}
+})()
+export const LINE=-6.5,WIRES=[-75,-65,-55,-45]
+const RAMP=41,BOW=89,ROUND=48/Math.sin(12*rad)
+// Height of the flight deck under a point, or null beside the ship.
+export function deckAt(p){
+ const u=p.x-sea.x,v=p.z-sea.z;if(u>130||u<-130||v>130||v<-130)return null
+ const x=-sea.dz*u+sea.dx*v,s=sea.dx*u+sea.dz*v
+ if(x<-16||x>16||s<-113||s>(x<3?BOW:80))return null
+ return sea.h+(x<3&&s>RAMP?ROUND-Math.sqrt(ROUND*ROUND-(s-RAMP)**2):0)
+}
+// Upward slope of the ramp at the bow, in radians.
+export function deckSlope(p){const {cross:x,along:s}=localPoint(sea,p);return x<3&&s>RAMP?Math.asin(Math.min(1,(s-RAMP)/ROUND)):0}
+export const deck={...sea,...worldPoint(sea,LINE,-12),offset:0,shift:0,side:0,id:'TCGA28',ends:['28','10']}
+export const shipRoute={...deck,sign:1,threshold:worldPoint(sea,LINE,-113),key:'TCGA-28',number:'28',label:'TCG Anadolu 28'}
+// Everything one can leave from or arrive at, the ship included.
+export const places=[...airports,sea],lanes=[...strips,deck],ways=[...routes,shipRoute]
+// The naval yard at Alaybey: middle of the quay front, and the way the water lies.
+export const yard=(()=>{const a=151*rad;return {x:(27.1207-35.2)*89040,z:(36.97-38.4535)*110970,dx:Math.sin(a),dz:-Math.cos(a),turn:a}})()
+export function inYard(x,z,pad=0){const u=x-yard.x,v=z-yard.z;if(Math.abs(u)>420+pad||Math.abs(v)>420+pad)return false;const s=yard.dx*u+yard.dz*v;return Math.abs(-yard.dz*u+yard.dx*v)<284+pad&&s>-124-pad&&s<12+pad}
+export const byKey=key=>ways.find(r=>r.key===key)||routes[1]
 export const finalDistance=4500
 export const finalHeight=(finalDistance+310)*Math.tan(3*rad)
+export const finalFor=r=>r.sea?(finalDistance+62)*Math.tan(3*rad):finalHeight
 export const onFinal=r=>worldPoint(r,0,-r.length/2-finalDistance)
 export function stripAt(pos,margin=0){
+ if(deckAt(pos)!==null)return deck
  return strips.find(s=>{if(Math.abs(s.x-pos.x)>5000||Math.abs(s.z-pos.z)>5000)return false;const {along,cross}=localPoint(s,pos)
   return Math.abs(cross)<=s.width/2&&Math.abs(along)<=s.length/2+margin})
 }
 export function nearestStrip(pos){
+ if(Math.abs(pos.x-sea.x)<5000&&Math.abs(pos.z-sea.z)<5000)return deck
  let best=strips[0],nearest=Infinity
  const close=fieldsNear(pos.x,pos.z)
  for(const s of close.length?strips.filter(s=>close.some(a=>a.code===s.code)):strips){

@@ -1,6 +1,6 @@
 import {taxiRoute,groundControls} from './taxi.js'
 import {Quaternion} from 'three'
-import {byKey,stripAt,worldPoint,onFinal,finalHeight} from './airports.js'
+import {byKey,stripAt,worldPoint,onFinal,finalFor,localPoint,sea,deck,deckAt,deckSlope,WIRES} from './airports.js'
 import {V,clamp,mix,rad,approach,up} from './geo.js'
 import {handling} from './hasar.js'
 const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
@@ -17,6 +17,8 @@ export class Flight {
   this.windX=this.windZ=0;this.safe=false;this.burns=false
   this.fuelMax=this.fuel=this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
   const final=mode==='landing'
+  // At sea: on board, hook (0 up, 1 down), the wire it has caught, launch in hand.
+  this.sea=!!r.sea&&!final;this.hook=0;this.wire=null;this.boost=false;this.tilt=0
   this.mode=mode
   this.taxi=mode==='apron'?taxiRoute(r):null
   this.autoTaxi=false;this.phase=this.taxi?0:5;this.rpm=this.taxi?0:60
@@ -31,7 +33,7 @@ export class Flight {
   this.impact=0;this.touchSpeed=0;this.travel=0;this.peak=1;this.runout=0;this.travelAtTouch=0;this.minG=1;this.peakSpeed=0;this.maxAgl=0
   this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
   const start=this.taxi?this.taxi.path[0]:final?onFinal(r):worldPoint(r,0,-r.length/2+65)
-  const y0=r.h+(final?finalHeight:0)
+  const y0=r.h+(final?finalFor(r):0)
   // Thin air on the plateau: same indicated speed, so a faster true speed and more throttle.
   const air=h=>Math.max(.12,1-(h+130)*.00002256)**4.256,thin=air(r.h)/air(40),fast=1/Math.sqrt(thin)
   const trim=.8*(((1250+75060*(.179/.8)**1.36)/thin**.77-1250)/75060)**(1/1.36)
@@ -76,6 +78,41 @@ export class Flight {
   this.heading=(Math.atan2(nose.x,-nose.z)/rad+360)%360
   this.pitch=Math.asin(clamp(nose.y,-1,1))
   this.roll=Math.atan2(-right.y,up.clone().applyQuaternion(this.att).y)
+ }
+ // On the flight deck. A launch from rest at full power is helped along to
+ // flying speed; a hook that meets one of the four wires stops the aircraft.
+ board(force,v,dt){
+  if(!this.taxi&&v<3&&this.power>.92&&(this.phantom||this.lightning))this.boost=true
+  if(this.power<.6||this.contactId)this.boost=false
+  if(this.boost)force=Math.max(force,mass*(this.lightning?20.5:23.5)*clamp((this.spool-.3)*2.2,0,1))
+  const s=localPoint(sea,this.pos).along-7
+  if(this.wire===null&&this.hook>.85&&v>10){const i=WIRES.findIndex(w=>s>=w&&s-v*dt*1.5<w);if(i>=0){this.wire=i;this.caught=v;this.shake=.6}}
+  if(this.wire!==null){this.power=Math.min(this.power,.2);force=Math.max(-mass*Math.min(38,this.caught**2/150)*(v>3?1:.4),-mass*v/dt)}
+  return force
+ }
+ // Still over the deck? On the ramp the nose follows its slope, and past the
+ // edge the aircraft is in the air with whatever climb the ramp has given it.
+ aboard(){
+  const on=deckAt(this.pos)!==null,slope=on?deckSlope(this.pos):this.tilt
+  if(slope||this.tilt){
+   this.orient();const v=this.vel.length()
+   this.frame.setFromAxisAngle(up,-this.heading*rad).multiply(new Quaternion().setFromAxisAngle(ax,slope))
+   this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v);this.tilt=on?slope:0
+  }
+  if(on)return true
+  this.onGround=this.sea=this.boost=false;this.hasFlown=true;this.aoa=Math.max(this.aoa,.1)
+  return false
+ }
+ // The tail hook comes down by itself once the approach to the ship is certain.
+ lower(dt){
+  let want=false
+  if((this.phantom||this.lightning)&&this.gearDown&&!this.vtol&&!this.crash){
+   if(this.onGround)want=this.sea&&!!this.contactId&&(this.wire!==null||this.speed>12)
+   else if(Math.abs(this.pos.x-sea.x)<3600&&Math.abs(this.pos.z-sea.z)<3600&&this.agl<420){
+    const p=localPoint(deck,this.pos);want=p.along<-60&&p.along>-3300&&Math.abs(p.cross)<60+.12*-p.along&&this.vel.x*deck.dx+this.vel.z*deck.dz>this.speed*.9&&this.vel.y<4||this.hook>.5&&p.along<=101&&Math.abs(p.cross)<40
+   }
+  }
+  this.hook=clamp(this.hook+dt*(want?.62:-.5))
  }
  step(dt,u={}){
   if(this.crash)return
@@ -133,7 +170,7 @@ export class Flight {
   this.shake*=Math.exp(-dt*5.4)
   // Broken air over the open edge of a torn wing.
   if(hurt?.shake&&!ground)this.shake=Math.max(this.shake,.1*hurt.shake*clamp(this.ias/170,.3,1.4))
-  let rotation=(this.yaw+.68*this.bank)*clamp(v/5)*(.43/(1+v*.064))
+  let rotation=(this.yaw+.68*this.bank)*clamp(v/5)*(.43/(1+v*.064))*(this.sea&&v<7?2.6:1)
   if(ground){
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
@@ -194,6 +231,7 @@ export class Flight {
    const soft=field&&!(this.taxi&&this.deviation<16)&&!this.paved?.(this.pos)
    let roll=soft ? .14 : .018
    force-=Math.min(mass*g*(roll+this.brake*.44*(this.harm?.hyd?.35+.65*this.harm.press:1)*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
+   if(this.sea)force=this.board(force,v,dt)
    this.vel.addScaledVector(fwd,force*dt/mass)
    if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24;this.vel.x-=wx;this.vel.z-=wz}
    if(this.taxi&&v>24)this.crash='Taksi hızı aşıldı'
@@ -214,16 +252,22 @@ export class Flight {
   this.speed=this.vel.length()
   const terrain=this.surface(this.pos.x,this.pos.z)
   this.agl=this.pos.y-terrain
-  if(ground){this.pos.y=terrain;this.agl=0}
+  if(ground){
+   if(this.sea&&!this.aboard()){ground=false;this.agl=this.pos.y-terrain}
+   else{this.pos.y=terrain;this.agl=0}
+  }
   if(!ground&&this.agl<=0){
    let rate=-this.vel.y
    this.vel.x+=wx;this.vel.z+=wz // from here on the ground counts, not the air
    this.impact=rate;this.contactTime=this.time;this.touchSpeed=this.ias*kts;this.travelAtTouch=this.travel;this.touchPoint=this.pos.clone()
    const hit=stripAt(this.pos)
    this.touchdown=hit?byKey(hit.code+'-'+hit.ends[this.vel.x*hit.dx+this.vel.z*hit.dz<0?1:0]):null
-   if(this.gear<.97)this.crash='İniş takımı kapalı'
+   this.sea=!!hit?.sea
+   if(hit?.sea&&this.agl<-2.3)this.crash='Gemiye çarptın'
+   else if(!hit&&terrain<.7&&Math.abs(this.pos.x-sea.x)<4000&&Math.abs(this.pos.z-sea.z)<4000)this.crash='Denize düştün'
+   else if(this.gear<.97)this.crash='İniş takımı kapalı'
    else if(!hit)this.crash='Pist dışına iniş'
-   else if(rate>7.4||Math.abs(this.roll)>.24||this.pitch<-.09||this.pitch>.32)this.crash='Sert iniş'
+   else if(rate>(hit.sea?9.2:7.4)||Math.abs(this.roll)>.24||this.pitch<-.09||this.pitch>.32)this.crash='Sert iniş'
    else if(Math.abs(-hit.dz*this.vel.x+hit.dx*this.vel.z)>10)this.crash='Pist eksenine hizalanamadın'
    this.pos.y=terrain;this.agl=0;this.vel.y=0
    if(this.vtol){this.power=0;this.exiting=false}
@@ -231,6 +275,7 @@ export class Flight {
    this.aoa=clamp(this.pitch,0,.21)
    this.frame.setFromAxisAngle(up,-this.heading*rad);this.rollRate=0
   }
+  this.lower(dt)
   this.vertical=approach(this.vertical,this.vel.y,6,dt)
   const mainRadius=this.lightning?.41:this.phantom?.394:this.raptor?.45:this.typhoon?.355:.338
   const noseRadius=this.lightning?.3:this.phantom?.286:this.raptor?.31:this.typhoon?.235:.338*23.64/35.35

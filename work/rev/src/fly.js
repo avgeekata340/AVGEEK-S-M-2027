@@ -6,7 +6,8 @@ import {progress,summary} from './hasar.js'
 import {multiplayer} from './multiplayer.js'
 import {countermeasures} from './tedbir.js'
 import {items} from './stores.js'
-import {strips} from './airports.js'
+import {strips,deckAt} from './airports.js'
+import {anadolu} from './gemi.js'
 import {windFor,windKnots} from './traffic-control.js'
 import {escort} from './escort.js'
 import {cockpit as warnings,landing} from './uyari.js'
@@ -76,10 +77,12 @@ async function init(profile){
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)
- f.surface=t.ground;f.reset()
+ // The ground, or the flight deck of the ship.
+ const floor=(x,z)=>{spot_.x=x;spot_.z=z;const d=deckAt(spot_);return d===null?t.ground(x,z):d},spot_={x:0,z:0};floor.msl=0
+ f.surface=floor;f.reset()
  studio.mapping=T.EquirectangularReflectionMapping
  const panel3D=cockpit(cam,profile)
- const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData,canopy),cams=cameras(cam,(x,z)=>f.training?0:t.ground(x,z),prefs,profile)
+ const env=world(scene,r,t,prefs),ac=(profile.frame||(f.phantom?phantomFrame:airframe))(scene,jet,studio,profile,mobileData,canopy),cams=cameras(cam,(x,z)=>f.training?0:floor(x,z),prefs,profile)
  // The F-16 is the heaviest model; its light twin comes in after the start.
  if(ac.far&&!mobileData)fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).then(d=>d&&ac.far(d)).catch(()=>{}).finally(()=>refine(ac.root,profile.file||'f'+profile.kind))
  else refine(ac.root,profile.file||'f'+profile.kind)
@@ -102,7 +105,7 @@ async function init(profile){
   const save=lastFlight(f)
   if(!save)return
   gorev.leave()
-  restore(f,save);f.surface=f.training?()=>0:t.ground;if(f.training)gorev.range();else env.prime(f.pos);shield.resume();stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
+  restore(f,save);f.surface=f.training?()=>0:floor;if(f.training)gorev.range();else env.prime(f.pos);shield.resume();stores.reset(true);mode=f.mode;trail.reset();comms.reset(f,true)
   field.value=f.departure||'';dest.value=f.hasRoute?f.target.key:''
   el('launchMode').querySelector('[data-start="'+(mode==='apron'?'apron':'runway')+'"]').click()
   el('mapDialog').close();navigation.reset();view(0);acc=0;until=0;start(false)
@@ -141,6 +144,7 @@ async function init(profile){
  const asena=tanker({cam,studio,scene,f,el,ac,notify,audio,prefs,touch,cams,multi});multi.tanker=asena
  // Ground crew, truck and marshaller around the parked aircraft.
  const crewmen=groundCrew({scene,f,touch,notify})
+ const ship=anadolu({scene,f,t,ac,touch,floor})
  // Explosions are noted so that the replay shows them again.
  const film=replay({f,el,scene,studio,touch,cam,cams,canvas,others:()=>multi.pilots,missiles:()=>stores?.air.all||[]}),{fireball,down}=wreck
  wreck.fireball=(p,v,...more)=>{const at=p.clone(),go=v.clone();film.mark(()=>fireball(at,go,...more));return fireball(p,v,...more)}
@@ -190,8 +194,8 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    if(!war.active&&!gorev.active&&!range&&!field.value&&!dest.value)return
    if(!range)gorev.endRange(war.active||gorev.active)
    mode=field.value?el('launchMode').value:'landing'
-   f.surface=range?()=>0:t.ground
-   if(war.active){mode='runway';war.place()}else if(gorev.active){mode='runway';f.surface=t.ground;gorev.place()}else if(range){
+   f.surface=range?()=>0:floor
+   if(war.active){mode='runway';war.place()}else if(gorev.active){mode='runway';f.surface=floor;gorev.place()}else if(range){
     mode='landing';f.reset(mode,'LTAG-05')
     f.training=true;f.hasRoute=false;f.pos.set(0,490,0);f.vel.set(0,0,-146)
     gorev.range();f.frame.identity();f.aoa=.055;f.orient();f.agl=490;f.gearDown=false;f.gear=0;f.power=f.spool=.43
@@ -493,7 +497,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
    updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
-  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out);crewmen.update(flying?dt:0,cam)
+  rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);support.update(flying?dt:0,flying&&!war.out);crewmen.update(flying?dt:0,cam);ship.update(flying?dt:0,cam)
   if(flying||(dirty&&!el('mapDialog').open)){
    const {range,rate}=ending?{range:80,rate:0}:cams.update(f,dt,dirty);if(!ending)asena.camera(cam,dt);if(!ending)ac.update(f,dt,cams.mode===1,cam,canvas.height);torn.update(flying?dt:0,f.harm,f.vel);torn.place();if(war.out)ac.root.visible=false;mist.update(f,dt,cams.mode===1,day.light,cam);rubber.update(f,dt,day.light);shield.update(dt,day.light);extras();if(!ending)tanks(dt)
    if(!running&&!paused&&!f.time&&cam.aspect>1.2){
