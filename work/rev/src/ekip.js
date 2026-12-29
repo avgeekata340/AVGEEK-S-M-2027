@@ -8,7 +8,7 @@ import {sea,localPoint,worldPoint} from './airports.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const M=(c,r=.6,m=0,x={})=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,...x})
 // Half length ahead of the origin, half span and wing height, by aircraft.
-const SIZE=[[9,5.2],[11,6],[11,7],[9.5,5.7],[8.5,5.6]]
+const SIZE=[[9,5.2],[11,6],[11,7],[9.5,5.7],[8.5,5.6],[18.6,20]]
 export function fuelTruck(){
  const g=new T.Group(),body=M(0xe9eae6,.42,.05),olive=M(0x4c523d,.6),dark=M(0x15171a,.75),glass=M(0x0f161b,.08,.4),steel=M(0xb4b8ba,.32,.75),red=M(0xb3201a,.5),rubber=M(0x131313,.95),lamp=M(0xfff2d0,.3,0,{emissive:0xffe9b8,emissiveIntensity:.5}),amber=M(0xff9a1a,.4,0,{emissive:0xff8a10,emissiveIntensity:1.2})
  const kept=new Map(),put=(m,o,x=0,y=0,z=0,q)=>{if(q)o.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(...q)));o.translate(x,y,z);if(o.index)o=o.toNonIndexed();for(const n of Object.keys(o.attributes))if(n!=='position'&&n!=='normal')o.deleteAttribute(n);kept.has(m)?kept.get(m).push(o):kept.set(m,[o])}

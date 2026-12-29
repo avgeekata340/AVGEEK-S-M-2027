@@ -63,10 +63,11 @@ async function init(profile){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,98000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
- f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning
+ f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker
  if(f.lightning)el("chute").textContent="VTOL"
+ if(f.tanker){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill","tankerCall"])el(id).style.display="none"}
  const fingers=new Map()
- const {action,key:keyName}=controls(el,clear,f.lightning)
+ const {action,key:keyName}=controls(el,clear,f.lightning,f.tanker)
  const navigation=chart(el,f,clear)
  el('mapPrefs').onclick=()=>el('preferences').click();el('mapPrefs').disabled=true
  el('prefKeys').onclick=()=>{el('prefDialog').close();el('settings').click()}
@@ -74,8 +75,8 @@ async function init(profile){
  const [t,studio,{scene:jet},mobileData,canopy]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
   profile.build?{scene:profile.build()}:model(profile.file,x=>{el('bar').value=x*85}).then(data=>new GLTFLoader().parseAsync(data,'')),
-  touch&&!f.phantom&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
-  f.kind&&!f.lightning?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
+  touch&&!f.phantom&&!f.tanker&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
+  f.kind&&!f.lightning&&!f.tanker?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
  scene.add(cam)
@@ -89,14 +90,14 @@ async function init(profile){
  if(ac.far&&!mobileData)fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).then(d=>d&&ac.far(d)).catch(()=>{}).finally(()=>refine(ac.root,profile.file||'f'+profile.kind))
  else refine(ac.root,profile.file||'f'+profile.kind)
  const mist=vapor(scene,ac.root,profile.wing,prefs),rubber=tyreSmoke(scene,ac.root,profile.wheels)
- const audio=engineSound(prefs,!!f.kind);day.onThunder=d=>{if(running&&!paused)audio.thunder(d)}
+ const audio=engineSound(prefs,!!f.kind,f.tanker);day.onThunder=d=>{if(running&&!paused)audio.thunder(d)}
  const comms=radio(profile,audio,asset('telsiz.bin'),el,prefs),trail=displaySmoke(scene,profile,touch)
  // The landing light: a real beam on computers, so tarmac, markings, trees and
  // walls ahead come out of the dark. It is always there and only dims.
  const beam=touch?null:new T.SpotLight(0xfff1d8,0,900,.2,.85,1);if(beam){beam.castShadow=false;scene.add(beam,beam.target)}
  function lamps(){if(!beam)return;beam.visible=prefs.level>2
   const on=beam.visible&&f.phase!==0&&f.gearDown&&!f.crash&&ac.root.visible?f.gear*Math.max(0,1-f.agl/320)*day.night:0;beam.intensity=on<.01?0:1500*on
-  beam.position.set(0,1.1,-4.2).applyQuaternion(f.att).add(f.pos);beam.target.position.set(0,-3.2,-104).applyQuaternion(f.att).add(f.pos)}
+  beam.position.set(...(profile.lamp||[0,1.1,-4.2])).applyQuaternion(f.att).add(f.pos);beam.target.position.set(0,-3.2,-104).applyQuaternion(f.att).add(f.pos)}
  const fx=effects(audio),wreck=wrecks({scene,surface:(x,z)=>f.surface(x,z),solid:t.solids.hit,fx,touch,ear:()=>cam.position})
  let last=0,acc=0,notice='',until=0,dirty=true
  const updateRamp=departure(scene,f,el,set,msg=>notify(msg))
@@ -308,7 +309,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   // Each aircraft reports for itself, by its own name.
   const voice=CALLSIGNS[f.kind][0],raptor=f.raptor?'raptor.':'typhoon.'
   if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(voice+'.ready')}
-  const now={brake:(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown,lift:!!f.vtol,hover:!!f.vtol&&f.liftMode===1&&f.agl>4,forward:!!f.exiting&&!f.onGround,land:!!f.vtol&&f.liftMode===1&&f.onGround}
+  const now={brake:!f.tanker&&(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown,lift:!!f.vtol,hover:!!f.vtol&&f.liftMode===1&&f.agl>4,forward:!!f.exiting&&!f.onGround,land:!!f.vtol&&f.liftMode===1&&f.onGround}
   for(const k in now){if(now[k]&&told[k]===false&&!f.training)comms.call((k in LIFT?'lightning.':'typhoon.')+k);told[k]=now[k]}
   // Only the Raptor and the Typhoon hold it without reheat; the others announce the crossing itself.
   const fast=f.mach>1.02&&(f.kind!==2&&f.kind!==3||f.burner<.05)&&!f.onGround
@@ -339,8 +340,8 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
  }
  const violent=()=>!/^(Taksi hızı|Pist dışına çıktın|İrtifa|Bağlantı)/.test(f.crash)
  const actions={
-  gear:()=>notify(f.toggleGear()),speed:()=>{f.speedbrake=!f.speedbrake},
-  smoke:()=>{f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
+  gear:()=>notify(f.toggleGear()),speed:()=>{if(!f.tanker)f.speedbrake=!f.speedbrake},
+  smoke:()=>{if(f.tanker)return;f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
   chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),probe:()=>asena.probe(),wing:()=>wing.press(),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
   map:liveMap,target:liveMap,restart:()=>{if(!war.active)start(true)},pause:()=>stop()
@@ -456,6 +457,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena);el('openGorev
   press(el('parking'),f.parking)
   press(el('smoke'),f.smoke);press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.lightning?f.vtol:f.deployed);press(el('brake'),hold||key('brake'))
   if(f.lightning)set('chute',f.exiting?'Geçiş':f.liftMode>0&&f.liftMode<1?'VTOL…':f.vtol?(f.power<.47?'İniş ↓':f.power>.53?'Tırman ↑':'Askıda'):'VTOL')
+  if(f.tanker){set('chute','Flap '+f.lever);press(el('chute'),f.lever>0)}
   set('gear',f.gear>.01&&f.gear<.99?'Takım…':'Takım')
   const story=f.time<until?notice:'';set('story',story);el('story').hidden=!story
  }

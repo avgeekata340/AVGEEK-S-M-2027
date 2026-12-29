@@ -4,6 +4,7 @@ import {V,rad,up,approach,clamp} from './geo.js'
 export const names=['Takip','Kokpit','Spotter','Sinematik']
 import {solo} from './aircraft.js'
 export function cameras(cam,ground,settings={shake:1},profile=solo){
+ const big=profile.size||1
  const head=cam.userData.head=new T.Quaternion(),angles=new T.Euler(0,0,0,'YXZ')
  const [pan,down,upLimit]=profile.look.map(a=>a*rad)
  let mode=0,track=0,az=0,tilt=0,zoom=1,last=-1,spot=V(),target=V(),rel=V(0,4,22),lag=new T.Quaternion()
@@ -15,9 +16,10 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
  // Frame the actual silhouette in camera space rather than driving zoom by airspeed.
  const outline=[V(0,1.55,-7.98),V(0,5.24,6.65),V(0,5.19,5.45),V(0,1.12,6.75),V(0,2.54,6.7),V(0,3.4,-3.76)]
  for(const s of [-1,1])outline.push(V(5.08*s,2,.72),V(5.08*s,2,3.46),V(2.95*s,1.74,6.56),V(1.32*s,0,1.23))
+ if(profile.tanker){outline.length=0;outline.push(V(0,2.6,-18.6),V(0,13.2,21),V(0,12.8,17.5),V(0,4.6,22.6),V(0,5.4,-13));for(const s of [-1,1])outline.push(V(19.9*s,4.8,8.8),V(14*s,1.6,-1.6),V(6*s,5,20.5),V(3.6*s,0,0))}
  if(profile.phantom)outline.push(V(0,2,-10),V(0,5.2,8.96),V(5.9,2.1,3.6),V(-5.9,2.1,3.6),V(0,1.4,8.7))
  if(profile.typhoon)outline.push(V(0,2.3,-8.6),V(0,5.3,6.6),V(5.5,1.9,5.2),V(-5.5,1.9,5.2),V(0,2.1,7.4))
- const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,-2.73)
+ const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,profile.tanker?-13.9:-2.73)
  let aperture=0,glance=0
  const vibrationScale=matchMedia('(pointer:coarse)').matches?.32:.72
  const orbit=(dx,dy)=>{
@@ -31,7 +33,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
   snap=snap||last<0||last>f.time
   const portrait=cam.aspect<1, fit=Math.max(1,1.16/cam.aspect)
   let fov=35,rate=0,range=0,roll=0
-  const center=V(0,2,0).applyQuaternion(f.att).add(f.pos)
+  const center=V(0,profile.tanker?4.4:2,profile.tanker?1.5:0).applyQuaternion(f.att).add(f.pos)
   const vib=f.shake*.085+vibrationScale*((f.onGround?.0048*clamp(f.speed/60):.0014)+f.burner*.0028)
   const shake=V(Math.sin(f.time*31),Math.sin(f.time*43),Math.sin(f.time*37)).multiplyScalar(vib*settings.shake)
   cam.near=.36;cam.up.copy(up)
@@ -52,7 +54,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
     track=strip.id
     const dir=f.vel.x*strip.dx+f.vel.z*strip.dz<0?-1:1
     const dz=Math.max(12,strip.length*.5-120)
-    const at=worldPoint(strip,-(strip.side||1)*62,clamp(localPoint(strip,f.pos).along+dir*388,-dz,dz))
+    const at=worldPoint(strip,-(strip.side||1)*(big>1?118:62),clamp(localPoint(strip,f.pos).along+dir*388,-dz,dz))
     spot.set(at.x,strip.h+2.45,at.z)
    }
    cam.position.copy(spot)
@@ -62,7 +64,7 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
    rate=spot.clone().sub(target).normalize().dot(f.vel)
    let fwd=V(0,0,1).applyQuaternion(f.att)
    let trans=Math.abs(fwd.dot(spot.clone().sub(target).normalize()))
-   const frame=29+f.cord*12-trans*6
+   const frame=(big>1?56:29)+f.cord*12-trans*6
    fov=clamp(2/rad*Math.atan(frame*fit/(2*range*Math.max(1,cam.aspect)))*zoom,.23,57)
    aim()
    cam.near=Math.max(.4,range*.008)
@@ -78,8 +80,8 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
    const theta=az+(rear?0:-.73+.22*Math.sin(.27*f.time))-.52*f.cord
    const phi=clamp((rear?.203:.31)+tilt+.057*Math.sin(f.time*.19)*(rear?0:1),-.97,1.31)
    // Maintain clearance for the tail, plume and wing tips during high-rate rolls.
-   const dist=(rear?19.65:21.3)*(1+(f.formation||0)*(1.19+Math.max(0,1.7-cam.aspect)*.84))*(1+f.cord*.62)*fit
-   cam.near=clamp((dist-10)*.28,.48,2.4)
+   const dist=(rear?19.65:21.3)*big*(1+(f.formation||0)*(1.19+Math.max(0,1.7-cam.aspect)*.84))*(1+f.cord*.62)*fit
+   cam.near=clamp((dist-10*big)*.28,.48,2.4)
    rel.set(Math.sin(theta)*Math.cos(phi),Math.sin(phi),Math.cos(theta)*Math.cos(phi)).multiplyScalar(dist).applyQuaternion(lag)
    target.copy(center).addScaledVector(axis,-.46+f.cord*6.1+f.burner*(rear?.55:1.1))
    target.y+=rear?.41:.26

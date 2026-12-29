@@ -4,6 +4,7 @@ import {byKey,stripAt,worldPoint,onFinal,finalFor,localPoint,sea,deck,deckAt,dec
 import {V,clamp,mix,rad,approach,up} from './geo.js'
 import {handling} from './hasar.js'
 const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
+const FLAP={0:999,20:250,30:220,40:205,50:190}
 export const kts=1.943844,feet=3.28084
 export class Flight {
  constructor(surface=()=>0){ this.surface=surface;this.reset() }
@@ -15,7 +16,7 @@ export class Flight {
   // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
   // out of the way until a free flight switches them on.
   this.windX=this.windZ=0;this.safe=false;this.burns=false
-  this.fuelMax=this.fuel=this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
+  this.fuelMax=this.fuel=this.tanker?90000:this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
   const final=mode==='landing'
   // At sea: on board, hook (0 up, 1 down), the wire it has caught, launch in hand.
   this.sea=!!r.sea&&!final;this.hook=0;this.wire=null;this.boost=false;this.tilt=0
@@ -44,7 +45,10 @@ export class Flight {
    heading:0,speed:final?77.1*fast:0,ias:final?77:0,thrust:0,time:0,onGround:!final,
    hasFlown:final,chute:0,cord:0,released:false,deployed:false,touch:0,shake:0,spin:0,noseSpin:0,
    crash:'',vertical:final?-4.05*fast:0,pitch:0,roll:0,mach:0,agl:final?y0-this.surface(start.x,start.z):0,contactId:0})
-  if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.193;this.flap=20}
+  // The tanker sets its flaps by hand: lever 0, 20, 30, 40 or 50.
+  this.lever=this.tanker?final?50:20:0;this.raise=final;if(this.tanker&&!final)this.flap=20
+  if(final&&this.tanker){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.06;this.flap=50;this.power=.3;this.spool=.24}
+  else if(final){this.frame.multiply(new Quaternion().setFromAxisAngle(ax,-Math.atan2(4.05,77)));this.aoa=.193;this.flap=20}
   this.orient()
  }
  // Over to another stand of the same apron, before the engine is running.
@@ -52,7 +56,15 @@ export class Flight {
   this.slot=k;this.taxi=taxiRoute(this.origin,k);const [a,b]=this.taxi.path
   this.frame.setFromAxisAngle(up,-Math.atan2(b.x-a.x,a.z-b.z));this.pos.set(a.x,this.surface(a.x,a.z),a.z);this.vel.set(0,0,0);this.orient()
  }
+ // One button for the flap lever: down notch by notch, and from the last one up again.
+ toggleFlap(){
+  const n=[0,20,30,40,50],i=n.indexOf(this.lever);if(i<=0)this.raise=false;if(i===4)this.raise=true
+  const to=n[clamp(i+(this.raise?-1:1),0,4)]
+  if(to>this.lever&&!this.onGround&&this.ias*kts>FLAP[to])return 'Flap '+to+' için '+FLAP[to]+' kt altına in'
+  this.lever=to;return to?'Flap '+to:'Flaplar toplandı'
+ }
  toggleChute(){
+  if(this.tanker)return this.toggleFlap()
   if(this.lightning)return 'F-35B · VTOL kullan'
   if(this.deployed){this.deployed=false;this.released=true;this.detachAt=this.time;return 'Paraşüt ayrıldı'}
   if(this.power>.79)return 'Paraşüt kilitli · Yüksek gaz'
@@ -75,7 +87,7 @@ export class Flight {
  toggleGear(){
   if(this.vtol)return 'VTOL · takım açık tutuluyor'
   if(this.onGround)return 'İniş takımı yerde kilitli'
-  if(!this.gearDown && this.ias*kts>300)return 'İniş takımı kilitli · 300 kt'
+  if(!this.gearDown && this.ias*kts>(this.tanker?270:300))return 'İniş takımı kilitli · '+(this.tanker?270:300)+' kt'
   this.gearDown=!this.gearDown;return this.gearDown?'İniş takımı açılıyor':'İniş takımı toplanıyor'
  }
  orient(){
@@ -141,34 +153,42 @@ export class Flight {
    if(dry){this.vtol=false;this.exiting=false}
    this.liftMode=clamp(this.liftMode+(this.vtol?1:-1)*dt/3.6)
   }
-  this.spool=approach(this.spool,dry?0:Math.min(this.power,.8),this.power>this.spool?1.05:1.56,dt)
+  // Big fans answer slowly; their full power is all there is.
+  const want=this.tanker?this.power*.8:Math.min(this.power,.8)
+  this.spool=approach(this.spool,dry?0:want,this.tanker?(want>this.spool?.42+.5*this.spool:.8):this.power>this.spool?1.05:1.56,dt)
   this.burner=approach(this.burner,this.spool>.765?clamp((this.power-.8)*5):0,4.5,dt)
-  if(this.vtol||this.liftMode>0)this.burner=0
+  if(this.vtol||this.liftMode>0||this.tanker)this.burner=0
   this.thrust=(1250+75060*(this.spool/.8)**1.36+54690*this.burner)*density**.77*(1-.13*Math.sin(Math.min(1.5,m*2))+.20*m*m)
   if(this.phantom)this.thrust*=1-.08*clamp((this.spool-.23)*2)
   // Two F119s: it climbs and cruises harder than either of the others.
   if(this.raptor)this.thrust*=1.24
   if(this.lightning)this.thrust*=1.17
   if(this.typhoon)this.thrust*=1.16 // two EJ200s in a light airframe
+  if(this.tanker)this.thrust*=.68 // four CFM56 for some ninety tonnes
   if(this.phase<5||dry)this.thrust=0
   // Afterburner drinks about twice as much for every newton as dry power does.
+  else if(this.tanker){if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.35+this.thrust*1.1e-4))}
   else if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.1+this.thrust*(1.9e-5+2.2e-5*this.burner))*(this.phantom?1.6:this.raptor?1.9:this.typhoon?1.3:1))
   // Whatever has been shot away.
   const hurt=handling(this)
   if(hurt){this.thrust*=hurt.thrust;this.burner*=hurt.burner;u={...u,pitch:(u.pitch||0)*hurt.agile,roll:clamp((u.roll||0)*hurt.agile+(ground?0:hurt.bank),-1,1),yaw:clamp((u.yaw||0)+(ground?0:hurt.yaw),-1,1)}}
   // Clean and in the air the controls answer at once; on approach they stay gentle.
-  const agile=!ground&&this.gear<=.45
-  this.stick=approach(this.stick,u.pitch||0,agile?10:6,dt)
+  const heavy=this.tanker,agile=!heavy&&!ground&&this.gear<=.45
+  this.stick=approach(this.stick,u.pitch||0,heavy?2.6:agile?10:6,dt)
   // How far the stick itself is held, before the control law scales it.
   this.pull=approach(this.pull||0,u.pull||0,6,dt)
-  this.bank=approach(this.bank,clamp((u.roll||0)+(ground?0:this.loadBalance*.003),-1,1),agile?12:6,dt)
+  this.bank=approach(this.bank,clamp((u.roll||0)+(ground?0:this.loadBalance*.003),-1,1),heavy?3:agile?12:6,dt)
   this.yaw=approach(this.yaw,u.yaw||0,5,dt)
   this.brake=approach(this.brake,u.brake?1:0,9,dt)
   this.gear=clamp(this.gear+dt*(this.gearDown?.31:-.31)*(hurt?hurt.slow:1))
-  this.flap=approach(this.flap,this.gearDown?20*clamp((270-this.ias*kts)/50):0,1.95,dt)
+  if(heavy){
+   // Faster than the flaps may go: they come up a notch by themselves.
+   if(!ground)while(this.lever&&this.ias*kts>FLAP[this.lever]+22)this.lever=this.lever===20?0:this.lever-10
+   this.flap+=clamp(this.lever-this.flap,-3.4*dt,3.4*dt)
+  }else this.flap=approach(this.flap,this.gearDown?20*clamp((270-this.ias*kts)/50):0,1.95,dt)
   // Gear extension limits the boards until the nose has settled on rollout.
   const limit=this.gearDown&&!(ground&&this.power<.1&&Math.abs(this.pitch)<.045)?43:60
-  const command=this.speedbrake?limit*(hurt?hurt.slow:1):0
+  const command=heavy?ground&&this.contactId&&this.power<.2&&v>4?56:0:this.speedbrake?limit*(hurt?hurt.slow:1):0
   this.speedBrakeAngle+=clamp(command-this.speedBrakeAngle,-54*dt,42*dt)
   this.cord=clamp(this.cord+dt*(this.deployed?1.5:-4))
   this.chute=approach(this.chute,this.deployed?clamp((this.cord-.68)*3.125)*clamp((v-2)/16):0,4.2,dt)
@@ -181,15 +201,15 @@ export class Flight {
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
   }else{
-   this.rollRate=approach(this.rollRate,this.bank*rad*(this.gear>.45?81:this.phantom?190:this.lightning?232:this.raptor?245:this.typhoon?243:240)*clamp(this.ias/120,.32,1),this.gear>.45?6.4:12,dt)
+   this.rollRate=approach(this.rollRate,this.bank*rad*(heavy?52:this.gear>.45?81:this.phantom?190:this.lightning?232:this.raptor?245:this.typhoon?243:240)*clamp(this.ias/120,.32,1),heavy?1.7:this.gear>.45?6.4:12,dt)
    this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
   }
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
-  const slope=4.3/(1+.35*clamp((m-.85)*3)), zero=.082+.0085*this.flap
+  const slope=(heavy?4.9:4.3)/(1+.35*clamp((m-.85)*3)), zero=.082+(heavy?.0142:.0085)*this.flap
   const trim=clamp(lift.y,-1,1)
-  const gLimit=(this.gear>.5?3.9:9-.94*clamp((m-1)*2))*(hurt?hurt.g:1)
-  const cmd=clamp(trim+this.stick*(this.stick>0?(gLimit-1)*(this.gear>=.5?1:this.lightning?1.57:this.raptor?1.75:this.typhoon?1.45:1):4),-3,gLimit)
-  let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),-.18,.422)
+  const gLimit=(heavy?this.flap>5?2:2.5:this.gear>.5?3.9:9-.94*clamp((m-1)*2))*(hurt?hurt.g:1)
+  const cmd=clamp(trim+this.stick*(this.stick>0?(gLimit-1)*(this.gear>=.5?1:this.lightning?1.57:this.raptor?1.75:this.typhoon?1.45:1):heavy?1.6:4),heavy?-1:-3,gLimit)
+  let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),heavy?-.1:-.18,heavy?.27:.422)
   // Thrust vectoring: a hard pull below corner speed snaps the F-22's nose
   // far past what the others can hold, and it keeps flying there.
   const reach=this.lightning?.53:this.raptor?.66:this.typhoon?.57:0 // the canards give the Typhoon most of that
@@ -198,17 +218,17 @@ export class Flight {
   if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
   // Too slow: first the airframe shakes, then the wing lets go, the nose drops
   // and one wing goes with it. Speed brings it back.
-  const least=(66-7*this.flap/20)*(this.raptor?.66:this.lightning?.82:this.typhoon?.86:1)
+  const least=heavy?71-17*this.flap/50:(66-7*this.flap/20)*(this.raptor?.66:this.lightning?.82:this.typhoon?.86:1)
   const slow=!ground&&!this.vtol&&this.liftMode<=0&&this.ias<least&&(this.nz>.35||this.stall>.45)
   this.stall=clamp(this.stall+dt*(slow?.42+1.1*clamp((least-this.ias)/22):this.ias>least+4||ground?-1.1:-.3))
   const drop=clamp((this.stall-.5)*2.4)
   if(drop){target=mix(target,Math.min(target,.1),drop);this.rollRate+=dt*drop*1.5*Math.sin(this.time*1.7+this.pos.x*.001)}
-  this.aoa=approach(this.aoa,target,ground?(this.contactId?1.85:2.3):this.lightning?(agile?8.9:6):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:this.typhoon?8.8:7.6):4.8,dt)
+  this.aoa=approach(this.aoa,target,heavy?(ground?1.1:2.1):ground?(this.contactId?1.85:2.3):this.lightning?(agile?8.9:6):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:this.typhoon?8.8:7.6):4.8,dt)
   let cl=zero+slope*this.aoa
   if(this.aoa>.32)cl-=(this.aoa-.32)*(this.raptor?1.1:this.typhoon?1.9:3.6)
   if(drop)cl*=1-.42*drop
   const normal=qS*cl+this.thrust*Math.sin(this.aoa)
-  const cd=.019+.047*this.gear+.082*cl*cl+.033*clamp((m-.82)*4)+.01*clamp(m-1)+(.132*Math.sin(rad*this.speedBrakeAngle)**1.6)
+  const cd=heavy?.018+.045*clamp((this.ias-188)/50)+.022*this.gear+.0011*this.flap+.046*cl*cl+.42*clamp((m-.85)*4)**1.5+(.105*Math.sin(rad*this.speedBrakeAngle)**1.6):.019+.047*this.gear+.082*cl*cl+.033*clamp((m-.82)*4)+.01*clamp(m-1)+(.132*Math.sin(rad*this.speedBrakeAngle)**1.6)
   this.peak=Math.max(this.peak,this.nz);this.minG=Math.min(this.minG,this.nz);this.peakSpeed=Math.max(this.peakSpeed,this.ias*kts);this.maxAgl=Math.max(this.maxAgl,this.agl)
   let drag=qS*(cd+this.chute*this.chute*18/area)
   let force=this.thrust*Math.cos(this.aoa)-drag
@@ -273,7 +293,7 @@ export class Flight {
    else if(!hit&&terrain<.7&&Math.abs(this.pos.x-sea.x)<4000&&Math.abs(this.pos.z-sea.z)<4000)this.crash='Denize düştün'
    else if(this.gear<.97)this.crash='İniş takımı kapalı'
    else if(!hit)this.crash='Pist dışına iniş'
-   else if(rate>(hit.sea?9.2:7.4)||Math.abs(this.roll)>.24||this.pitch<-.09||this.pitch>.32)this.crash='Sert iniş'
+   else if(rate>(hit.sea?9.2:heavy?5.6:7.4)||Math.abs(this.roll)>(heavy?.17:.24)||this.pitch<-.09||this.pitch>.32)this.crash='Sert iniş'
    else if(Math.abs(-hit.dz*this.vel.x+hit.dx*this.vel.z)>10)this.crash='Pist eksenine hizalanamadın'
    this.pos.y=terrain;this.agl=0;this.vel.y=0
    if(this.vtol){this.power=0;this.exiting=false}
@@ -283,8 +303,8 @@ export class Flight {
   }
   this.lower(dt)
   this.vertical=approach(this.vertical,this.vel.y,6,dt)
-  const mainRadius=this.lightning?.41:this.phantom?.394:this.raptor?.45:this.typhoon?.355:.338
-  const noseRadius=this.lightning?.3:this.phantom?.286:this.raptor?.31:this.typhoon?.235:.338*23.64/35.35
+  const mainRadius=heavy?.62:this.lightning?.41:this.phantom?.394:this.raptor?.45:this.typhoon?.355:.338
+  const noseRadius=heavy?.48:this.lightning?.3:this.phantom?.286:this.raptor?.31:this.typhoon?.235:.338*23.64/35.35
   this.wheelOmega=approach(this.wheelOmega,ground?v/mainRadius:0,ground?25:(this.gearDown?.5:4),dt)
   // Integrate front phase before wrapping. Multiplying the wrapped main
   // phase by the radius ratio produced a half-turn jump each revolution.

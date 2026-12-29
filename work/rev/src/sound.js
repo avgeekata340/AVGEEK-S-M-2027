@@ -1,7 +1,7 @@
 import {clamp} from './geo.js'
 // All sound is synthesised. Jet broadband roar, two spool harmonics and
 // airflow have independent envelopes. No external recording or autoplay.
-export function engineSound(prefs={motor:1,wind:1},twin=false){
+export function engineSound(prefs={motor:1,wind:1},twin=false,fan=false){
  let second,secondWhine
  let ctx,master,noise,hit,rumble,low,air,flame,bearing,turbine,whine,tyres,hiss,lastTouch=0,muted=false
  function start(){
@@ -78,8 +78,11 @@ export function engineSound(prefs={motor:1,wind:1},twin=false){
   low((c?.6:1)*(.125+flow+burn*.96)*trem,(49+spool*34)*dop)
   air((c?.13:.19)*wind**1.5,(610+wind*1330)*dop)
   flame((c?.18:.56)*burn**.8*trem,(307+burn*195)*dop)
-  bearing(.011+.029*spool,(73+89*spool)*dop);turbine((c?.004:.011)*(1+spool),(407+468*spool)*dop)
-  whine(.0036*(1+spool)*(.6+Math.cos(f.time*3)*.13),(1195+spool*689)*dop)
+  if(fan){
+   // Four large fans: a deep roar, the blade tone above it, and a buzz near full power.
+   turbine((c?.008:.02)*(.4+spool),(300+620*spool)*dop);whine((c?.003:.0085)*(.5+spool),(1350+2050*spool+4*Math.sin(f.time*2.3))*dop);bearing(.014*clamp((spool-.55)*2.6)+.004,(92+61*spool)*dop)
+  }else{bearing(.011+.029*spool,(73+89*spool)*dop);turbine((c?.004:.011)*(1+spool),(407+468*spool)*dop)
+  whine(.0036*(1+spool)*(.6+Math.cos(f.time*3)*.13),(1195+spool*689)*dop)}
   tyres(f.onGround?.38*clamp(f.speed/65):0,54+Math.min(f.speed,120))
   hiss((c?.024:.098)*(.34+spool+burn)+f.chute*.15,2570*dop)
   if(f.contactId>lastTouch)hit()

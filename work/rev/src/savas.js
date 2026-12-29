@@ -32,7 +32,7 @@ const PRESETS=[
  {title:'Hattı koru',text:'Üç tankımız altı tanka karşı tutunuyor',make:()=>({air:1,home:'LTBJ',away:'LTBT',land:[{tank:3,sam:1},{tank:6,sam:0}],us:[seat('me',3,0,kit(3,true)),seat('bot',0,2)],them:[seat('bot',1,1),seat('bot',1,1)]})},
  {title:'Büyük cephe',text:'Dörde dört uçak, beşer tank, birer hava savunma',make:()=>({air:1,home:'LTBG',away:'LTBF',land:[{tank:5,sam:1},{tank:5,sam:1}],us:[seat('me',2,0,kit(2,true)),seat('bot',0,2),seat('bot',3,2),seat('bot',4,2)],them:[seat('bot',0,2),seat('bot',2,1),seat('bot',1,2),seat('bot',3,1)]})}
 ]
-let MINE=0
+let MINE=0 // the aircraft for a match; a tanker pilot takes the F-16
 const NOLAND=()=>[{tank:0,sam:0},{tank:0,sam:0}],troops=n=>n.tank+n.sam+(n.sam?1:0)
 // Airfields long enough for every aircraft.
 const fields=[...new Map(routes.filter(r=>r.length>=1700).map(r=>[r.name,r]).reverse()).values()].map(r=>({code:r.code,name:r.name,x:r.arp.x,z:r.arp.z,h:r.h})).sort((a,b)=>a.name.localeCompare(b.name,'tr'))
@@ -51,7 +51,7 @@ export function rack(plane,[a,n,b,k,g=-1,m=0]){
  return plan
 }
 export function savas({cam,f,el,multi,army,ground,notify,clear,launch,leave,flying,paused}){
- const mine=MINE=f.kind,dialog=el('savas'),set=(e,t)=>{e=typeof e==='string'?el(e):e;if(e.textContent!==t)e.textContent=t}
+ MINE=f.kind<FILES.length?f.kind:0;const mine=f.kind,dialog=el('savas'),set=(e,t)=>{e=typeof e==='string'?el(e):e;if(e.textContent!==t)e.textContent=t}
  const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
  let air=null,match=null,w=null,view='build',pick=0,drafts=[],flag=0,busy=false,ended=0,before=0,quitting=0,joined=0
  const gone=new Map()
@@ -65,7 +65,7 @@ export function savas({cam,f,el,multi,army,ground,notify,clear,launch,leave,flyi
  const seatOf=id=>match?.seats.find(s=>s.id===id),mySeat=()=>match?.seats.find(s=>s.uid===multi.id)
  // --- the scenario on the table -------------------------------------------------
  try{const s=JSON.parse(localStorage.getItem('avgeek.senaryo'));if(s){pick=s.pick|0;drafts=s.list}}catch{}
- const sound=d=>d&&[d.us,d.them].every((l,i)=>Array.isArray(l)&&l.length>=(i&&d.land?.[1]&&troops(d.land[1])?0:1)&&l.length<5&&l.every(s=>s&&PLANES[s.plane]&&RANKS[s.rank]&&Array.isArray(s.load)))&&[d.home,d.away].every(c=>fields.some(a=>a.code===c))
+ const sound=d=>d&&[d.us,d.them].every((l,i)=>Array.isArray(l)&&l.length>=(i&&d.land?.[1]&&troops(d.land[1])?0:1)&&l.length<5&&l.every(s=>s&&s.plane<FILES.length&&RANKS[s.rank]&&Array.isArray(s.load)))&&[d.home,d.away].every(c=>fields.some(a=>a.code===c))
 drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pick])pick=0
  for(const d of drafts){d.land??=NOLAND();for(const s of [...d.us,...d.them])if(s.load.length<6)s.load=[...s.load.slice(0,4),-1,0]}
  // Friends met before stay in the list, whether or not they are in the group.
@@ -170,7 +170,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
  // The chosen aircraft has to be the one on screen; otherwise the game opens again with it.
  async function enter(id,plane,own){
   // Called with "your own aircraft": the one on screen, no need to open the game again.
-  const d=own?[mine,1,...kit(mine,!!match?.seats.some(s=>s.seat>7))]:undefined;if(own)plane=mine
+  const d=own?[MINE,1,...kit(MINE,!!match?.seats.some(s=>s.seat>7))]:undefined;if(own)plane=MINE
   if(plane!==mine){
    try{localStorage.setItem('avgeek.aircraft',FILES[plane]);sessionStorage.setItem(FLAG,String(id))}catch{}
    notify('Uçağın değişiyor: '+PLANES[plane]);location.reload();return
@@ -210,7 +210,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
   if(m.status===1&&s?.ready===1&&!s.gone&&!w&&joined!==m.id)return {id:'d'+m.id,text:'Savaşın sürüyor · '+PLANES[s.d[0]],reply:yes=>{if(yes)enter(m.id,s.d[0]);else quit(m.id)}}
   if(m.status!==0||!s||s.ready||m.owner===multi.id||joined===m.id)return null
   const boss=m.seats.find(x=>x.uid===m.owner),host=boss?.name||'',own=s.d[1]===1,rival=boss&&sideOf(boss.seat)!==sideOf(s.seat);if(boss)met({id:boss.uid,name:boss.name,on:true})
-  return {id:'s'+m.id,name:host,text:host+(rival?' sana meydan okuyor · ':' seni takımına çağırıyor · ')+(own?'Kendi uçağınla ('+PLANES[mine]+')':PLANES[s.d[0]]),reply:yes=>{if(yes)enter(m.id,s.d[0],own);else quit(m.id)}}
+  return {id:'s'+m.id,name:host,text:host+(rival?' sana meydan okuyor · ':' seni takımına çağırıyor · ')+(own?'Kendi uçağınla ('+PLANES[MINE]+')':PLANES[s.d[0]]),reply:yes=>{if(yes)enter(m.id,s.d[0],own);else quit(m.id)}}
  }
  async function quit(id){quitting=id;if(joined===id)joined=0;try{await request('quit',{id})}catch{}}
  function hosting(on){

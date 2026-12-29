@@ -53,14 +53,14 @@ export function departure(scene,f,el,set,notify){
  }
  let lined=false
  function update(){
-  if(f.linedUp&&!lined)notify('Piste hizalandın · Tam gaz ver · 140 kt’de burnu kaldır')
+  if(f.linedUp&&!lined)notify('Piste hizalandın · Tam gaz ver · '+(f.tanker?155:140)+' kt’de burnu kaldır')
   lined=f.linedUp
   panel.hidden=!f.taxi;arrows.visible=!!f.taxi&&f.phase>=5&&!document.body.classList.contains('min')
   if(!f.taxi)return
   const p=f.phase,running=p===5
   set('rampCode',f.origin.code+'  /  '+f.origin.number)
   set('rampStep',running?'TAKSİ':'0'+(p+1)+' / 05')
-  set('engineN',(twinOf(f)?'2 × ':'')+Math.round(f.rpm+f.spool*48)+'%')
+  set('engineN',(f.tanker?'4 × ':twinOf(f)?'2 × ':'')+Math.round(f.rpm+f.spool*48)+'%')
   button.hidden=running;assist.hidden=!running
   el('engineBar').value=f.rpm+f.spool*48
   if(!running){

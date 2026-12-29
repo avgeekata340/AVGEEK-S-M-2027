@@ -1,0 +1,78 @@
+// The KC-135R as an aircraft to fly: profile, moving parts and lights.
+// Model: tanker.py and tanker_gear.py -> konya/tanker.bin.
+import * as T from 'three'
+import {V,clamp,glow,blob,flashes,group} from './geo.js'
+import {aircraftFinish} from './finish.js'
+const deg=Math.PI/180
+// The model hangs from its own origin; the main wheels stand under the flight position.
+export const HANG=V(0,2.9,1.4)
+export const ease=(x,a,b)=>{const k=clamp((x-a)/(b-a));return k*k*(3-2*k)}
+export const STOWED=6.5*deg // the boom under the tail, above the horizon
+export const asena={
+ tanker:true,registration:'60-0325',name:'KC-135R Asena',variant:'101. FİLO    /    HAVADA YAKIT İKMAL UÇAĞI',file:'tanker',floor:'jet',far:74,size:2.45,
+ wheels:[3.37,-.1],wing:{root:[1.9,-6.7,2.9,2.2],tip:[19.6,7.9,10.2,4.7]},smokePorts:[[-19,4.6,9],[19,4.6,9]],engines:[],decoys:{flare:[1.2,1.5,9.5],chaff:[1.2,1.5,9.8]},
+ gun:{at:[0,1,0],rounds:0,rate:55},seat:[-.53,4.13,-15.42],sight:-.05,look:[150,72,70],stick:[-.53,-.6,-.5],lamp:[0,1.5,-14.2],frame:tankerFrame
+}
+export function tankerFrame(scene,jet,studio,profile){
+ const root=group(scene),body=group(root,...HANG.toArray()),materials=new Set(),part=n=>jet.getObjectByName(n),spark=blob('#ffffff')
+ body.add(jet);let beam=null
+ jet.traverse(o=>{if(!o.isMesh)return
+  const m=o.material;o.castShadow=!/^L[VH]\d$/.test(m.name);o.receiveShadow=o.castShadow
+  if(/^L[VH]\d$/.test(m.name)){m.toneMapped=false;return}
+  if(m.name==='Beam'){beam=m;m.emissive.setHex(0xfff0d0)}
+  if(m.map)m.map.anisotropy=8;m.envMap=studio;materials.add(m)
+ })
+ const pivot=n=>{const o=part(n);o.userData.home=o.position.clone();return o}
+ const legs=['L','R'].map(k=>({leg:pivot('Main'+k),axles:[part('Axle'+k+1),part('Axle'+k+2)],brace:pivot('Brace'+k),slot:part('Slot'+k),door:pivot('Door'+k),s:k==='L'?1:-1}))
+ const nose=pivot('Nose'),steer=part('Steer'),axle=part('AxleN'),stay=pivot('BraceN'),leaves=['L','R'].map(k=>part('NoseDoor'+k))
+ const flaps=[],ailerons=[],spoilers=[],elevators=['ElevatorL','ElevatorR'].map(pivot),rudder=pivot('Rudder')
+ for(const k of 'LR'){for(const i of [1,2]){flaps.push(pivot('Flap'+i+k));ailerons.push(pivot('Aileron'+i+k))}for(const i of [1,2,3,4])spoilers.push(pivot('Spoiler'+i+k))}
+ const turn=(o,a)=>{const v=o.userData.axis;o.quaternion.setFromAxisAngle(o.userData.ax||=V(...v),a*(Math.abs(v[0])>.5?Math.sign(v[0]):1))}
+ const right=o=>/R(_\d+)?$/.test(o.name)
+ const fans=[1,2,3,4].map(i=>part('Fan'+i)),boom=part('Boom'),nozzle=part('Nozzle')
+ // A brace follows the point of the leg it is bolted to.
+ const from=V(),to=V()
+ function follow(brace,leg,at,axis){
+  from.copy(at).sub(brace.userData.home);to.copy(at).sub(leg.userData.home).applyQuaternion(leg.quaternion).add(leg.position).sub(brace.userData.home)
+  const a=axis==='z'?Math.atan2(to.y,to.x)-Math.atan2(from.y,from.x):Math.atan2(to.z,to.y)-Math.atan2(from.z,from.y)
+  brace.rotation[axis]=a;brace.scale.setScalar(to.length()/from.length())
+ }
+ const low=[V(-3.25,-1.72,-1.45),V(3.25,-1.72,-1.45)],front=V(0,-1.3,-15.28)
+ const nav=[glow(body,-19.9,1.95,7.4,0xff2e1a,.8,spark),glow(body,19.9,1.95,7.4,0x00ffa3,.8,spark),glow(body,0,1.7,21.1,0xffffff,.6,spark)]
+ const strobe=[glow(body,0,2.75,-1.5,0xff2710,1.2,spark),glow(body,0,-2.05,-2.5,0xff2710,1.2,spark)]
+ const shine=[-1,1].map(s=>glow(nose,s*.17,-.64,-.32,0xfff3d8,.9,spark))
+ let ailer=0,elev=0,rud=0,dump=0
+ boom.rotation.x=-STOWED
+ return {root,body,boom,nozzle,part,reflections(k){for(const m of materials)m.envMapIntensity=k*.72},
+  update(f,dt,inside){
+   root.position.copy(f.pos);root.quaternion.copy(f.att);root.position.y-=(f.touch||0)*.07
+   // From the flight deck nothing of the own airframe is in sight but the nose, which the cockpit draws.
+   root.visible=!inside;if(inside)return
+   const g=f.gear??1,down=g>.004
+   part('Gear').visible=true
+   for(const [i,l] of legs.entries()){
+    const swing=1-ease(g,.24,.8),door=ease(g,.02,.24)*(1-ease(g,.82,.99))
+    l.leg.visible=l.brace.visible=l.slot.visible=down
+    l.leg.rotation.z=l.s*swing*Math.PI/2;l.leg.position.copy(l.leg.userData.home);l.leg.position.x+=l.s*1.02*swing*swing;l.leg.position.y+=.3*swing*swing
+    follow(l.brace,l.leg,low[i],'z');l.door.rotation.z=l.s*door*1.5
+    for(const a of l.axles)a.rotation.x=-(f.spin||0)
+   }
+   const up=1-ease(g,.26,.84);nose.visible=stay.visible=down;nose.rotation.x=up*Math.PI/2;follow(stay,nose,front,'x')
+   for(const [i,d] of leaves.entries())turn(d,(i?1:-1)*ease(g,.02,.26)*1.62)
+   steer.rotation.y=clamp((f.yaw||0)+.65*(f.bank||0),-1,1)*-.62*(1-ease(f.ias||0,5,42))*g;axle.rotation.x=-(f.noseSpin||0)
+   // Flaps run aft on their tracks and turn down; the inner ailerons work at
+   // any speed, the outer ones only with the flaps out.
+   const flap=(f.flap||0)/50,soft=dt?1-Math.exp(-dt*7):1
+   for(const o of flaps){turn(o,flap*46*deg);o.position.copy(o.userData.home);o.position.z+=.42*Math.min(1,flap*2.2);o.position.y-=.1*flap}
+   ailer+=(clamp(f.bank||0,-1,1)-ailer)*soft;elev+=(clamp(f.stick||0,-1,1)-elev)*soft;rud+=(clamp(f.yaw||0,-1,1)-rud)*soft
+   for(const o of ailerons){const outer=o.name.includes('2')?Math.min(1,flap*3):1,s=right(o)?-1:1;turn(o,ailer*s*19*deg*outer)}
+   for(const o of elevators)turn(o,-elev*17*deg)
+   turn(rudder,rud*20*deg)
+   dump+=((f.speedBrakeAngle||0)/60-dump)*soft
+   for(const o of spoilers){const s=right(o)?1:-1;turn(o,-Math.max(dump*52,clamp(ailer*s-.12,0,1)*30)*deg)}
+   const n=.6+(f.spool||0)*42;for(const o of fans)if(f.phase!==0)o.rotation.z+=dt*(f.phase<3?0:n)
+   const on=f.phase!==0,phase=flashes(f.time||0)
+   for(const o of nav)o.visible=on;strobe[0].visible=on&&phase;strobe[1].visible=on&&flashes((f.time||0)+.6)
+   for(const o of shine)o.visible=on&&g>.97;if(beam)beam.emissiveIntensity=on&&g>.97?3:0
+  }}
+}

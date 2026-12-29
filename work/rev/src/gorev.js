@@ -274,7 +274,7 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
  // --- the training range (saha.js): everything on it can be hit, nothing on it can hurt ----
  let drill=null,refit=()=>{}
  function openRange(){
-  if(task)leave();clean();drill={hits:0,score:0,empty:0};const plane=f.lightning?-1:f.kind
+  if(task)leave();clean();drill={hits:0,score:0,empty:0};const plane=f.lightning||f.tanker?-1:f.kind
   w={id:-1,side:0,alone:true,able:()=>true,bots:crew,get targets(){return army.alive},spare:plane<0?undefined:groundKit(plane),local:{fell:(id,by)=>{const o=army.kill(id);if(o&&by===multi.id&&o.foe){drill.hits++;notify(o.name+' vuruldu · '+drill.hits+'. isabet')}}},
    mock:from=>notify('Hava savunma seni vurdu · Eğitimde hasar yok, sıradakinde chaff at ve dön'),
    // As on a real range, every bomb gets its miss distance.

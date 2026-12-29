@@ -78,7 +78,7 @@ if bpy is None:
   a=[angle((d0+d1)/2,h1)*s,angle((d0+d1)/2,h0)*s];p,q=P(d0,min(a)),P(d1,max(a));g.rounded_rectangle([*p,*q],12,outline=(78,83,87),width=w)
  hatch(-1,7.45,10.35,.13,2.06);hatch(-1,3.3,4.5,-1.2,-.5);hatch(-1,15.2,15.75,.55,1.6);hatch(1,15.2,15.75,.55,1.6);hatch(1,24.6,25.3,.2,1.5);hatch(-1,24.6,25.3,.2,1.5)
  for s in(-1,1): # wheel wells and packs below
-  for d0,d1,a0,a1 in((4.2,6.3,2.9,3.12),(17.6,21.2,2.25,3.05),(12.6,14.2,2.6,3.0)):
+  for d0,d1,a0,a1 in((2.5,5.1,2.79,3.12),(17.2,20.0,2.27,3.05),(12.6,14.2,2.6,3.0)):
    p,q=P(d0,s*a0),P(d1,s*a1);g.rectangle([p[0],min(p[1],q[1]),q[0],max(p[1],q[1])],outline=(80,85,89),width=3)
  # Radome and the dark shade before the windscreen.
  edge=[(1.62-.12*m.cos(a),a) for a in[i*m.pi/40-m.pi for i in range(81)]]
@@ -125,7 +125,8 @@ if bpy is None:
   F=lambda d,h:(ox+(d-30.5)*FX,FY0+(10.6-h)*FX)
   g.rectangle([ox,FY0,ox+985,FY0+850],fill=GREY)
   for a,b in(((33.4,3.9),(38.8,3.9)),((34.8,5.8),(39.1,5.8)),((36,7.6),(39.4,7.6)),((35.2,2.5),(38.2,8.4))):g.line([F(*a),F(*b)],fill=faint,width=2)
-  g.line([F(36.8,2.45),F(38.2,8.4),F(39.68,8.4)],fill=(64,68,72),width=5)
+  rud=lambda h,c:32.76+.646*(h-2.45)-(2.0*max(0,1-(h-2.2)/2.6)**2.4)*(1-c)+(38.55+.186*(h-2.45)-32.76-.646*(h-2.45))*c
+  g.line([F(rud(2.7,1),2.7),F(rud(2.7,.68),2.7),F(rud(8.4,.68),8.4),F(rud(8.4,1),8.4)],fill=(64,68,72),width=5)
   # Turkish flag: crescent and star by the official proportions.
   fx,fh,G=36.15,7.35,1.0;p,q=F(fx,fh),F(fx+1.5*G,fh-G);g.rectangle([*p,*q],fill=(210,22,32));K=2
   def dot(c,rr,col):x,y=(p[0]+c*FX,(p[1]+q[1])/2);g.ellipse([x-rr*FX,y-rr*FX,x+rr*FX,y+rr*FX],fill=col)
@@ -168,7 +169,9 @@ def mat(n,c,metal,rough,alpha=1,emit=None):
 SKIN=mat('Skin',(255,255,255),.12,.55);t=SKIN.node_tree;tx=t.nodes.new('ShaderNodeTexImage');tx.image=bpy.data.images.load(str(ART));t.links.new(tx.outputs[0],t.nodes['Principled BSDF'].inputs['Base Color'])
 PLAIN=mat('Plain',GREY,.12,.55);DARK=mat('Dark',(26,27,29),.1,.7);GLASS=mat('Glass',(14,18,22),.3,.08);STEEL=mat('Steel',(120,116,108),.85,.36);LIP=mat('Lip',(176,178,180),.85,.24);FAN=mat('Fan',(70,73,78),.75,.36);TUBE=mat('Tube',(196,198,198),.75,.28)
 YELLOW=mat('Yellow',(214,176,36),0,.6);GREEN=mat('Green',(38,140,70),0,.6);RED=mat('Red',(178,28,30),0,.6)
-for a in(DARK,FAN):a.use_backface_culling=False
+RUBBER=mat('Rubber',(24,24,25),0,.9);RIM=mat('Rim',(188,190,190),.7,.36);STRUT=mat('Strut',(214,216,214),.15,.4);CHROME=mat('Chrome',(222,224,226),.95,.14);WELL=mat('Well',(148,156,138),.05,.7);DISC=mat('Disc',(60,56,52),.7,.5);HOSE=mat('Hose',(18,18,19),0,.7)
+BEAM=mat('Beam',(240,240,236),.1,.2,emit=(0,0,0))
+for a in(DARK,FAN,WELL):a.use_backface_culling=False
 parts={}
 def B(d,x,h):return Vector((x,-(d-20),h)) # game axes after the exporter turns Z up into Y up
 def add(name,verts,faces,mt,uv=None,smooth=True,keep=False):
@@ -193,8 +196,16 @@ def outward(o,inside=False):
  b.to_mesh(o.data);b.free();return o
 fx,fy=ATLAS/40,1536/(2*m.pi)
 # Fuselage; the seam lies on the belly.
-N=72;ds=sorted({*[.0,.02,.05,.1,.17,.27,.4,.55,.75,1,1.25],*[1.5+.17*i for i in range(26)],*[6+i*.9 for i in range(20)],*[24+i*.6 for i in range(25)],38.7,39,39.15,39.3,39.42})
-outward(loft('Body',[[(d,*skin(d,-m.pi+2*m.pi*j/N)) for j in range(N+1)] for d in ds],SKIN,False,lambda i,j,p:(ds[i]*fx,j/N*1536),(0,1)))
+N=72;NB=(2.5,5.1);MB=(17.2,20.0);ds=sorted({2.5,5.1,17.2,20.0,*[.0,.02,.05,.1,.17,.27,.4,.55,.75,1,1.25],*[1.5+.17*i for i in range(26)],*[6+i*.9 for i in range(20)],*[24+i*.6 for i in range(25)],38.7,39,39.15,39.3,39.42})
+bodyskin=outward(loft('Body',[[(d,*skin(d,-m.pi+2*m.pi*j/N)) for j in range(N+1)] for d in ds],SKIN,False,lambda i,j,p:(ds[i]*fx,j/N*1536),(0,1)))
+def cut(o,test):
+ b=bmesh.new();b.from_mesh(o.data)
+ bmesh.ops.delete(b,geom=[f for f in b.faces if (lambda c:test(c.x,20-c.y,c.z))(f.calc_center_median())],context='FACES');b.to_mesh(o.data);b.free()
+def around(x,d,h):
+ z=body(d,4);W=body(d,3);T,Bt=body(d,1),body(d,2);e=(T-z) if h>z else (z-Bt);return m.degrees(m.atan2(abs(x)/max(W,.01),(h-z)/max(e,.01)))
+def inbay(x,d,h):
+ a=around(x,d,h);return NB[0]<d<NB[1] and a>160 or MB[0]<d<MB[1] and 130<a<175
+cut(bodyskin,lambda x,d,h:h<0 and inbay(x,d,h))
 # Windscreen panes, laid 8 mm proud of the skin.
 for s in(-1,1):
  for pane in([(1.66,.05),(1.9,.86),(2.27,.57),(2.2,.05)],[(1.97,.93),(2.46,1.06),(2.64,.64),(2.36,.585)],[(2.53,1.075),(3.1,1.1),(3.2,.74),(2.72,.655)]):
@@ -229,15 +240,52 @@ def tipplan(plan,end):
  def f(y):
   a,b=plan(y);k=1-cap(y,end);c=b-a;return a+.3*c*k,b-.12*c*k
  return f
-wy=[1.2,1.83,2.6,3.6,4.8,5.8,6.6,6.9,7.3,8.2,9.4,10.8,12.2,13.6,15,16.4,17.6,18.6,19.2,19.59,19.7,19.8,19.88,19.92,19.94]
+wy=sorted({1.2,1.83,2.6,3.6,4.8,5.8,7.3,8.2,9.4,10.4,12.2,14.6,16.4,17.6,19.2,19.59,19.7,19.8,19.88,19.92,19.94, 2.0,6.7,6.9,8.7,8.9,13.2,13.5,18.9, 3.2,4.9,5.0,6.6,9.1,11.0,11.1,13.0})
+movers={}
+def cutsurface(name,ys,plan,thick,place,uv,regions,plates,sides):
+ """A wing-like surface with its control surfaces cut out as parts of their own.
+ regions: (part, y0, y1, chord cut, hinge height share). plates: (part, y0, y1, c0, c1) lift off the top."""
+ C=sorted({*[round(c,6) for c in CH if all(abs(c-k)>.012 for r in regions for k in(r[3],)) and all(abs(c-k)>.012 for r in plates for k in r[3:5])],*[r[3] for r in regions],*[k for r in plates for k in r[3:5]]})
+ def pt(y,c,top,lift_=0):
+  le,te=plan(y);w=te-le;u=foil(c);t=thick(y);return place(le+w*c,y,(u[0] if top else u[1])*w*t+lift_)
+ U=lambda t,y,c:uv(t,y,plan(y)[0]+(plan(y)[1]-plan(y)[0])*c)
+ inside=lambda y,c:any(r[1]<y<r[2] and c>r[3] for r in regions)
+ plate=lambda y,c:any(r[1]<y<r[2] and r[3]<c<r[4] for r in plates)
+ for top in(1,0):
+  V_=[pt(y,c,top) for y in ys for c in C];UV_=[U(top,y,c) for y in ys for c in C];F_=[];n=len(C)
+  for i in range(len(ys)-1):
+   for j in range(n-1):
+    y,c=(ys[i]+ys[i+1])/2,(C[j]+C[j+1])/2
+    if inside(y,c) or top and plate(y,c):continue
+    F_.append((i*n+j,i*n+j+1,(i+1)*n+j+1,(i+1)*n+j))
+  o=add(name,V_,F_,SKIN,UV_);face(o,sides[0] if top else sides[1])
+ for part,y0,y1,c0,sh in regions:
+  Y=[y for y in ys if y0<=y<=y1];back=[c for c in C if c>=c0]
+  # cove behind the spar and the ribs that close it
+  g=[[pt(y,c0-.004,1),pt(y,c0-.03,0)] for y in Y];add(name,[p for r in g for p in r],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(Y)-1)],DARK,smooth=False)
+  for y in(y0,y1):r=[pt(y,c,1) for c in back]+[pt(y,c,0) for c in back[::-1]];add(name,r,[tuple(range(len(r)))],DARK,smooth=False)
+  q=lambda y,c,k:tuple(a+(b-a)*k for a,b in zip(pt(y,c,0),pt(y,c,1)))
+  def ring(y):return [pt(y,c,1) for c in back[::-1]]+[q(y,c0-.012,.8),q(y,c0-.02,.5),q(y,c0-.02,.5),q(y,c0-.012,.2)]+[pt(y,c,0) for c in back]
+  def ruv(y):return [U(1,y,c) for c in back[::-1]]+[U(1,y,c0)]*2+[U(0,y,c0)]*2+[U(0,y,c) for c in back]
+  e=.012;YY=[Y[0]+e,*Y[1:-1],Y[-1]-e];rr=[ring(y) for y in YY];uu=[ruv(y) for y in YY]
+  o=outward(loft(part,rr,SKIN,False,lambda i,j,p:uu[i][j],(1,1)));parts.pop(part)
+  A,Bp=q(Y[0],c0+.02,sh),q(Y[-1],c0+.02,sh);movers[part]=(o,A,Bp)
+ for part,y0,y1,c0,c1 in plates:
+  Y=[y for y in ys if y0<=y<=y1];cc=[c for c in C if c0<=c<=c1];e=.008
+  add(name,[pt(y,c,1,-.05) for y in Y for c in cc],[(i*len(cc)+j,i*len(cc)+j+1,(i+1)*len(cc)+j+1,(i+1)*len(cc)+j) for i in range(len(Y)-1) for j in range(len(cc)-1)],DARK)
+  YY=[Y[0]+e,*Y[1:-1],Y[-1]-e];g=[[pt(y,c,1,.002) for c in cc]+[pt(y,c,1,-.03) for c in cc[::-1]] for y in YY];uu=[[U(1,y,c) for c in cc+cc[::-1]] for y in YY]
+  o=outward(loft(part,g,SKIN,True,lambda i,j,p:uu[i][j],(1,1),smooth=False));parts.pop(part);movers[part]=(o,pt(Y[0],c0,1),pt(Y[-1],c0,1))
+Z=Vector((0,0,1))
 for s in(-1,1):
- for o,top in surface('Wing',wy,tipplan(wing,HALF),lambda y:taper(y)*max(.02,cap(y,HALF)),lambda d,y,z:(d,s*y,lift(y)+z+.018*(wing(y)[0]+wing(y)[1]-2*d)*max(0,1-y/HALF)),lambda t,y,d:((0 if t else 2048)+y*WX,WY0+(d-11)*WX)):face(o,Vector((0,0,1 if top else -1)))
- for o,top in surface('Stab',[.3,.8,1.6,2.6,3.6,4.6,5.4,5.7,5.8,5.9,5.98,6.03,6.05],tipplan(stab,TAIL),lambda y:.1*max(.02,cap(y,TAIL)),lambda d,y,z:(d,s*y,1.42+.135*y+z),lambda t,y,d:((1980 if t else 2620)+y*FX,FY0+(d-34.2)*FX)):face(o,Vector((0,0,1 if top else -1)))
+ k='L' if s<0 else 'R'
+ cutsurface('Wing',wy,tipplan(wing,HALF),lambda y:taper(y)*max(.02,cap(y,HALF)),lambda d,y,z:(d,s*y,lift(y)+z+.018*(wing(y)[0]+wing(y)[1]-2*d)*max(0,1-y/HALF)),lambda t,y,d:((0 if t else 2048)+y*WX,WY0+(d-11)*WX),
+  [('Flap1'+k,2.0,6.7,.74,.1),('Aileron1'+k,6.9,8.7,.76,.6),('Flap2'+k,8.9,13.2,.74,.1),('Aileron2'+k,13.5,18.9,.76,.6)],[('Spoiler1'+k,3.2,4.9,.62,.735),('Spoiler2'+k,5.0,6.6,.62,.735),('Spoiler3'+k,9.1,11.0,.62,.735),('Spoiler4'+k,11.1,13.0,.62,.735)],(Z,-Z))
+ cutsurface('Stab',[.3,.8,.9,1.6,2.6,3.6,4.6,5.4,5.75,5.8,5.9,5.98,6.03,6.05],tipplan(stab,TAIL),lambda y:.1*max(.02,cap(y,TAIL)),lambda d,y,z:(d,s*y,1.42+.135*y+z),lambda t,y,d:((1980 if t else 2620)+y*FX,FY0+(d-34.2)*FX),[('Elevator'+k,.9,5.75,.7,.5)],[],(Z,-Z))
 # Fin with its curved dorsal fillet; y stands for height here.
 def fin(h):
  le=32.76+.646*(h-2.45);k=max(0,1-(h-2.2)/2.6);le-=2.0*k**2.4;return le,38.55+(h-2.45)*.186
-fh=[2.2,2.35,2.5,2.7,2.95,3.25,3.6,4,4.5,5.2,6,7,8,9,9.7,9.95,10.08,10.18,10.25,10.29,10.3]
-for o,right in surface('Fin',fh,tipplan(fin,10.3),lambda h:(.1-.045*max(0,1-(h-2.2)/2.2))*max(.02,cap(h,10.3)),lambda d,h,z:(d,z,h),lambda t,h,d:((990 if t else 0)+(d-30.5)*FX,FY0+(10.6-h)*FX)):face(o,Vector((1 if right else -1,0,0)))
+fh=[2.2,2.35,2.5,2.7,2.95,3.25,3.6,4,4.5,5.2,6,7,8,8.4,9,9.7,9.95,10.08,10.18,10.25,10.29,10.3]
+cutsurface('Fin',fh,tipplan(fin,10.3),lambda h:(.1-.045*max(0,1-(h-2.2)/2.2))*max(.02,cap(h,10.3)),lambda d,h,z:(d,z,h),lambda t,h,d:((990 if t else 0)+(d-30.5)*FX,FY0+(10.6-h)*FX),[('Rudder',2.7,8.4,.68,.5)],[],(Vector((1,0,0)),Vector((-1,0,0))))
 def tube(name,mt,rows,at=(0,0),n=20,inside=False,caps=(1,1),sq=0,uv=None):
  """rows: d, radius, [height shift], [x radius factor]. A turned body along the airflow."""
  g=[]
@@ -284,12 +332,17 @@ for y in(-14.02,-8.28,8.28,14.02):
   bpy.context.view_layer.objects.active=fan;bpy.ops.object.join();parts.pop('Spin');parts.pop('Fan0');fans=[fan]
  else:fan=fans[0].copy();bpy.context.collection.objects.link(fan);fans.append(fan)
  fan.name='Fan%d'%len(fans);fan.location=(y,-(i0+.86-20),z)
+GEAR=(here/'tanker_gear.py').read_text()
+def fang(x,d,h):
+ z=body(d,4);return m.atan2(abs(x)/body(d,3),(h-z)/(z-body(d,2)))
 # Wing to body fairing and wheel bulge: the skin itself, swelling and dying away smoothly.
-ez=lambda t:(lambda q:q*q*(3-2*q))(max(0,min(1,t)));K=48;g=[]
-sd=[10+15.4*i/44 for i in range(45)];sa=[1.62+(2*m.pi-3.24)*j/K for j in range(K+1)]
+ez=lambda t:(lambda q:q*q*(3-2*q))(max(0,min(1,t)));K=68;g=[]
+sd=sorted({*[10+15.4*i/44 for i in range(45) if min(abs(10+15.4*i/44-k) for k in MB)>.1],*MB});sa=[m.radians(95+2.5*j) for j in range(K+1)]
 for d in sd:
  k=ez((d-10)/3.2)*ez((25.4-d)/5.2);g.append([(d,*skin(d,a,-.012+.17*k*ez((min(a,2*m.pi-a)-1.62)/.55))) for a in sa])
 o=loft('Fairing',g,SKIN,False,lambda i,j,p:(sd[i]*fx,1536*max(.004,min(.996,((sa[j]+m.pi)%(2*m.pi))/(2*m.pi)))));face(o,Vector((0,0,-1)))
+cut(o,lambda x,d,h:MB[0]<d<MB[1] and any(m.radians(130)<q<m.radians(175) for q in[fang(x,d,h)]))
+exec(GEAR)
 # Boom operator's pod with its windows looking aft.
 g=[]
 for d,w,b,t in((25.6,.3,-1.45,-1.0),(26.4,.62,-1.5,-.7),(27.4,.8,-1.47,-.5),(28.6,.84,-1.34,-.3),(29.5,.82,-1.16,-.1),(30.1,.78,-.98,0)):
@@ -327,6 +380,7 @@ for s in(-1,1): # the V vanes that fly it
  di=m.radians(42);vane=lambda y:(6.95+.55*y,7.78+.42*y);ys=[.15,.6,1.1,1.6,1.95,2.05,2.1]
  for o,top in surface('Ruddevator',ys,vane,lambda y:.11*max(.05,cap(y,2.1)),lambda d,y,z:(20+d,s*(y*m.cos(di)-z*m.sin(di)),y*m.sin(di)+z*m.cos(di)),lambda t,y,d:(3788+((2.1-y) if s>0 or t else (y-.15))/1.95*300,FY0+(10 if s<0 else 220)+(190-(d-6.95-.55*y)/.85*190 if s>0 and t else (d-6.95-.55*y)/.85*190))):face(o,Vector((-s*m.sin(di)*(1 if top else -1),0,m.cos(di)*(1 if top else -1))))
 boom=join('Boom',list(parts));boom.location=B(*HINGE)
+NOZ=1
 tube('T',TUBE,[(14.2,.062),(20-.12,.062),(20,.062)],(0,0),16,caps=(1,0));tube('T',STEEL,[(20,.075),(20.05,.1),(20.18,.1),(20.24,.075),(20.42,.07),(20.46,.045)],(0,0),18,caps=(1,1))
 for d,mt in((15.2,RED),(15.9,YELLOW),(16.6,GREEN),(17.3,GREEN),(18,YELLOW),(18.7,RED)):tube('T',mt,[(d,.0635),(d+.35,.0635)],(0,0),16,caps=(0,0))
 nozzle=join('Nozzle',list(parts));nozzle.parent=boom;nozzle.location=(0,-8.5,0)
@@ -335,7 +389,10 @@ for s,n in((-1,'V'),(1,'H')):
  for i in range(5):
   d0=6.7+i*.96;a0,a1=(m.pi-.52),(m.pi-.40);v=[(d,*skin(d,s*a,.012)) for d,a in((d0,a0),(d0+.72,a0),(d0+.72,a1),(d0,a1))]
   o=add('Lamp',v,[(0,1,2,3)],mat('L%s%d'%(n,i),(18,18,18),0,.4,emit=(0,0,0)),smooth=False);face(o,Vector((0,0,-1)));parts.pop('Lamp');o.name='L%s%d'%(n,i)
+# Control surfaces turn about their own hinge line; the axis travels with the part.
+for name,(o,a,b) in movers.items():
+ p,q=B(*a),B(*b);c=(p+q)/2;o.name=o.data.name=name;o.data.transform(Matrix.Translation(-c));o.location=c;v=(q-p).normalized();o['axis']=[v.x,v.z,-v.y]
 out=root/'konya'/'tanker.glb'
-bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_yup=True,export_apply=True,export_image_format='AUTO',export_normals=True,export_animations=False)
+bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_yup=True,export_apply=True,export_image_format='AUTO',export_normals=True,export_extras=True,export_animations=False)
 print('TRI',sum(len(p.vertices)-2 for o in bpy.data.objects if o.type=='MESH' for p in o.data.polygons),out.stat().st_size)
 if len(sys.argv)>1 and sys.argv[-1].endswith('.blend'):bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])

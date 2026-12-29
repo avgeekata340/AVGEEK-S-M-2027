@@ -1,3 +1,4 @@
+import {deckAt} from './airports.js'
 import * as T from 'three'
 import {clamp} from './geo.js'
 
@@ -138,7 +139,7 @@ export function water({scene,r,t,cam,mobile}){
   update(f,dt,light){
    if(Math.abs(f.time-looked)>2){looked=f.time;near=!f.training&&shore(f.pos)}
    if(!drawn||near&&(!mobile||++odd%2)){drawn=true;roll(f.time)}
-   const now=Math.floor(f.time*6);if(now!==checked){checked=now;wetAt=!f.training&&!f.aboard?.()&&(t.coverAt(f.pos.x,f.pos.z)>>4&3)>=2}
+   const now=Math.floor(f.time*6);if(now!==checked){checked=now;wetAt=!f.training&&deckAt(f.pos)===null&&(t.coverAt(f.pos.x,f.pos.z)>>4&3)>=2}
    const speed=Math.hypot(f.vel.x,f.vel.z),low=wetAt&&!f.onGround&&!f.crash?clamp((24-f.agl)/19):0
    const p=low*clamp((speed-55)/75),q=wetAt&&!f.onGround?clamp((30-f.agl)/22)*clamp((38-speed)/20):0
    power+=(p-power)*Math.min(1,dt*5);hover+=(q-hover)*Math.min(1,dt*3)
