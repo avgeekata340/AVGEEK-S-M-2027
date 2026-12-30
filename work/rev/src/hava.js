@@ -31,7 +31,7 @@ export function rainfall(scene){
    flakeUV=vec2(look.x,look.y*2.-1.);
    if(flakes>.5){
     v=a;
-    v.xy+=flakeUV*max(.009,.0017*d)*(.72+.64*position.y);
+    v.xy+=flakeUV*max(.012,.0024*d)*(.72+.64*position.y);
     v.xyz+=mat3(viewMatrix)*trail*look.y;
    }
    side=look.x;fade=smoothstep(near,near+1.4,d)*(1.-smoothstep(8.,12.5,d));gl_Position=projectionMatrix*v;}`,

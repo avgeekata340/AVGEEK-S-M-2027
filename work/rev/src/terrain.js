@@ -67,6 +67,10 @@ export function terrain(scene,r,t,prefs){
   hay=mix(hay,hay*vec3(.29,.64,.27),smoothstep(.1,.29,grass.g*.3+broad.g*.6+mottle*.38));
   vec4 land=mix(texture2D(biomes,xy/${cover.fine.win.toFixed(1)}+shiftFine),texture2D(biomesFar,xy/${cover.far.win.toFixed(1)}+shiftFar),smoothstep(46000.,55000.,length(xy-eye)));
   ${fields.replaceAll('CARVE',carve).replaceAll('BIOME',cover.fine.win.toFixed(1)).replaceAll('TEXEL',(60/cover.fine.win).toFixed(7))}
+  // Soft roll-off for dry land. Water and the optional snow coat use their own lighting.
+  float landLuma=dot(ground,vec3(.2126,.7152,.0722));
+  float peakLand=max(0.,landLuma-.32);
+  ground*=mix((.32+peakLand/(1.+peakLand*6.))/max(.32,landLuma),1.,wet);
   // The same centres and true axes as the contact and steering code.
   int fieldId=-1;
   vec2 airport=vec2(99999.);
@@ -149,6 +153,10 @@ export function terrain(scene,r,t,prefs){
       yellow=mix(smoothstep(.45,.80,markings.g),markings.g,smoothstep(30.,140.,range));
       red=smoothstep(.29,.74,markings.b);
     }
+    // Compress unusually bright asphalt samples before adding runway paint.
+    float roadLuma=dot(asphaltCol,vec3(.2126,.7152,.0722));
+    float shoulder=max(0.,roadLuma-.13);
+    asphaltCol*=(.13+shoulder/(1.+shoulder*12.))/max(.13,roadLuma);
     vec3 paint=vec3(.64,.626,.568)*(.63+.92*flake+gritFine*1.2+fine*.83);
     asphaltCol=mix(asphaltCol,paint,white*.93);
     asphaltCol=mix(asphaltCol,vec3(.92,.555,.065),yellow*.91);
@@ -173,7 +181,7 @@ export function terrain(scene,r,t,prefs){
   }
   // Keep cleared runways, taxi lines and open water readable in winter.
   if(snowCover>.0){
-   float coat=(1.-wet)*mix(.86,.055,blend)*(1.-smoothstep(.36,.95,steep));
+   float coat=(1.-wet)*mix(.86,.018,blend)*smoothstep(.36,.95,steep);
    ground=mix(ground,vec3(.66,.731,.79)*(.75+.31*flake+.24*mottle),coat*snowCover);
   }
   // The clouds overhead throw their shade across the land.
@@ -190,7 +198,7 @@ export function terrain(scene,r,t,prefs){
     diffuseColor.rgb=ground;
   #endif
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-  roughnessFactor=mix(mix(.98,.74+gritFine*.57,blend),.27+.22*gritFine+.2*smoothstep(4000.,30000.,range),wet);`)
+  roughnessFactor=mix(mix(.98,clamp(.74+gritFine*.57,.74,1.),blend),.27+.22*gritFine+.2*smoothstep(4000.,30000.,range),wet);`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
   #ifndef LAMBERT
    reflectedLight.indirectSpecular*=1.-.95*wet;reflectedLight.directSpecular*=1.-.9*wet;
