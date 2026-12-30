@@ -138,7 +138,8 @@ S0,S1,S2,S3=(0,-.19,-1.42),(.73,-.19,-1.18),(1.03,-.2,-.56),(1.1,-.21,.12);H0,H1
 def onplane(a,b,c,q):
  n=(V(b)-V(a)).cross(V(c)-V(a));q[2]=a[2]-(n.x*(q[0]-a[0])+n.y*(q[1]-a[1]))/n.z
 if AB: # the A350: wide panes, slim posts, the side windows reach back beside the pilots
- S0,S1,S2,S3=(0,-.2,-1.62),(.82,-.2,-1.3),(1.2,-.2,-.62),(1.3,-.2,.2);H0,H1,H2,H3=[0,.4,-1.16],[.66,.4,0],[1.0,.4,0],[0,.4,.2]
+ # The sills rise and the tops fall a little towards the sides, so that from the seat all panes stand in one line.
+ S0,S1,S2,S3=(0,-.205,-1.56),(.95,-.19,-1.34),(1.27,-.125,-.72),(1.33,-.125,.2);H0,H1,H2,H3=[0,.4,-1.16],[.79,.39,0],[1.1,.335,0],[0,.335,.2]
 onplane(S0,S1,H0,H1);onplane(S1,S2,H1,H2)
 if AB:
  n_=(V(S3)-V(S2)).cross(V(H2)-V(S2));H3[0]=S2[0]-(n_.y*(H3[1]-S2[1])+n_.z*(H3[2]-S2[2]))/n_.x;print('H3',H3)
@@ -256,7 +257,7 @@ for s in(-1,1):
 
 # --- 2. glare shield: soft black vinyl, reaching right under the windshield
 frame('Desk',(0,0,0),weight=.45)
-near=lambda x:-.735-.055*(1-abs(x/1.0)**2.6);reach=lambda x:-1.67+.38*abs(x) if AB else -1.45+.33*abs(x)
+near=lambda x:-.735-.055*(1-abs(x/1.0)**2.6);reach=lambda x:-1.62+.27*abs(x) if AB else -1.45+.33*abs(x)
 rows=[]
 for a in np.linspace(0,1,14):
  rows.append([(x,-.222+.02*m.sin(a*2.2)+.018*a,near(x)*(1-a)+reach(x)*a) for x in np.linspace(-1.0,1.0,49)])
@@ -266,7 +267,7 @@ for a in np.linspace(-.35,1,12): # rolled front edge
  q=a*pi;rows.append([(x,-.238+.0165*m.cos(q),near(x)+.004+.02*m.sin(max(0,q))-(.03 if a<-.3 else 0)) for x in np.linspace(-1.0,1.0,65)])
 sheet(LEATHER,rows,70)
 sheet(SHIELD,[[(x,-.254,near(x)) for x in np.linspace(-1,1,49)],[(x,-.262,near(x)-.12) for x in np.linspace(-1,1,49)]])
-for s in(-1,1):sheet(SHIELD,[[(s*1.0,-.25,z),(s*(1.3 if AB else 1.12),-.33,z)] for z in(-.74,-1.3 if AB else -1.1)])
+for s in(-1,1):sheet(SHIELD,[[(s*1.0,-.25,z),(s*(1.34 if AB else 1.12),-.33,z)] for z in(-.74,-1.3 if AB else -1.1)])
 for x in(-.86,-.3,.3,.86): # little floodlights under the lip
  rod(EDGE,(x,-.262,near(x)-.05),(x,-.275,near(x)-.055),.014,.012)
 

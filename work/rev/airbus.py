@@ -10,9 +10,9 @@ here=Path(__file__).resolve().parent;root=here.parents[1];ART=here/'texture'/'a3
 SRC=(here/'tanker.py').read_text()
 def part_of(a,b):i=SRC.index(a);return SRC[i:SRC.index(b,i)]
 #   d     top   bottom half width  widest at
-BODY=[(0,-1.451,-1.462,0.02,-1.46),(0.05,-1.241,-1.67,0.153,-1.46),(0.15,-1.077,-1.828,0.281,-1.45),(0.3,-0.959,-1.928,0.423,-1.43),(0.6,-0.699,-2.128,0.696,-1.39),(1,-0.322,-2.321,0.98,-1.32),(1.5,0.124,-2.479,1.296,-1.2),
- (2,0.526,-2.625,1.582,-1.05),(2.5,0.944,-2.736,1.795,-0.88),(3,1.45,-2.811,2.014,-0.7),(3.5,1.807,-2.869,2.16,-0.54),(4,2.047,-2.964,2.299,-0.4),(5,2.4,-2.994,2.484,-0.21),(6,2.635,-3.016,2.619,-0.1),
- (7,2.784,-3.035,2.723,-0.05),(8,2.888,-3.045,2.808,-0.02),(9.5,3.007,-3.045,2.914,0),(11,3.045,-3.045,2.98,0),(47,3.045,-3.045,2.98,0),(48.5,3.03,-2.86,2.98,0.06),(50,3,-2.6,2.95,0.15),
+BODY=[(0,-1.451,-1.462,0.02,-1.46),(0.05,-1.241,-1.67,0.165,-1.46),(0.15,-1.077,-1.828,0.32,-1.45),(0.3,-0.959,-1.928,0.5,-1.43),(0.6,-0.699,-2.128,0.745,-1.39),(1,-0.322,-2.321,0.95,-1.32),(1.5,0.124,-2.479,1.19,-1.2),
+ (2,0.526,-2.625,1.385,-1.05),(2.5,0.944,-2.736,1.565,-0.88),(3,1.45,-2.811,1.73,-0.7),(3.5,1.807,-2.869,1.88,-0.54),(4,2.047,-2.964,2.01,-0.4),(5,2.4,-2.994,2.25,-0.21),(6,2.635,-3.016,2.47,-0.1),
+ (7,2.784,-3.035,2.65,-0.05),(8,2.888,-3.045,2.78,-0.02),(9.5,3.007,-3.045,2.905,0),(11,3.045,-3.045,2.975,0),(47,3.045,-3.045,2.98,0),(48.5,3.03,-2.86,2.98,0.06),(50,3,-2.6,2.95,0.15),
  (52,2.91,-2.2,2.81,0.32),(54,2.79,-1.76,2.52,0.5),(56,2.63,-1.3,2.12,0.68),(58,2.45,-0.82,1.62,0.85),(60,2.27,-0.34,1.24,1),(62,2.08,0.14,1,1.14),(63.5,1.92,0.52,0.8,1.24),
  (64.5,1.76,0.78,0.52,1.28),(65,1.6,0.94,0.34,1.28),(65.26,1.44,1.12,0.16,1.28)]
 exec(part_of('_c={}','# Wing in plan'))
@@ -38,13 +38,28 @@ WLE=table([(2.4,21.35),(2.98,21.9),(3.3,22.25),(3.8,22.75),(4.7,23.5),(11.7,28.6
 WTE=table([(2.4,35.85),(8.4,36.0),(9.6,36.08),(10.9,36.35),(20.4,39.9),(28.4,43.3),(29.4,43.75),(30.2,44.15),(30.9,44.62),(31.5,45.15),(31.95,45.7),(32.2,46.12),(32.32,46.4),(HALF,46.6)])
 # The upright tip narrows with its height, not with the span.
 def rise(y):k=min(1,max(0,(y-28.9)/3.475))*.985;return 2.55*(1-m.sqrt(1-k**2.4))/(1-m.sqrt(1-.985**2.4))
-_tl=table([(.25,42.7),(.5,43.28),(.93,44.0),(1.67,44.86),(2.32,45.58),(2.55,45.98)]);_tt=table([(.25,44.5),(.5,44.74),(.93,45.14),(1.67,45.72),(2.32,46.2),(2.55,46.4)])
-def wing(y):
- h=rise(y);q=min(1,max(0,(h-.08)/.4));q=q*q*(3-2*q);return WLE(y)*(1-q)+_tl(h)*q,WTE(y)*(1-q)+_tt(h)*q
 # Height of the wing, measured on TC-LGH in the climb and set half way to its shape on the
 # ground: almost straight to 28.9 m, then one round curve that ends upright.
 def lift(y):t=max(0,y-3);return -1.72+.108*t+.0004*t*t+.5*(t/25.8)**1.3+rise(y)
 def lean(y):a=m.atan((lift(min(HALF,y+.02))-lift(y-.02))/(min(HALF,y+.02)-y+.02));return a*min(1,max(0,(y-28.9)/1.2))
+# The way along the curve from 28.9 m on: both edges, the paint and the sections of the tip follow it, so the
+# upright part is one smooth sweep that narrows towards its end.
+_way=[0]
+for _i in range(1,3476):_a=28.9+_i/1000;_way.append(_way[-1]+m.hypot(.001,lift(_a)-lift(_a-.001)))
+WAY=_way[-1]
+def way(y):
+ q=(min(HALF,y)-28.9)*1000
+ if q<=0:return 0
+ i=min(3474,int(q));return _way[i]+(_way[i+1]-_way[i])*(q-i)
+def upto(s):
+ import bisect
+ i=min(3474,max(0,bisect.bisect_left(_way,s)-1));return 28.9+(i+(s-_way[i])/(_way[i+1]-_way[i]))/1000
+def wing(y):
+ if y<=28.9:return WLE(y),WTE(y)
+ s=way(y);b=s-.6*(1-m.exp(-s/.6));r=max(0,(s-WAY+.55)/.55)
+ return WLE(28.9)+.733*s+.305*b+.25*(1-m.sqrt(max(0,1-r*r))),WTE(28.9)+.43*s+.235*b
+RED0,RED1=1.4,1.85 # where the red begins at the leading and the trailing edge
+def flat(y):return y if y<28.9 else 28.9+.77*way(y) # across the paint
 TAIL=9.395
 SLE=table([(.3,57.45),(8.3,63.22),(8.8,63.68),(9.1,64.15),(9.3,64.7),(TAIL,65.3)])
 def stab(y):return SLE(y),63.38+.366*(y-.3)
@@ -55,14 +70,25 @@ def fin(h):
 TOP=11.6
 # Windscreen, measured on TC-LHH from the left and TC-LGH from the right through the fitted
 # cameras of both photographs. Upper and lower edge as (d, degrees from the top), middle to back.
-UPPER=[(2.6,0),(2.66,12),(2.76,21),(2.92,31),(3.1,38),(3.3,44.5),(3.56,51),(3.78,58.5),(3.86,64)]
-LOWER=[(1.66,0),(1.73,13),(1.95,24),(2.23,34),(2.47,44.5),(2.73,57),(3.0,67),(3.3,71.5),(3.6,72.5),(3.8,69.5),(3.86,64)]
+# Outline of the flight deck windows in the manufacturer's three view drawing: near the middle by (x, height),
+# at the sides by (station, height). Low in the middle, high beside the first post, then slanting down and out.
+def onskin(p,by):
+ f=lambda d,z:min((abs(skin(d,m.radians(q/4))[1]-z),q/4) for q in range(0,721))[1]
+ if by=='d':return p[0],f(*p)
+ a,b=1.,4.
+ for _ in range(30):
+  c=(a+b)/2;q=skin(c,0)[1]
+  if q<p[1] or (p[0]>0 and skin(c,m.radians(f(c,p[1])))[0]<p[0]):a=c
+  else:b=c
+ return b,f(b,p[1]) if p[0] else 0
+UPPER=[onskin(p,'x') for p in((0,1.0),(.3,1.02),(.6,1.05),(.85,1.08))]+[onskin(p,'d') for p in((3.03,1.1),(3.28,1.09),(3.5,1.03),(3.66,.92),(3.75,.78),(3.77,.66))]
+LOWER=[onskin(p,'x') for p in((0,.42),(.35,.45),(.7,.51),(.98,.54))]+[onskin(p,'d') for p in((2.72,.45),(2.98,.37),(3.24,.33),(3.48,.34),(3.65,.42),(3.75,.54),(3.77,.66))]
 def along(c,t):
  """A point of a smooth curve through c, t from 0 to 1."""
  q=max(0,min(.99999,t))*(len(c)-1);i=int(q);q-=i;g=lambda n:c[n] if 0<=n<len(c) else tuple(2*c[0][e]-c[1][e] if n<0 else 2*c[-1][e]-c[-2][e] for e in(0,1))
  a,b,e,f=g(i-1),g(i),g(i+1),g(i+2);return tuple(.5*(2*b[n]+(e[n]-a[n])*q+(2*a[n]-5*b[n]+4*e[n]-f[n])*q*q+(3*b[n]-a[n]-3*e[n]+f[n])*q**3) for n in(0,1))
 # panes: from and to, along the upper and the lower edge
-PANES=[((.025,.35),(.025,.335)),((.39,.625),(.375,.57)),((.665,.985),(.61,.985))]
+PANES=[((.02,.315),(.02,.28)),((.35,.485),(.32,.555)),((.515,.985),(.595,.985))]
 def pane(q,u,v,rim=.075):
  U,V=2*u-1,2*v-1;f=max(abs(U),abs(V))/max(1e-6,(abs(U)**6+abs(V)**6)**(1/6));u,v=(1+U*f)/2,(1+V*f)/2 # round corners
  (a,b),(c,e)=q;x,y=along(UPPER,a+(b-a)*u),along(LOWER,c+(e-c)*u);v=rim+(1-2*rim)*v;return x[0]+(y[0]-x[0])*v,m.radians(x[1]+(y[1]-x[1])*v)
@@ -129,15 +155,15 @@ if bpy is None:
  mk=(20,21,24);mix=lambda t,q:tuple(x+(y-x)*q for x,y in zip(along(UPPER,t),along(LOWER,t)));pts=[(d,m.radians(a)) for d,a in [mix(.01+.95*t/60,.86) for t in range(61)]+[mix(.96-.95*t/60,.14) for t in range(61)]];g.polygon([P(d,a) for d,a in pts]+[P(d,-a) for d,a in pts[::-1]],fill=mk)
  # wing: grey box, light edges, control surface gaps
  for k,ox in enumerate((0,1980)):
-  at=lambda y,c:((ox+y*WX)*K,(WY0+(wing(y)[0]+(wing(y)[1]-wing(y)[0])*c-WD)*WX)*K)
+  at=lambda y,c:((ox+flat(y)*WX)*K,(WY0+(wing(y)[0]+(wing(y)[1]-wing(y)[0])*c-WD)*WX)*K)
   ys=[2.5,3.3,4.7,7.2,10.4,13.2,16.6,20.4,24.4,28.9]
   strip=lambda c0,c1,col,Y=ys:g.polygon([at(y,c0) for y in Y]+[at(y,c1) for y in Y[::-1]],fill=col)
   g.rectangle([ox*K,WY0*K,(ox+1970)*K,(WY0+1530)*K],fill=(202,205,208));strip(.16,.72,(186,190,194) if not k else (204,207,210))
   for c in(.16,.42,.72):g.line([at(y,c) for y in ys],fill=(172,176,180),width=3)
   for y in(6,8.6,11.5,14,16.6,19,21.6,24.4,26.8):g.line([at(y,.16),at(y,.72)],fill=(180,184,188),width=2)
-  fine=[31.08+.05*i for i in range(25)]+[32.375] # red tips
-  g.polygon([at(y,-.05) for y in fine]+[at(y,1.05) for y in fine[::-1]],fill=RED)
-  e=Image.open(ART.parent/'thy'/'kus.png').transpose(Image.TRANSPOSE).transpose(Image.ROTATE_180);cx,cy=at(31.67,.47);w_,h_=round(.5*WX*K),round(.92*WX*K);e=e.resize((w_,h_),Image.LANCZOS);im.paste((250,250,250),(round(cx-w_/2),round(cy-h_/2)),e)
+  e=Image.open(ART.parent/'thy'/'kus.png').transpose(Image.TRANSPOSE).transpose(Image.ROTATE_180);tip=[i/20 for i in range(21)] # red tips
+  g.polygon([at(upto(RED0+(WAY-RED0)*q),.05) for q in tip]+[at(upto(RED1+(WAY-RED1)*q),1.4) for q in tip[::-1]]+[at(upto(RED1),1),at(upto(RED0),.05)],fill=RED)
+  cx,cy=at(upto(2.55),.52);w_,h_=round(.77*.8*WX*K),round(.8*WX*K);e=e.resize((w_,h_),Image.LANCZOS);im.paste((250,250,250),(round(cx-w_/2),round(cy-h_/2)),e)
   for y0,y1 in((4.8,9.7),(11.6,15.4),(15.5,19.2),(19.3,22.9),(23,26),(26.1,28.8)):
    if not k:Y=[y0+(y1-y0)*i/6 for i in range(7)];g.line([at(y0,0)]+[at(y,.1 if y>6 else .08) for y in Y]+[at(y1,0)],fill=(150,155,160),width=4)
   if k:
@@ -223,6 +249,7 @@ def patch(name,mt,s,q,uv=None,o_=.006,k=8,l=None):
  o=loft(name,g,mt,False,(lambda i,j,p:uv(i/k,j/l)) if uv else None);b=o.data
  if sum(p.normal.dot(Vector((p.center.x,0,p.center.z+.3)))*p.area for p in b.polygons)<0:b.flip_normals()
  return o
+SEAL=mat('Seal',(92,97,102),.1,.5)
 for s in(-1,1):
  # the black surround as a sheet of its own, so that its edge stays clean, and a pale seal round each pane
  sheets=[(DARK,.016,[[(d,m.radians(a)) for d,a in [tuple(x*(1-j/8)+y*j/8 for x,y in zip(along(UPPER,i/60),along(LOWER,i/60))) for j in range(9)]] for i in range(60)])]
@@ -230,7 +257,7 @@ for s in(-1,1):
   def edge(q,w):
    f=lambda i,j:pane(q,i/18,j/8,w+.3*max(0,a-.6)*(i/18)**4)
    return [f(i,0) for i in range(18)]+[f(18,j) for j in range(8)]+[f(i,8) for i in range(18,0,-1)]+[f(0,j) for j in range(8,-1,-1)]
-  sheets.append((PLAIN,.022,[edge(((a-.006,b+.006),(c-.006,e+.006)),.052),edge(((a,b),(c,e)),.075)]))
+  sheets.append((SEAL,.022,[edge(((a-.006,b+.006),(c-.006,e+.006)),.052),edge(((a,b),(c,e)),.075)]))
  for mt,o_,rows in sheets:
   o=loft('Body',[[(d,*skin(d,s*a,o_)) for d,a in r] for r in rows],mt,False);b=o.data
   if sum(p.normal.dot(Vector((p.center.x,0,p.center.z+.3)))*p.area for p in b.polygons)<0:b.flip_normals()
@@ -252,11 +279,11 @@ for s in(-1,1):
  for n_,(d0,d1,a0,a1),q in(('Title',TITLE,(0,TY+(290 if s>0 else 0),2300,280)),('Reg',REG,(3340,TY+(100 if s>0 else 0),330,96)),('Star',STAR,(2940,TY+(305 if s>0 else 0),300,300)),('Kind',KIND,(3340,TY+210+(60 if s>0 else 0),380,56))):dm=(d0+d1)/2;lv=lambda d,a:angle(d,skin(dm,a)[1]);patch(n_,SKIN,s,[(d0,a0),(d1,a0),(d1,a1),(d0,a1)] if n_=='Title' else [(d0,lv(d0,a0)),(d1,lv(d1,a0)),(d1,lv(d1,a1)),(d0,lv(d0,a1))],U(*q),.007,20 if n_=='Title' else 8,8)
 exec(part_of('def foil(c)','def surface('));exec(part_of('def face(o,want)','taper='));exec(part_of('def cap(y,end)','wy=sorted'))
 taper=lambda y:.135 if y<3 else .135-.03*(y-3)/8 if y<11 else .105-.012*min(1,(y-11)/18)
-wy=sorted({1.2,2.4,2.98,3.3,3.35,3.8,3.9,4.7,6,7.2,7.3,8.4,9.6,10.4,10.6,10.9,11,11.7,13.2,15.4,15.5,17.5,20,20.3,20.6,22.5,24.4,24.5,26.5,28.4,28.8,29.3,*[29.6+.2*i for i in range(13)],32.1,32.2,32.25,32.3,32.335,32.358,32.37,HALF})
-exec(part_of('movers={}','Z=Vector'));Z=Vector((0,0,1));tipk=lambda y:1 if y<31.9 else m.sqrt(max(.004,1-((y-31.9)/.476)**2))
+wy=sorted({1.2,2.4,2.98,3.3,3.35,3.8,3.9,4.7,6,7.2,7.3,8.4,9.6,10.4,10.6,10.9,11,11.7,13.2,15.4,15.5,17.5,20,20.3,20.6,22.5,24.4,24.5,26.5,28.4,28.8,28.9,*[upto(.17*i) for i in range(1,int((WAY-.6)/.17))],*[upto(WAY-q) for q in(.6,.45,.33,.23,.15,.09,.05,.02,.005)],HALF})
+exec(part_of('movers={}','Z=Vector'));Z=Vector((0,0,1));tipk=lambda y:m.sqrt(max(.004,1-max(0,(way(y)-WAY+.3)/.3)**2))
 for s in(-1,1):
  k='L' if s<0 else 'R'
- cutsurface('Wing',wy,wing,lambda y:taper(y)*tipk(y),lambda d,y,z:(d,s*(y-z*m.sin(lean(y))),lift(y)+z*m.cos(lean(y))+.016*(wing(y)[0]+wing(y)[1]-2*d)*max(0,1-y/HALF)),lambda t,y,d:((0 if t else 1980)+y*WX,WY0+(d-WD)*WX),
+ cutsurface('Wing',wy,wing,lambda y:taper(y)*tipk(y),lambda d,y,z:(d,s*(y-z*m.sin(lean(y))),lift(y)+z*m.cos(lean(y))+.016*(wing(y)[0]+wing(y)[1]-2*d)*max(0,1-y/HALF)),lambda t,y,d:((0 if t else 1980)+flat(y)*WX,WY0+(d-WD)*WX),
   [('Flap1'+k,3.35,10.6,.87,.1),('Flap2'+k,11,20.3,.82,.1),('Aileron1'+k,20.6,24.4,.75,.6),('Aileron2'+k,24.5,28.8,.75,.6)],[('Spoiler1'+k,3.9,7.2,.755,.865),('Spoiler2'+k,7.3,10.4,.755,.865),('Spoiler3'+k,11,15.4,.7,.815),('Spoiler4'+k,15.5,20,.7,.815)],(Z,-Z))
  cutsurface('Stab',[.3,.7,1.3,2.2,3.6,5,6.4,7.6,8.3,8.7,8.8,8.95,9.1,9.2,9.3,9.35,TAIL],stab,lambda y:.1*(1 if y<9 else m.sqrt(max(.004,1-((y-9)/.396)**2))),lambda d,y,z:(d,s*y,1.25+.095*y+z),lambda t,y,d:((SO[0] if t else SO[1])+y*FX,FY0+(d-SD)*FX),[('Elevator'+k,1.3,8.7,.7,.5)],[],(Z,-Z))
 # registration on top of the right wing, read from behind
