@@ -8,7 +8,7 @@ import {sea,localPoint,worldPoint} from './airports.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const M=(c,r=.6,m=0,x={})=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,...x})
 // Half length ahead of the origin, half span and wing height, by aircraft.
-export const SIZE=[[9,5.2],[11,6],[11,7],[9.5,5.7],[8.5,5.6],[18.6,20],[16.8,18],[10.6,6.8]]
+export const SIZE=[[9,5.2],[11,6],[11,7],[9.5,5.7],[8.5,5.6],[18.6,20],[16.8,18],[10.6,6.8],[11.5,6.7],[33.4,32.4]]
 // Whoever stands in the way of a rolling aircraft runs aside, and comes back
 // when it has passed. `m.off` is how far from the own place, `free` where one may stand.
 const way=new T.Vector3()
@@ -81,6 +81,8 @@ function hoseCart(){
  for(const s of [-1,1]){const d=put(new T.CylinderGeometry(.58,.58,.05,22),0xd8d8d2,s*.48,1.22,.45);d.rotation.z=Math.PI/2;for(const k of [-.8,.8]){const w=put(new T.CylinderGeometry(.3,.3,.2,16),0x141414,s*.68,.3,k,.9);w.rotation.z=Math.PI/2}}
  put(new T.BoxGeometry(.5,.34,.06),0xe8e8e4,.3,1.35,-1.21);const o=shade(3.4,4,.7);g.add(o);return g
 }
+// Where the chocks lie: main wheels to the side, their middle, half the gap.
+const CHOCK={5:[3.37,0,1.5],6:[2.86,0,.75],9:[5.3,0,1.95]}
 export function groundCrew({scene,f,touch,notify}){
  const root=new T.Group();root.visible=false;scene.add(root)
  let made=null,wanted=false,at=V(),face=0,men=[],truck=null,hose=null,wedges=null,time=0,stage='off',since=0,rested=0,away=0,seen=0
@@ -99,7 +101,7 @@ export function groundCrew({scene,f,touch,notify}){
   if(!touch)add(OUTFITS.crew(3),wing+8.6,3,-80,'stand')}
   truck=fuelTruck();{const o=shade(11,4.6,.85);truck.add(o)}root.add(truck);if(aboard){cart=hoseCart();root.add(cart)}truck.userData.home=aboard?[5.2,3.6]:[wing+6.2,-3.4]
   const mat=M(0x17181a,.75);hose=new T.Mesh(new T.BufferGeometry(),mat);hose.castShadow=true;root.add(hose)
-  wedges=new T.Group();const w=M(0xd8a712,.7);for(const s of [-1,1])for(const k of [-1,1]){const o=new T.Mesh(chock(),w);o.position.set(s*1.25,.0,.36*k+.62);o.castShadow=true;wedges.add(o)}root.add(wedges)
+  wedges=new T.Group();const w=M(0xd8a712,.7);for(const s of [-1,1])for(const k of [-1,1]){const o=new T.Mesh(chock(),w);{const c=CHOCK[f.kind]||[1.25,.62,.36];o.position.set(s*c[0],.0,c[2]*k+c[1])};o.castShadow=true;wedges.add(o)}root.add(wedges)
  }
  function place(){
   for(const m of men){world(m.x,m.a,m.p.g.position);m.p.g.rotation.y=-(face+m.turn*Math.PI/180)}

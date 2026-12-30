@@ -33,12 +33,12 @@ export const f35={
  smokePorts:[[-5.32,2.11,3.3],[5.32,2.11,3.3]],engines:[{at:[0,1.86,5.9],yaw:-Math.PI/2,radius:.42,length:5.4,violet:true}],
  decoys:{flare:[1.29,1.61,4.4],chaff:[1.38,1.66,4.7]},gun:{at:[0,1,0],rounds:0,rate:55},seat:[0,2.78,-4.5],sight:-.107,look:[160,88,86],stick:[.465,-.64,-.485]
 }
-import {asena,kartal} from './asena.js'
-export {asena,kartal}
+import {asena,kartal,a350} from './asena.js'
+export {asena,kartal,a350}
 import {hornet} from './hornet.js'
 export {hornet}
 import {kaan} from './kaan.js'
 export {kaan}
 // The number each aircraft has online, in Story Mode and in the hangar.
-for(const [i,p] of [solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan].entries())p.kind=i
+for(const [i,p] of [solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan,a350].entries())p.kind=i
 Object.assign(solo,{name:'F-16C SOLOTÜRK',variant:'GÖSTERİ EKİBİ    /    SOLOTÜRK',file:'jet',wheels:[1.3,1.2],wing:{root:[.95,-2.3,3.1,2.0],tip:[4.55,1.55,3.2,1.92]}})

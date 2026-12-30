@@ -16,7 +16,7 @@ export class Flight {
   // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
   // out of the way until a free flight switches them on.
   this.windX=this.windZ=0;this.safe=false;this.burns=false
-  this.fuelMax=this.fuel=this.tanker?90000:this.heavy?26000:this.kaan?8600:this.hornet?6530:this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
+  this.fuelMax=this.fuel=this.airliner?110000:this.tanker?90000:this.heavy?26000:this.kaan?8600:this.hornet?6530:this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
   const final=mode==='landing'
   // At sea: on board, hook (0 up, 1 down), the wire it has caught, launch in hand.
   this.sea=!!r.sea&&!final;this.hook=0;this.wire=null;this.boost=false;this.tilt=0
@@ -58,7 +58,7 @@ export class Flight {
  }
  // One button for the flap lever: down notch by notch, and from the last one up again.
  // The 737 marks the same five notches 0, 5, 15, 30 and 40.
- flapName(v=this.lever){return this.awacs?{0:0,20:5,30:15,40:30,50:40}[v]:v}
+ flapName(v=this.lever){return this.airliner?{0:0,20:1,30:2,40:3,50:'FULL'}[v]:this.awacs?{0:0,20:5,30:15,40:30,50:40}[v]:v}
  toggleFlap(){
   const n=[0,20,30,40,50],i=n.indexOf(this.lever);if(i<=0)this.raise=false;if(i===4)this.raise=true
   const to=n[clamp(i+(this.raise?-1:1),0,4)]
@@ -176,7 +176,7 @@ export class Flight {
   if(this.heavy)this.thrust*=this.awacs?.72:.68 // big fans for a heavy aircraft
   if(this.phase<5||dry)this.thrust=0
   // Afterburner drinks about twice as much for every newton as dry power does.
-  else if(this.heavy){if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.35+this.thrust*1.1e-4)*(this.awacs?.4:1))}
+  else if(this.heavy){if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.35+this.thrust*1.1e-4)*(this.awacs?.4:this.airliner?.5:1))}
   else if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.1+this.thrust*(1.9e-5+2.2e-5*this.burner))*(this.phantom?1.6:this.raptor?1.9:this.typhoon?1.3:this.hornet?1.7:this.kaan?1.75:1))
   // Whatever has been shot away.
   const hurt=handling(this)
@@ -210,7 +210,7 @@ export class Flight {
    this.frame.premultiply(new Quaternion().setFromAxisAngle(up,-rotation*dt))
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v)
   }else{
-   this.rollRate=approach(this.rollRate,this.bank*rad*(heavy?52:this.gear>.45?81:this.phantom?190:this.lightning?232:this.hornet?225:this.kaan?238:this.raptor?245:this.typhoon?243:240)*clamp(this.ias/120,.32,1),heavy?1.7:this.gear>.45?6.4:12,dt)
+   this.rollRate=approach(this.rollRate,this.bank*rad*(this.airliner?27:heavy?52:this.gear>.45?81:this.phantom?190:this.lightning?232:this.hornet?225:this.kaan?238:this.raptor?245:this.typhoon?243:240)*clamp(this.ias/120,.32,1),heavy?1.7:this.gear>.45?6.4:12,dt)
    this.frame.multiply(new Quaternion().setFromAxisAngle(az,-this.rollRate*dt)).normalize()
   }
   let fwd=front.clone().applyQuaternion(this.frame),right=ax.clone().applyQuaternion(this.frame),lift=up.clone().applyQuaternion(this.frame)
@@ -312,8 +312,8 @@ export class Flight {
   }
   this.lower(dt)
   this.vertical=approach(this.vertical,this.vel.y,6,dt)
-  const mainRadius=heavy?.62:this.lightning?.41:this.phantom?.394:this.raptor?.45:this.hornet?.38:this.kaan?.48:this.typhoon?.355:.338
-  const noseRadius=heavy?.48:this.lightning?.3:this.phantom?.286:this.raptor?.31:this.hornet?.28:this.kaan?.28:this.typhoon?.235:.338*23.64/35.35
+  const mainRadius=this.airliner?.7:heavy?.62:this.lightning?.41:this.phantom?.394:this.raptor?.45:this.hornet?.38:this.kaan?.48:this.typhoon?.355:.338
+  const noseRadius=this.airliner?.525:heavy?.48:this.lightning?.3:this.phantom?.286:this.raptor?.31:this.hornet?.28:this.kaan?.28:this.typhoon?.235:.338*23.64/35.35
   this.wheelOmega=approach(this.wheelOmega,ground?v/mainRadius:0,ground?25:(this.gearDown?.5:4),dt)
   // Integrate front phase before wrapping. Multiplying the wrapped main
   // phase by the radius ratio produced a half-turn jump each revolution.

@@ -11,11 +11,12 @@ import {phantomFrame} from './phantom.js'
 import {Flight} from './flight.js'
 import {model,link,release} from './models.js'
 import {tankerApron} from './tankerapron.js'
+import {istanbulApron} from './istanbul.js'
 
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp,smooth=T.MathUtils.smoothstep
 // Baked files use the airframe axes: X aft, Z up. The group turns them like the jets.
 const align=o=>{o.rotation.y=-Math.PI/2;return o}
-const HOME=new T.Vector3(0,1.55,-.2),RAMP=new T.Vector3(0,4.2,1.5)
+const HOME=new T.Vector3(0,1.55,-.2),RAMP=new T.Vector3(0,4.2,1.5),WIDE=new T.Vector3(0,6.4,1)
 const floorShader={
  uniforms:{tDiffuse:{value:null},textureMatrix:{value:null},color:{value:null},light:{value:null},gloss:{value:1}},
  vertexShader:`uniform mat4 textureMatrix;varying vec4 mirror;varying vec3 world;
@@ -122,7 +123,7 @@ export function bay(canvas,report){
    // Quick swaps can load one aircraft twice; only the first copy enters the hangar.
    if(!craft.has(p.file)){
    f.phantom=!!p.phantom;f.reset();f.pos.set(0,0,0);Object.assign(f,{agl:0,burner:0,stick:0,gear:1,gearDown:true,aoa:0,ias:0,touch:0,spool:0,time:1.3});f.att.identity()
-   if(p.heavy&&!ramps[p.file]){const ramp=ramps[p.file]=tankerApron(jet,touch,()=>{wake()},p);const box=new T.Scene(),bake=new T.PMREMGenerator(r);box.add(ramp.dome.clone());ramp.env=bake.fromScene(box,0,.1,1000).texture;bake.dispose();scene.add(ramp.root)}
+   if(p.heavy&&!ramps[p.file]){const ramp=ramps[p.file]=p.airliner?istanbulApron(touch,()=>{wake()}):tankerApron(jet,touch,()=>{wake()},p);const box=new T.Scene(),bake=new T.PMREMGenerator(r);box.add(ramp.dome.clone());ramp.env=bake.fromScene(box,0,.1,1000).texture;bake.dispose();scene.add(ramp.root)}
    const holder=new T.Group();scene.add(holder)
    const plane=(p.frame||(p.phantom?phantomFrame:airframe))(holder,jet,p.heavy?ramps[p.file].env:env,p);plane.reflections(1.25)
    if(p.display){f.phase=0;Object.assign(f,{bayOpen:1,sideOpen:1,flap:0,speedBrakeAngle:0,yaw:0,bank:0,pitch:0});p.display(jet)?.then?.(()=>{r.shadowMap.needsUpdate=true;wake()})}
@@ -145,10 +146,10 @@ export function bay(canvas,report){
   outside=out;for(const k in ramps)ramps[k].root.visible=out&&ramps[k]===ramp;room.visible=stores.visible=!out;if(floor)floor.visible=!out
   scene.fog=out?ramp.fog:null;scene.environment=out?ramp.env:env;scene.environmentIntensity=out?.5:.8;r.toneMappingExposure=out?.82:1.06
   key.color.setHex(out?0xfff0d8:0xfff6ea);key.intensity=out?3.4:2.1;key.position.set(...(out?[-46,58,-52]:[13,17,-9]));fill.intensity=out?.15:.75
-  const k=out?(touch?60:88):15;Object.assign(key.shadow.camera,{left:-k,right:k,top:k*(out?.7:1),bottom:-k*(out?.7:1),near:1,far:out?230:46});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=out?.06:.02;const n=touch?1024:out?4096:2048;if(key.shadow.mapSize.x!==n){key.shadow.mapSize.setScalar(n);key.shadow.map?.dispose();key.shadow.map=null}
+  const k=out?(touch?60:88):15;Object.assign(key.shadow.camera,{left:-k,right:k,top:k*(out?.7:1),bottom:-k*(out?.7:1),near:1,far:out?260:46});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=out?.06:.02;const n=touch?1024:out?4096:2048;if(key.shadow.mapSize.x!==n){key.shadow.mapSize.setScalar(n);key.shadow.map?.dispose();key.shadow.map=null}
   cam.near=out?.5:.12;cam.far=out?1000:120;cam.updateProjectionMatrix();aim.copy(home())
  }
- const home=()=>outside?RAMP:HOME
+ const home=()=>outside?wide()?WIDE:RAMP:HOME,wide=()=>shown==='a350'||wanted==='a350'
  function drop(o){
   o.traverse(m=>{
    m.geometry?.dispose()
@@ -159,9 +160,9 @@ export function bay(canvas,report){
  const dir=new T.Vector3()
  function reach(at,yaw,lift){
   dir.set(Math.sin(yaw)*Math.cos(lift),Math.sin(lift),-Math.cos(yaw)*Math.cos(lift))
-  let far=outside?120:60
-  for(const [k,lo,hi] of outside?[['x',-110,110],['y',-20,46],['z',-70,72]]:[['x',-21.3,21.3],['y',-9,9.7],['z',-27.6,27.6]])if(Math.abs(dir[k])>1e-4)far=Math.min(far,((dir[k]>0?hi:lo)-at[k])/dir[k])
-  const s=outside?[17,6.2,22]:[6.6,2.9,10.8],o=[at.x/s[0],(at.y-2)/s[1],at.z/s[2]],d=[dir.x/s[0],dir.y/s[1],dir.z/s[2]]
+  let far=outside?wide()?175:120:60
+  for(const [k,lo,hi] of outside?wide()?[['x',-170,170],['y',-20,80],['z',-150,170]]:[['x',-110,110],['y',-20,46],['z',-70,72]]:[['x',-21.3,21.3],['y',-9,9.7],['z',-27.6,27.6]])if(Math.abs(dir[k])>1e-4)far=Math.min(far,((dir[k]>0?hi:lo)-at[k])/dir[k])
+  const s=outside?wide()?[27,10,36]:[17,6.2,22]:[6.6,2.9,10.8],o=[at.x/s[0],(at.y-2)/s[1],at.z/s[2]],d=[dir.x/s[0],dir.y/s[1],dir.z/s[2]]
   const a=d[0]**2+d[1]**2+d[2]**2,b=o[0]*d[0]+o[1]*d[1]+o[2]*d[2],c=o[0]**2+o[1]**2+o[2]**2-1
   const near=Math.max(1.5,(Math.sqrt(Math.max(0,b*b-a*c))-b)/a+.35)
   return [near,Math.max(near,far)]

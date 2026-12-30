@@ -1,10 +1,10 @@
-import {solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan} from './aircraft.js'
+import {solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan,a350} from './aircraft.js'
 import {bay} from './bay.js'
 import {release} from './models.js'
 import {recalled} from './savas.js'
 export function hangar(el,launch){
  const straight=recalled() // Story Mode has just changed the aircraft: go on without stopping here
- const fleet=[solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
+ const fleet=[solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan,a350],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
  let index=0,view=null
  try{index=Math.max(0,fleet.findIndex(p=>p.file===localStorage.getItem(storage)))}catch{}
  const hint=(matchMedia('(pointer:coarse)').matches?'SÜRÜKLE: DÖNDÜR　·　İKİ PARMAK: YAKINLAŞ':'SÜRÜKLE: DÖNDÜR　·　TEKERLEK: YAKINLAŞ')
@@ -26,10 +26,10 @@ export function hangar(el,launch){
   el('modelName').textContent=p.name
   el('variant').textContent=p.variant
   el('serial').textContent=p.registration
-  el('bayIndex').textContent='0'+(index+1)
-  for(const [id,n] of [['flagTr',undefined],['flagUs','ABD']])el(id).toggleAttribute('hidden',p.nation!==n)
-  el('nation').textContent=p.hornet?'UNITED STATES NAVY':p.lightning?'UNITED STATES MARINE CORPS':({ABD:'UNITED STATES AIR FORCE',NATO:'EUROFIGHTER'})[p.nation]||'TÜRK HAVA KUVVETLERİ'
-  el('bayPlace').textContent=p.heavy?'İNCİRLİK':'HANGAR'
+  el('bayIndex').textContent=String(index+1).padStart(2,'0')
+  for(const [id,n] of [['flagTr',undefined],['flagUs','ABD']])el(id).toggleAttribute('hidden',(p.airliner?undefined:p.nation)!==n)
+  el('nation').textContent=p.airliner?'TÜRK HAVA YOLLARI':p.hornet?'UNITED STATES NAVY':p.lightning?'UNITED STATES MARINE CORPS':({ABD:'UNITED STATES AIR FORCE',NATO:'EUROFIGHTER'})[p.nation]||'TÜRK HAVA KUVVETLERİ'
+  el('bayPlace').textContent=p.airliner?'İSTANBUL HAVALİMANI':p.heavy?'İNCİRLİK':'HANGAR'
   el('bayLine').style.transform='translateX('+index*100+'%)'
   try{localStorage.setItem(storage,p.file)}catch{}
   view?.show(p).catch(fail)
