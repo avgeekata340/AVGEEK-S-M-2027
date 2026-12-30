@@ -28,9 +28,9 @@ def wheel(c,R,w,side):
 MD=18.6;MX=3.37;MR=.62;AX=.70
 for s,k in((-1,'L'),(1,'R')):
  hub=(MD,s*MX,-.88);ax=GROUND+MR;dn=lambda d,x,h:(MD+d,s*(MX+x),h)
- rod('g_s',STRUT,dn(-.52,0,-.88),dn(.52,0,-.88),.105,.105,18)
+ rod('g_s',STRUT,dn(-.52,0,-.88),dn(.2,0,-.88),.105,.105,18)
  rod('g_s',STRUT,dn(0,0,-.80),dn(0,0,-1.62),.17,.15,24);rod('g_s',STEEL,dn(0,0,-1.6),dn(0,0,-1.66),.165,.165,24);rod('g_s',CHROME,dn(0,0,-1.64),dn(0,0,ax+.12),.105,.105,24)
- for q in(-1,1):rod('g_s',STRUT,dn(q*.44,0,-.9),dn(q*.08,0,-1.36),.06,.05,12)
+ for q in(-1,1):rod('g_s',STRUT,dn(-.44 if q<0 else .17,0,-.9),dn(q*.08,0,-1.36),.06,.05,12)
  # scissor links behind the oleo, brake hoses, uplock roller
  rod('g_s',STEEL,dn(.17,-.07,-1.5),dn(.44,-.0,-1.78),.035,.03,8);rod('g_s',STEEL,dn(.17,.07,-1.5),dn(.44,.0,-1.78),.035,.03,8);rod('g_s',STEEL,dn(.44,0,-1.78),dn(.13,0,-2.12),.035,.035,8)
  for q in(-1,1):
@@ -66,7 +66,7 @@ for s,k in((-1,'L'),(1,'R')):
  def w(y,d):
   c=B(d,s*y,-4);hs=[t.ray_cast(c,Vector((0,0,1)))[0] for t in trees];z=min([h.z for h in hs if h and h.z<1],default=-.9);return (d,s*y,z-.008)
  Y=[2.0+.215*i for i in range(9)];half=lambda y:.33 if y<2.8 else .33+.09*(y-2.8)/.92
- grid=[[w(y,MD+half(y)*(j/3-1)) for j in range(7)] for y in Y]
+ grid=[[w(y,min(wing(y)[0]+.68*(wing(y)[1]-wing(y)[0]),MD+half(y)*(j/3-1))) for j in range(7)] for y in Y]
  add('g_w',[p for r in grid for p in r],[(i*7+j,i*7+j+1,i*7+j+8,i*7+j+7) for i in range(8) for j in range(6)],DARK,smooth=False);pop('Slot'+k,(MD,s*MX,-.9),holder)
  # wheel door: the piece of belly skin, hinged beside the keel
  rows=[d for d in sd if MB[0]<=d<=MB[1]];an=[m.radians(130+2.5*j) for j in range(19)]

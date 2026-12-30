@@ -142,13 +142,7 @@ for s,k in((-1,'L'),(1,'R')):
 exec(part_of('def foil(c)','def surface('));CH=[(1-m.cos(m.pi*i/18))/2 for i in range(19)]
 exec(part_of('def surface(','taper='))
 exec(part_of('def cap(y,end)','wy=sorted'));movers={};Z=Vector((0,0,1))
-# cutsurface learns to cut leading-edge flaps too: a sixth value marks them.
-cs=part_of('def cutsurface(','Z=Vector')
-cs=cs.replace("any(r[1]<y<r[2] and c>r[3] for r in regions)","any(r[1]<y<r[2] and (c<r[3] if len(r)>5 else c>r[3]) for r in regions)")
-cs=cs.replace("for part,y0,y1,c0,sh in regions:","for part,y0,y1,c0,sh,*fr in regions:\n  sg=-1 if fr else 1")
-cs=cs.replace("back=[c for c in C if c>=c0]","back=[c for c in C if c>=c0] if not fr else [c for c in C if c<=c0][::-1]")
-cs=cs.replace("c0-.004","c0-.004*sg").replace("c0-.03","c0-.03*sg").replace("c0-.012","c0-.012*sg").replace("c0-.02,","c0-.02*sg,").replace("c0+.02","c0+.02*sg")
-exec(cs)
+NOSE=.04;exec(part_of('def solid(','Z=Vector'))
 def snagplan(y):
  le,te=wing(y);k=1-cap(y,HALF);return le+.12*k,te-.05*k
 wy=sorted({.95,1.3,1.52,1.6,1.93,1.97,2.4,2.9,3.4,3.9,4.2,4.25,4.32,4.47,4.483,4.52,4.9,5.4,5.9,6.05,6.12,6.2,6.27,6.33,6.36,HALF})
@@ -184,8 +178,8 @@ for s in(-1,1):
    for q,w in((0,.05),(.15,.7),(.5,1),(.85,.7),(1,.05)):
     d=a+L*q;c=(d-wing(y)[0])/(wing(y)[1]-wing(y)[0]);hh=lift(y)+foil(c)[0 if e>0 else 1]*thickw(y)*(wing(y)[1]-wing(y)[0]);g.append([(d,s*(y+w*.055*m.cos(m.pi*j/6)),hh+e*(w*.035*m.sin(m.pi*j/6)-.004)) for j in range(7)])
    project(face(loft('Fold',g,SKIN,False),Z*e) or parts['Fold'][-1])
- for y in(2.6,3.75,5.1):
-  e=wing(y)[1];tube('Track',LIGHTG,[(e-1.0+d,r) for d,r in((0,.02),(.15,.05),(.5,.075),(.9,.065),(1.15,.02))],(s*y,lift(y)-.09),12)
+ for y,part in((2.6,'Flap'),(3.75,'Flap'),(5.1,'Aileron')):
+  a,e=wing(y);d=a+(e-a)*(.725 if part=='Flap' else .765);carry(part+k,[(d-.5,.02),(d-.3,.055),(d,.078),(d+(e-d)*.6,.066),(e+.13,.02)],(s*y,lift(y)-.09),d,LIGHTG,12)
 # ---- canopy: windscreen and hood on one line, the bow between them
 def sill(d,x=None):
  x=curve(CW,d) if x is None else x;T,W,z=body(d,1),body(d,3),body(d,4);return z+(T-z)*m.sqrt(max(0,1-(x/W)**2))
@@ -213,7 +207,7 @@ def ball(name,mt,c,r,sq=(1,1,1),n=20):
  g=[[(c[0]+r*sq[0]*m.cos(p),c[1]+r*sq[1]*m.sin(p)*m.sin(2*m.pi*j/n),c[2]+r*sq[2]*m.sin(p)*m.cos(2*m.pi*j/n)) for j in range(n)] for p in[m.pi*(i+.02)/12.04 for i in range(13)]];return outward(loft(name,g[::-1],mt,True,None,(1,1)))
 ball('Pilot',HELMET,(5.33,0,3.13),.135,(1.05,.92,1));ball('Pilot',VISOR,(5.285,0,3.13),.13,(1,.86,.72));ball('Pilot',DARK,(5.2,0,3.05),.06,(1,1,1.1),12)
 outward(loft('Pilot',[[(5.36+.1*m.cos(q)*k,w*m.sin(q),h) for q in[2*m.pi*j/16 for j in range(16)]] for h,w,k in((2.2,.18,1.2),(2.5,.2,1.4),(2.78,.235,1.4),(2.92,.19,1.1),(3.02,.07,.7))],SUIT,True,None,(1,1)))
-for s in(-1,1):rod('Pilot',SUIT,(5.34,s*.22,2.84),(5.05,s*.27,2.5),.06,.05);rod('Pilot',SUIT,(5.05,s*.27,2.5),(4.75,s*.2,2.45),.05,.04)
+for s in(-1,1):rod('Pilot',SUIT,(5.34,s*.22,2.84),(5.05,s*.27,2.5),.06,.05);rod('Pilot',SUIT,(5.05,s*.27,2.5),(4.79,s*.2,2.46),.05,.045);ball('Pilot',DARK,(4.75,s*.195,2.47),.058,(1.25,.8,.9),12);ball('Pilot',SUIT,(5.05,s*.27,2.5),.056,(1,1,1),12);ball('Pilot',SUIT,(5.34,s*.21,2.83),.075,(1,1,1),12)
 # ---- small parts: blade aerials, probes, vents
 exec(part_of('def blade(d','for d in(6.2'))
 if len(sys.argv)<2 or sys.argv[-1]!='shape':exec((here/'hornet_gear.py').read_text())

@@ -65,7 +65,7 @@ export function hornetFrame(scene,jet,studio,profile){
    bank+=(clamp(f.bank||0,-1,1)-bank)*k;pull+=(clamp(f.stick||0,-1,1)-pull)*k;yaw+=(clamp(f.yaw||0,-1,1)-yaw)*k
    const lead=clamp(Math.max(flap*.7,((f.aoa||0)-.05)*3.4))
    for(const i of [0,1]){const s=i?1:-1
-    turn(flaps[i],flap*36*deg);turn(ail[i],(flap*24-s*bank*20-brake*18)*deg);turn(stabs[i],(-pull*15-s*bank*6-(f.aoa||0)*9)*deg)
+    turn(flaps[i],flap*36*deg);{const o=flaps[i],h=o.userData.home||=o.position.clone();o.position.copy(h);o.position.z+=o.userData.run*flap*.6;o.position.y-=o.userData.drop*flap*.6}turn(ail[i],(flap*24-s*bank*20-brake*18)*deg);turn(stabs[i],(-pull*15-s*bank*6-(f.aoa||0)*9)*deg)
     // Both rudders swing outwards as the speed brake, inwards for take-off.
     turn(rud[i],(yaw*22+s*(brake*32-flap*(f.onGround?18:0)))*deg)}
    for(const o of lef)turn(o,-lead*30*deg)

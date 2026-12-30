@@ -71,7 +71,7 @@ export function tankerFrame(scene,jet,studio,profile){
    // Flaps run aft on their tracks and turn down; the inner ailerons work at
    // any speed, the outer ones only with the flaps out.
    const flap=(f.flap||0)/50,soft=dt?1-Math.exp(-dt*7):1
-   for(const o of flaps){turn(o,flap*46*deg);o.position.copy(o.userData.home);o.position.z+=.42*Math.min(1,flap*2.2);o.position.y-=.1*flap}
+   for(const o of flaps){turn(o,flap*46*deg);o.position.copy(o.userData.home);o.position.z+=o.userData.run*Math.min(1,flap*2.2);o.position.y-=o.userData.drop*Math.min(1,flap*1.6)}
    ailer+=(clamp(f.bank||0,-1,1)-ailer)*soft;elev+=(clamp(f.stick||0,-1,1)-elev)*soft;rud+=(clamp(f.yaw||0,-1,1)-rud)*soft
    for(const o of ailerons){const outer=o.name.includes('2')?Math.min(1,flap*3):1,s=right(o)?-1:1;turn(o,ailer*s*19*deg*outer)}
    for(const o of elevators)turn(o,-elev*17*deg)

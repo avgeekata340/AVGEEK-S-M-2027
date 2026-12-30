@@ -167,11 +167,11 @@ def mat(n,c,metal,rough,alpha=1,emit=None):
  if emit:s.inputs['Emission Color'].default_value=(*lin(emit),1);s.inputs['Emission Strength'].default_value=1
  a.use_backface_culling=True;return a
 SKIN=mat('Skin',(255,255,255),.12,.55);t=SKIN.node_tree;tx=t.nodes.new('ShaderNodeTexImage');tx.image=bpy.data.images.load(str(ART));t.links.new(tx.outputs[0],t.nodes['Principled BSDF'].inputs['Base Color'])
-PLAIN=mat('Plain',GREY,.12,.55);DARK=mat('Dark',(26,27,29),.1,.7);GLASS=mat('Glass',(14,18,22),.3,.08);STEEL=mat('Steel',(120,116,108),.85,.36);LIP=mat('Lip',(176,178,180),.85,.24);FAN=mat('Fan',(70,73,78),.75,.36);TUBE=mat('Tube',(196,198,198),.75,.28)
+PLAIN=mat('Plain',GREY,.12,.55);DARK=mat('Dark',(26,27,29),.1,.7);COVE=mat('Cove',(92,96,99),.08,.75);GLASS=mat('Glass',(14,18,22),.3,.08);STEEL=mat('Steel',(120,116,108),.85,.36);LIP=mat('Lip',(176,178,180),.85,.24);FAN=mat('Fan',(70,73,78),.75,.36);TUBE=mat('Tube',(196,198,198),.75,.28)
 YELLOW=mat('Yellow',(214,176,36),0,.6);GREEN=mat('Green',(38,140,70),0,.6);RED=mat('Red',(178,28,30),0,.6)
 RUBBER=mat('Rubber',(24,24,25),0,.9);RIM=mat('Rim',(188,190,190),.7,.36);STRUT=mat('Strut',(214,216,214),.15,.4);CHROME=mat('Chrome',(222,224,226),.95,.14);WELL=mat('Well',(148,156,138),.05,.7);DISC=mat('Disc',(60,56,52),.7,.5);HOSE=mat('Hose',(18,18,19),0,.7)
 BEAM=mat('Beam',(240,240,236),.1,.2,emit=(0,0,0))
-for a in(DARK,FAN,WELL):a.use_backface_culling=False
+for a in(DARK,COVE,FAN,WELL):a.use_backface_culling=False
 parts={}
 def B(d,x,h):return Vector((x,-(d-20),h)) # game axes after the exporter turns Z up into Y up
 def add(name,verts,faces,mt,uv=None,smooth=True,keep=False):
@@ -241,39 +241,71 @@ def tipplan(plan,end):
   a,b=plan(y);k=1-cap(y,end);c=b-a;return a+.3*c*k,b-.12*c*k
  return f
 wy=sorted({1.2,1.83,2.6,3.6,4.8,5.8,7.3,8.2,9.4,10.4,12.2,14.6,16.4,17.6,19.2,19.59,19.7,19.8,19.88,19.92,19.94, 2.0,6.7,6.9,8.7,8.9,13.2,13.5,18.9, 3.2,4.9,5.0,6.6,9.1,11.0,11.1,13.0})
-movers={}
+movers={};NOSE=.055 # chord share of a flap that lies under the lip of the wing
+def solid(o):
+ """Faces outward for a closed part whose edges only touch: the sign of its volume decides."""
+ outward(o);me=o.data
+ if sum(p.center.dot(p.normal)*p.area for p in me.polygons)<0:me.flip_normals()
+ return o
+def carry(part,rows,at,split,mt,n=14):
+ """A flap track fairing: the front stays on the wing, the rear travels with the flap."""
+ rr=lambda d:next(a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]) for a,b in zip(rows,rows[1:]) if a[0]<=d<=b[0]);r=rr(split)
+ tube('Track',mt,[q for q in rows if q[0]<split-.12]+[(split-.1,r*.97),(split-.03,r*.85),(split,r*.6)],at,n)
+ o=tube('Track_',mt,[(split+.01,r*.6),(split+.05,r*.95)]+[q for q in rows if q[0]>split+.12],at,n);parts.pop('Track_');m_=movers[part][0]
+ # one material for the whole part: the fairing takes its grey from the middle of the flap's underside
+ me=m_.data;f=max((p for p in me.polygons if p.normal.z<-.3),key=lambda p:p.area);uv=sum((me.uv_layers[0].data[i].uv for i in f.loop_indices),Vector((0,0)))/len(f.loop_indices)
+ o.data.materials.clear();o.data.materials.append(SKIN)
+ for l in o.data.uv_layers[0].data:l.uv=uv
+ bpy.ops.object.select_all(action='DESELECT');o.select_set(True);m_.select_set(True);bpy.context.view_layer.objects.active=m_;bpy.ops.object.join()
 def cutsurface(name,ys,plan,thick,place,uv,regions,plates,sides):
  """A wing-like surface with its control surfaces cut out as parts of their own.
- regions: (part, y0, y1, chord cut, hinge height share). plates: (part, y0, y1, c0, c1) lift off the top."""
- C=sorted({*[round(c,6) for c in CH if all(abs(c-k)>.012 for r in regions for k in(r[3],)) and all(abs(c-k)>.012 for r in plates for k in r[3:5])],*[r[3] for r in regions],*[k for r in plates for k in r[3:5]]})
+ regions: (part, y0, y1, chord cut, hinge height share[, 1 for a leading edge]). A hinge share under .3 marks
+ a flap: it gets a round nose that hides under the lip of the wing. plates: (part, y0, y1, c0, c1) lift off the top."""
+ nose=lambda r:NOSE if r[4]<.3 and len(r)<6 else 0
+ keys=[*[k for r in regions for k in((r[3],r[3]-nose(r)) if nose(r) else (r[3],))],*[k for r in plates for k in r[3:5]]]
+ C=sorted({*[round(c,6) for c in CH if all(abs(c-k)>.012 for k in keys)],*keys})
  def pt(y,c,top,lift_=0):
   le,te=plan(y);w=te-le;u=foil(c);t=thick(y);return place(le+w*c,y,(u[0] if top else u[1])*w*t+lift_)
  U=lambda t,y,c:uv(t,y,plan(y)[0]+(plan(y)[1]-plan(y)[0])*c)
- inside=lambda y,c:any(r[1]<y<r[2] and c>r[3] for r in regions)
+ inside=lambda y,c,top:any(r[1]<y<r[2] and (c<r[3] if len(r)>5 else c>r[3]-(0 if top else nose(r))) for r in regions)
  plate=lambda y,c:any(r[1]<y<r[2] and r[3]<c<r[4] for r in plates)
  for top in(1,0):
   V_=[pt(y,c,top) for y in ys for c in C];UV_=[U(top,y,c) for y in ys for c in C];F_=[];n=len(C)
   for i in range(len(ys)-1):
    for j in range(n-1):
     y,c=(ys[i]+ys[i+1])/2,(C[j]+C[j+1])/2
-    if inside(y,c) or top and plate(y,c):continue
+    if inside(y,c,top) or top and plate(y,c):continue
     F_.append((i*n+j,i*n+j+1,(i+1)*n+j+1,(i+1)*n+j))
   o=add(name,V_,F_,SKIN,UV_);face(o,sides[0] if top else sides[1])
- for part,y0,y1,c0,sh in regions:
-  Y=[y for y in ys if y0<=y<=y1];back=[c for c in C if c>=c0]
-  # cove behind the spar and the ribs that close it
-  g=[[pt(y,c0-.004,1),pt(y,c0-.03,0)] for y in Y];add(name,[p for r in g for p in r],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(Y)-1)],DARK,smooth=False)
-  for y in(y0,y1):r=[pt(y,c,1) for c in back]+[pt(y,c,0) for c in back[::-1]];add(name,r,[tuple(range(len(r)))],DARK,smooth=False)
-  q=lambda y,c,k:tuple(a+(b-a)*k for a,b in zip(pt(y,c,0),pt(y,c,1)))
-  def ring(y):return [pt(y,c,1) for c in back[::-1]]+[q(y,c0-.012,.8),q(y,c0-.02,.5),q(y,c0-.02,.5),q(y,c0-.012,.2)]+[pt(y,c,0) for c in back]
-  def ruv(y):return [U(1,y,c) for c in back[::-1]]+[U(1,y,c0)]*2+[U(0,y,c0)]*2+[U(0,y,c) for c in back]
+ q=lambda y,c,k:tuple(a+(b-a)*k for a,b in zip(pt(y,c,0),pt(y,c,1)))
+ for r_ in regions:
+  part,y0,y1,c0,sh=r_[:5];front=len(r_)>5;n=nose(r_);Y=[y for y in ys if y0<=y<=y1]
+  tau=lambda y:(foil(c0)[0]-foil(c0)[1])*thick(y)
+  back=[c for c in C if (c<=c0 if front else c>=c0)]
+  if not front:back=back[::-1]
+  # back runs from the free edge to the cut; the points behind it close the part inside the wing
+  if front:mid=lambda y:[(c0+tau(y)*m.sin(a),.985*m.cos(a)) for a in(.14,.28,.42,.56,.68)]+[(c0+.003,.03)]
+  elif n:mid=lambda y:[(c0-n*a,k) for a,k in((.2,.86),(.5,.76),(.78,.65),(.95,.55),(1,.42),(.95,.27),(.85,.14),(.68,.04),(.5,0))]
+  else:mid=lambda y:[(c0-.012,.8),(c0-.02,.5),(c0-.012,.2)]
+  # the cove the part leaves behind, and the ribs that close it
+  if front:cv=lambda y:[(c0,.985),(c0+tau(y)*.8,.97),(c0+tau(y)*.8,0)]
+  elif n:cv=lambda y:[(c0,.985),(c0-n*.3,.91),(c0-n-.008,.88),(c0-n-.008,0)]
+  else:cv=lambda y:[(c0-.004,1),(c0-.03,0)]
+  CV=COVE
+  g=[[q(y,*p) for p in cv(y)] for y in Y];w=len(g[0]);add(name,[p for r in g for p in r],[(w*i+j,w*i+j+1,w*i+w+j+1,w*i+w+j) for i in range(len(Y)-1) for j in range(w-1)],CV,smooth=False)
+  for y in(y0,y1):
+   lo=back[::-1]+([c0-n] if n else []);r=[pt(y,c,1) for c in back]+[pt(y,c,0) for c in lo[::-1]];add(name,r,[tuple(range(len(r)))],CV,smooth=False)
+  ring=lambda y:[pt(y,c,1) for c in back]+[q(y,*p) for p in mid(y)]+[pt(y,c,0) for c in back[::-1]]
+  ruv=lambda y:[U(1,y,c) for c in back]+[U(1 if k>.45 else 0,y,c0 if front else max(c,c0-n)) for c,k in mid(y)]+[U(0,y,c) for c in back[::-1]]
   e=.012;YY=[Y[0]+e,*Y[1:-1],Y[-1]-e];rr=[ring(y) for y in YY];uu=[ruv(y) for y in YY]
-  o=outward(loft(part,rr,SKIN,False,lambda i,j,p:uu[i][j],(1,1)));parts.pop(part)
-  A,Bp=q(Y[0],c0+.02,sh),q(Y[-1],c0+.02,sh);movers[part]=(o,A,Bp)
+  o=solid(loft(part,rr,SKIN,False,lambda i,j,p:uu[i][j],(1,1)));parts.pop(part)
+  h=(c0,.0) if front else (c0-n*.5,.45) if n else (c0+.02,sh)
+  if n:w=sum(plan(y)[1]-plan(y)[0] for y in(y0,y1))/2;o['run']=w*n*.62;o['drop']=w*tau((y0+y1)/2)*.22
+  movers[part]=(o,q(Y[0],*h),q(Y[-1],*h))
  for part,y0,y1,c0,c1 in plates:
   Y=[y for y in ys if y0<=y<=y1];cc=[c for c in C if c0<=c<=c1];e=.008
-  add(name,[pt(y,c,1,-.05) for y in Y for c in cc],[(i*len(cc)+j,i*len(cc)+j+1,(i+1)*len(cc)+j+1,(i+1)*len(cc)+j) for i in range(len(Y)-1) for j in range(len(cc)-1)],DARK)
-  YY=[Y[0]+e,*Y[1:-1],Y[-1]-e];g=[[pt(y,c,1,.002) for c in cc]+[pt(y,c,1,-.03) for c in cc[::-1]] for y in YY];uu=[[U(1,y,c) for c in cc+cc[::-1]] for y in YY]
+  add(name,[pt(y,c,1,-.012) for y in Y for c in cc],[(i*len(cc)+j,i*len(cc)+j+1,(i+1)*len(cc)+j+1,(i+1)*len(cc)+j) for i in range(len(Y)-1) for j in range(len(cc)-1)],DARK)
+  YY=[Y[0]+e,*Y[1:-1],Y[-1]-e];g=[[pt(y,c,1,.002) for c in cc]+[pt(y,c,1,-.01) for c in cc[::-1]] for y in YY];uu=[[U(1,y,c) for c in cc+cc[::-1]] for y in YY]
   o=outward(loft(part,g,SKIN,True,lambda i,j,p:uu[i][j],(1,1),smooth=False));parts.pop(part);movers[part]=(o,pt(Y[0],c0,1),pt(Y[-1],c0,1))
 Z=Vector((0,0,1))
 for s in(-1,1):

@@ -82,7 +82,8 @@ def pylon(x,d0,d1,top,low,w=.075,toe=0,name='Pylon'):
 STN=[2.36,3.52,4.52]
 for s in(-1,1):
  for y,L in zip(STN,(2.9,2.6,2.2)):
-  a=wing(y)[0]+.35;pylon(s*y,a,a+L,lambda d,y=y:lift(y)-.06,lift(y)-.42,.07,m.tan(m.radians(3.8)))
+  a,e=wing(y);L=min(L,.695*(e-a)-.35);a+=.35 # ends ahead of the flap, which needs the room
+  pylon(s*y,a,a+L,lambda d,y=y:lift(y)-.06,lift(y)-.42,.07,m.tan(m.radians(3.8)))
  # cheek stations: a flush ejector fairing low on the duct
  g=[[(d,s*(1.17+w*.05*m.cos(q)),1.32+w*.055*m.sin(q)) for q in[2*m.pi*j/10 for j in range(10)]] for d,w in((9.95,.1),(10.1,1),(12.6,1),(12.8,.1))];outward(loft('Cheek',g,LIGHTG,True,None,(1,1)))
 pylon(0,8.6,11.2,lambda d:1.42 if d<9.4 else 1.16,.97,.085)

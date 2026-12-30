@@ -74,7 +74,7 @@ if bpy is None:
   for c in(.14,.4,.62):g.line([at(1.88,c),at(17,c)],fill=line,width=2)
   for y in ys:g.line([at(y,.03),at(y,.62)],fill=faint,width=2)
   g.line([at(1.9,.02),at(17.2,.02)],fill=(182,185,187),width=7)
-  for a,b,c in((2.1,5.4,.76),(5.7,11.8,.74),(12.3,16.6,.76)):g.line([at(a,1),at(a,c),at(b,c),at(b,1)],fill=(86,90,94),width=5)
+  for a,b,c in((2.1,5.4,.81),(5.7,11.8,.74),(12.3,16.6,.76)):g.line([at(a,1),at(a,c),at(b,c),at(b,1)],fill=(86,90,94),width=5)
   if k==0:
    for a,b in((3,5.3),(5.8,7.7),(7.8,9.7),(9.8,11.7)):g.line([at(a,.62),at(a,.735),at(b,.735),at(b,.62),at(a,.62)],fill=(102,106,110),width=3)
    g.line([at(2.1,.2),at(11,.2)],fill=(76,79,82),width=3)
@@ -122,7 +122,7 @@ exec(part_of('movers={}','Z=Vector'));Z=Vector((0,0,1))
 for s in(-1,1):
  k='L' if s<0 else 'R'
  cutsurface('Wing',wy,tipplan(wing,HALF),lambda y:taper(y)*max(.1,cap(y,HALF)),lambda d,y,z:(d,s*y,lift(y)+z+.016*(wing(y)[0]+wing(y)[1]-2*d)*max(0,1-y/HALF)),lambda t,y,d:((0 if t else 2048)+y*WX,WY0+(d-WD)*WX),
-  [('Flap1'+k,2.1,5.4,.76,.1),('Flap2'+k,5.7,11.8,.74,.1),('Aileron1'+k,12.3,16.6,.76,.6)],[('Spoiler1'+k,3,5.3,.62,.735),('Spoiler2'+k,5.8,7.7,.62,.735),('Spoiler3'+k,7.8,9.7,.62,.735),('Spoiler4'+k,9.8,11.7,.62,.735)],(Z,-Z))
+  [('Flap1'+k,2.1,5.4,.81,.1),('Flap2'+k,5.7,11.8,.74,.1),('Aileron1'+k,12.3,16.6,.76,.6)],[('Spoiler1'+k,3,5.3,.62,.735),('Spoiler2'+k,5.8,7.7,.62,.735),('Spoiler3'+k,7.8,9.7,.62,.735),('Spoiler4'+k,9.8,11.7,.62,.735)],(Z,-Z))
  cutsurface('Stab',[.25,.5,.9,1.8,3,4.2,5.4,6.4,6.8,6.95,7.05,7.12,7.15,7.17],tipplan(stab,TAIL),lambda y:.1*max(.02,cap(y,TAIL)),lambda d,y,z:(d,s*y,1.32+.123*y+z),lambda t,y,d:((SO[0] if t else SO[1])+y*FX,FY0+(d-SD)*FX),[('Elevator'+k,.9,6.8,.7,.5)],[],(Z,-Z))
 fh=[2.2,2.35,2.5,2.75,3,3.3,3.7,4.2,5,6,7,8,9,9.15,9.35,9.47,9.56,9.62,9.65,TOP]
 cutsurface('Fin',fh,tipplan(fin,TOP),lambda h:(.1-.045*max(0,1-(h-2.2)/2.2))*max(.02,cap(h,TOP)),lambda d,h,z:(d,z,h),lambda t,h,d:((990 if t else 0)+(d-FD)*FX,FY0+(10.6-h)*FX),[('Rudder',2.75,9,.7,.5)],[],(Vector((1,0,0)),Vector((-1,0,0))))
@@ -170,8 +170,8 @@ G=(here/'tanker_gear.py').read_text();exec(G[:G.index('# ---- main gear')])
 MD=16.6;MX=2.86;MR=.565;ax=GROUND+MR;MH=-1.0;SHIFT=.68
 for s,k in((-1,'L'),(1,'R')):
  hub=(MD,s*MX,MH);dn=lambda d,x,h:(MD+d,s*(MX+x),h)
- rod('g_s',STRUT,dn(-.4,0,MH),dn(.4,0,MH),.09,.09,18);rod('g_s',STRUT,dn(0,0,MH+.06),dn(0,0,-1.72),.13,.115,24);rod('g_s',STEEL,dn(0,0,-1.7),dn(0,0,-1.76),.13,.13,24);rod('g_s',CHROME,dn(0,0,-1.74),dn(0,0,ax),.08,.08,24)
- for q in(-1,1):rod('g_s',STRUT,dn(q*.33,0,MH-.02),dn(q*.06,0,-1.45),.045,.04,12)
+ rod('g_s',STRUT,dn(-.4,0,MH),dn(.14,0,MH),.09,.09,18);rod('g_s',STRUT,dn(0,0,MH+.06),dn(0,0,-1.72),.13,.115,24);rod('g_s',STEEL,dn(0,0,-1.7),dn(0,0,-1.76),.13,.13,24);rod('g_s',CHROME,dn(0,0,-1.74),dn(0,0,ax),.08,.08,24)
+ for q in(-1,1):rod('g_s',STRUT,dn(-.33 if q<0 else .12,0,MH-.02),dn(q*.06,0,-1.45),.045,.04,12)
  rod('g_s',STEEL,dn(.13,0,-1.62),dn(.36,0,-1.9),.03,.028,8);rod('g_s',STEEL,dn(.36,0,-1.9),dn(.08,0,ax+.06),.028,.03,8)
  for q in(-1,1):rod('g_s',HOSE,dn(-.1,q*.1,-1.05),dn(-.1,q*.14,ax+.05),.012,.012,6)
  rod('g_s',STRUT,dn(0,0,ax+.11),dn(0,0,ax-.09),.12,.11,18)
@@ -193,7 +193,8 @@ for s,k in((-1,'L'),(1,'R')):
  v=[(MD,s*cx,under(MD,s*cx))]+[(MD+R*m.sin(q),s*cx+R*m.cos(q),under(MD+R*m.sin(q),s*cx+R*m.cos(q))) for R in(.3,.52,.63) for q in[2*m.pi*j/n for j in range(n)]]
  f=[(0,1+j,1+(j+1)%n) for j in range(n)]+[(1+i*n+j,1+i*n+n+j,1+i*n+n+(j+1)%n,1+i*n+(j+1)%n) for i in(0,1) for j in range(n)];face(add('WellHole',v,f,DARK,smooth=False),Vector((0,0,-1)))
  Y=[1.6+.19*i for i in range(9)];half=lambda y:.2+.05*(y-1.6)
- grid=[[(MD+half(y)*(j/2-1),s*y,under(MD+half(y)*(j/2-1),s*y)) for j in range(5)] for y in Y]
+ at_=lambda y,j:min(wing(max(y,1.88))[0]+.75*(wing(y)[1]-wing(max(y,1.88))[0]),MD+half(y)*(j/2-1)) # stays ahead of the flap
+ grid=[[(at_(y,j),s*y,under(at_(y,j),s*y)) for j in range(5)] for y in Y]
  face(add('g_w',[p for r in grid for p in r],[(i*5+j,i*5+j+1,i*5+j+6,i*5+j+5) for i in range(8) for j in range(4)],DARK,smooth=False),Vector((0,0,-1)));pop('Slot'+k,(MD,s*MX,-1),holder)
 T=G[G.index('# ---- nose gear'):].replace('ND=4.7;NR=.48;hub=(ND,0,-.72)','ND=4.0;NR=.345;hub=(ND,0,-.66)').replace('NB[0]+.01,3.0,3.5,4.0,4.5,NB[1]-.01','NB[0]+.01,2.4,2.9,3.4,3.9,NB[1]-.01').replace('min(-.42','min(-.42').replace(',NR,.27,e)',',NR,.2,e)').replace('e*.21','e*.18');exec(T)
 # ---- MESA: the blade on the back with its flat top hat
@@ -219,7 +220,7 @@ for s in(-1,1):
  # ESM pods on the wing tips and under the nose, flap track fairings
  z=lift(HALF);le,te=wing(HALF);tube('Tip',PLAIN,[(le-.25+d,r) for d,r in((0,.03),(.1,.1),(.35,.15),(1.3,.16),(1.9,.12),(2.2,.03))],(s*(HALF+.06),z),20)
  for y in(6.4,8.6,10.9):
-  a,e=wing(y);zz=lift(y)-.2;tube('Track',PLAIN,[(e-1.9+d,r) for d,r in((0,.03),(.3,.12),(1,.17),(1.8,.15),(2.5,.03))],(s*y,zz),14)
+  a,e=wing(y);zz=lift(y)-.2;carry('Flap2'+'LR'[s>0],[(e-1.9+d,r) for d,r in((0,.03),(.3,.12),(1,.17),(1.8,.15),(2.5,.03))],(s*y,zz),a+(e-a)*.7125,PLAIN)
  tube('Cheek',PLAIN,[(1.45+d,r) for d,r in((0,.03),(.12,.1),(.4,.14),(.8,.12),(1.15,.03))],(s*.72,-.78),16)
 exec(part_of('def blade(d','for d in(6.2'))
 for d,H in((4.6,.18),(6.3,.36),(8.1,.22),(9.8,.36),(11.6,.36),(13.3,.22)):blade(d,0,2.42,H,.34)
