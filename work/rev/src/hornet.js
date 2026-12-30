@@ -54,7 +54,7 @@ export function hornetFrame(scene,jet,studio,profile){
  return {root,body,hook,part,reflections(k){for(const m of materials)m.envMapIntensity=k*(m.name==='Canopy'?1.35:.7)},
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
-   root.position.y+=1.1*clamp(Math.sin(f.pitch||0))*clamp(1-(f.agl||0)/1.3)-(f.touch||0)*.05
+   root.position.y+=(f.rise||0)-(f.touch||0)*.05
    const g=f.gear??1,down=g>.004,sw=1-ease(g,.22,.82),open=ease(g,.02,.24);gear.visible=down;for(const o of wells)o.visible=down
    for(const l of legs){l.leg.quaternion.slerpQuaternions(none,l.stow,sw);l.leg.position.copy(l.leg.userData.home);l.leg.position.y+=.22*sw;l.leg.position.z-=.35*sw;l.leg.position.x-=l.s*.13*sw;l.axle.rotation.x=-(f.spin||0)}
    nose.rotation.x=sw*Math.PI/2;from.copy(at).sub(stay.userData.home);to.copy(at).sub(nose.userData.home).applyQuaternion(nose.quaternion).add(nose.position).sub(stay.userData.home)

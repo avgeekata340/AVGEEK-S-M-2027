@@ -91,6 +91,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Kokpit camları tek düzgün eğridir, gerçek yan fotoğraftan çizildi (`airbus.py` `UPPER`, `LOWER`); basamaklı ya da benekli durmaz. Karın yazısı bölünmez.
   - Flare ve chaff tuşu **yok**. Tuşları: solda trim ve park freni; sağda takım, spoiler, ters itki, flap, fren. Ters itki yalnız tekerler yerdeyken açılır, motorun arka kaportası geriye kayar.
 - Kule, yaklaşma, yer ve gemi (bütün hava trafik) sesi resmî, düzgün bir kadın sesidir (`kule.py`); cırtlak ya da "vılı vılı" ses istenmiyor. Pilotun kendi sesi aynı kalır.
+- **Hiçbir uçağın altı yere sürtmez**: kalkışta, inişte ve gemi rampasında uçak ana tekerlerinin üstünde döner, burun açısı kuyruk payına göre sınırlıdır, kesilince temiz tırmanır.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Yolcu uçağı (A350) dışında bütün uçaklarda flare ve chaff var; paraşüt gerçekte olanlarda (F/A-18E, tanker ve E-7T'de yok).
 - **Tanklar oyuncuya hiçbir şey yapmaz**: namlu en fazla 20° kalkar, gerçek top mermisiyle yalnız birbirlerine ve yer hedeflerine atarlar. Uçağa füzeyi yalnız **hava savunma sistemi** atar (büyük füze, dik fırlatma).
@@ -131,6 +132,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - F/A-18E: model `hornet.py` (iniş takımı `hornet_gear.py`, boya `hornet_paint.py` → `texture/hornet.jpg`) → `konya/hornet.bin`; oyundaki kısmı `hornet.js`, kokpit `hornetpit.js`, silahları `donanma.py` → `konya/donanma.bin`. Oyundaki numarası 7 (`f.hornet`), savaş modunda da seçilir.
 - Flap ve kanatçıklar (F/A-18E, tanker, E-7T) tek yerden: `tanker.py` `cutsurface` (yuvarlak burunlu flap kanat altından kayar, `carry` mekanizma kapağını flapla taşır). Bu üç model değişince `src/models.js` içindeki sürüm yazısını artır, yoksa tarayıcı eskisini gösterir.
 - Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
+- Alt sürtmesi: her uçağın en alçak noktaları ve burun sınırı `taban.js` (`rise`, `tailLimit`, `noseLimit`); bir uçağın modeli ya da iniş takımı değişince oradaki tablo da ölçülüp değiştirilir. Test: `node taban-test.mjs`.
 - 50 görevin tablosu `seferler.js` (yer, hedef sayısı, süre, saat, konuşma). Rütbe basamakları dört yerde aynı olmalı: `ranks.js`, `yerel.js`, `api/oyun.php`, `story-server.mjs`.
 - KAAN: model `kaan.py` (`kaan_gear.py`, `kaan_bay.py`, boya `kaan_paint.py`) → `konya/kaan.bin`; oyundaki kısmı `kaan.js` (numarası 8, `f.kaan`), kokpit `kaanpit.js`. Basılabilen kokpit tuşları `dugme.js`. Yerli silahlar `yerli.py` → `konya/yerli.bin`, oyunda `yerli.js`.
 - A350: model `airbus.py` (iniş takımı `airbus_gear.py`) → `konya/a350.bin`, oyunda `asena.js` içindeki `a350` (numarası 9, `f.airliner`); menü apronu `istanbul.js`; kokpit `tankerpit.py 40 airbus` → `konya/a350pit.bin`, ekranları `airbuspit.js`. Yolcu konforu ve sefer görevleri `gorev.js` (`sefer`, `calm`).

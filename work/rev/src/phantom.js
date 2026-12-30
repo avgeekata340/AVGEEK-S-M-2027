@@ -52,7 +52,7 @@ export function phantomFrame(scene,jet,studio,profile,mobileData,canopy){
  return {root,reflections(amount){for(const m of materials)m.envMapIntensity=amount*.66},
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
-   root.position.y+=1.04*clamp(Math.sin(f.pitch))*clamp(1-f.agl/1.3)-f.touch*.055-LIFT
+   root.position.y+=(f.rise||0)-f.touch*.055-LIFT
    // Doors open first, then the legs travel; on the way up the doors shut last.
    const g=T.MathUtils.smoothstep(f.gear,.2,.97),open=T.MathUtils.smoothstep(f.gear,.02,.24)
    legs.forEach((leg,i)=>{

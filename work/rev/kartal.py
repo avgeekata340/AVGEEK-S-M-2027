@@ -214,7 +214,7 @@ for s in(-1,1):
  c0=m.radians(24);b=(s*.95,-.42)
  g=[]
  for t,(a,e) in((0,(24.6,28.0)),(.15,(24.75,28.0)),(.95,(25.95,28.05)),(1,(26.15,27.95))):
-  H=1.75*t;x=b[0]+s*H*m.sin(c0);h=b[1]-H*m.cos(c0)+.25*(1-t);w=.055*(1-.5*t) if t<1 else .008
+  H=1.08*t;x=b[0]+s*H*m.sin(c0);h=b[1]-H*m.cos(c0)+.25*(1-t);w=.055*(1-.5*t) if t<1 else .008
   g.append([(a+(e-a)*q,x+k*w*m.cos(c0),h+s*k*w*m.sin(c0)) for q,k in((0,0),(.12,.8),(.4,1),(1,.1),(1,-.1),(.4,-1),(.12,-.8))])
  outward(loft('Ventral',g,PLAIN,True,None,(1,1),smooth=False))
  # ESM pods on the wing tips and under the nose, flap track fairings

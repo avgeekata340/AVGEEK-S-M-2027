@@ -5,6 +5,7 @@ import {solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan,a350} from './a
 import {model,release} from './models.js'
 import {displaySmoke} from './smoke.js'
 import {refine} from './incelt.js'
+import {rise} from './taban.js'
 // Other players' aircraft. Positions arrive a few times a second; each one is
 // carried forward along its own velocity and eased onto the newest report.
 const profiles=[solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan,a350]
@@ -90,6 +91,7 @@ export function wingmen(scene,studio,touch){
    if(o.frame){o.frame.update(o,dt,false);o.frame.root.visible=o.root.visible}
    if(o.root.visible){
     o.root.position.copy(o.pos);o.root.quaternion.copy(o.att)
+    if(o.ground&&o.gear>.5){o.agl=0;o.root.position.y+=rise(o);o.agl=100} // turns about its wheels
     if(o.down)o.down.visible=o.gear>.5
     const blink=now%1300<90
     // Lamps keep a minimum size on screen, as real ones do at night.

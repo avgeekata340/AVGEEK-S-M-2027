@@ -274,7 +274,7 @@ export function airframe(scene,jet,studio=null,profile=solo,mobileData=null){
   opening.value=smooth(door,.01,.42);wells.visible=opening.value>.001
   // Pitch around the main tyres while rotating and set the oleos on impact.
   root.position.copy(f.pos)
-  root.position.y+=1.215*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3)-f.touch*.068
+  root.position.y+=(f.rise||0)-f.touch*.068
   root.quaternion.copy(f.att)
   for(const leg of gear){
    const {strut,wheel,nose,hinge,k}=leg

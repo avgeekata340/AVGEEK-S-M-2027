@@ -37,12 +37,12 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
   snap=snap||last<0||last>f.time
   const portrait=cam.aspect<1, fit=Math.max(1,1.16/cam.aspect)
   let fov=35,rate=0,range=0,roll=0
-  const center=V(0,profile.airliner?6.6:profile.heavy?4.4:2,profile.heavy?1.5:0).applyQuaternion(f.att).add(f.pos)
+  const center=V(0,profile.airliner?6.6:profile.heavy?4.4:2,profile.heavy?1.5:0).applyQuaternion(f.att).add(f.pos);center.y+=f.rise||0
   const vib=f.shake*.085+vibrationScale*((f.onGround?.0048*clamp(f.speed/60):.0014)+f.burner*.0028)
   const shake=V(Math.sin(f.time*31),Math.sin(f.time*43),Math.sin(f.time*37)).multiplyScalar(vib*settings.shake)
   cam.near=.36;cam.up.copy(up)
   if(mode===1){
-   cam.position.copy(V(...profile.seat).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16)
+   cam.position.copy(V(...profile.seat).applyQuaternion(f.att)).add(f.pos).addScaledVector(shake,.16);cam.position.y+=f.rise||0
    cam.quaternion.copy(f.att);if(!profile.lightning)cam.rotateX(profile.sight);cam.rotateZ(shake.x*.05)
    if(glance){
     const targetYaw=-glance*Math.min(pan,1.95)

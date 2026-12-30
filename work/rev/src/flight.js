@@ -3,6 +3,7 @@ import {Quaternion} from 'three'
 import {byKey,stripAt,worldPoint,onFinal,finalFor,localPoint,sea,deck,deckAt,deckSlope,WIRES} from './airports.js'
 import {V,clamp,mix,rad,approach,up} from './geo.js'
 import {handling} from './hasar.js'
+import {rise,tailLimit,noseLimit} from './taban.js'
 const g=9.80665, mass=11200, area=27.87, front=V(0,0,-1),ax=V(1,0,0),az=V(0,0,1)
 const FLAP={0:999,20:250,30:220,40:205,50:190}
 export const kts=1.943844,feet=3.28084
@@ -11,7 +12,7 @@ export class Flight {
  reset(mode='runway',key='LTAG-23',destination=null){
   const r=this.origin=byKey(key)
   const facing=new Quaternion().setFromAxisAngle(up,-r.heading*rad)
-  this.liftMode=0;this.vtol=this.exiting=false
+  this.rise=0;this.tookOff=-99;this.liftMode=0;this.vtol=this.exiting=false
   this.parking=false;this.touchdown=null;this.smoke=false;this.training=false;this.loadBalance=0;this.rounds=0;this.harm=null;this.stall=0;this.landing=null
   // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
   // out of the way until a free flight switches them on.
@@ -109,6 +110,7 @@ export class Flight {
   this.heading=(Math.atan2(nose.x,-nose.z)/rad+360)%360
   this.pitch=Math.asin(clamp(nose.y,-1,1))
   this.roll=Math.atan2(-right.y,up.clone().applyQuaternion(this.att).y)
+  this.rise=rise(this)
  }
  // On the flight deck. A launch from rest at full power is helped along to
  // flying speed; a hook that meets one of the four wires stops the aircraft.
@@ -134,7 +136,7 @@ export class Flight {
    this.vel.copy(front).applyQuaternion(this.frame).multiplyScalar(v);this.tilt=on?slope:0
   }
   if(on)return true
-  this.onGround=this.sea=this.boost=false;this.hasFlown=true;this.aoa=Math.max(this.aoa,.1)
+  this.onGround=this.sea=this.boost=false;this.hasFlown=true;this.tookOff=this.time
   return false
  }
  // The tail hook comes down by itself once the approach to the ship is certain.
@@ -231,14 +233,16 @@ export class Flight {
   const slope=(heavy?4.9:4.3)/(1+.35*clamp((m-.85)*3)), zero=.082+(heavy?.0142:.0085)*this.flap
   const trim=clamp(lift.y,-1,1)
   const gLimit=(heavy?this.flap>5?2:2.5:this.gear>.5?3.9:9-.94*clamp((m-1)*2))*(hurt?hurt.g:1)
-  const cmd=clamp(trim+(this.trimSet||0)*.03+this.stick*(this.stick>0?(gLimit-1)*(this.gear>=.5?1:this.lightning?1.57:this.hornet?1.3:this.kaan?1.55:this.raptor?1.75:this.typhoon?1.45:1):heavy?1.6:4),heavy?-1:-3,gLimit)
+  // Off the ground the aircraft goes on up by itself until it climbs properly.
+  const away=!ground&&!this.vtol&&this.time-this.tookOff<8&&this.power>.55&&this.stick>-.1?clamp((.105-this.vel.y/Math.max(30,v))*7,0,heavy?.24:.42):0
+  const cmd=clamp(trim+away+(this.trimSet||0)*.03+this.stick*(this.stick>0?(gLimit-1)*(this.gear>=.5?1:this.lightning?1.57:this.hornet?1.3:this.kaan?1.55:this.raptor?1.75:this.typhoon?1.45:1):heavy?1.6:4),heavy?-1:-3,gLimit)
   let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),heavy?-.1:-.18,heavy?.27:.422)
   // Thrust vectoring: a hard pull below corner speed snaps the F-22's nose
   // far past what the others can hold, and it keeps flying there.
   const reach=this.lightning?.53:this.hornet?.55:this.kaan?.58:this.raptor?.66:this.typhoon?.57:0 // the canards give the Typhoon most of that
   const snap=reach&&!ground&&!this.gearDown?clamp((this.pull-.75)/.25)*clamp((230-this.ias)/90):0
   target+=snap*Math.max(0,reach-target)*clamp((this.ias-55)/35)
-  if(ground)target=Math.max(0,this.stick)*.221*clamp((this.ias-46)/19)
+  if(ground)target=Math.max(0,this.stick)*Math.min(.221,tailLimit(this.kind)-(this.tilt||0)*.2)*clamp((this.ias-46)/19)
   // Too slow: first the airframe shakes, then the wing lets go, the nose drops
   // and one wing goes with it. Speed brings it back.
   const least=heavy?71-17*this.flap/50:(66-7*this.flap/20)*(this.raptor?.66:this.lightning?.82:this.hornet?.83:this.kaan?.8:this.typhoon?.86:1)
@@ -247,6 +251,12 @@ export class Flight {
   const drop=clamp((this.stall-.5)*2.4)
   if(drop){target=mix(target,Math.min(target,.1),drop);this.rollRate+=dt*drop*1.5*Math.sin(this.time*1.7+this.pos.x*.001)}
   this.aoa=approach(this.aoa,target,heavy?(ground?1.1:2.1):ground?(this.contactId?1.85:2.3):this.lightning?(agile?8.9:6):this.raptor?(agile?9.5:6.6):agile?(this.phantom?6.2:this.hornet?8.2:this.kaan?9:this.typhoon?8.8:7.6):4.8,dt)
+  // Near the ground the nose never comes up so far that the tail would touch.
+  if(!ground&&!this.vtol&&this.gearDown&&this.agl<14&&this.pos.y>0){
+   // Just past the bow the tail is still over the end of the ramp.
+   const behind=deckAt(this.pos.clone().addScaledVector(fwd,-3.5))??deckAt(this.pos.clone().addScaledVector(fwd,-8.5)),over=behind===null?this.agl:Math.min(this.agl,Math.max(0,this.pos.y-behind))
+   this.aoa=Math.min(this.aoa,Math.max(0,noseLimit(this.kind,behind===null?over:over-.16)-Math.asin(clamp(this.vel.y/Math.max(20,v),-.3,.3))))
+  }
   let cl=zero+slope*this.aoa
   if(this.aoa>.32)cl-=(this.aoa-.32)*(this.raptor?1.1:this.typhoon?1.9:this.hornet?1.8:this.kaan?1.5:3.6)
   if(drop)cl*=1-.42*drop
@@ -282,7 +292,7 @@ export class Flight {
    force-=Math.min(mass*g*(roll+this.brake*(.44-.13*(this.wet||0))*(this.harm?.hyd?.35+.65*this.harm.press:1)*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
    if(this.sea)force=this.board(force,v,dt)
    this.vel.addScaledVector(fwd,force*dt/mass)
-   if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24;this.vel.x-=wx;this.vel.z-=wz}
+   if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed && !this.tilt){this.onGround=false;this.hasFlown=true;this.tookOff=this.time;this.pos.y+=this.rise;this.vel.y=Math.max(0,this.vel.y)+.24;this.vel.x-=wx;this.vel.z-=wz}
    if(this.taxi&&v>24){this.taxi=null;this.autoTaxi=false} // a run-up: from here on it is a take-off
    if(field && v>62)this.crash='Pist dışına çıktın'
   }else{
@@ -305,7 +315,7 @@ export class Flight {
    if(this.sea&&!this.aboard()){ground=false;this.agl=this.pos.y-terrain}
    else{this.pos.y=terrain;this.agl=0}
   }
-  if(!ground&&this.agl<=0){
+  if(!ground&&(this.agl<=0||this.agl<2.5&&this.vel.y<0&&!this.vtol&&this.gear>=.97&&this.agl<=rise(this,0))){
    let rate=-this.vel.y
    this.vel.x+=wx;this.vel.z+=wz // from here on the ground counts, not the air
    this.impact=rate;this.contactTime=this.time;this.touchSpeed=this.ias*kts;this.travelAtTouch=this.travel;this.touchPoint=this.pos.clone()
@@ -321,7 +331,7 @@ export class Flight {
    this.pos.y=terrain;this.agl=0;this.vel.y=0
    if(this.vtol){this.power=0;this.exiting=false}
    this.onGround=true;this.contactId++;this.touch=clamp(rate/4,.23,1.3);this.shake=clamp(rate/5,.19,1)
-   this.aoa=clamp(this.pitch,0,.21)
+   this.aoa=clamp(this.pitch,0,tailLimit(this.kind))
    this.frame.setFromAxisAngle(up,-this.heading*rad);this.rollRate=0
   }
   this.lower(dt)

@@ -63,7 +63,7 @@ export function tankerFrame(scene,jet,studio,profile){
  if(boom)boom.rotation.x=-STOWED
  return {root,body,boom,nozzle,part,reflections(k){for(const m of materials)m.envMapIntensity=k*.72},
   update(f,dt,inside){
-   root.position.copy(f.pos);root.quaternion.copy(f.att);root.position.y-=(f.touch||0)*.07
+   root.position.copy(f.pos);root.quaternion.copy(f.att);root.position.y+=(f.rise||0)-(f.touch||0)*.07
    // From the flight deck nothing of the own airframe is in sight but the nose, which the cockpit draws.
    root.visible=!inside;if(inside)return
    const g=f.gear??1,down=g>.004

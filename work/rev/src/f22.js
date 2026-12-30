@@ -712,7 +712,7 @@ export function raptorFrame(scene,jet,studio,profile,mobileData,canopy){
  return {root,hang,stations:jet.userData.stations,reflections(amount){for(const m of materials)m.envMapIntensity=amount*(m===gold?1.5:.72);lamps.emissiveIntensity=.12+.9*clamp(1-amount,0,1)},
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
-   root.position.y+=2.15*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3,0,1)-f.touch*.06
+   root.position.y+=(f.rise||0)-f.touch*.06
    chute(f)
    if(inside)return
    for(const [now,until] of [['bayOpen','bayUntil'],['sideOpen','sideUntil']]){

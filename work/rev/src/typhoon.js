@@ -408,7 +408,7 @@ export function typhoonFrame(scene,jet,studio,profile,mobileData,canopy){
  return {root,reflections(k){for(const m of materials)m.envMapIntensity=k*(m===glass?1.7:.74)},
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
-   root.position.y+=1.9*clamp(Math.sin(f.pitch),0,1)*clamp(1-f.agl/1.3,0,1)-f.touch*.05
+   root.position.y+=(f.rise||0)-f.touch*.05
    chute(f);if(inside)return
    // Doors first, the nose pair a beat ahead; then the legs swing and lock.
    const door=smooth(f.gear,.0,.3);bayOpen.value=smooth(f.gear,.0,.1);wells.visible=f.gear>.002

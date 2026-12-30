@@ -59,7 +59,7 @@ export function kaanFrame(scene,jet,studio,profile,mobileData,canopy){
  return {root,body,part,hang:stow,reflections(k){for(const m of materials)m.envMapIntensity=k*(m.name==='Canopy'?1.35:.7)},
   update(f,dt,inside){
    root.position.copy(f.pos);root.quaternion.copy(f.att);root.visible=!inside
-   root.position.y+=1.9*clamp(Math.sin(f.pitch||0))*clamp(1-(f.agl||0)/1.3)-(f.touch||0)*.05
+   root.position.y+=(f.rise||0)-(f.touch||0)*.05
    chute(f);if(inside)return
    for(const [now,until] of [['bayOpen','bayUntil'],['sideOpen','sideUntil']]){const want=f.time<(f[until]||0)&&f.time>(f[until]||0)-3?1:0;f[now]=dt?(f[now]||0)+clamp(want-(f[now]||0),-dt*1.7,dt*5):f[now]||0}
    const g=f.gear??1,down=g>.004,sw=1-ease(g,.3,.86),flat=1-ease(g,.2,.44),open=ease(g,.02,.24);gear.visible=down

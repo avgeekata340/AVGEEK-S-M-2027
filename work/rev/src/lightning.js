@@ -500,7 +500,7 @@ export function lightningFrame(scene,jet,studio,profile){
  const fire=exhausts(jet,profile)
  return {root,reflections(k){for(const m of materials)m.envMapIntensity=(m.name==="Gold"?1.5:.78)*k},update(f,dt,inside){
   root.visible=!inside;root.position.copy(f.pos);root.quaternion.copy(f.att)
-  root.position.y+=1.95*Math.max(0,Math.sin(f.pitch))*clamp(1-f.agl/1.3)-f.touch*.045
+  root.position.y+=(f.rise||0)-f.touch*.045
   jet.userData.pose(f);fire.update(f.time,f.liftMode?0:f.burner,f.speed,f.agl)
  }}
 }
