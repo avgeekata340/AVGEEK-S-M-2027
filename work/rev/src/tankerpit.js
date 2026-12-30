@@ -21,7 +21,9 @@ export function tankerPit(camera,profile={}){
  // (tankerpit.py). Only what shows live values is drawn here.
  const look={A:new T.MeshBasicMaterial({color:0,fog:false}),B:new T.MeshBasicMaterial({color:0,fog:false})},metal=mat(0x9a9d9e,.8,.34),part={}
  const loader=new T.TextureLoader()
- for(const k of ['A','B'])loader.load(asset(room+k+'.webp'),m=>{m.flipY=false;m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;look[k].map=m;look[k].needsUpdate=true})
+ // the pictures belong to one version of the room, so a browser must not keep the old ones
+ const fresh=u=>ab&&u.startsWith('konya/')?u+'?v=4':u
+ for(const k of ['A','B'])loader.load(fresh(asset(room+k+'.webp')),m=>{m.flipY=false;m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;look[k].map=m;look[k].needsUpdate=true})
  model(room).then(d=>{release(room);return new GLTFLoader().parseAsync(d,'')}).then(({scene:g})=>{
   g.traverse(o=>{if(o.isMesh){o.material=o.material.name==='Steel'?metal:o.material.name==='PitA'?look.A:look.B;o.castShadow=o.receiveShadow=false;o.frustumCulled=false}})
   for(const o of [...g.children]){part[o.name]=o;o.userData.at=o.position.clone();deck.add(o)}
@@ -46,10 +48,10 @@ export function tankerPit(camera,profile={}){
  const six=ng&&(ab?airbus:modern)({P,deck,face,tex,lit,M,mobile})
  // four fire handles over their engines, three greens, two master cautions
  const fire=(ng?[]:[0,1,2,3]).map(i=>{const m=flat(0x7e1a14,{fog:false});face(P,(i-1.5)*.09,-.008,.0025,.058,.0175,m);return m})
- const greens=[0,1,2].map(i=>{const m=flat(0x0f2a16,{fog:false}),o=mesh(P,new T.CircleGeometry(.0064,14),m,(ab?.246:.216)+.016*i,ab?-.222:-.085,.002);o.castShadow=o.receiveShadow=false;return m})
- const caution=[-1,1].map(s=>{const m=flat(0x2c2008,{fog:false});ab?face(deck,s*.635,-.22,-.7465,.036,.026,m):ng?face(deck,s*.6,-.224,-.7505,.03,.022,m):face(P,s*.53+.03,.012,.0072,.024,.012,m);return m})
+ const greens=[0,1,2].map(i=>{const m=flat(0x0f2a16,{fog:false}),o=mesh(P,new T.CircleGeometry(.0064,14),m,(ab?.204:.216)+.016*i,ab?-.12:-.085,ab?.0025:.002);o.castShadow=o.receiveShadow=false;return m})
+ const caution=[-1,1].map(s=>{const m=flat(0x2c2008,{fog:false});ab?face(deck,s*.405,-.2355,-.7535,.02,.02,m):ng?face(deck,s*.6,-.224,-.7505,.03,.022,m):face(P,s*.53+.03,.012,.0072,.024,.012,m);return m})
  const slope=group(deck,0,-.775,-.7);slope.rotation.x=-.9;if(!ab)for(const s of [-1,1])face(slope,s*.092,.056,.0112,.105,.078,M.cdu)
- const radio=flat(0x7dff9a,{fog:false});for(let i=ab?2:0;i<8;i++){const o=face(deck,(i%2?.093:-.093),-.7286,-.212+.077*(i>>1),.05,.012,radio);o.rotation.x=-pi/2}
+ const radio=flat(0x7dff9a,{fog:false});for(let i=ab?8:0;i<8;i++){const o=face(deck,(i%2?.093:-.093),-.7286,-.212+.077*(i>>1),.05,.012,radio);o.rotation.x=-pi/2}
 
  // --- pictures -----------------------------------------------------------------
  const start=(t,w)=>{const c=t.image.getContext('2d'),k=t.image.width/w;c.setTransform(k,0,0,k,0,0);c.lineCap='butt';return c}
@@ -97,6 +99,7 @@ export function tankerPit(camera,profile={}){
    text(c,f.boomNote||'KOL TOPLU',180,140,f.boomNote?AM:'#7f8b85',15,'center')}fuel.needsUpdate=true}
  function drawCDU(f){const c=start(cdu,256);c.fillStyle='#04100a';c.fillRect(0,0,256,320);if(alive(f)){const d=f.hasRoute?direction(f):null,r=(a,b,y)=>{text(c,a,10,y,'#7bbf90',21);text(c,b,246,y,GR,23,'right')};text(c,'UÇUŞ PLANI',128,32,CY,22,'center');r('KALKIŞ',f.origin.code,78);r('VARIŞ',f.hasRoute?f.target.code+' '+f.target.number:'---',118);r('MESAFE',d?(d.distance/1852).toFixed(0)+' NM':'---',158);r('SÜRE',d&&f.speed>30?Math.round(d.distance/f.speed/60)+' DK':'---',198);r('ÇAĞRI','ASENA 01',238);r('TELSİZ',f.tower||'243.000',278)}cdu.needsUpdate=true}
  const pens={start,text,line,round},slow=ng?[f=>six.nav(f,pens),f=>six.engine(f,pens),f=>six.net(f,pens),f=>six.small(f,pens),ab?f=>six.small(f,pens):drawCDU]:[drawDials,drawHSI,drawPower,drawFuel,drawCDU],attitude=ng?f=>six.fly(f,pens):drawADI,still=new T.Color(0x0f2a16),glowing=new T.Color(0x46ff70),moving=new T.Color(0xff4030)
+ const shade=ab?.42:1 // the real A350 deck is a dark blue-grey
  let last=-1,turn=0,wind=0
  cabin.visible=false
  return function(f,show){
@@ -104,14 +107,14 @@ export function tankerPit(camera,profile={}){
   cabin.quaternion.copy(camera.userData.head).invert()
   const p=clamp(f.stick||0,-1,1),b=clamp(f.bank||0,-1,1)
   // Daylight comes in through the windows; at night the red-white panel floods remain.
-  const n=dusk.value;look.A.color.setRGB(.9-.83*n,.9-.835*n,.9-.85*n);look.B.color.setRGB(1-.8*n,1-.83*n,1-.87*n);metal.color.setScalar(.55-.42*n)
+  const n=dusk.value;look.A.color.setRGB(.9-.83*n,.9-.835*n,.9-.85*n).multiplyScalar(shade);look.B.color.setRGB(1-.8*n,1-.83*n,1-.87*n).multiplyScalar(shade+(1-shade)*.25);metal.color.setScalar(.55-.42*n)
   const g=.94-.3*n;for(const k in M)M[k].color.setScalar(g)
   if(part.GearLever){
    if(ab)for(const s of 'LR'){part['Stick'+s].rotation.x=p*.24;part['Stick'+s].rotation.z=-b*.24}
    else for(const s of 'LR'){part['Yoke'+s].rotation.x=p*.17;part['Wheel'+s].rotation.z=-b*1.1}
    for(let i=0;i<(ng?2:4);i++)part['Thr'+(i+1)].rotation.x=.42-.95*clamp(f.power+jitter[i]*.6)
    part.FlapLever.rotation.x=-.5+(f.lever||0)/50;part.BrakeLever.rotation.x=-.5+.9*clamp((f.speedBrakeAngle||0)/56)
-   const q=f.gearDown?ab?-.352:-.228:ab?-.246:-.115,o=part.GearLever;o.position.set(o.userData.at.x,o.userData.at.y+q*Math.cos(.15),o.userData.at.z-q*Math.sin(.15))
+   const q=f.gearDown?ab?-.252:-.228:ab?-.172:-.115,o=part.GearLever;o.position.set(o.userData.at.x,o.userData.at.y+q*Math.cos(.15),o.userData.at.z-q*Math.sin(.15))
    wind+=((f.flap||0)*.05+p*2-wind)*.05;if(part.TrimL)part.TrimL.rotation.x=part.TrimR.rotation.x=wind*3
   }
   for(const m of greens)m.color.copy(f.phase===0?still:f.gear>.98?glowing:f.gear>.01?moving:still)

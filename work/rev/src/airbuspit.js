@@ -10,16 +10,23 @@ export function airbus({P,deck,face,tex,lit,M,mobile}){
  const w=mobile?512:868,h=Math.round(w*240/372),main=tex(w,h),map=tex(mobile?384:744,mobile?248:480),ecam=tex(w,h),mfd=tex(w,h),stand=tex(128,128),bar=tex(mobile?320:512,mobile?22:35)
  for(const [k,t] of Object.entries({main,map,ecam,mfd,stand,bar}))M['ab'+k]=lit(t)
  const cut=(o,a,b)=>{const q=o.geometry.attributes.uv;for(let i=0;i<4;i++)q.setX(i,a+q.getX(i)*b)}
- const W=.318,H=.205
+ // The same places as in airbuspit.py: six displays edge to edge, the outer ones turned in.
+ const W=.345,H=.2226,Y=-.165,IN=.44
  for(const s of [-1,1]){
   // The horizon is always on the outer half, in front of the pilot.
-  const a=face(P,s*.385-W/4,-.112,.0006,W/2,H,M.abmain),b=face(P,s*.385+W/4,-.112,.0006,W/2,H,M.abmain);cut(a,s<0?0:.5,.5);cut(b,s<0?.5:0,.5)
-  face(P,s*.74,-.112,.0006,W,H,M.abmap)
+  const a=face(P,s*IN-W/4,Y,.0006,W/2,H,M.abmain),b=face(P,s*IN+W/4,Y,.0006,W/2,H,M.abmain);cut(a,s<0?0:.5,.5);cut(b,s<0?.5:0,.5)
+  const g=new T.Group();g.position.set(s*.628,-.268,-.865);g.rotation.set(-.15,-s*.244,0,'YXZ');deck.add(g);face(g,s*.188,Y,.0006,W,H,M.abmap)
+  face(P,s*.236,Y-.2,.0006,.068,.068,M.abstand)
  }
- face(P,0,-.112,.0006,W,H,M.abecam);face(P,0,-.352,.0006,W,H,M.abmfd);face(P,-.262,-.30,.0006,.078,.078,M.abstand)
- const unit=new T.Group();unit.position.set(0,-.224,-.752);deck.add(unit)
- for(const [i,x] of [-.27,-.13,.13,.27].entries())cut(face(unit,x,.0135,.0008,.07,.019,M.abbar),i/4,1/4)
- const lamp=(x,y)=>{const m=flat(0x12301a,{fog:false});face(unit,x,y,.0075,.018,.0032,m);return m},lamps={ap:lamp(-.05,.0135),thr:lamp(.05,.0135),loc:lamp(-.05,-.0175),alt:lamp(0,-.0175)};lamp(0,.0135);lamp(.05,-.0175)
+ face(P,0,Y,.0006,W,H,M.abecam);face(P,0,Y-.253,.0006,W,H,M.abmfd)
+ const unit=new T.Group();unit.position.set(0,-.2125,-.7635);deck.add(unit)
+ for(const [i,x] of [-.119,-.045,.045,.119].entries())cut(face(unit,x,.0265,.0014,.066,.0205,M.abbar),i/4,1/4)
+ const lamp=i=>{const m=flat(0x12301a,{fog:false});face(unit,(i-2.5)*.036,-.0395,.0068,.015,.0032,m);return m},lamps={loc:lamp(0),ap:lamp(1),thr:lamp(3),alt:lamp(4)};lamp(2);lamp(5)
+ // pressure windows and the two radio screens
+ const small=(w,h,draw)=>{const t=tex(w,h),c=t.image.getContext('2d');c.fillStyle='#060809';c.fillRect(0,0,w,h);c.textAlign='center';c.textBaseline='middle';draw(c);t.needsUpdate=true;return lit(t)}
+ const qnh=M.abqnh=small(64,32,c=>{c.fillStyle='#ffb35c';c.font='600 24px sans-serif';c.fillText('1013',32,17)})
+ const rmp=M.abrmp=small(192,116,c=>{for(const [i,[n,a,b]] of [['VHF1','118.100','121.900'],['VHF2','121.500','127.250'],['VHF3','VERİ','']].entries()){const y=20+38*i;c.font='600 15px sans-serif';c.fillStyle=DM;c.fillText(n,96,y);c.font='600 18px sans-serif';c.fillStyle=GR;c.fillText(a,38,y);c.fillStyle=CY;c.fillText(b,154,y)}})
+ for(const s of [-1,1]){face(unit,s*.232-.045,.0265,.0014,.036,.0185,qnh);const o=face(deck,s*.163,-.7815,-.345,.12,.072,rmp);o.rotation.x=-pi/2}
  const deg3=v=>String(Math.round(v+359)%360+1).padStart(3,'0'),two=v=>String(Math.floor(v)).padStart(2,'0')
  const dark=(c,t,x=372,y=240)=>{c.fillStyle='#050709';c.fillRect(0,0,x,y);t.needsUpdate=true}
  const height=f=>Math.max(0,(f.pos.y+(f.fieldAlt||0))*feet)
