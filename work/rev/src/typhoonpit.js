@@ -1,3 +1,4 @@
+import {pressable} from './dugme.js'
 // Eurofighter front office. Everything is glass: three very large displays side by
 // side, two slim ones on the wings of the panel, one between the knees and one along
 // each console. The only keys sit in the autopilot strip right below the HUD.
@@ -71,6 +72,8 @@ export function typhoonPit(camera){
  }))
  const legend=paint(1024,190,()=>{}),W0=.496,H0=.092;legend.generateMipmaps=false;legend.minFilter=T.LinearFilter
  face(strip,0,0,.0025,W0,H0,flat(0xffffff,{map:legend,transparent:true,depthWrite:false,toneMapped:false}))
+ const WORK={'A/P':'assist','A/T':'assist',NAV:'map',HDG:'map',TRK:'map',SPD:'speed',APP:'gear',RAD:'lock',IFF:'lock'}
+ pressable(strip.children.at(-1),(u,v)=>{const x=(u-.5)*W0,y=(v-.5)*H0,c=caps.find(c=>Math.abs(c[1]-x)<.037&&Math.abs(c[2]-y)<.018);return c&&WORK[c[0]]||null})
  let litKeys=''
  function keys(f){
   const on=f.phase===0?[]:['BARO','IFF',f.autoTaxi&&'A/P',f.autoTaxi&&'A/T',f.hasRoute&&'NAV',f.agl<760&&'RAD',f.gearDown&&!f.onGround&&'APP'].filter(Boolean),state=on.join()+(f.phase===0)

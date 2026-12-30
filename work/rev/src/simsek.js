@@ -68,6 +68,8 @@ export function storms(scene,u,coarse){
    const gap=clamp(time-then,0,1);then=time;swell+=clamp((state.on?hours(day.minutes):0)-swell,-gap/40,gap/40)
    const on=best?clamp((74000-near)/14000)*swell:0
    storm.value.set(best?best.x-p.x:0,best?best.z-p.z:0,best?.r||1,on)
+   // A rain front spreads its own ceiling over the aircraft.
+   const front=day.weather?.cloud||0;if(front>on)storm.value.set(0,0,30000,front*.93)
    rain.visible=on>.02
    if(rain.visible){
     const y=(ground?.(best.x,best.z)||0);rain.position.set(best.x,y-60,best.z);rain.scale.set(best.r*.52,Math.max(200,base-y+260),best.r*.52)

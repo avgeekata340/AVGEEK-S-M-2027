@@ -1,3 +1,4 @@
+import {pressable,key as knob} from './dugme.js'
 import {tankerPit} from './tankerpit.js'
 import {kaanPit} from './kaanpit.js'
 import {hornetPit} from './hornetpit.js'
@@ -203,7 +204,7 @@ export function cockpit(camera,profile=solo){
    box(shell,metal,x+b*.046,y+k*.146,-.893,.011,.002,.001)
   }
   const tex=paint(384,384,()=>{});tex.generateMipmaps=false;tex.minFilter=T.LinearFilter
-  face(cabin,x,y,-.903,.25,.25,flat(0xffffff,{map:tex,toneMapped:false}))
+  pressable(face(cabin,x,y,-.903,.25,.25,flat(0xffffff,{map:tex,toneMapped:false})),()=>x<0?'arm':'map')
   instruments.push(tex)
   }else instruments.push(null)
   const panel=box(shell,graphite,s*.68,-.43,-.983,.19,.31,.086)
@@ -229,6 +230,7 @@ export function cockpit(camera,profile=solo){
   needles.push(g)
  }
  const speed=box(cabin,amber,-.36,-.127,-.988,.034,.011,.009)
+ knob(cabin,.36,-.127,-.975,.09,.05,'gear');knob(cabin,-.36,-.127,-.975,.09,.05,'speed')
  const gear=box(cabin,green,.36,-.127,-.988,.034,.011,.009)
  const controls=interior(cabin,shell,{graphite,rubber,edge,key,metal},profile)
  // The HUD image occupies a fixed angular area on the glass, even at 3.4x.

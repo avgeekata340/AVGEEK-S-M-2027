@@ -33,8 +33,9 @@ export const seaShade=(rich)=>`
   // Far away the sheets would show their repeats; there only the roughness stays.
   float calm=1.-smoothstep(1800.,7000.,range);s0.rgb*=calm;s1.rgb*=calm;
   vec2 slopeW=(s0.rg+s1.rg+s2.rg)*open1;
+  if(soak.y>.02&&range<140.)slopeW+=rings(ps*1.5)*soak.y*.5*(1.-smoothstep(30.,140.,range));
   // What is too fine for a pixel stays as roughness.
-  float rest=(max(s0.a-dot(s0.rg,s0.rg),0.)+max(s1.a-dot(s1.rg,s1.rg),0.)+max(s2.a-dot(s2.rg,s2.rg),0.))*open1*open1+.0016,sig=sqrt(rest);
+  float rest=(max(s0.a-dot(s0.rg,s0.rg),0.)+max(s1.a-dot(s1.rg,s1.rg),0.)+max(s2.a-dot(s2.rg,s2.rg),0.))*open1*open1+.0016+.004*soak.y,sig=sqrt(rest);
   float high=(s0.b*1.5+s1.b*2.6)*open1,froth=patches(ps*1.3+s2.rg*3.)*.5+patches(ps*4.7+s2.rg*4.)*.3+patches(ps*.31)*.2;
   vec2 rel=plan-craft.xy,head=craft.zw;float back=-dot(rel,head),side=dot(rel,vec2(head.y,-head.x)),white=0.;
   if(churn.x>.003){
@@ -53,7 +54,10 @@ export const seaShade=(rich)=>`
   float caps=sea*smoothstep(.95,1.75,high*gust)*smoothstep(.46,.66,froth)*.75*(1.-smoothstep(700.,3500.,range));
   float surf=smoothstep(.1,.45,wet)*(1.-smoothstep(.7,.995,wet))*sea*smoothstep(.35,.95,sin(wet*17.+flow*.6+froth*4.)*.5+.5)*(1.-smoothstep(1200.,5000.,range))*smoothstep(.35,.62,mix(froth,patches(plan/19.+flow*.04)*.8+.1,smoothstep(200.,900.,range)))*.7;
   white=max(white,max(caps,surf));
+  // Heavy drops throw up small white crowns.
+  if(soak.y>.02&&range<90.){vec2 c1=ps*2.2,i1=floor(c1);float r1=speck(i1+floor(soak.z*7.+speck(i1)*9.));white=max(white,step(.9,r1)*(1.-smoothstep(.1,.2,length(fract(c1)-.5)))*soak.y*.5*(1.-smoothstep(25.,90.,range)));}
   vec3 mirror1=seaSky(R,wide);float seen=F;
+  if(soak.w>.01){mirror1=mix(mirror1,vec3(dot(mirror1,vec3(.3,.5,.2)))*vec3(.8,.92,1.),.85*soak.w)*(1.-.3*soak.w);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.25,.5,.25)))*vec3(.72,1.02,1.1),.75*soak.w*wet);}
   // Deep water is dark; light glows green only through the thin tops of waves.
   float deep1=smoothstep(.55,1.,wet);
   diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*.62,vec3(.010,.042,.062),.5*sea),deep1);

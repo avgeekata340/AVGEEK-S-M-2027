@@ -279,7 +279,7 @@ export class Flight {
    const field=!stripAt(this.pos,5)
    const soft=field&&!(this.taxi&&this.deviation<16)&&!this.paved?.(this.pos)
    let roll=soft ? .14 : .018
-   force-=Math.min(mass*g*(roll+this.brake*.44*(this.harm?.hyd?.35+.65*this.harm.press:1)*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
+   force-=Math.min(mass*g*(roll+this.brake*(.44-.13*(this.wet||0))*(this.harm?.hyd?.35+.65*this.harm.press:1)*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
    if(this.sea)force=this.board(force,v,dt)
    this.vel.addScaledVector(fwd,force*dt/mass)
    if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed){this.onGround=false;this.hasFlown=true;this.vel.y=.24;this.vel.x-=wx;this.vel.z-=wz}

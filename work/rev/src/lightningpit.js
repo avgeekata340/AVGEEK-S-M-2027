@@ -1,3 +1,4 @@
+import {pressable} from './dugme.js'
 import * as T from 'three'
 import {group,mesh,box,rod,ring,paint,mat,flat,rad,clamp} from './geo.js'
 import {feet,kts} from './flight.js'
@@ -12,7 +13,7 @@ export function lightningPit(camera){
  screen.generateMipmaps=false;screen.minFilter=T.LinearFilter
  box(deck,rim,0,0,0,.804,.351,.064)
  box(deck,caseMat,0,0,.035,.772,.333,.012)
- mesh(deck,new T.PlaneGeometry(.741,.295),flat(0xffffff,{map:screen,toneMapped:false}),0,0,.043)
+ pressable(mesh(deck,new T.PlaneGeometry(.741,.295),flat(0xffffff,{map:screen,toneMapped:false}),0,0,.043),(u,v)=>u<.28&&v<.32?'gear':u<.5?'arm':'map')
  box(deck,caseMat,0,.18,-.021,.846,.022,.138)
  for(const s of [-1,1]){
   rod(panel,rim,[s*.389,-.164,-.619],[s*.56,-.262,-.344],.023,.037)

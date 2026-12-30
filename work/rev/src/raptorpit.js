@@ -1,3 +1,4 @@
+import {key as knob} from './dugme.js'
 // F-22A front office: a wide HUD over the up-front keypad, a square tactical
 // display with a smaller one either side and one between the knees, side stick
 // on the right, twin throttles on the left and no bow across the forward view.
@@ -70,6 +71,7 @@ export function raptorPit(camera){
  // Landing gear handle, its green lamps and the speed-brake lamp.
  rod(shell,metal,[-.52,-.55,-.95],[-.49,-.5,-.88],.011,.009,10)
  rod(shell,key,[-.513,-.497,-.877],[-.467,-.503,-.877],.02,.02,18)
+ knob(cabin,-.5,-.53,-.86,.13,.17,'gear');knob(cabin,.5,-.235,-.93,.08,.05,'speed');knob(cabin,0,-.262,-.94,.24,.106,'map')
  const gearLamp=[-.535,-.505,-.475].map(x=>box(cabin,flat(0x6fe06a),x,-.59,-.93,.017,.012,.006))
  const brakeLamp=box(cabin,flat(0xffb739),.5,-.235,-.945,.034,.012,.006)
 

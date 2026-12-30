@@ -6,18 +6,27 @@ import {clamp,blob} from './geo.js'
 // Rubber burning off as the tyres spin up on touchdown.
 // wheels: [half track, z of the main wheels]
 export function tyreSmoke(scene,body,wheels){
- const map=blob('#ffffff'),pool=Array.from({length:56},()=>{
+ const map=blob('#ffffff'),pool=Array.from({length:matchMedia('(pointer:coarse)').matches?90:170},()=>{
   const s=new T.Sprite(new T.SpriteMaterial({map,color:0xd9dbdd,transparent:true,depthWrite:false,opacity:0}))
   s.visible=false;scene.add(s);return {s,v:new T.Vector3(),age:9,life:1,size:1,dense:0}
  })
- let next=0,contact=0,burst=0,due=0,side=1
+ let wade=0,next=0,contact=0,burst=0,due=0,side=1
+ // The scene itself shifts with the floating origin, so places stay in its own axes.
  const at=new T.Vector3()
  function puff(f,dense){
   const p=pool[next++%pool.length];side=-side
-  at.set(side*wheels[0]+(Math.random()-.5)*.35,.2,wheels[1]+Math.random()*.6).applyMatrix4(body.matrixWorld)
+  at.set(side*wheels[0]+(Math.random()-.5)*.35,.2,wheels[1]+Math.random()*.6).applyMatrix4(body.matrix)
   p.s.position.copy(at);p.v.copy(f.vel).multiplyScalar(.16+.1*Math.random())
   p.v.x+=(Math.random()-.5)*2.5;p.v.z+=(Math.random()-.5)*2.5;p.v.y=1+Math.random()*1.6
-  p.age=0;p.life=1.1+Math.random()*.9;p.size=.5+Math.random()*.5;p.dense=dense;p.s.visible=true
+  p.age=0;p.life=1.1+Math.random()*.9;p.size=.5+Math.random()*.5;p.dense=dense;p.wash=0;p.s.visible=true
+ }
+ const big=wheels[0]>2?1.9:1
+ function spray(f,wash){
+  const p=pool[next++%pool.length];side=-side
+  at.set(side*wheels[0]+(Math.random()-.5)*wheels[0]*.35,.12,wheels[1]+.6+Math.random()*2).applyMatrix4(body.matrix)
+  p.s.position.copy(at);const keep=.3+.3*Math.random(),out=(Math.random()-.35)*5*wash*side,h=f.heading*Math.PI/180
+  p.v.copy(f.vel).multiplyScalar(keep);p.v.x+=Math.cos(h)*out;p.v.z+=Math.sin(h)*out;p.v.y=(1.6+3.6*Math.random())*(.35+wash)
+  p.age=0;p.life=.7+Math.random()*.7;p.size=(.6+.8*Math.random())*big;p.dense=.24+.2*wash;p.wash=(1+wash)*big;p.s.visible=true
  }
  return {update(f,dt,light=1){
   if(f.contactId<contact)contact=f.contactId
@@ -26,16 +35,18 @@ export function tyreSmoke(scene,body,wheels){
    // a thick burst on contact, then a thin wisp under hard braking
    const rate=f.time<burst?52:f.brake>.6&&f.speed>38?9:0
    due+=rate*dt
-   while(due>=1){due--;body.updateMatrixWorld();puff(f,f.time<burst?.5:.22)}
+   // On wet tarmac the wheels throw the water up behind them in a long white fan.
+   const wash=(f.wet||0)*clamp((f.speed-9)/45);if(wash>.02){wade+=(35+(pool.length-56)*.95)*wash*dt;body.updateMatrix();while(wade>=1){wade--;spray(f,wash)}}
+   while(due>=1){due--;body.updateMatrix();puff(f,f.time<burst?.5:.22)}
   }
   for(const p of pool){
    if(!p.s.visible)continue
    p.age+=dt
    if(p.age>=p.life){p.s.visible=false;continue}
    const k=p.age/p.life
-   p.s.position.addScaledVector(p.v,dt);p.v.multiplyScalar(Math.exp(-2.2*dt))
-   const size=p.size+3.4*k;p.s.scale.set(size,size,1)
-   p.s.material.opacity=p.dense*(1-k)*Math.min(1,k*9);p.s.material.color.setScalar(.25+.62*light)
+   p.s.position.addScaledVector(p.v,dt);p.v.multiplyScalar(Math.exp(-2.2*dt));if(p.wash)p.v.y-=5.5*dt
+   const size=p.size+(p.wash?2.3*p.wash:3.4)*k;p.s.scale.set(size,size,1)
+   p.s.material.opacity=p.dense*(1-k)*Math.min(1,k*9);p.s.material.color.setScalar((p.wash?.1:.25)+(p.wash?.68:.62)*light)
   }
  }}
 }

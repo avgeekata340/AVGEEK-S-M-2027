@@ -34,9 +34,18 @@ def fin(h):
  if h>10.6:le+=.75*((h-10.6)/1.0)**2.6
  return le,62.4+.457*(h-2.1)
 TOP=11.6
-# windscreen panes: corners as (d, height), first two ahead
-PANES=[[(2.03,None),(2.18,.24),(2.74,.86),(2.66,None)],[(2.24,.2),(2.86,.12),(3.12,.88),(2.82,.87)],[(2.94,.12),(3.5,.16),(3.66,.72),(3.2,.88)]]
-def corner(q):d,h=q;return d,(.045 if h is None else angle(d,h))
+# Windscreen, traced from a side photograph of TC-LHH: one smooth drop, round at the
+# rear. Upper and lower edge as (d, degrees from the top), from the middle to the back.
+UPPER=[(2.72,0),(2.75,14),(2.85,27),(3.03,38),(3.26,45.5),(3.5,50),(3.7,55),(3.8,62)]
+LOWER=[(1.93,0),(1.95,18),(2.02,36),(2.2,52),(2.52,64),(2.98,71),(3.44,73),(3.72,68.5),(3.8,62)]
+def along(c,t):
+ """A point of a smooth curve through c, t from 0 to 1."""
+ q=max(0,min(.99999,t))*(len(c)-1);i=int(q);q-=i;g=lambda n:c[n] if 0<=n<len(c) else tuple(2*c[0][e]-c[1][e] if n<0 else 2*c[-1][e]-c[-2][e] for e in(0,1))
+ a,b,e,f=g(i-1),g(i),g(i+1),g(i+2);return tuple(.5*(2*b[n]+(e[n]-a[n])*q+(2*a[n]-5*b[n]+4*e[n]-f[n])*q*q+(3*b[n]-a[n]-3*e[n]+f[n])*q**3) for n in(0,1))
+# panes: from and to, along the upper and the lower edge
+PANES=[((.012,.365),(.012,.42)),((.4,.585),(.462,.625)),((.622,.985),(.662,.985))]
+def pane(q,u,v,rim=.075):
+ (a,b),(c,e)=q;x,y=along(UPPER,a+(b-a)*u),along(LOWER,c+(e-c)*u);v=rim+(1-2*rim)*v;return x[0]+(y[0]-x[0])*v,m.radians(x[1]+(y[1]-x[1])*v)
 # Lettering measured on photographs of TC-LGH and TC-LHH: the title from behind the first
 # door to d=25.7, its feet just above the windows, the flag after it.
 _b=angle(12,.96);TITLE=(8.8,26.2,_b-1.47/3.02,_b+.13/3.02);REG=(54.0,55.9,angle(55,1.55),angle(55,1.0));STAR=(4.5,5.62,angle(5,1.32),angle(5,.2));KIND=(48.75,51.2,angle(50,-.2),angle(50,-.55))
@@ -97,8 +106,7 @@ if bpy is None:
  for s in(-1,1):
   for d in(6.62,18.62):x_,y_=P(d,s*angle(d,-.95));g.rectangle([x_,y_-6,x_+44,y_+6],outline=(206,96,96),width=2)
  # the black mask round the windscreen, swept up at the rear
- mask=[(1.93,None),(2.08,.12),(2.6,.02),(3.3,.02),(3.58,.1),(3.74,.26),(3.8,.46),(3.76,.7),(3.62,.88),(3.4,.98),(2.8,1.0),(2.72,None)];mk=(20,21,24)
- pts=[(corner(q)[0],corner(q)[1] if q[1] is not None else 0) for q in mask];g.polygon([P(d,a) for d,a in pts]+[P(d,-a) for d,a in pts[::-1]],fill=mk);g.line([P(d,a) for d,a in pts]+[P(d,-a) for d,a in pts[::-1]],fill=mk,width=18,joint='curve')
+ mk=(20,21,24);pts=[(d,m.radians(a)) for d,a in [along(LOWER,t/60) for t in range(61)]+[along(UPPER,1-t/60) for t in range(61)]];g.polygon([P(d,a) for d,a in pts]+[P(d,-a) for d,a in pts[::-1]],fill=mk);g.line([P(d,a) for d,a in pts]+[P(d,-a) for d,a in pts[::-1]],fill=mk,width=18,joint='curve')
  # wing: grey box, light edges, control surface gaps
  for k,ox in enumerate((0,1980)):
   at=lambda y,c:((ox+y*WX)*K,(WY0+(wing(y)[0]+(wing(y)[1]-wing(y)[0])*c-WD)*WX)*K)
@@ -196,7 +204,20 @@ def patch(name,mt,s,q,uv=None,o_=.006,k=8,l=None):
  if sum(p.normal.dot(Vector((p.center.x,0,p.center.z+.3)))*p.area for p in b.polygons)<0:b.flip_normals()
  return o
 for s in(-1,1):
- for pane in PANES:patch('Glass',GLASS,s,[corner(q) for q in pane],o_=.008)
+ # the black surround as a sheet of its own, so that its edge stays clean, and a pale seal round each pane
+ sheets=[(DARK,.004,[[(d,m.radians(a)) for d,a in [tuple(x*(1-j/8)+y*j/8 for x,y in zip(along(UPPER,i/60),along(LOWER,i/60))) for j in range(9)]] for i in range(60)])]
+ for (a,b),(c,e) in PANES:
+  def edge(q,w):
+   f=lambda i,j:pane(q,i/18,j/8,w+.3*max(0,a-.6)*(i/18)**4)
+   return [f(i,0) for i in range(18)]+[f(18,j) for j in range(8)]+[f(i,8) for i in range(18,0,-1)]+[f(0,j) for j in range(8,-1,-1)]
+  sheets.append((PLAIN,.022,[edge(((a-.006,b+.006),(c-.006,e+.006)),.052),edge(((a,b),(c,e)),.075)]))
+ for mt,o_,rows in sheets:
+  o=loft('Body',[[(d,*skin(d,s*a,o_)) for d,a in r] for r in rows],mt,False);b=o.data
+  if sum(p.normal.dot(Vector((p.center.x,0,p.center.z+.3)))*p.area for p in b.polygons)<0:b.flip_normals()
+ for q in PANES:
+  g=[[(d,*skin(d,s*a,.022)) for d,a in [pane(q,i/18,j/8,.075+.3*max(0,q[0][0]-.6)*(i/18)**4) for j in range(9)]] for i in range(19)]
+  o=loft('Glass',g,GLASS,False);b=o.data
+  if sum(p.normal.dot(Vector((p.center.x,0,p.center.z+.3)))*p.area for p in b.polygons)<0:b.flip_normals()
  # cabin windows: a pale frame with the dark pane inside, one every 0.635 m
  d=8.3
  while d<51.3:
@@ -289,9 +310,11 @@ for y in(-10.5,10.5):
 ez=lambda t:(lambda q:q*q*(3-2*q))(max(0,min(1,t)));F0,F1=19.5,42.8;K=68
 sd=sorted({*MB,*[F0+(F1-F0)*i/46 for i in range(47) if min(abs(F0+(F1-F0)*i/46-k) for k in MB)>.12]});sa=[m.radians(95+2.5*j) for j in range(K+1)]
 swell=lambda d,a:-.012+.55*ez((d-F0)/6)*ez((F1-d)/8.5)*ez((min(a,2*m.pi-a)-1.62)/.6)
-fr=[[(d,*skin(d,a,swell(d,a))) for a in sa] for d in sd]
-o=loft('Fairing',fr,SKIN,False,lambda i,j,p:(sd[i]*fx,FH*max(.004,min(.996,((sa[j]+m.pi)%(2*m.pi))/(2*m.pi)))));face(o,Vector((0,0,-1)))
-cut(o,lambda x,d,h:MB[0]<d<MB[1] and (lambda q:MA[0]<q<MA[1])(m.atan2(abs(x)/body(d,3),(h-body(d,4))/(body(d,4)-body(d,2)))))
+# Two halves that meet on the keel: the paint has its own edge there.
+for h_ in(0,1):
+ A=[a for a in sa if (a<=m.pi+1e-6 if h_==0 else a>=m.pi-1e-6)]
+ o=loft('Fairing',[[(d,*skin(d,a,swell(d,a))) for a in A] for d in sd],SKIN,False,lambda i,j,p:(sd[i]*fx,FH*(min(.9994,(A[j]+m.pi)/(2*m.pi)) if h_==0 else max(.0006,(A[j]-m.pi)/(2*m.pi)))));face(o,Vector((0,0,-1)))
+ cut(o,lambda x,d,h:MB[0]<d<MB[1] and (lambda q:MA[0]<q<MA[1])(m.atan2(abs(x)/body(d,3),(h-body(d,4))/(body(d,4)-body(d,2)))))
 exec((here/'airbus_gear.py').read_text())
 for s in(-1,1):
  for y,L,R,w0 in((7.86,4.9,.36,.87),(12.75,4.3,.31,.82),(17.02,3.6,.26,.82)): # flap track fairings

@@ -1,3 +1,4 @@
+import {key as knob} from './dugme.js'
 // Flight deck of the KC-135R: two pilots side by side behind Boeing yokes, four
 // throttles between them, round engine instruments for four CFM56 in the middle and
 // two electronic displays in front of each pilot. The camera sits in the left seat.
@@ -25,6 +26,8 @@ export function tankerPit(camera,profile={}){
   g.traverse(o=>{if(o.isMesh){o.material=o.material.name==='Steel'?metal:o.material.name==='PitA'?look.A:look.B;o.castShadow=o.receiveShadow=false;o.frustumCulled=false}})
   for(const o of [...g.children]){part[o.name]=o;o.userData.at=o.position.clone();deck.add(o)}
   if(!ab)for(const n of 'LR')part['Wheel'+n]=part['Yoke'+n].getObjectByName('Wheel'+n)
+ for(const [n,act] of [['GearLever','gear'],['FlapLever','chute'],['BrakeLever','speed']]){const o=part[n];if(!o)continue
+   o.updateWorldMatrix(true,true);const b=new T.Box3().setFromObject(o),c=o.worldToLocal(b.getCenter(new T.Vector3())),s=b.getSize(new T.Vector3());knob(o,c.x,c.y,c.z+s.z/2+.004,Math.max(.09,s.x*1.3),Math.max(.1,s.y*1.3),act)}
  }).catch(()=>{})
  const P=group(deck,0,-.268,-.865);P.rotation.x=-.15
  const tex=(w,h)=>{const t=paint(w,h,()=>{});t.generateMipmaps=false;t.minFilter=T.LinearFilter;return t},lit=t=>flat(0xffffff,{map:t,toneMapped:false,fog:false})

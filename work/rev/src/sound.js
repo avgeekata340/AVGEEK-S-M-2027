@@ -3,7 +3,7 @@ import {clamp} from './geo.js'
 // airflow have independent envelopes. No external recording or autoplay.
 export function engineSound(prefs={motor:1,wind:1},twin=false,fan=false){
  let second,secondWhine
- let ctx,master,noise,hit,rumble,low,air,flame,bearing,turbine,whine,tyres,hiss,lastTouch=0,muted=false
+ let ctx,master,noise,hit,rumble,low,air,flame,bearing,turbine,whine,tyres,hiss,patter,lastTouch=0,muted=false
  function start(){
   if(ctx){ctx.resume().catch(()=>{});return}
   if(!window.AudioContext)return
@@ -25,12 +25,12 @@ export function engineSound(prefs={motor:1,wind:1},twin=false,fan=false){
    osc.start(0,Math.random()*2.65)
    return (v,p)=>{
     const at=ctx.currentTime
-    gain.gain.setTargetAtTime(v*(f===1900||f===3600?prefs.wind:f===80?1:prefs.motor),at,.065)
+    gain.gain.setTargetAtTime(v*(f===1900||f===3600||f===2600?prefs.wind:f===80?1:prefs.motor),at,.065)
     ;(kind==='noise'?filter:osc).frequency.setTargetAtTime(Math.max(8,p),at,.072)
    }
   }
   rumble=source('noise',120,.5);low=source('noise',43,.93);air=source('noise',1900,.53)
-  flame=source('noise',312,.31);bearing=source('sine',100);turbine=source('sine',670);whine=source('sine',1421);tyres=source('noise',80,.45);hiss=source('noise',3600,1.3)
+  flame=source('noise',312,.31);bearing=source('sine',100);turbine=source('sine',670);whine=source('sine',1421);tyres=source('noise',80,.45);hiss=source('noise',3600,1.3);patter=source('noise',2600,.42)
   if(twin){second=source('noise',227,.84);secondWhine=source('triangle',642)}
   hit=()=>{
    for(let [q,f,time,amp] of [[.4,76,.6,2.7],[2.6,1320,.32,.66],[.8,376,.15,1.14]]){
@@ -85,6 +85,7 @@ export function engineSound(prefs={motor:1,wind:1},twin=false,fan=false){
   whine(.0036*(1+spool)*(.6+Math.cos(f.time*3)*.13),(1195+spool*689)*dop)}
   tyres(f.onGround?.38*clamp(f.speed/65):0,54+Math.min(f.speed,120))
   hiss((c?.024:.098)*(.34+spool+burn)+f.chute*.15,2570*dop)
+  patter((c?.16:.085)*(f.rain||0)*(1+.5*wind),2500+500*Math.sin(f.time*.7))
   if(f.contactId>lastTouch)hit()
   lastTouch=f.contactId;breathe(f,mode)
  }

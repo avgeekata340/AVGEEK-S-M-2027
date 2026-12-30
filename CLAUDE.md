@@ -31,6 +31,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - **ND filtre** ayarı (ayarlarda sürgü, `occlusion.js`): pozlamayı güneşe göre kısar, renkleri doyurur, alçakta yer akarken hareket bulanıklığı verir; uçağın kendisi hep net kalır. Bilgisayarda %65, telefonda %50 başlar.
 - **Cam ve ışık**: camlar gökyüzünü, bulutu ve güneşi yansıtır, gece içeride gerçek oda ve lamba görünür; cami, stadyum ve köprüler gece aydınlatılır. Bina cepheleri Blender'da modellenir (`cephe.py` → `konya/cephe.webp`, `cephem.webp`; oyundaki kısmı `cephe.js`).
 - **Yollar** hiçbir caminin, stadyumun ya da binanın içinden geçmez; kaldırım, şerit ve kavşak detaylı olur.
+- **Yağmur** seçilebilir (haritadaki saat bölümü: Kendiliğinden, Açık, Yağmur). Pistte su birikintisi görünür ve gökyüzünü yansıtır, tekerler iz açıp arkaya su püskürtür, denizde damla izleri olur, camda damla akar, ıslak pistte fren zayıflar.
 - **Deniz** gerçek gibi: dalgalı, uçağı ve gökyüzünü yansıtır; uçak alçaktan geçince su havaya kalkar.
 - Ağaçlar ve binalar bütün Türkiye'de gerçekçi; oyunu yapay gösteren her şey değiştirilir.
 
@@ -87,6 +88,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Kokpit: boydan boya tek dokunmatik ekran (tuşları çalışır), yan kol, HUD camı yok, göstergeler kasktan.
 - **THY A350-900** (sürülebilen yolcu uçağı): menüde İstanbul Havalimanı'nda, açık havada, yanında hiçbir şey olmadan 3B gösterilir. Telsizde o da aynı kule sesini duyar.
   - Boya yalnız gerçek THY A350 fotoğraflarına göre (A320, A321, A330 fotoğrafı kullanılmaz): kuyrukta gerçek logo (`texture/thy`), burunda Star Alliance, düz TURKISH AIRLINES harfleri, Türk bayrağı, AIRBUS A350-900, gri lale, kanat ucunda logo, karında kırmızı logo ve yazı, burun takım kapağında LGA. **Motorda logo yok**, motorun içi koyu. Yazılar düz durur, kaymaz.
+  - Kokpit camları tek düzgün eğridir, gerçek yan fotoğraftan çizildi (`airbus.py` `UPPER`, `LOWER`); basamaklı ya da benekli durmaz. Karın yazısı bölünmez.
   - Flare ve chaff tuşu **yok**. Tuşları: solda trim ve park freni; sağda takım, spoiler, ters itki, flap, fren. Ters itki yalnız tekerler yerdeyken açılır, motorun arka kaportası geriye kayar.
 - Kule, yaklaşma, yer ve gemi (bütün hava trafik) sesi resmî, düzgün bir kadın sesidir (`kule.py`); cırtlak ya da "vılı vılı" ses istenmiyor. Pilotun kendi sesi aynı kalır.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
@@ -139,6 +141,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Park yerleri ve öndeki uçağı bekleme `yer.js` (gemide ve havalimanlarında üç yer), taksi yolları `taxi.js`.
 - Gemi ve tersane: model `gemi.py`, oyundaki kısmı `gemi.js` (ekip, halat, kanca), yeri ve güverte yüksekliği `airports.js` (`sea`, `deckAt`), fırlatma ve halatla durma `flight.js` (`board`), telsiz sesleri `gemises.py` (`betty.py`'den sonra), test `gemi-test.mjs`.
 - Ortak tanker: arkadaşa 'cm' olayının 8 numaralı türüyle bildirilir (`multiplayer.js`), sunucu değişmez.
+- Hava ve yağmur `hava.js` (ıslaklık `day.uniforms.soak`, teker izi `tread`; pist kısmı `terrain.js`, püskürtü `vapor.js` `tyreSmoke`). Uçuş defteri ve sanal havayolu `defter.js`. Sahneye konan parçacıkta `matrixWorld` değil `matrix` kullanılır (sahne kayar).
 - Deniz `deniz.js`: dalga, köpük ve yansıma kodu (`terrain.js` içinde kullanılır), uçağın sudaki aynası (yalnız su üstünde 190 m altında çizilir), püskürtü ve beyaz iz. Yollar `settle.js` (`carriage`, `kerbed`), yolun girmeyeceği yapılar `city.js` (`bodies`).
 - Camiler: model `cami.py` → `konya/cami.bin` (büyük ve mahalle, yakın ve uzak hâli), oyundaki kısmı `cami.js`. Gökdelen, AVM, stadyum `city.js`: düz zemin `levelled`, ağaç girmeyen alan `yard`, yol girmeyen alan `bodies`, AVM önü ve otopark `forecourt`, çatı katı `upper`.
 - Son 1 dakika tekrarı ve video kaydı `tekrar.js` (duraklatma ve bitiş ekranındaki düğme).

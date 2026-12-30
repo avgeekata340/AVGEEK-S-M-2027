@@ -1,4 +1,5 @@
 import {pressed} from './dugme.js'
+import {logbook,runwayAt} from './defter.js'
 import './eski.js'
 import {opened} from './gl1.js'
 import {cockpitSkin} from './cockpit-skin.js'
@@ -233,7 +234,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
    support.reset();asena.reset();veri.reset();rwr.reset();alerts.reset();shield.reset();stores.reset();provision()
    f.departure=war.active||gorev.active?'':field.value
    trail.reset();comms.reset(f)
-   navigation.reset();view(0);until=0;acc=0;multi.begin()
+   navigation.reset();view(0);until=0;acc=0;multi.begin();defter.begin()
   }
   savedAt=f.time-5;updateRamp();clear();seat.load();running=true;paused=false;last=0;dirty=true;count=elapsed=average=0
   panel.hidden=true;el('flightui').hidden=false;document.activeElement?.blur()
@@ -392,6 +393,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
   gorev.leave();el('mapDialog').close('launch');start(true,false)
  }
  el('start').onclick=()=>start(false)
+ const defter=logbook({f,el,notify,fly(o){field.value=runwayAt(o.from);dest.value=runwayAt(o.to);navigation.sync();el('planStart').onclick()}})
  el('reset').onclick=()=>{field.value=f.departure;dest.value=f.hasRoute?f.target.key:'';start(true)}
  // iPhones give no page a full screen of its own; there the game runs full
  // screen from the home screen, and the button explains how.
@@ -462,7 +464,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
  }
  canvas.onpointermove=e=>{
   const prev=fingers.get(e.pointerId)
-  if(!prev)return
+  if(!prev){if(e.pointerType==='mouse')canvas.style.cursor=running&&cams.mode===1&&pressed(cam,e.clientX,e.clientY)?'pointer':'';return}
   if(tap&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)<=(e.pointerType==='touch'?9:4))return
   tap=null
   if(pinching&&fingers.size===1)return
@@ -529,7 +531,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
    film.record(dt)
    stores.trigger(key('fire'));wing.update(dt,true,()=>stores.air.target?.target.id);damage(dt);alerts.update(dt)
    if(!f.training&&!f.crash)bumped()
-   updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active)comms.tick(f)}trail.update(f)
+   updateRamp();readings();if(!f.training){navigation.tick();if(!war.active&&!gorev.active){comms.tick(f);defter.tick()}}trail.update(f)
    if(!f.crash&&f.time-savedAt>=5){saveFree(f);savedAt=f.time}
   }
   rwr.update(dt,flying&&!war.out);asena.update(flying?dt:0,flying&&!war.out);veri.update(flying?dt:0,flying&&!war.out,!war.active&&!gorev.active&&!f.training);support.update(flying?dt:0,flying&&!war.out);if(flying)seats.update(dt);crewmen.update(flying?dt:0,cam);ship.update(flying?dt:0,cam)
@@ -543,7 +545,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
    if(running){if(!ending)stores.shoot(flying?dt:0);wreck.update(flying?dt:0,day.light)}
    if(ending)finale(dt)
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
-   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);if(special)skin(false);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special&&!fan);prefs.seen=ac.root.visible;lamps();env(f,f.time,cam);surf.update(f,flying?dt:0,day.light);surf.mirror(f,[ac.root],ac.root.visible&&cams.mode!==1)
+   const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);if(special)skin(false);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special&&!fan);prefs.seen=ac.root.visible;lamps();day.inside=cams.mode===1&&!special&&!fan;env(f,f.time,cam);f.rain=day.weather.rain;f.wet=day.weather.wet;f.track=profile.wheels[0];surf.update(f,flying?dt:0,day.light);surf.mirror(f,[ac.root],ac.root.visible&&cams.mode!==1)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
    ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:range+14})
    dirty=false

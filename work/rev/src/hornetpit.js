@@ -1,3 +1,4 @@
+import {key as knob} from './dugme.js'
 // F/A-18E front office, after the real one: a wide HUD, the touch screen under it, one
 // large display either side, the square colour display between the knees, the engine
 // and fuel panel on the left, standby instruments on the right, a stick in the middle.
@@ -63,6 +64,7 @@ export function hornetPit(camera){
  // Landing gear handle, its green lamps and the speed-brake lamp.
  rod(shell,metal,[-.52,-.55,-.95],[-.49,-.5,-.88],.011,.009,10)
  rod(shell,key,[-.513,-.497,-.877],[-.467,-.503,-.877],.02,.02,18)
+ knob(cabin,-.5,-.53,-.86,.13,.17,'gear');knob(cabin,.5,-.235,-.93,.08,.05,'speed');knob(cabin,0,-.262,-.94,.24,.106,'map')
  const gearLamp=[-.535,-.505,-.475].map(x=>box(cabin,flat(0x6fe06a),x,-.59,-.93,.017,.012,.006))
  const brakeLamp=box(cabin,flat(0xffb739),.5,-.235,-.945,.034,.012,.006)
 

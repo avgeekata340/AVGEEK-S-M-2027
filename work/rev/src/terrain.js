@@ -28,11 +28,17 @@ export function terrain(scene,r,t,prefs){
   s.vertexShader='varying float heightM,steep;varying vec2 plan,lean;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;lean=vec2(normal.x,-normal.z);vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
   s.fragmentShader=`varying float heightM,steep;varying vec2 plan,lean;
   uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3],fieldEnds[3];uniform float fieldWest[3];
-  uniform sampler2D cloudMap;uniform vec4 cloudShift;uniform vec2 cloudLean;
+  uniform sampler2D cloudMap;uniform vec4 cloudShift,soak,tread;uniform vec2 cloudLean,treadBy;
   ${coverCode}
   uniform sampler2D lanes,biomes,biomesFar,signs,shade0,shade1,shade2,pave,grit,rock;
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
   float speck(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+  // Rings of raindrops: every cell has its own drop and its own moment.
+  vec2 rings(vec2 p){
+   vec2 s=vec2(0.);
+   for(int k=0;k<2;k++){vec2 q=p+float(k)*vec2(.5,.37),i=floor(q),f=fract(q)-.5;float r=speck(i+float(k)*17.),t=fract(soak.z*1.7+r*7.);f-=(vec2(r,fract(r*13.7))-.5)*.5;
+    float d=length(f)+1e-4,w=d-t*.42;s+=f/d*sin(w*52.)*exp(-w*w*420.)*(1.-t);}
+   return s;}
   float patches(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y);}
   // Gullies cut by running water. Around each point of a loose grid the ridges
   // run straight down the slope; blended together they fork and join.
@@ -72,7 +78,7 @@ export function terrain(scene,r,t,prefs){
     vec2 uv=vec2(-f.w*delta.x-f.z*delta.y,f.z*delta.x-f.w*delta.y);
     if(abs(uv.x)<max(867.,fieldDim[i].w+170.)&&abs(uv.y)<fieldDim[i].x+985.&&abs(uv.x)<abs(airport.x)){airport=uv;fieldId=i;dim=fieldDim[i];ends=fieldEnds[i];thin=fieldWest[i];}
   }
-  float blend=0.,shadow=1.,fenced=0.;
+  float blend=0.,shadow=1.,fenced=0.,tar=0.,pool=0.,froth1=0.;
   if(fieldId>=0){
   bool pair=dim.y>0.,west=pair&&airport.x<0.,east=pair&&!west;
   // Parallel runways need not be equally long or start side by side.
@@ -149,6 +155,17 @@ export function terrain(scene,r,t,prefs){
     asphaltCol=mix(asphaltCol,vec3(.55,.048,.023),red*.91);
     asphaltCol*=1.-joint*.49*nearGround*(1.-smoothstep(.55,3.7,max(df.x,df.y)));
     ground=mix(ground,asphaltCol,blend);wet*=1.-blend;
+    if(soak.x>.01){
+     // Rain gathers in the hollows of the tarmac; the wheels push it out of their way.
+     tar=blend*soak.x;float hollow=patches(plan/9.)*.5+patches(plan.yx/3.1+7.)*.32+patches(plan/31.)*.34;
+     pool=smoothstep(.61,.73,hollow+.1*soak.x*soak.x)*tar;
+     vec2 rel=plan-tread.xy;float back=-dot(rel,tread.zw),side=abs(dot(rel,vec2(tread.w,-tread.z)));
+     if(treadBy.y>.01&&back>-1.&&back<170.){
+      float rut=1.-smoothstep(.28,.5,abs(side-treadBy.x)),fade1=exp(-max(back,0.)/75.)*treadBy.y*smoothstep(-1.,1.5,back);
+      pool*=1.-.9*rut*fade1;froth1=rut*fade1*(.45+.4*patches(plan*2.7)+.3*patches(plan.yx*9.))*tar*.7;
+     }
+     ground*=1.-.42*tar-.2*pool;ground=mix(ground,vec3(.4,.42,.44),froth1*.4);
+    }
   }
   vec2 st=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
   if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)shadow=fieldId==0?texture2D(shade0,st).r:fieldId==1?texture2D(shade1,st).r:texture2D(shade2,st).r;
@@ -175,6 +192,14 @@ export function terrain(scene,r,t,prefs){
   #endif`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 ${seaShade(!mobile)}
+  if(tar>.01){
+   // Standing water mirrors the sky; the damp tarmac between shines only at a low angle.
+   vec3 Vr=normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);float close1=1.-smoothstep(18.,60.,range);
+   vec2 stir=soak.y*close1*rings(plan*2.4)*.35*(1.-smoothstep(.06,.25,max(df.x,df.y)));vec3 Nr=normalize(vec3(-stir.x,1.,stir.y));
+   float nr=max(dot(Nr,Vr),.02),fr=.02+.98*pow(1.-nr,5.);vec3 Rr=reflect(-Vr,Nr);Rr.y=abs(Rr.y)+.03;vec3 glass1=seaSky(normalize(Rr),wide);
+   glass1=mix(glass1,vec3(dot(glass1,vec3(.3,.5,.2)))*vec3(.88,.95,1.04),.75*soak.w)*(1.-.5*soak.w);
+   totalEmissiveRadiance+=glass1*(pool*min(1.,fr*1.15+.08)+(tar-pool)*fr*.34)*(1.-froth1);
+  }
   if(night>.01){
    // Distant towns shine beyond the last street lamp, and landing lights reach the runway.
    float blocks=speck(floor(wide/90.))*.55+speck(floor(wide/310.))*.45;

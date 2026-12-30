@@ -1,3 +1,4 @@
+import {moods,setMood,weather} from './hava.js'
 import {taxiRoute} from './taxi.js'
 import surfaces from './air.json'
 import {airports,places as ports,lanes as strips,byKey,worldPoint,ways as routes,onFinal} from './airports.js'
@@ -127,10 +128,12 @@ export function chart(el,f,clear){
   if(document.activeElement!==hour||!hour.matches(':active'))hour.value=Math.round(day.minutes)
   for(const b of el('dayPresets').children)b.setAttribute('aria-pressed',String(Math.abs(b.value-day.minutes)<4))
   for(const b of el('dayFlow').children)b.setAttribute('aria-pressed',String(+b.value===day.speed))
+  for(const b of el('dayMood').children)b.setAttribute('aria-pressed',String(b.value===weather.mood))
  }
  const option=(box,value,text,run)=>{const b=document.createElement('button');b.type='button';b.value=value;b.textContent=text;b.onclick=()=>{run();hours()};box.append(b)}
  for(const [m,name] of presets)option(el('dayPresets'),m,name,()=>setTime(m))
  for(const [v,name] of speeds)option(el('dayFlow'),v,name,()=>setTime(day.minutes,v))
+ for(const [v,name] of moods)option(el('dayMood'),v,name,()=>setMood(v))
  hour.oninput=()=>{setTime(+hour.value);hours()}
  el('dayOpen').onclick=()=>{panel.hidden=!panel.hidden;el('dayOpen').setAttribute('aria-expanded',String(!panel.hidden))}
  hours()
