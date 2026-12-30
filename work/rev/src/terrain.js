@@ -13,9 +13,12 @@ import {seaUniforms,seaCode,seaShade} from './deniz.js'
 const size=10000
 export function terrain(scene,r,t,prefs){
  const mobile=matchMedia('(pointer:coarse)').matches
+ // Desktop with reflections and sun shadows needs 18 fragment samplers.
+ // On 16-unit GPUs keep the nearest airport shadow and two sea bands (15).
+ const compact=r.capabilities.maxTextures<18
  const paintFields=pavement(t),cover=coverage(r,t,mobile)
  const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true
- const u={beam:{value:new T.Vector4()},aim:{value:new T.Vector4()},anchor:{value:new T.Vector2()},eye:{value:new T.Vector2()},flow:{value:0},
+ const u={shadeField:{value:-1},beam:{value:new T.Vector4()},aim:{value:new T.Vector4()},anchor:{value:new T.Vector2()},eye:{value:new T.Vector2()},flow:{value:0},
   fieldPos:{value:[0,1,2].map(()=>new T.Vector4())},fieldDim:{value:[0,1,2].map(()=>new T.Vector4())},
   fieldEnds:{value:[0,1,2].map(()=>new T.Vector4())},fieldWest:{value:[22.5,22.5,22.5]},
   biomes:{value:cover.fine.map},biomesFar:{value:cover.far.map},shiftFine:{value:new T.Vector2()},shiftFar:{value:new T.Vector2()},
@@ -30,7 +33,8 @@ export function terrain(scene,r,t,prefs){
   uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3],fieldEnds[3];uniform float fieldWest[3];
   uniform sampler2D cloudMap;uniform vec4 cloudShift,soak,tread;uniform float snowCover;uniform vec2 cloudLean,treadBy;
   ${coverCode}
-  uniform sampler2D lanes,biomes,biomesFar,signs,shade0,shade1,shade2,pave,grit,rock;
+  uniform sampler2D lanes,biomes,biomesFar,signs,shade0,pave,grit,rock;
+  ${compact?'uniform int shadeField;':'uniform sampler2D shade1,shade2;'}
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
   float speck(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   // Rings of raindrops: every cell has its own drop and its own moment.
@@ -176,7 +180,7 @@ export function terrain(scene,r,t,prefs){
     }
   }
   vec2 st=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
-  if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)shadow=fieldId==0?texture2D(shade0,st).r:fieldId==1?texture2D(shade1,st).r:texture2D(shade2,st).r;
+  if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)shadow=${compact?'fieldId==shadeField?texture2D(shade0,st).r:1.':'fieldId==0?texture2D(shade0,st).r:fieldId==1?texture2D(shade1,st).r:texture2D(shade2,st).r'};
   ground*=mix(1.,.4+.6*shadow,daylight);
   }
   // Keep cleared runways, taxi lines and open water readable in winter.
@@ -204,7 +208,7 @@ export function terrain(scene,r,t,prefs){
    reflectedLight.indirectSpecular*=1.-.95*wet;reflectedLight.directSpecular*=1.-.9*wet;
   #endif`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-${seaShade(!mobile)}
+${seaShade(!mobile&&!compact)}
   if(tar>.01){
    // Standing water mirrors the sky; the damp tarmac between shines only at a low angle.
    vec3 Vr=normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);float close1=1.-smoothstep(18.,60.,range);
@@ -315,7 +319,11 @@ ${seaShade(!mobile)}
    u.lanes.value?.dispose();u.signs.value?.dispose()
    shown=want;[u.lanes.value,u.signs.value]=paintFields(shown)
   }
-  shown.forEach((a,i)=>u['shade'+i].value=t.atlas.get(a.code)||white)
+  if(compact){
+   const closest=want[0]
+   u.shadeField.value=shown.indexOf(closest)
+   u.shade0.value=t.atlas.get(closest?.code)||white
+  }else shown.forEach((a,i)=>u['shade'+i].value=t.atlas.get(a.code)||white)
   if(!repaint&&!moved)return
   for(let i=0;i<3;i++){
    const a=shown[i]

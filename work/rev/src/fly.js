@@ -202,7 +202,9 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
   detail.px=[1.2,1.1,1,.8,.65,.5][Object.keys(profiles).indexOf(quality.value)]??.8
   prefs.level=Object.keys(profiles).indexOf(quality.value);prefs.fast=prefs.level<3;prefs.reach=reach
   const shade=prefs.shadow&&prefs.level>1
-  const ratio=speed.scale*Math.min(target*prefs.sharpness,limit*prefs.sharpness,Math.sqrt(budget*prefs.sharpness**2/(innerWidth*innerHeight)))
+  const native=Math.min(target,limit,Math.sqrt(budget/(innerWidth*innerHeight)))
+  // Preserve up to one render pixel per CSS pixel within the chosen PC budget.
+  const ratio=prefs.sharpness*(touch?native*speed.scale:Math.max(native*speed.scale,Math.min(native,1)))
   if(r.shadowMap.enabled!==shade){r.shadowMap.enabled=shade;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
   ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio)
@@ -547,7 +549,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
    const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);if(special)skin(false);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special&&!fan);prefs.seen=ac.root.visible;lamps();day.inside=cams.mode===1&&!special&&!fan;env(f,f.time,cam);f.rain=day.weather.rain;f.wet=day.weather.wet;f.track=profile.wheels[0];surf.update(f,flying?dt:0,day.light);surf.mirror(f,[ac.root],ac.root.visible&&cams.mode!==1)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
-   ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:range+14})
+   ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:cam.position.distanceTo(f.pos)+(profile.airliner?40:profile.heavy?27:14)})
    dirty=false
    if(!running||f.crash||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)
