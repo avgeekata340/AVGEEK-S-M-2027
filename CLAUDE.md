@@ -111,6 +111,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 ## Teknik
 - Kaynak `work/rev/src`, derleme `work` içinde `npm run -s build`.
 - Cihaz ayarları `kademe.js` içinde: telefon, bilgisayar, iyi bilgisayar ayrı tablolar; çözünürlük kare hızına göre kendini ayarlar.
+- **WebGL1 desteği**: tarayıcıda WebGL2 açılmazsa oyun kendiliğinden WebGL1 ile açılır (`gl1.js`: eksik komutları kurar, gölgelendiricileri çevirir; `eski.js`: eski tarayıcı eksikleri). `?webgl=1` ile denenir. Yeni gölgelendirici, doku ya da efekt eklenince WebGL1'de de denenir; `gl_VertexID`, tam sayılı `clamp` ve değişken matris sırası kullanılmaz, çoklu örnekleme `gl1.on` iken kapatılır.
 - Uçak modelleri `work/rev/paketle.py` ile kayıpsız paketlenir (`.glb` → `.bin`); bir `.glb` değişince yeniden çalıştır.
 - Sürülebilen tanker: uçak `asena.js` (model `tanker.py`, iniş takımı `tanker_gear.py`), uçuş `flight.js` (`f.tanker`), kokpit `tankerpit.js` (model ve pişmiş ışık `tankerpit.py` → `konya/tankerpit.bin`, `tankerpitA.webp`, `tankerpitB.webp`), yakıt verme `verici.js`, menüdeki İncirlik apronu `tankerapron.js` (`bay.js` içinde).
 - E-7T: model `kartal.py` → `konya/kartal.bin`, kokpit `tankerpit.py 40 kartal` → `konya/kartalpit.bin`, `kartalpitA/B.webp`; `f.heavy` ağır uçaklar, `f.awacs` yalnız E-7T. Radar ve veri bağı `veri.js`, gösteri `gosteri.js`, uçağa özel görevler `diziler.js` (akış `gorev.js`, tankerin görev uçakları `verici.js` `serve`).

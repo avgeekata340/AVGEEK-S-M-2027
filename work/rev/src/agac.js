@@ -1,3 +1,4 @@
+import {gl1} from './gl1.js'
 import * as T from 'three'
 import {rng,tau,pi,clamp,mix,paint} from './geo.js'
 import {device} from './kademe.js'
@@ -66,7 +67,7 @@ export function pictures(r,coarse){
   for(let i=0;i<46;i++){const x=64+(rand()-.5)*96,y=64+(rand()-.5)*96;if(Math.hypot(x-64,y-64)>54)continue;c.beginPath();c.ellipse(x,y,11+rand()*6,5+rand()*3,rand()*tau,0,tau);c.fill()}
   c.strokeStyle='#fff';for(let i=0;i<120;i++){const x=192+(rand()-.5)*70,y=64+(rand()-.5)*70,a=rand()*tau;c.lineWidth=2.4+rand()*1.6;c.beginPath();c.moveTo(x-Math.cos(a)*18,y-Math.sin(a)*18);c.lineTo(x+Math.cos(a)*18,y+Math.sin(a)*18);c.stroke()}
  },false)
- const make=()=>new T.WebGLRenderTarget(W,H,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,samples:4,anisotropy:coarse?1:device.good?8:2})
+ const make=()=>new T.WebGLRenderTarget(W,H,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,samples:gl1.on?0:4,anisotropy:coarse?1:device.good?8:2})
  const look=make(),lean=make(),scene=new T.Scene(),cam=new T.OrthographicCamera(-.6,.6,.6,-.6,.01,8)
  const shader=new T.ShaderMaterial({uniforms:{leaf:{value:sprays},what:{value:0}},side:T.DoubleSide,vertexColors:true,
   vertexShader:'varying vec3 n,c;varying vec2 q;void main(){n=normal;c=color;q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

@@ -6,14 +6,14 @@ export const gl1={on:false,mrt:true}
 const C={UNPACK_ROW_LENGTH:3314,UNPACK_SKIP_ROWS:3315,UNPACK_SKIP_PIXELS:3316,COLOR:6144,DEPTH:6145,STENCIL:6146,RED:6403,RGB8:32849,RGBA8:32856,UNPACK_SKIP_IMAGES:32877,UNPACK_IMAGE_HEIGHT:32878,TEXTURE_3D:32879,TEXTURE_WRAP_R:32882,MIN:32775,MAX:32776,DEPTH_COMPONENT24:33190,TEXTURE_COMPARE_MODE:34892,TEXTURE_COMPARE_FUNC:34893,STREAM_READ:35041,SAMPLER_2D_SHADOW:35682,PIXEL_PACK_BUFFER:35051,SRGB8:35905,SRGB8_ALPHA8:35907,COMPARE_REF_TO_TEXTURE:34894,RGBA32F:34836,RGB32F:34837,RGBA16F:34842,RGB16F:34843,TEXTURE_2D_ARRAY:35866,R11F_G11F_B10F:35898,UNSIGNED_INT_10F_11F_11F_REV:35899,RGB9_E5:35901,UNSIGNED_INT_5_9_9_9_REV:35902,RED_INTEGER:36244,RGB_INTEGER:36248,RGBA_INTEGER:36249,DEPTH_COMPONENT32F:36012,DEPTH32F_STENCIL8:36013,UNSIGNED_INT_24_8:34042,DEPTH24_STENCIL8:35056,READ_FRAMEBUFFER:36008,DRAW_FRAMEBUFFER:36009,MAX_SAMPLES:36183,HALF_FLOAT:5131,RG:33319,RG_INTEGER:33320,R8:33321,RG8:33323,R16F:33325,R32F:33326,RG16F:33327,RG32F:33328,UNIFORM_BUFFER:35345,MAX_UNIFORM_BUFFER_BINDINGS:35375,SYNC_GPU_COMMANDS_COMPLETE:37143,COLOR_ATTACHMENT1:36065,COLOR_ATTACHMENT2:36066,COLOR_ATTACHMENT3:36067}
 const pot=n=>(n&n-1)===0,up=n=>{let p=1;while(p<n)p*=2;return p}
 const forced=()=>{try{return new URLSearchParams(location.search).get('webgl')==='1'}catch{return false}}
-const wants=o=>({alpha:!!o.alpha,depth:true,stencil:false,antialias:!!o.antialias,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:o.powerPreference||'default',failIfMajorPerformanceCaveat:false})
+const wants=o=>({alpha:true,depth:true,stencil:false,antialias:!!o.antialias,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:o.powerPreference||'default',failIfMajorPerformanceCaveat:false})
 
 /** Options for a renderer on this canvas: WebGL 2 where it opens, else WebGL 1. */
 export function opened(options){
  const canvas=options.canvas||(options.canvas=document.createElement('canvas')),own=canvas.getContext.bind(canvas)
  const ask=(name,a)=>{try{return own(name,a)}catch{return null}}
- if(!forced()&&(ask('webgl2',{...wants(options),alpha:true})||ask('webgl2')))return options
- const a=wants(options),gl=ask('webgl',a)||ask('webgl',{alpha:a.alpha})||ask('experimental-webgl',a)
+ if(!forced()&&(ask('webgl2',wants(options))||ask('webgl2')))return options
+ const a=wants(options),gl=ask('webgl',a)||ask('webgl',{alpha:true})||ask('experimental-webgl',a)
  if(!gl)throw Error('WebGL yok')
  const dressed=gl.g1||dress(gl)
  canvas.getContext=(name,...rest)=>name==='webgl2'?dressed:own(name,...rest)
@@ -42,9 +42,12 @@ export function translate(source,vertex,has){
  let s=source.replace(/^\s*#version.*$/m,'').replace(/^\s*#extension.*$/gm,'')
   .replace(/^\s*#define\s+(attribute|varying|texture2D|textureCube|texture2DProj|texture2DLodEXT|texture2DProjLodEXT|textureCubeLodEXT|texture2DGradEXT|texture2DProjGradEXT|textureCubeGradEXT|gl_FragDepthEXT|gl_FragColor)\s+\w+[ \t]*$/gm,'')
   .replace(/precision\s+\w+\s+(?:sampler3D|\w*sampler2DArray\w*|\w*Shadow|[iu]sampler\w+)\s*;/g,'')
+  // Moving metal (the F-16 nozzle) reads its second shape from the vertex itself.
+  .replace(/uniform\s+sampler2DArray\s+morphTargetsTexture\s*;[\s\S]*?texelFetch\(\s*morphTargetsTexture[^}]*\}/,'attribute vec3 morphAt,morphUp;\n#define getMorph(v,i,k) vec4((k)==0?morphAt:morphUp,0.)')
  let many=false
  s=s.replace(/layout\s*\(\s*location\s*=\s*(\d)\s*\)\s*out\s+(?:highp\s+|mediump\s+)?vec4\s+(\w+)\s*;/g,(_,n,name)=>{
   if(name==='pc_fragColor')return ''
+  if(+n&&!has.many)return '\nvec4 '+name+';\n'
   if(+n)many=true;return '\n#define '+name+' gl_FragData['+n+']\n'})
  // Flat values travel as ordinary ones and are rounded back on both sides.
  const flat=[]
@@ -96,9 +99,12 @@ function stretch(d,w,h,W,H){ // bilinear, any channel count
    for(let c=0;c<n;c++,k++){const q=(d[(j*w+i)*n+c]*(1-a)+d[(j*w+I)*n+c]*a)*(1-b)+(d[(J*w+i)*n+c]*(1-a)+d[(J*w+I)*n+c]*a)*b;o[k]=whole?q+.5:q}}}
  return o
 }
+// Half the size, averaged as light and not as stored numbers: far walls would
+// come out too dark otherwise.
+const LIGHT=Float32Array.from({length:256},(_,i)=>{const c=i/255;return 4095*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4)}),BEND=Uint8Array.from({length:4096},(_,i)=>{const c=i/4095;return Math.round(255*(c<=.0031308?c*12.92:1.055*c**(1/2.4)-.055))})
 function halve(d,w,h){
  const n=d.length/(w*h),W=Math.max(1,w>>1),H=Math.max(1,h>>1),o=new Uint8Array(W*H*n),r=w>1?n:0,s=h>1?w*n:0
- for(let y=0,k=0;y<H;y++)for(let x=0;x<W;x++){let p=((y*(h>1?2:1))*w+x*(w>1?2:1))*n;for(let c=0;c<n;c++,k++,p++)o[k]=(d[p]+d[p+r]+d[p+s]+d[p+r+s]+2)>>2}
+ for(let y=0,k=0;y<H;y++)for(let x=0;x<W;x++){let p=((y*(h>1?2:1))*w+x*(w>1?2:1))*n;for(let c=0;c<n;c++,k++,p++)o[k]=c===3?(d[p]+d[p+r]+d[p+s]+d[p+r+s]+2)>>2:BEND[(LIGHT[d[p]]+LIGHT[d[p+r]]+LIGHT[d[p+s]]+LIGHT[d[p+r+s]])/4+.5|0]}
  return o
 }
 function drawn(image,W,H){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(image,0,0,W,H);return c}
@@ -106,11 +112,11 @@ function drawn(image,W,H){const c=document.createElement('canvas');c.width=W;c.h
 function dress(gl){
  const own={},keep=n=>own[n]=gl[n].bind(gl),ext=n=>gl.getExtension(n)
  for(const k in C)if(!(k in gl))gl[k]=C[k]
- for(const n of ['getExtension','getParameter','texParameteri','texParameterf','texImage2D','texSubImage2D','generateMipmap','bindTexture','activeTexture','bindFramebuffer','framebufferTexture2D','framebufferRenderbuffer','checkFramebufferStatus','renderbufferStorage','shaderSource','createShader','linkProgram','attachShader','getUniformLocation','uniform1i','useProgram','drawArrays','drawElements','bufferData','bufferSubData','pixelStorei','copyTexSubImage2D','vertexAttribPointer'])keep(n)
+ for(const n of ['getExtension','getParameter','texParameteri','texParameterf','texImage2D','texSubImage2D','generateMipmap','bindTexture','activeTexture','bindFramebuffer','framebufferTexture2D','framebufferRenderbuffer','checkFramebufferStatus','renderbufferStorage','bindRenderbuffer','deleteRenderbuffer','shaderSource','createShader','linkProgram','attachShader','getUniformLocation','uniform1i','useProgram','drawArrays','drawElements','bufferData','bufferSubData','pixelStorei','copyTexSubImage2D','vertexAttribPointer','createTexture','deleteTexture','createFramebuffer','readPixels'])keep(n)
  const vao=ext('OES_vertex_array_object'),inst=ext('ANGLE_instanced_arrays')
  if(!vao||!inst||!ext('OES_element_index_uint')||!ext('OES_standard_derivatives'))throw Error('WebGL 1 eksik')
  for(const n of ['OES_texture_float','OES_texture_half_float','OES_texture_float_linear','OES_texture_half_float_linear','EXT_color_buffer_half_float','WEBGL_color_buffer_float','WEBGL_depth_texture','EXT_blend_minmax','EXT_float_blend'])ext(n)
- const srgb=ext('EXT_sRGB'),bufs=ext('WEBGL_draw_buffers'),has={lod:!!ext('EXT_shader_texture_lod'),depth:!!ext('EXT_frag_depth')}
+ const srgb=ext('EXT_sRGB'),bufs=ext('WEBGL_draw_buffers'),has={many:!!bufs,lod:!!ext('EXT_shader_texture_lod'),depth:!!ext('EXT_frag_depth')}
  const HALF=ext('OES_texture_half_float')?.HALF_FLOAT_OES||0x8D61
  gl1.mrt=!!bufs
  const T2=gl.TEXTURE_2D,CUBE=gl.TEXTURE_CUBE_MAP,flatTarget=t=>t===C.TEXTURE_3D||t===C.TEXTURE_2D_ARRAY?T2:t
@@ -130,10 +136,27 @@ function dress(gl){
  const frame=t=>t===C.READ_FRAMEBUFFER||t===C.DRAW_FRAMEBUFFER?gl.FRAMEBUFFER:t
  let bound=null
  gl.bindFramebuffer=(t,f)=>{bound=f;own.bindFramebuffer(frame(t),f)}
- gl.framebufferRenderbuffer=(t,...a)=>own.framebufferRenderbuffer(frame(t),...a)
+// Depth buffers have only 16 bits here, too few for a mirror or
+ // for far land. A depth picture has more, so it takes their place.
+ const deep=own.getExtension('WEBGL_depth_texture');let plate=null
+ function sink(rb){
+  const {fb,at,w,h}=rb.g1;if(!fb||!w||fb!==bound)return false
+  const old=units[unit]||null
+  if(!rb.g1.tex){rb.g1.tex=gl.createTexture();own.bindTexture(T2,rb.g1.tex);own.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.NEAREST);own.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.NEAREST);own.texParameteri(T2,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);own.texParameteri(T2,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+  else own.bindTexture(T2,rb.g1.tex)
+  if(rb.g1.W!==w||rb.g1.H!==h){own.texImage2D(T2,0,gl.DEPTH_COMPONENT,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);rb.g1.W=w;rb.g1.H=h}
+  own.framebufferRenderbuffer(gl.FRAMEBUFFER,at,gl.RENDERBUFFER,null);own.framebufferTexture2D(gl.FRAMEBUFFER,at,T2,rb.g1.tex,0)
+  if(old&&old.g1?.cube)own.bindTexture(CUBE,old);else own.bindTexture(T2,old)
+  return true
+ }
+ gl.bindRenderbuffer=(t,r)=>{plate=r;own.bindRenderbuffer(t,r)}
+ gl.deleteRenderbuffer=r=>{if(r?.g1?.tex)gl.deleteTexture(r.g1.tex);own.deleteRenderbuffer(r)}
+ gl.framebufferRenderbuffer=(t,a,k,r)=>{own.framebufferRenderbuffer(frame(t),a,k,r);if(deep&&r&&a===gl.DEPTH_ATTACHMENT){r.g1=Object.assign(r.g1||{},{fb:bound,at:a});sink(r)}}
  gl.checkFramebufferStatus=t=>own.checkFramebufferStatus(frame(t))
- gl.framebufferTexture2D=(t,a,target,x,level)=>{if(x?.g1&&!x.g1.made&&x.g1.W){const u=units[unit];own.bindTexture(T2,x);make(T2,x.g1);own.bindTexture(T2,u||null)}own.framebufferTexture2D(frame(t),a,target,x,level)}
- gl.renderbufferStorage=(t,f,w,h)=>own.renderbufferStorage(t,f===C.DEPTH24_STENCIL8||f===C.DEPTH32F_STENCIL8?gl.DEPTH_STENCIL:f===C.DEPTH_COMPONENT24||f===C.DEPTH_COMPONENT32F||f===gl.DEPTH_COMPONENT?gl.DEPTH_COMPONENT16:f===C.RGBA8?gl.RGBA4:f,w,h)
+ gl.framebufferTexture2D=(t,a,target,x,level)=>{if(!bufs&&a>gl.COLOR_ATTACHMENT0&&a<gl.COLOR_ATTACHMENT0+16)return;if(x?.g1&&!x.g1.made&&x.g1.W){const u=units[unit];own.bindTexture(T2,x);make(T2,x.g1);own.bindTexture(T2,u||null)}own.framebufferTexture2D(frame(t),a,target,x,level)}
+ gl.renderbufferStorage=(t,f,w,h)=>{const d=f===C.DEPTH_COMPONENT24||f===C.DEPTH_COMPONENT32F||f===gl.DEPTH_COMPONENT||f===gl.DEPTH_COMPONENT16
+  if(deep&&d&&plate){plate.g1=Object.assign(plate.g1||{},{w,h});if(sink(plate))return}
+  own.renderbufferStorage(t,f===C.DEPTH24_STENCIL8||f===C.DEPTH32F_STENCIL8?gl.DEPTH_STENCIL:f===C.DEPTH_COMPONENT24||f===C.DEPTH_COMPONENT32F||f===gl.DEPTH_COMPONENT?gl.DEPTH_COMPONENT16:f===C.RGBA8?gl.RGBA4:f,w,h)}
  gl.renderbufferStorageMultisample=(t,_,f,w,h)=>gl.renderbufferStorage(t,f,w,h)
  gl.drawBuffers=l=>{if(bufs&&bound&&l.length)bufs.drawBuffersWEBGL(l)}
  gl.readBuffer=gl.invalidateFramebuffer=gl.blitFramebuffer=gl.bindBufferBase=gl.uniformBlockBinding=()=>{}
@@ -143,7 +166,7 @@ function dress(gl){
  const units=[],info=t=>t.g1||(t.g1={W:0,H:0,w:0,h:0,levels:1,made:false,internal:0,n:0,want:{}})
  let unit=0
  gl.activeTexture=u=>{unit=u-gl.TEXTURE0;own.activeTexture(u)}
- gl.bindTexture=(target,t)=>{units[unit]=t;own.bindTexture(flatTarget(target),t)}
+ gl.bindTexture=(target,t)=>{units[unit]=t;if(t&&target===CUBE)info(t).cube=true;own.bindTexture(flatTarget(target),t)}
  const REPEAT=gl.REPEAT,MIRROR=gl.MIRRORED_REPEAT
  const shape=v=>{switch(v){case C.RED:return gl.LUMINANCE;case C.RG:return gl.LUMINANCE_ALPHA;default:return v}}
  const depthy=f=>f===gl.DEPTH_COMPONENT||f===gl.DEPTH_STENCIL
@@ -180,12 +203,24 @@ function dress(gl){
   settle(target,t)
  }
  gl.texStorage2D=(target,levels,internal,w,h)=>{const b=units[unit];if(!b)return;Object.assign(info(b),{W:w,H:h,w:0,h:0,levels,internal,made:false,volume:0})}
+// The true numbers of a picture. A canvas would lose the colour under
+ // transparent places, and the facades keep other things in that channel.
+ let desk=null
+ function raw(src,w,h){
+  const old=units[unit]||null,t=own.createTexture(),o=new Uint8Array(w*h*4);desk??=own.createFramebuffer()
+  own.bindTexture(T2,t);own.texImage2D(T2,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);own.bindFramebuffer(gl.FRAMEBUFFER,desk);own.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T2,t,0)
+  own.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,o);own.bindFramebuffer(gl.FRAMEBUFFER,bound);own.deleteTexture(t);own.bindTexture(old?.g1?.cube?CUBE:T2,old)
+  return o
+ }
  // One complete picture for one level. Colours that are stored bent (sRGB) get
  // their small copies here, because WebGL 1 does not make them.
  function put(at,t,level,format,type,src,w,h,array){
   const [f,ty,bent]=formats(t.internal,format,type),pow=t.levels>1||[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].some(p=>t.want[p]===REPEAT||t.want[p]===MIRROR)
   const flip=!array&&typeof ImageBitmap!=='undefined'&&src instanceof ImageBitmap&&store[gl.UNPACK_FLIP_Y_WEBGL]
-  let shut=false
+  let shut=false,flat=false
+  if(!array&&level===0&&!(src instanceof HTMLCanvasElement)&&!(typeof HTMLVideoElement!=='undefined'&&src instanceof HTMLVideoElement)&&(bent&&(t.levels>1||!srgb)||pow&&(!pot(w)||!pot(h)))&&w<=4096&&h<=4096){src=raw(src,w,h);array=flat=true;if(format!==gl.RGBA){const n=new Uint8Array(w*h*3);for(let i=0,k=0;i<src.length;i+=4){n[k++]=src[i];n[k++]=src[i+1];n[k++]=src[i+2]}src=n}}
+  const turned=store[gl.UNPACK_FLIP_Y_WEBGL],mixed=store[gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL]
+  if(flat){own.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);own.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
   if(level===0){
    let W=w,H=h
    if(pow&&(!pot(w)||!pot(h))&&!depthy(f)&&!(array&&!src)){
@@ -199,7 +234,7 @@ function dress(gl){
    const n=src.length/(w*h),o=new Uint8Array(src.length);for(let i=0;i<o.length;i++)o[i]=n===4&&i%4===3?src[i]:toLinear[src[i]];src=o
   }
   if(shut&&flip)own.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
-  const align=own.getParameter(gl.UNPACK_ALIGNMENT);if(array&&t.levels>1&&bent)own.pixelStorei(gl.UNPACK_ALIGNMENT,1)
+  const align=own.getParameter(gl.UNPACK_ALIGNMENT);if(flat||array&&t.levels>1&&bent)own.pixelStorei(gl.UNPACK_ALIGNMENT,1)
   const send=(l,s,W,H)=>array?own.texImage2D(at,l,f,W,H,0,f,ty,s):own.texImage2D(at,l,f,f,ty,s)
   send(level,src,w,h)
   if(bent&&srgb&&level===0&&t.levels>1&&src){
@@ -208,7 +243,7 @@ function dress(gl){
     if(array)s=halve(s,W,H);const a=Math.max(1,W>>1),b=Math.max(1,H>>1);if(!array)s=drawn(s,a,b);W=a;H=b;send(l,s,W,H)
    }
   }
-  own.pixelStorei(gl.UNPACK_ALIGNMENT,align);if(flip)own.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true)
+  own.pixelStorei(gl.UNPACK_ALIGNMENT,align);if(flip||flat)own.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,!!turned);if(flat)own.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!!mixed)
   t.made=true;if(level===0)settle(main(at),t)
  }
  const sizeOf=s=>[s.naturalWidth||s.videoWidth||s.displayWidth||s.width,s.naturalHeight||s.videoHeight||s.displayHeight||s.height]

@@ -1,3 +1,4 @@
+import {gl1} from './gl1.js'
 import * as T from 'three'
 import {V,clamp} from './geo.js'
 import {weather,billows} from './gurultu.js'
@@ -144,7 +145,7 @@ export function cloudscape(scene,r,sky,noise,prefs,coarse){
   void main(){
    vec2 uv=q*.5+.5;vec4 c=texture2D(sky,uv)*.4+.15*(texture2D(sky,uv+px*vec2(.6,.2))+texture2D(sky,uv+px*vec2(-.2,.6))+texture2D(sky,uv-px*vec2(.6,.2))+texture2D(sky,uv-px*vec2(-.2,.6)));
    if(c.a<.004)discard;
-   float z=max(texture2D(deep,uv).r/length(vec3(q*slope,1.)),clip.x*1.01);
+   float z=${gl1.on&&!gl1.mrt?'clip.y*.6':'max(texture2D(deep,uv).r/length(vec3(q*slope,1.)),clip.x*1.01)'};
    gl_FragDepth=clamp((clip.y*(z-clip.x))/(z*(clip.y-clip.x)),0.,.9999999);
    gl_FragColor=vec4(c.rgb/c.a,1.);
    #include <tonemapping_fragment>

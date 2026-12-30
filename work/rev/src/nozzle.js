@@ -1,3 +1,4 @@
+import {gl1} from './gl1.js'
 import * as T from 'three'
 // Deflection relative to the parked F110 petals. Keep the base flange,
 // flame holders and plug stationary. Inner and outer skins use the same
@@ -26,6 +27,7 @@ export function nozzle(model){
    g.morphTargetsRelative=true
    g.morphAttributes.position=[new T.BufferAttribute(pos,3)]
    g.morphAttributes.normal=[new T.BufferAttribute(nor,3)]
+   if(gl1.on){g.setAttribute('morphAt',g.morphAttributes.position[0]);g.setAttribute('morphUp',g.morphAttributes.normal[0])}
    mesh.updateMorphTargets()
    g.computeBoundingSphere()
    movable.push(mesh)

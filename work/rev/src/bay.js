@@ -1,4 +1,4 @@
-import {opened} from './gl1.js'
+import {opened,gl1} from './gl1.js'
 import {dressCarts} from './ordnance-art.js'
 import {hangarAO,hangarGrade} from './preferences.js'
 import {ambientOcclusion} from './occlusion.js'
@@ -55,7 +55,7 @@ const floorShader={
 export function bay(canvas,report){
  const touch=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches
  const r=new T.WebGLRenderer(opened({canvas,antialias:true,powerPreference:'high-performance'}))
- const ao=ambientOcclusion(r,touch),intensity=hangarAO(touch),grade=hangarGrade()
+ const ao=ambientOcclusion(r,touch,true),intensity=hangarAO(touch),grade=hangarGrade()
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.06
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.12,120);scene.background=new T.Color(0x0c0c0c)
@@ -104,7 +104,7 @@ export function bay(canvas,report){
  function ground(t){
   if(!floor){
    const size=touch?640:1280
-   floor=new Reflector(new T.PlaneGeometry(60,46),{shader:floorShader,textureWidth:size,textureHeight:size,multisample:touch?0:4})
+   floor=new Reflector(new T.PlaneGeometry(60,46),{shader:floorShader,textureWidth:size,textureHeight:size,multisample:touch||gl1.on?0:4})
    floor.rotation.set(-Math.PI/2,0,-Math.PI/2);scene.add(floor)
   }
   floor.material.uniforms.light.value=t

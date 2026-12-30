@@ -4,7 +4,7 @@ import {device} from './kademe.js'
 
 // Paired horizons cancel the slope of flat surfaces. Distances are in metres,
 // using the current camera projection, including the cockpit near plane.
-export function ambientOcclusion(renderer,mobile=false){
+export function ambientOcclusion(renderer,mobile=false,still=false){
  let target,failed=false
  const size=new T.Vector2()
  const u={frameRGB:{value:null},frameZ:{value:null},pixel:{value:new T.Vector2()},clipRange:{value:new T.Vector2()},focal:{value:0},strength:{value:0},grade:{value:0},sunAt:{value:new T.Vector3()},sunBeam:{value:new T.Vector3()},
@@ -93,6 +93,8 @@ export function ambientOcclusion(renderer,mobile=false){
    ${gl1.on?`// WebGL 1 cannot smooth edges inside a picture, so it is done here (FXAA).
    vec4 smoothed(){
     const vec3 L=vec3(.299,.587,.114);vec4 mid=texture2D(frameRGB,screen);
+    // A single dark dot between bright neighbours is a pinhole at a seam.
+    vec2 o=vec2(1.,0.);mid.rgb=max(mid.rgb,min(min(texture2D(frameRGB,screen+pixel*o.xy).rgb,texture2D(frameRGB,screen-pixel*o.xy).rgb),min(texture2D(frameRGB,screen+pixel*o.yx).rgb,texture2D(frameRGB,screen-pixel*o.yx).rgb)));
     float m=dot(mid.rgb,L),a=dot(texture2D(frameRGB,screen+pixel*vec2(-.5,-.5)).rgb,L),b=dot(texture2D(frameRGB,screen+pixel*vec2(.5,-.5)).rgb,L),c=dot(texture2D(frameRGB,screen+pixel*vec2(-.5,.5)).rgb,L),d=dot(texture2D(frameRGB,screen+pixel*vec2(.5,.5)).rgb,L);
     float lo=min(m,min(min(a,b),min(c,d))),hi=max(m,max(max(a,b),max(c,d)));if(hi-lo<max(.04,hi*.11))return mid;
     vec2 v=vec2(c+d-a-b,a+c-b-d);v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03125,.0078)),-8.,8.)*pixel;
@@ -157,6 +159,8 @@ export function ambientOcclusion(renderer,mobile=false){
   if(o)filter(camera,failed?0:nd,o,sun);else u.nd.value=u.shutter.value=0
   if((!amount&&!grade&&!nd)||failed){release();renderer.render(scene,camera);return}
   renderer.getDrawingBufferSize(size)
+  // The hangar is drawn only when it moves, so WebGL 1 can afford four points per pixel there.
+  if(gl1.on&&still&&!mobile&&size.x*size.y<2600000)size.multiplyScalar(2)
   const {x:w,y:h}=size
   if(!target||target.width!==w||target.height!==h){
    release()
