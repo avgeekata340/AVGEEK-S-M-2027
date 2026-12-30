@@ -65,6 +65,8 @@ export function translate(source,vertex,has){
  for(const m of s.matchAll(/\b(sampler3D|samplerCube)\s+([\w\s,]+?)(?=[;)=]|,\s*(?:in|out|const|highp|float|vec|int|sampler|mat)\b)/g))for(const n of m[2].split(','))kind[n.trim()]=m[1]
  s=s.replace(/\btexelFetch\s*\(\s*(\w+)\s*,\s*((?:[^(),]|\((?:[^()]|\([^()]*\))*\))+),\s*(?:[^()]|\([^()]*\))+?\)/g,(_,n,at)=>{sized.add(n);return `texture2D(${n},(vec2(${at})+.5)/g1z_${n}.xy)`})
  s=s.replace(/\btextureSize\s*\(\s*(\w+)\s*,\s*[^()]+\)/g,(_,n)=>{sized.add(n);return `ivec2(g1z_${n}.xy)`})
+ // Whole-number remainders (the bones of the people) go through floor().
+ s=s.replace(/int\s+x\s*=\s*j\s*%\s*size\s*;\s*int\s+y\s*=\s*j\s*\/\s*size\s*;/g,'int y=int(floor((float(j)+.5)/float(size)));int x=j-y*size;')
  let volume=false
  s=s.replace(/\btexture(Lod|Grad|Proj|)\s*\(\s*(\w+)\s*,/g,(all,how,n)=>{
   const k=kind[n]
