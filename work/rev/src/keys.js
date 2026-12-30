@@ -16,7 +16,8 @@ const label=c=>({ArrowDown:'↓',ArrowUp:'↑',ArrowLeft:'←',ArrowRight:'→',
  Escape:'Esc',Comma:',',Period:'.',Minus:'−',Equal:'+',Enter:'Enter',Backslash:'\\',BracketLeft:'[',BracketRight:']'})[c]||c.replace(/^(Key|Digit)/,'')
 const supported=c=>/^(Key[A-Z]|Digit[0-9]|Shift(Left|Right)|Arrow(Up|Down|Left|Right)|Numpad[0-9]|Space|Enter|Comma|Period|Equal|Minus|BracketLeft|BracketRight|Backslash)$/.test(c)
 const storage='avgeek.keys.v1'
-export function controls(el,clear,lift=false,tanker=false){
+export function controls(el,clear,lift=false,tanker=false,airliner=false){
+ if(airliner)for(const [id,name] of [['speed','Spoiler'],['smoke','Ters itki'],['flare','Trim · burun yukarı'],['chaff','Trim · burun aşağı'],['fire','Park freni']])specs.find(a=>a[0]===id)[1]=name
  const chute=specs.find(a=>a[0]==='chute')
  chute[1]=tanker?'Flap':lift?'VTOL · dikey iniş':'Fren paraşütü'
  let mapping=defaults(),draft,waiting=null

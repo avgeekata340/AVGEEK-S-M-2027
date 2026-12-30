@@ -35,11 +35,14 @@ def fin(h):
  return le,62.4+.457*(h-2.1)
 TOP=11.6
 # windscreen panes: corners as (d, height), first two ahead
-PANES=[[(2.03,None),(2.16,.36),(2.78,.98),(2.66,None)],[(2.22,.34),(2.75,.3),(3.28,.98),(2.86,.98)],[(2.84,.3),(3.62,.42),(3.92,.9),(3.36,.98)]]
+PANES=[[(2.03,None),(2.18,.24),(2.74,.86),(2.66,None)],[(2.24,.2),(2.86,.12),(3.12,.88),(2.82,.87)],[(2.94,.12),(3.5,.16),(3.66,.72),(3.2,.88)]]
 def corner(q):d,h=q;return d,(.045 if h is None else angle(d,h))
-TITLE=(8.6,25.0,angle(12,2.82),angle(12,1.3));REG=(54.3,56.2,angle(55,.62),angle(55,.1))
+# Lettering measured on photographs of TC-LGH and TC-LHH: the title from behind the first
+# door to d=25.7, its feet just above the windows, the flag after it.
+_b=angle(12,.96);TITLE=(8.8,26.2,_b-1.47/3.02,_b+.13/3.02);REG=(54.0,55.9,angle(55,1.55),angle(55,1.0));STAR=(4.5,5.62,angle(5,1.32),angle(5,.2));KIND=(48.75,51.2,angle(50,-.2),angle(50,-.55))
+WREG=(13.9,19.1,.41,1.0);BADGE=(61.0,5.42,2.72)
 ATLAS=4096;UX=60;FH=1152;WX=60;WY0=1180;WD=21.5;FX=72;FY0=2720;FD=53.3;SO=(2030,2740);SD=57;NX=3480;TY=3470
-WHITE=(243,244,245);LOW=(196,200,204);RED=(200,16,46);NAVY=(28,38,66)
+WHITE=(243,244,245);LOW=(176,182,187);RED=(201,0,25);NAVY=(33,56,134)
 try:import bpy
 except ImportError:bpy=None
 if bpy is None:
@@ -48,11 +51,10 @@ if bpy is None:
  r=np.random.default_rng(350);K=2;im=Image.new('RGB',(ATLAS*K,ATLAS*K),WHITE);g=ImageDraw.Draw(im);vy=FH/(2*m.pi);P=lambda d,a:(d*UX*K,(a+m.pi)*vy*K)
  line=(214,217,220);faint=(228,230,232);edge=(120,126,132)
  font=lambda s:ImageFont.truetype('/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf',s)
- # grey belly, with the soft sweep up at the tail
- seam=lambda d:-1.55 if d<44 else -1.55+(d-44)*.115
+ # grey belly: a low straight edge that rounds off ahead of the tail
+ seam=lambda d:-2.1 if d<43 else -2.1-.96*min(1,(d-43)/5.5)**2
  for s in(-1,1):
-  t=[P(d,s*angle(d,min(body(d,1)-.02,seam(d)))) for d in[i*.25 for i in range(262)]];g.polygon(t+[P(65.3,s*m.pi),P(0,s*m.pi)],fill=LOW)
- # the grey tulip that opens towards the tail
+  D=[2.4+i*.25 for i in range(185)];t=[P(d,s*angle(d,min(body(d,1)-.02,max(body(d,2)+.0,seam(d))))) for d in D];g.polygon(t+[P(D[-1],s*m.pi),P(D[0],s*m.pi)],fill=LOW)
  def bez(p,n=60):
   o=[]
   for i in range(n+1):
@@ -60,26 +62,42 @@ if bpy is None:
    while len(q)>1:q=[tuple(a+(b-a)*t for a,b in zip(u,v)) for u,v in zip(q,q[1:])]
    o.append(q[0])
   return o
- tul=(213,217,221)
+ # the grey tulip on the rear fuselage, traced from a side photograph (79 px to the metre)
+ tul=(184,190,193)
+ def spot(q,s):
+  x,y=q[0]-60,q[1]-175;u=.99*x-.144*y;v=-.144*x-.99*y;d=47.4-u/79*1.08;return P(d,s*max(0,angle(d,1.3)-(v/79*1.14+.12)/3.0))
+ def curve(p,k=10):
+  o=[];n=len(p)
+  for i in range(n-1):
+   a,b,c,d=p[max(0,i-1)],p[i],p[i+1],p[min(n-1,i+2)]
+   for j in range(k):t=j/k;o.append(tuple(.5*(2*b[z]+(c[z]-a[z])*t+(2*a[z]-5*b[z]+4*c[z]-d[z])*t*t+(3*b[z]-a[z]-3*c[z]+d[z])*t**3) for z in(0,1)))
+  return o+[p[-1]]
+ def stroke(p,w0,w1,col,s,k=10):
+  q=curve(p,k);N=len(q)
+  for i,c in enumerate(q):
+   t=i/(N-1);R=(w0+(w1-w0)*t)/2/79*UX*K*1.1;x,y=spot(c,s);g.ellipse([x-R,y-R,x+R,y+R],fill=col)
  for s in(-1,1):
-  at=lambda q:P(q[0],s*angle(q[0],max(body(q[0],2)+.02,min(body(q[0],1)-.02,q[1]))))
-  def leaf(a,b):g.polygon([at(q) for q in bez(a)+bez(b)[::-1]],fill=tul)
-  leaf([(33,-1.5),(42,-1.0),(48,1.6),(57.5,2.5)],[(33,-1.5),(43,-1.35),(50,.4),(57.5,2.5)])
-  leaf([(35,-1.52),(44,-1.4),(51,-.1),(62.5,1.75)],[(35,-1.52),(45,-1.6),(54,-1.2),(62.5,1.75)])
-  leaf([(39.5,-.55),(43,.9),(46.5,2.6),(52.5,2.85)],[(39.5,-.55),(43.5,.4),(48,1.9),(52.5,2.85)])
-  leaf([(37,-1.54),(46,-1.75),(52,-1.9),(58.5,-.35)],[(37,-1.54),(46,-1.9),(52,-2.15),(58.5,-.35)])
+  g.polygon([spot(q,s) for q in curve([(75,137),(110,162),(150,205),(200,253),(260,290),(350,315),(450,320),(560,307),(660,287),(720,250),(738,210),(715,172),(670,146),(600,130),(480,107),(380,95),(290,73),(230,45)])+curve([(230,45),(252,78),(285,103),(330,122)])+curve([(262,116),(205,98),(168,78),(145,52)])+curve([(145,52),(150,74),(140,88),(110,91),(60,90)])+curve([(60,90),(110,99),(150,116),(200,150),(250,185)])+curve([(210,180),(150,154),(110,139),(75,137)])],fill=tul)
+  stroke([(172,158),(260,200),(350,235),(450,260),(565,270)],7,14,WHITE,s,24);stroke([(236,104),(330,135),(430,155),(540,180),(640,220)],7,18,WHITE,s,24)
+  stroke([(690,272),(760,284),(850,281),(950,268),(1050,238),(1140,195),(1200,140),(1228,75),(1205,5),(1150,-60)],4,19,tul,s,40)
  rings=[1.3,5.7,9.6,14.2,18,21.6,28,35.8,40.5,44.5,49.5,54,58.3,62]
  for d in rings:g.line([P(d,-m.pi),P(d,m.pi)],fill=line,width=2)
  for s in(-1,1):
   for a in(.75,1.62,2.45):g.line([P(5.7,s*a),P(58.3,s*a)],fill=faint,width=2)
  def door(s,d0,d1,h0,h1,w=5,c=edge):
-  a=[angle((d0+d1)/2,h1)*s,angle((d0+d1)/2,h0)*s];p,q=P(d0,min(a)),P(d1,max(a));g.rounded_rectangle([*p,*q],22,outline=c,width=w);return p,q
+  e=[(d0,h0),(d1,h0),(d1,h1),(d0,h1)];t=[]
+  for i,(u,v) in enumerate(e): # level sides, rounded corners
+   n,b=e[(i+1)%4],e[i-1];z=lambda o,l:(u+(o[0]-u)*l/max(.01,m.hypot(o[0]-u,o[1]-v)),v+(o[1]-v)*l/max(.01,m.hypot(o[0]-u,o[1]-v)));t+=[z(b,.17),z(b,.05),z(n,.05),z(n,.17)]+[tuple(z(n,.17)[k]+(z((n[0],n[1]),m.hypot(n[0]-u,n[1]-v)-.17)[k]-z(n,.17)[k])*q/6 for k in(0,1)) for q in range(1,6)]
+  t=[P(d,s*angle(d,h)) for d,h in t];g.line(t+t[:2],fill=c,width=w,joint='curve');p,q=t[0],t[1];return p,q
  for s in(-1,1):
   for d0 in(6.3,18.3,37.3,51.9):
    door(s,d0,d0+1.12,-.5,1.62);mid=P(d0+.56,s*angle(d0,.62));g.rounded_rectangle([mid[0]-12,mid[1]-16,mid[0]+12,mid[1]+16],9,fill=(26,30,36))
  door(1,10.2,13.0,-2.3,-.5,4);door(1,45.6,48.3,-2.2,-.45,4);door(-1,49.5,50.4,-1.9,-.95,4)
+ for d in(14.3,15.0,15.7):x_,y_=P(d,-angle(d,-2.05));g.ellipse([x_-11,y_-11,x_+11,y_+11],fill=(92,96,100))
+ for s in(-1,1):
+  for d in(6.62,18.62):x_,y_=P(d,s*angle(d,-.95));g.rectangle([x_,y_-6,x_+44,y_+6],outline=(206,96,96),width=2)
  # the black mask round the windscreen, swept up at the rear
- mask=[(1.93,None),(2.08,.27),(2.7,.16),(3.6,.27),(4.02,.5),(4.12,.98),(3.86,1.13),(3.3,1.12),(2.8,1.12),(2.74,None)];mk=(20,21,24)
+ mask=[(1.93,None),(2.08,.12),(2.6,.02),(3.3,.02),(3.58,.1),(3.74,.26),(3.8,.46),(3.76,.7),(3.62,.88),(3.4,.98),(2.8,1.0),(2.72,None)];mk=(20,21,24)
  pts=[(corner(q)[0],corner(q)[1] if q[1] is not None else 0) for q in mask];g.polygon([P(d,a) for d,a in pts]+[P(d,-a) for d,a in pts[::-1]],fill=mk);g.line([P(d,a) for d,a in pts]+[P(d,-a) for d,a in pts[::-1]],fill=mk,width=18,joint='curve')
  # wing: grey box, light edges, control surface gaps
  for k,ox in enumerate((0,1980)):
@@ -89,8 +107,9 @@ if bpy is None:
   g.rectangle([ox*K,WY0*K,(ox+1970)*K,(WY0+1530)*K],fill=(202,205,208));strip(.16,.72,(186,190,194) if not k else (204,207,210))
   for c in(.16,.42,.72):g.line([at(y,c) for y in ys],fill=(172,176,180),width=3)
   for y in(6,8.6,11.5,14,16.6,19,21.6,24.4,26.8):g.line([at(y,.16),at(y,.72)],fill=(180,184,188),width=2)
-  fine=[29+.1*i for i in range(34)]+[32.375] # red tips
+  fine=[29.6+.1*i for i in range(28)]+[32.375] # red tips
   g.polygon([at(y,-.05) for y in fine]+[at(y,1.05) for y in fine[::-1]],fill=RED)
+  e=Image.open(ART.parent/'thy'/'kus.png').transpose(Image.TRANSPOSE).transpose(Image.ROTATE_180);cx,cy=at(30.72,.5);w_,h_=round(1.0*WX*K),round(1.22*WX*K);e=e.resize((w_,h_),Image.LANCZOS);im.paste((250,250,250),(round(cx-w_/2),round(cy-h_/2)),e)
   for y0,y1 in((4.8,9.7),(11.6,15.4),(15.5,19.2),(19.3,22.9),(23,26),(26.1,28.8)):
    if not k:Y=[y0+(y1-y0)*i/6 for i in range(7)];g.line([at(y0,0)]+[at(y,.1 if y>6 else .08) for y in Y]+[at(y1,0)],fill=(150,155,160),width=4)
   if k:
@@ -98,6 +117,7 @@ if bpy is None:
  for ox in(0,1010):
   F=lambda d,h:((ox+(d-FD)*FX)*K,(FY0+(TOP+.1-h)*FX)*K);g.rectangle([ox*K,FY0*K,(ox+1000)*K,(FY0+735)*K],fill=RED)
   R=lambda h,c:fin(h)[0]+(fin(h)[1]-fin(h)[0])*c;dk=(168,12,36)
+  e=Image.open(ART.parent/'thy'/'kus.png').transpose(Image.FLIP_LEFT_RIGHT);n_=round(2*BADGE[2]*FX*K);x_,y_=F(BADGE[0],BADGE[1]);im.paste((250,250,250),(round(x_-n_/2),round(y_-n_/2)),e.resize((n_,n_),Image.LANCZOS))
   g.line([F(R(2.6,1),2.6),F(R(2.6,.68),2.6),F(R(11.2,.66),11.2),F(R(11.2,1),11.2)],fill=dk,width=5)
  for ox in SO:
   S=lambda y,c:((ox+y*FX)*K,(FY0+(stab(y)[0]+(stab(y)[1]-stab(y)[0])*c-SD)*FX)*K);g.rectangle([ox*K,FY0*K,(ox+700)*K,(FY0+735)*K],fill=(222,225,228))
@@ -115,24 +135,49 @@ if bpy is None:
   if s_<0:o=o.transpose(Image.FLIP_TOP_BOTTOM)
   else:o=o.transpose(Image.FLIP_LEFT_RIGHT)
   o.paste(NAVY,(0,0),text(t,size,255,0,w,h).convert('L'));return o
- body_=im.copy();out_=[]
- for i,s_ in enumerate((-1,1)):out_.append((decal('TURKISH AIRLINES',186,*TITLE,s_,2300,280),(0,TY+i*290)));out_.append((decal('TC-LGA',60,*REG,s_,330,90),(3340,TY+i*100)))
+ art=ART.parent/'thy';yazi=text('TURKISH AIRLINES',300,255,0,3600,420).convert('L');yazi=yazi.crop(yazi.getbbox());bird=Image.open(art/'kus.png');disc=Image.open(art/'amblem.png')
+ def bare(d0,d1,a0,a1,s_,w,h): # sharp copy of the paint beneath, as it is read
+  y0,y1=sorted(((s_*a0+m.pi)*vy,(s_*a1+m.pi)*vy));o=im.crop((round(d0*UX),round(y0),round(d1*UX),round(y1))).resize((w,h),Image.LANCZOS);return o.transpose(Image.FLIP_TOP_BOTTOM if s_<0 else Image.FLIP_LEFT_RIGHT)
+ def flag(w):
+  q=4;h=round(w*2/3);o=Image.new('RGB',(w*q,h*q),(227,10,23));e=ImageDraw.Draw(o);H=h*q;c=lambda x,y,R,f:e.ellipse([x-R,y-R,x+R,y+R],fill=f);c(H*.5,H/2,H*.25,'white');c(H*.5625,H/2,H*.2,(227,10,23))
+  e.polygon([(H*(.7083+.125)-H*.125*(1-0)+H*.125*(m.cos(m.pi+k*m.pi/5)*(1 if k%2==0 else .382)),H/2+H*.125*(m.sin(m.pi+k*m.pi/5)*(1 if k%2==0 else .382))) for k in range(10)],fill='white');return o.resize((w,h),Image.LANCZOS)
+ out_=[]
+ for i,s_ in enumerate((-1,1)):
+  o=bare(*TITLE,s_,2300,280);kx=2300/(TITLE[1]-TITLE[0]);ky=280/1.6;at_=lambda d:round((d-TITLE[0])*kx) if s_<0 else round((TITLE[1]-d)*kx)
+  w,h=round(15.4*kx),round(1.15*ky);o.paste(NAVY,(min(at_(9.0),at_(24.4)),round(280-.13*ky-h)),yazi.resize((w,h),Image.LANCZOS))
+  # the flag stands behind the last letter on the left, ahead of the first on the right
+  f=flag(round(.85*kx));f=f.resize((f.width,round(.567*ky)),Image.LANCZOS);o.paste(f,(min(at_(24.95),at_(25.8)),round(280-.13*ky-f.height)));out_.append((o,(0,TY+i*290)))
+  for txt,box,sz,W_,H_,pos in(('TC-LGA',REG,64,330,96,(3340,TY+i*100)),('AIRBUS A350-900',KIND,31,380,56,(3340,TY+210+i*60))):
+   o=bare(*box,s_,W_,H_);o.paste(NAVY,(0,0),text(txt,sz,255,0,W_,H_).convert('L'));out_.append((o,pos))
+  o=bare(*STAR,s_,300,300);st=Image.open(art/'star.png').resize((205,205),Image.LANCZOS);k_=Image.eval(st.convert('L'),lambda v:255 if v<246 else 0);o.paste(st,(48,18),k_);o.paste((120,124,128),(0,115),text('STAR ALLIANCE',23,255,0,300,300).convert('L'));out_.append((o,(2940+i*0,TY+i*305)))
+ o=Image.new('RGB',(400,110),(204,207,210));o=Image.new('RGB',(400,110),(186,190,194));o.paste(NAVY,(0,0),text('TC-LGA',78,255,0,400,110).convert('L'));out_.append((o,(3690,TY)))
  for o,p in out_:im.paste(o,p)
- def emblem(n,ground,disc,ring,bird):
-  q=4*n;o=Image.new('RGB',(q,q),ground);e=ImageDraw.Draw(o);u=lambda x,y:((x*.5+.5)*q,(.5-y*.5)*q)
-  e.ellipse([*u(-.95,.95),*u(.95,-.95)],fill=ring);e.ellipse([*u(-.88,.88),*u(.88,-.88)],fill=disc)
-  # the wild goose: a long body rising to the right, one wing swept up and back
-  a=bez([(-.9,-.12),(-.35,-.3),(.12,-.32),(.38,.1),(.88,.2)]);b=bez([(-.88,-.2),(-.3,-.46),(.24,-.52),(.44,-.02),(.88,.2)]);e.polygon([u(*p) for p in a+b[::-1]],fill=bird)
-  a=bez([(-.1,-.29),(-.02,.12),(-.18,.5),(-.52,.74)]);b=bez([(.2,-.24),(.2,.2),(-.06,.58),(-.52,.74)]);e.polygon([u(*p) for p in a+b[::-1]],fill=bird)
-  a=bez([(.12,-.27),(.3,.05),(.32,.4),(.14,.88)]);b=bez([(.3,-.2),(.46,.12),(.44,.5),(.14,.88)]);e.polygon([u(*p) for p in a+b[::-1]],fill=bird)
-  return o.resize((n,n),Image.LANCZOS)
- im.paste(emblem(600,RED,RED,(250,250,250),(250,250,250)),(2320,TY));im.paste(emblem(380,WHITE,RED,RED,(250,250,250)),(2940,TY))
+ for s_ in(-1,1):
+  o=Image.new('RGB',(480,330),(196,200,204));t_=text('LGA',190,255,0,480,180).convert('L').crop((0,0,480,180));o.paste((38,52,92),(0,0),t_);o.paste(RED,(20 if s_<0 else 300,185,180 if s_<0 else 460,325));b_=bird.resize((120,120),Image.LANCZOS);o.paste((250,250,250),(40 if s_<0 else 320,195),b_)
+  o=o.transpose(Image.FLIP_TOP_BOTTOM if s_<0 else Image.FLIP_LEFT_RIGHT);y0,y1=sorted(((s_*m.radians(152)+m.pi)*vy,(s_*m.radians(173)+m.pi)*vy));w_=round(1.42*UX);im.paste(o.resize((w_,round(y1-y0)),Image.LANCZOS),(round(3.85*UX),round(y0)))
+ e=Image.new('RGB',(600,600),RED);b_=bird.resize((570,570),Image.LANCZOS);e.paste((250,250,250),(15,15),b_);im.paste(e,(2320,TY))
+ # under the belly: the red emblem ahead of the wheel wells, the title behind it across their doors
+ A=np.asarray(im).astype(np.float32).copy();Y=np.arange(FH);a_=(Y+.5)/vy-m.pi;lat=(m.pi-np.abs(a_))*np.sign(a_)*3.02;row=np.where(np.abs(lat)<1.6)[0]
+ q4=8;emb=np.asarray(disc.resize((round(2.7*UX*q4/4),)*2,Image.LANCZOS)).astype(np.float32);wd=np.asarray(yazi.resize((round(11.8*UX*2),round(.95*UX*2)),Image.LANCZOS)).astype(np.float32)/255
+ for y in row:
+  for x in range(round(25.8*UX),round(41.8*UX)):
+   acc=np.zeros(3);n_=0
+   for dy in(-.25,.25):
+    for dx in(-.25,.25):
+     d=(x+.5+dx)/UX;l_=lat[y]+dy/UX*(1 if lat[y]<0 else -1);c=A[y,x]
+     u,v=(28.65-d)/2.7,(1.35-l_)/2.7
+     if (u-.5)**2+(v-.5)**2<.25:c=emb[min(emb.shape[0]-1,int(v*emb.shape[0])),min(emb.shape[1]-1,int(u*emb.shape[1]))]
+     u,v=(41.55-d)/11.8,(.475-l_)/.95
+     if 0<=u<1 and 0<=v<1:w=wd[int(v*wd.shape[0]),int(u*wd.shape[1])];c=c*(1-w)+np.array((38,48,84))*w
+     acc+=c;n_+=1
+   A[y,x]=acc/n_
+ im=Image.fromarray(np.clip(A,0,255).astype(np.uint8))
  A=np.asarray(im).astype(np.float32);n=r.normal(0,1,(256,256)).astype(np.float32);A[:TY-10]*=(1+np.asarray(Image.fromarray(n).resize((ATLAS,ATLAS),Image.BICUBIC))[...,None]*.004)[:TY-10]
  Image.fromarray(np.clip(A,0,255).astype(np.uint8)).save(ART,quality=88,subsampling=0);print(ART,ART.stat().st_size);sys.exit()
 # ---------------------------------------------------------------- Blender
 GREY=(206,209,212);exec(part_of('import bmesh','# Fuselage; the seam'))
 GLOSS=lambda a,k:setattr(a.node_tree.nodes['Principled BSDF'].inputs['Roughness'],'default_value',k)
-GLOSS(SKIN,.3);GLOSS(PLAIN,.32);SEE=mat('Window',(18,22,28),.2,.12,emit=(0,0,0));TITAN=mat('Titan',(150,142,132),.85,.34);WHITEP=mat('White',WHITE,.05,.3);REDP=mat('RedP',(200,16,46),.05,.3)
+GLOSS(SKIN,.3);GLOSS(PLAIN,.32);SEE=mat('Window',(34,41,50),.2,.12,emit=(0,0,0));TITAN=mat('Titan',(150,142,132),.85,.34);WHITEP=mat('White',WHITE,.05,.3);REDP=mat('RedP',(200,16,46),.05,.3)
 fx,fy=UX,FH/(2*m.pi)
 N=72;NB=(1.5,5.4);MB=(31.4,35.2);ds=sorted({*NB,*MB,*[.0,.02,.05,.1,.17,.27,.4,.55,.75,1,1.25],*[1.75+.25*i for i in range(15)],*[5.8+.6*i for i in range(9)],*[11.5+i*1.5 for i in range(24)],*[46.8+i*.75 for i in range(24)],64.7,64.9,65.08,65.18,65.26})
 bodyskin=outward(loft('Body',[[(d,*skin(d,-m.pi+2*m.pi*j/N)) for j in range(N+1)] for d in ds],SKIN,False,lambda i,j,p:(ds[i]*fx,j/N*FH),(0,1)))
@@ -163,7 +208,7 @@ for s in(-1,1):
   d+=.635
  # title and registration, read from left to right on both sides
  U=lambda x,y,w,h:(lambda u,v:(x+((u if s<0 else 1-u))*w,y+v*h))
- for n_,(d0,d1,a0,a1),q in(('Title',TITLE,(0,TY+(290 if s>0 else 0),2300,280)),('Reg',REG,(3340,TY+(100 if s>0 else 0),330,90))):patch(n_,SKIN,s,[(d0,a0),(d1,a0),(d1,a1),(d0,a1)],U(*q),.007,20 if d0<20 else 8,8)
+ for n_,(d0,d1,a0,a1),q in(('Title',TITLE,(0,TY+(290 if s>0 else 0),2300,280)),('Reg',REG,(3340,TY+(100 if s>0 else 0),330,96)),('Star',STAR,(2940,TY+(305 if s>0 else 0),300,300)),('Kind',KIND,(3340,TY+210+(60 if s>0 else 0),380,56))):dm=(d0+d1)/2;lv=lambda d,a:angle(d,skin(dm,a)[1]);patch(n_,SKIN,s,[(d0,a0),(d1,a0),(d1,a1),(d0,a1)] if n_=='Title' else [(d0,lv(d0,a0)),(d1,lv(d1,a0)),(d1,lv(d1,a1)),(d0,lv(d0,a1))],U(*q),.007,20 if n_=='Title' else 8,8)
 exec(part_of('def foil(c)','def surface('));exec(part_of('def face(o,want)','taper='));exec(part_of('def cap(y,end)','wy=sorted'))
 taper=lambda y:.135 if y<3 else .135-.03*(y-3)/8 if y<11 else .105-.012*min(1,(y-11)/18)
 wy=sorted({1.2,2.4,2.98,3.3,3.35,3.8,3.9,4.7,6,7.2,7.3,8.4,9.6,10.4,10.6,10.9,11,11.7,13.2,15.4,15.5,17.5,20,20.3,20.6,22.5,24.4,24.5,26.5,28.4,28.8,29.3,*[29.6+.2*i for i in range(13)],32.1,32.2,32.27,32.32,32.35,HALF})
@@ -173,19 +218,27 @@ for s in(-1,1):
  cutsurface('Wing',wy,wing,lambda y:taper(y)*tipk(y),lambda d,y,z:(d,s*y,lift(y)+z+.016*(wing(y)[0]+wing(y)[1]-2*d)*max(0,1-y/HALF)),lambda t,y,d:((0 if t else 1980)+y*WX,WY0+(d-WD)*WX),
   [('Flap1'+k,3.35,10.6,.87,.1),('Flap2'+k,11,20.3,.82,.1),('Aileron1'+k,20.6,24.4,.75,.6),('Aileron2'+k,24.5,28.8,.75,.6)],[('Spoiler1'+k,3.9,7.2,.755,.865),('Spoiler2'+k,7.3,10.4,.755,.865),('Spoiler3'+k,11,15.4,.7,.815),('Spoiler4'+k,15.5,20,.7,.815)],(Z,-Z))
  cutsurface('Stab',[.3,.7,1.3,2.2,3.6,5,6.4,7.6,8.3,8.7,8.8,8.95,9.1,9.2,9.3,9.35,TAIL],stab,lambda y:.1*(1 if y<9 else m.sqrt(max(.004,1-((y-9)/.396)**2))),lambda d,y,z:(d,s*y,1.25+.095*y+z),lambda t,y,d:((SO[0] if t else SO[1])+y*FX,FY0+(d-SD)*FX),[('Elevator'+k,1.3,8.7,.7,.5)],[],(Z,-Z))
+# registration on top of the right wing, read from behind
+v,uv=[],[]
+mid=lambda y:wing(y)[0]+(wing(y)[1]-wing(y)[0])*WREG[2]
+_e=(m.atan2(mid(WREG[1])-mid(WREG[0]),WREG[1]-WREG[0]))
+for i in range(9):
+ for j in range(25):
+  a_=(j/24-.5)*(WREG[1]-WREG[0]);b_=(i/8-.5)*WREG[3]*1.45;yc=(WREG[0]+WREG[1])/2;y=yc+a_*m.cos(_e)-b_*m.sin(_e);d=mid(yc)+a_*m.sin(_e)+b_*m.cos(_e);a,b=wing(y);c=(d-a)/(b-a);v.append((d,y,lift(y)+foil(c)[0]*taper(y)*(b-a)+.016*(a+b-2*d)*(1-y/HALF)+.012));uv.append((3690+400*j/24,TY+110*i/8))
+o=add('WReg',v,[(i*25+j,i*25+j+1,(i+1)*25+j+1,(i+1)*25+j) for i in range(8) for j in range(24)],SKIN,uv);face(o,Vector((0,0,1)))
 fh=[1.6,2.1,2.3,2.6,2.9,3.3,3.7,4.4,5.4,6.6,7.8,9,10.2,10.6,10.9,11.2,11.4,11.5,11.56,TOP]
 cutsurface('Fin',fh,fin,lambda h:(.1-.04*max(0,1-(h-2.1)/1.8))*(1 if h<11.3 else m.sqrt(max(.004,1-((h-11.3)/.301)**2))),lambda d,h,z:(d,z,h),lambda t,h,d:((1010 if t else 0)+(d-FD)*FX,FY0+(TOP+.1-h)*FX),[('Rudder',2.6,11.2,.67,.5)],[],(Vector((1,0,0)),Vector((-1,0,0))))
 # the emblem on the fin, just proud of its skin and clear of the rudder
 half_=lambda d,h:(lambda a,b:foil(max(0,min(1,(d-a)/(b-a)))))(*fin(h))
 def finside(d,h,s):a,b=fin(h);u=foil((d-a)/(b-a));T=(.1-.04*max(0,1-(h-2.1)/1.8))*(b-a);return (d,(u[0] if s>0 else u[1])*T+s*.012,h)
 for s in(-1,1):
- cx,cy,rr=61.75,6.75,1.95
+ cx,cy,rr=BADGE
  for c0,c1,own in((.03,.668,0),(.69,.985,1)): # one piece on the fin, one that turns with the rudder
   v,uv=[],[];n,l=26,24 if own<1 else 12
   for i in range(n+1):
    h=cy-rr+2*rr*i/n;a,b=fin(h)
-   for j in range(l+1):d=a+(b-a)*(c0+(c1-c0)*j/l);v.append(finside(d,h,s));q=max(-.99,min(.99,(d-cx)/rr));e=max(-.99,min(.99,(h-cy)/rr));uv.append((2320+600*((q+1)/2 if s<0 else 1-(q+1)/2),TY+600*(1-e)/2))
-  f=[q for i in range(n) for j in range(l) for q in[(i*(l+1)+j,i*(l+1)+j+1,(i+1)*(l+1)+j+1,(i+1)*(l+1)+j)]]
+   for j in range(l+1):d=a+(b-a)*(c0+(c1-c0)*j/l);v.append(finside(d,h,s));q=(d-cx)/rr;e=(h-cy)/rr;uv.append((2320+600*(.5-q*.475),TY+600*(.5-e*.475)))
+  f=[q for i in range(n) for j in range(l) for q in[(i*(l+1)+j,i*(l+1)+j+1,(i+1)*(l+1)+j+1,(i+1)*(l+1)+j)] if all(abs(uv[z][0]-2620)<=300 for z in q)]
   o=add('Mark',v,f,SKIN,uv);face(o,Vector((s,0,0)))
   if own:
    parts['Mark'].remove(o);r_=movers['Rudder'][0];bpy.ops.object.select_all(action='DESELECT');o.select_set(True);r_.select_set(True);bpy.context.view_layer.objects.active=r_;bpy.ops.object.join()
@@ -193,23 +246,26 @@ exec(part_of('def tube(name','# CFM56-2'))
 # Rolls-Royce Trent XWB: 3 m fan, long cowl, hot nozzle and plug behind it.
 def spun(name,mt,rows,c,n=64,uv=None,inside=False):
  g=[[(d,c[0]+R*m.sin(2*m.pi*j/n),c[1]+R*m.cos(2*m.pi*j/n)-(.05*R if m.cos(2*m.pi*j/n)<0 else 0)*0) for j in range(n+(1 if uv else 0))] for d,R in rows];return outward(loft(name,g,mt,not uv,uv),inside)
-fans=[]
+fans=[];LINER=mat('Liner',(74,79,84),.2,.6)
 for y in(-10.5,10.5):
  z=-2.76;i0=21.97;c=(y,z);nz=lambda rows:[(i0+a,b) for a,b in rows]
- spun('Cowl',SKIN,nz([(.27,1.775),(.4,1.82),(.7,1.895),(1.1,1.95),(1.7,1.99),(2.4,2.0),(3.2,1.98),(4,1.91),(4.8,1.79),(5.4,1.675),(5.98,1.55)]),c,uv=lambda i,j,p:(NX+(p[0]-i0)/5.98*560,FY0+j/64*735))
+ cu=lambda i,j,p:(NX+(p[0]-i0)/5.98*560,FY0+j/64*735)
+ spun('Cowl',SKIN,nz([(.27,1.775),(.4,1.82),(.7,1.895),(1.1,1.95),(1.7,1.99),(2.4,2.0),(3.0,1.985)]),c,uv=cu)
+ # reverser: the rear cowl slides back and bares the cascade
+ k_='L' if y<0 else 'R';spun('Slv',SKIN,nz([(3.0,1.985),(3.2,1.98),(4,1.91),(4.8,1.79),(5.4,1.675),(5.98,1.55)]),c,uv=cu);spun('Slv',DARK,nz([(5.98,1.55),(5.97,1.52),(4.6,1.6),(3.4,1.68)]),c,inside=True);spun('Slv',DARK,nz([(3.4,1.68),(3.0,1.97)]),c)
+ bpy.ops.object.select_all(action='DESELECT')
+ for q in parts['Slv']:q.select_set(True)
+ bpy.context.view_layer.objects.active=parts['Slv'][0];bpy.ops.object.join();o=parts.pop('Slv')[0];o.name=o.data.name='Sleeve'+k_
+ spun('Casc',mat('Cascade',(58,62,66),.5,.5),nz([(2.98,1.955),(3.0,1.9),(3.75,1.85)]),c)
+ for q in range(8):
+  a=2*m.pi*(q+.5)/8;loft('Casc',[[(i0+d,y+R*m.sin(a+e),z+R*m.cos(a+e)) for e in(-.035,.035)] for d,R in((3.0,1.935),(3.75,1.88))],PLAIN,False,smooth=False)
+ for q in range(5):spun('Casc',TITAN,nz([(3.05+q*.14,1.9),(3.08+q*.14,1.935),(3.1+q*.14,1.9)]),c)
  spun('Lip',LIP,nz([(.34,1.5),(.16,1.53),(.05,1.585),(0,1.645),(.02,1.7),(.1,1.74),(.27,1.775)]),c);face(parts['Lip'][-1],Vector((0,1,0)))
- spun('Duct',PLAIN,nz([(.34,1.5),(.8,1.49),(1.5,1.52)]),c,inside=True);spun('Back',DARK,nz([(5.98,1.55),(5.97,1.52),(4.6,1.6),(4.6,1.0)]),c,inside=True)
- spun('Core',TITAN,nz([(4.6,1.12),(5.4,1.17),(6.0,1.12),(6.7,.98),(7.4,.8),(7.42,.77),(6.9,.76)]),c,48);tube('Hot',DARK,nz([(6.95,.78),(6.95,.02)]),c,28,caps=(0,0));tube('Plug',TITAN,nz([(6.9,.56),(7.3,.52),(7.8,.33),(8.25,.08),(8.3,.02)]),c,28,caps=(0,1));tube('Hole',DARK,nz([(1.75,1.52),(1.75,.02)]),c,32,caps=(0,0))
+ spun('Duct',LINER,nz([(.34,1.5),(.8,1.49),(1.5,1.52)]),c,inside=True);spun('Back',DARK,nz([(4.7,1.6),(4.6,1.6),(4.6,1.0)]),c,inside=True)
+ spun('Core',TITAN,nz([(4.6,1.12),(5.4,1.17),(6.0,1.12),(6.7,.98),(7.4,.8),(7.42,.77),(6.9,.76)]),c,48);tube('Hot',DARK,nz([(6.95,.78),(6.95,.02)]),c,28,caps=(0,0));tube('Plug',TITAN,nz([(6.9,.56),(7.3,.52),(7.8,.33),(8.25,.08),(8.3,.02)]),c,28,caps=(0,1));tube('Hole',DARK,nz([(1.75,1.52),(1.75,.02)]),c,32,caps=(0,0));face(parts['Hole'][-1],Vector((0,1,0)))
  g=[]
  for d,b,t,w in((1.5,1.94,1.96,.03),(1.9,1.92,2.05,.16),(2.8,1.88,2.17,.26),(4.2,1.75,2.2,.31),(5.6,1.5,2.12,.33),(6.6,1.02,2.05,.33),(7.6,.82,1.85,.31),(9,1.02,1.75,.26),(10.6,1.5,1.72,.16),(11.6,1.6,1.68,.03)):g.append([(i0+d,y-w,z+b),(i0+d,y+w,z+b),(i0+d,y+w,z+t-.07),(i0+d,y+w*.5,z+t),(i0+d,y-w*.5,z+t),(i0+d,y-w,z+t-.07)])
  outward(loft('Pylon',g,PLAIN,True,None,(1,1),smooth=False))
- # emblem on both sides of the cowl
- for e in(-1,1):
-  n=10;v,uv=[],[];Rr=lambda d:next(p[1]+(q[1]-p[1])*(d-p[0])/(q[0]-p[0]) for p,q in zip([(1.1,1.95),(1.7,1.99),(2.4,2.0),(3.2,1.98),(4,1.91)],[(1.7,1.99),(2.4,2.0),(3.2,1.98),(4,1.91)]) if p[0]<=d<=q[0])
-  for i in range(n+1):
-   for j in range(n+1):
-    a,b=i/n*2-1,j/n*2-1;d=2.35+.78*a;q=m.pi/2*e*1.0-e*.78*b/2.0-e*.12;R=Rr(d)+.008;v.append((i0+d,y+R*m.sin(q),z+R*m.cos(q)));uv.append((2940+380*((a+1)/2 if e<0 else 1-(a+1)/2),TY+380*(1-b)/2))
-  f=[(i*(n+1)+j,i*(n+1)+j+1,(i+1)*(n+1)+j+1,(i+1)*(n+1)+j) for i in range(n) for j in range(n) if m.hypot((i+.5)/n*2-1,(j+.5)/n*2-1)<1.08];o=add('Badge',v,f,SKIN,uv);face(o,Vector((e,0,0)))
  for e in(-1,1): # strakes
   a=e*.8;p=lambda d,o:(i0+d,y+(1.97+o)*m.sin(a),z+(1.97+o)*m.cos(a));loft('Strake',[[p(1.3,0),p(2.7,0)],[p(2.0,.02),p(2.7,.3)]],PLAIN,False,smooth=False)
  if not fans:
@@ -217,12 +273,13 @@ for y in(-10.5,10.5):
   for b in range(22): # wide, swept blades
    q0=2*m.pi*b/22;k=len(v)
    for i in range(9):
-    t=i/8;R=.36+1.12*t;tw=.38+.72*t;w=.2+.1*m.sin(m.pi*t*.75);sw=.1*m.sin(m.pi*t)-.16*t*t
-    for e in(-1,-.33,.33,1):o_=e*w;v.append((20+sw*.6+o_*m.cos(tw)*1.05,R*m.sin(q0+sw*.35+o_*m.sin(tw)/R),R*m.cos(q0+sw*.35+o_*m.sin(tw)/R)))
+    t=i/8;R=.36+1.12*t;tw=.38+.72*t;w=.2+.17*t;sw=.1*m.sin(m.pi*t)-.16*t*t
+    for e in(-1,-.33,.33,1):o_=e*w;v.append((20+sw*.6+.03*(1-e*e)+o_*m.cos(tw)*1.05,R*m.sin(q0+sw*.35+o_*m.sin(tw)/R),R*m.cos(q0+sw*.35+o_*m.sin(tw)/R)))
     if i:
      for e in range(3):a=k+4*i+e;f.append((a-4,a-3,a+1,a))
   fan=add('Fan0',v,f,FAN);s0=tube('Spin',DARK,[(20-.62,.015),(20-.52,.09),(20-.3,.21),(20-.08,.31),(20.1,.375)],(0,0),32,caps=(1,0))
-  sw=[(20-.5+.42*i/14,(.115+.2*i/14)*m.sin(2.4*i/14+e),(.115+.2*i/14)*m.cos(2.4*i/14+e)) for i in range(15) for e in(0,.3)];s1=add('Spin',sw,[(2*i,2*i+1,2*i+3,2*i+2) for i in range(14)],mat('Swirl',(236,238,238),0,.5));s1.data.materials[0].use_backface_culling=False
+  sw=[(20-.5+.42*i/14,(.115+.2*i/14)*m.sin(2.4*i/14+e),(.115+.2*i/14)*m.cos(2.4*i/14+e)) for i in range(15) for e in(0,.3)];s1=add('Spin',sw,[(2*i,2*i+1,2*i+3,2*i+2) for i in range(14)],mat('Swirl',(236,238,238),0,.5));s1.data.materials[0].use_backface_culling=False;face(s1,Vector((0,1,0)));fan.data.materials[0].use_backface_culling=False
+  for p in fan.data.polygons:p.use_smooth=True
   bpy.ops.object.select_all(action='DESELECT')
   for q in(fan,s0,s1):q.select_set(True)
   bpy.context.view_layer.objects.active=fan;bpy.ops.object.join();parts.pop('Spin');parts.pop('Fan0')

@@ -86,9 +86,11 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - İniş takımı kapanırken teker kapağın içinden geçmez: bacak önce geriye katlanır, yuvada yatar.
   - Kokpit: boydan boya tek dokunmatik ekran (tuşları çalışır), yan kol, HUD camı yok, göstergeler kasktan.
 - **THY A350-900** (sürülebilen yolcu uçağı): menüde İstanbul Havalimanı'nda, açık havada, yanında hiçbir şey olmadan 3B gösterilir. Telsizde o da aynı kule sesini duyar.
+  - Boya yalnız gerçek THY A350 fotoğraflarına göre (A320, A321, A330 fotoğrafı kullanılmaz): kuyrukta gerçek logo (`texture/thy`), burunda Star Alliance, düz TURKISH AIRLINES harfleri, Türk bayrağı, AIRBUS A350-900, gri lale, kanat ucunda logo, karında kırmızı logo ve yazı, burun takım kapağında LGA. **Motorda logo yok**, motorun içi koyu. Yazılar düz durur, kaymaz.
+  - Flare ve chaff tuşu **yok**. Tuşları: solda trim ve park freni; sağda takım, spoiler, ters itki, flap, fren. Ters itki yalnız tekerler yerdeyken açılır, motorun arka kaportası geriye kayar.
 - Kule, yaklaşma, yer ve gemi (bütün hava trafik) sesi resmî, düzgün bir kadın sesidir (`kule.py`); cırtlak ya da "vılı vılı" ses istenmiyor. Pilotun kendi sesi aynı kalır.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
-- Bütün uçaklarda flare ve chaff var; paraşüt gerçekte olanlarda (F/A-18E, tanker ve E-7T'de yok).
+- Yolcu uçağı (A350) dışında bütün uçaklarda flare ve chaff var; paraşüt gerçekte olanlarda (F/A-18E, tanker ve E-7T'de yok).
 - **Tanklar oyuncuya hiçbir şey yapmaz**: namlu en fazla 20° kalkar, gerçek top mermisiyle yalnız birbirlerine ve yer hedeflerine atarlar. Uçağa füzeyi yalnız **hava savunma sistemi** atar (büyük füze, dik fırlatma).
 - Story Mode'da iki takıma da tank ve hava savunma eklenebilir. Arkadaşla maç kolay olur: nick yaz, kendi uçağıyla katılsın.
 - Hesap tarayıcıda saklanır; kayıt ve giriş sunucu olmasa da, sunucu silinse de çalışır.
@@ -129,6 +131,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
 - 50 görevin tablosu `seferler.js` (yer, hedef sayısı, süre, saat, konuşma). Rütbe basamakları dört yerde aynı olmalı: `ranks.js`, `yerel.js`, `api/oyun.php`, `story-server.mjs`.
 - KAAN: model `kaan.py` (`kaan_gear.py`, `kaan_bay.py`, boya `kaan_paint.py`) → `konya/kaan.bin`; oyundaki kısmı `kaan.js` (numarası 8, `f.kaan`), kokpit `kaanpit.js`. Basılabilen kokpit tuşları `dugme.js`. Yerli silahlar `yerli.py` → `konya/yerli.bin`, oyunda `yerli.js`.
+- A350: model `airbus.py` (iniş takımı `airbus_gear.py`) → `konya/a350.bin`, oyunda `asena.js` içindeki `a350` (numarası 9, `f.airliner`); menü apronu `istanbul.js`; kokpit `tankerpit.py 40 airbus` → `konya/a350pit.bin`, ekranları `airbuspit.js`. Yolcu konforu ve sefer görevleri `gorev.js` (`sefer`, `calm`).
 - Hava trafik sesi `kule.py` (Supertonic 3, sherpa-onnx); `telsiz.py`, `ikaz.py`, `betty.py`, `gemises.py`'den sonra çalıştırılır.
 - Fırlatma koltuğu ve pilot paraşütü `koltuk.js` (model `koltuk.py`); radar uyarı ekranı ve kol emirleri (O tuşu) `emir.js`.
 - Kopan kanat `kanat.js` (parça gerçek kanat ucudur, kopup yere düşer), hasar ve yavaş yavaş artan yana çekme `hasar.js`.

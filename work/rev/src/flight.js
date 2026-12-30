@@ -33,7 +33,7 @@ export class Flight {
   this.hasRoute=!!destination||final
   this.fieldAlt=this.surface.msl||0
   this.impact=0;this.touchSpeed=0;this.travel=0;this.peak=1;this.runout=0;this.travelAtTouch=0;this.minG=1;this.peakSpeed=0;this.maxAgl=0
-  this.door=0;this.flap=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
+  this.door=0;this.flap=0;this.reverse=false;this.sleeve=0;this.trimSet=0;this.speedBrakeAngle=0;this.gearTravel=0;this.wheelOmega=0;this.contactTime=null;this.detachAt=null
   const start=this.taxi?this.taxi.path[0]:final?onFinal(r):worldPoint(r,0,-r.length/2+65)
   const y0=r.h+(final?finalFor(r):0)
   // Thin air on the plateau: same indicated speed, so a faster true speed and more throttle.
@@ -87,6 +87,16 @@ export class Flight {
   this.power=this.onGround?0:.5
   return 'VTOL · %50 askıda · gazı azaltarak in'
  }
+ // The airliner: thrust reversers for the runway and a trim wheel.
+ toggleReverse(){
+  if(this.reverse){this.reverse=false;this.power=0;return 'Ters itki kapandı'}
+  if(!this.onGround)return 'Ters itki yalnız tekerler yerdeyken açılır'
+  if(this.phase<5||this.parking)return 'Önce motoru çalıştır ve park frenini bırak'
+  if(this.ias*1.94384<40)return 'Ters itki 40 knotun üstünde açılır'
+  this.reverse=true;this.autoTaxi=false;this.power=.75;return 'Ters itki açık'
+ }
+ trimBy(n){this.trimSet=Math.max(-8,Math.min(8,(this.trimSet||0)+n));const v=this.trimSet;return v?'Trim '+(Math.abs(v)/2).toFixed(1).replace('.',',')+'° burun '+(v>0?'yukarı':'aşağı'):'Trim ortada'}
+ toggleSpoiler(){this.speedbrake=!this.speedbrake;return this.speedbrake?this.onGround?'Spoiler kuruldu, inişte açılır':'Spoiler açık':'Spoiler kapandı'}
  toggleGear(){
   if(this.vtol)return 'VTOL · takım açık tutuluyor'
   if(this.onGround)return 'İniş takımı yerde kilitli'
@@ -174,6 +184,10 @@ export class Flight {
   if(this.kaan)this.thrust*=1.2 // two F110s
   if(this.typhoon)this.thrust*=1.16 // two EJ200s in a light airframe
   if(this.heavy)this.thrust*=this.awacs?.72:.68 // big fans for a heavy aircraft
+  if(this.airliner){
+   if(this.reverse&&(!this.onGround||this.ias*1.94384<26)){this.reverse=false;this.power=0}
+   this.sleeve=approach(this.sleeve||0,this.reverse?1:0,1.6,dt);if(this.sleeve>.03)this.thrust*=1-1.38*this.sleeve
+  }
   if(this.phase<5||dry)this.thrust=0
   // Afterburner drinks about twice as much for every newton as dry power does.
   else if(this.heavy){if(this.burns)this.fuel=Math.max(0,this.fuel-dt*(.35+this.thrust*1.1e-4)*(this.awacs?.4:this.airliner?.5:1))}
@@ -197,7 +211,7 @@ export class Flight {
   }else this.flap=approach(this.flap,this.gearDown?20*clamp((270-this.ias*kts)/50):0,1.95,dt)
   // Gear extension limits the boards until the nose has settled on rollout.
   const limit=this.gearDown&&!(ground&&this.power<.1&&Math.abs(this.pitch)<.045)?43:60
-  const command=heavy?ground&&this.contactId&&this.power<.2&&v>4?56:0:this.speedbrake?limit*(hurt?hurt.slow:1):0
+  const command=heavy?ground&&this.contactId&&(this.power<.2||this.reverse)&&v>4?56:this.airliner&&this.speedbrake&&!ground?34:0:this.speedbrake?limit*(hurt?hurt.slow:1):0
   this.speedBrakeAngle+=clamp(command-this.speedBrakeAngle,-54*dt,42*dt)
   this.cord=clamp(this.cord+dt*(this.deployed?1.5:-4))
   this.chute=approach(this.chute,this.deployed?clamp((this.cord-.68)*3.125)*clamp((v-2)/16):0,4.2,dt)
@@ -217,7 +231,7 @@ export class Flight {
   const slope=(heavy?4.9:4.3)/(1+.35*clamp((m-.85)*3)), zero=.082+(heavy?.0142:.0085)*this.flap
   const trim=clamp(lift.y,-1,1)
   const gLimit=(heavy?this.flap>5?2:2.5:this.gear>.5?3.9:9-.94*clamp((m-1)*2))*(hurt?hurt.g:1)
-  const cmd=clamp(trim+this.stick*(this.stick>0?(gLimit-1)*(this.gear>=.5?1:this.lightning?1.57:this.hornet?1.3:this.kaan?1.55:this.raptor?1.75:this.typhoon?1.45:1):heavy?1.6:4),heavy?-1:-3,gLimit)
+  const cmd=clamp(trim+(this.trimSet||0)*.03+this.stick*(this.stick>0?(gLimit-1)*(this.gear>=.5?1:this.lightning?1.57:this.hornet?1.3:this.kaan?1.55:this.raptor?1.75:this.typhoon?1.45:1):heavy?1.6:4),heavy?-1:-3,gLimit)
   let target=clamp((cmd*mass*g-qS*zero)/Math.max(100,qS*slope+this.thrust),heavy?-.1:-.18,heavy?.27:.422)
   // Thrust vectoring: a hard pull below corner speed snaps the F-22's nose
   // far past what the others can hold, and it keeps flying there.

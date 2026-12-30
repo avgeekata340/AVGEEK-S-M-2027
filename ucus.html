@@ -320,6 +320,7 @@ body.min #unhide{display:block}
 #loadout button:disabled{opacity:.55}
 #gearBar,#weapons,#fieldTag,#irView{position:fixed;left:var(--offset);top:78px;display:flex;gap:4px}
 #gearBar button{min-height:33px;font-size:11px;padding:0 10px}
+@media(hover:hover) and (min-width:781px){body.yolcu #gearBar{top:auto;bottom:112px}}
 #weapons{top:117px;flex-direction:column;background:#0b151deb;padding:12px;max-height:42vh;overflow:auto;touch-action:pan-y}
 #ammoList{display:grid;gap:3px}
 #ammoList button[aria-pressed=true],#eye[aria-pressed=true]{color:#9effd7;border-color:currentColor}
@@ -673,4 +674,4 @@ body:has(#weapons:not([hidden])) #uav,body.filming #uav,body.min #uav,#uav[hidde
 <div class="group"><button id="keyDefaults">Varsayılanlar</button><button id="keyCancel">Vazgeç</button><button class="white" id="keySave">Kaydet</button></div>
 </dialog>
 <div id="load" hidden><strong>F-16C SOLOTÜRK</strong><span id="msg">Uçak ve arazi yükleniyor…</span><progress id="bar" max="100"></progress><a id="home" hidden href="#">Hangara dön</a></div>
-<script defer src="fly.js?v=67ff48926992"></script></body></html>
+<script defer src="fly.js?v=11ec7878003d"></script></body></html>

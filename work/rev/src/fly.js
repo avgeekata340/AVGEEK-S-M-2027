@@ -72,9 +72,11 @@ async function init(profile){
  f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy;f.hornet=!!profile.hornet;f.kaan=!!profile.kaan;f.airliner=!!profile.airliner
  if(f.lightning)el("chute").textContent="VTOL"
  if(f.hornet)el("chute").style.display="none" // it has a hook, no braking parachute
- if(f.heavy){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])el(id).style.display="none"}
+ if(f.heavy){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])if(!f.airliner||id!=="speed"&&id!=="smoke")el(id).style.display="none"}
+ // The airliner carries no countermeasures: its buttons are those of the flight deck.
+ if(f.airliner){for(const id of ["uavCall","tankerCall"])el(id).style.display="none";el("speed").textContent="Spoiler";el("smoke").textContent="Ters itki";el("flare").textContent="Trim ▲";el("chaff").textContent="Trim ▼";el("gearBar").prepend(el("flare"),el("chaff"));document.body.classList.add("yolcu")}
  const fingers=new Map()
- const {action,key:keyName}=controls(el,clear,f.lightning,f.heavy)
+ const {action,key:keyName}=controls(el,clear,f.lightning,f.heavy,f.airliner)
  const navigation=chart(el,f,clear)
  el('mapPrefs').onclick=()=>el('preferences').click();el('mapPrefs').disabled=true
  el('prefKeys').onclick=()=>{el('prefDialog').close();el('settings').click()}
@@ -328,7 +330,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
  let shown='',cruise=false,strain=false,hello=false
  function extras(){
   const counts=f.flares+'/'+f.chaff
-  if(counts!==shown){shown=counts;el('flare').textContent='Flare '+f.flares;el('chaff').textContent='Chaff '+f.chaff}
+  if(counts!==shown&&!f.airliner){shown=counts;el('flare').textContent='Flare '+f.flares;el('chaff').textContent='Chaff '+f.chaff}
   // Each aircraft reports for itself, by its own name.
   const voice=CALLSIGNS[f.kind][0],raptor=f.raptor||f.kaan?'raptor.':'typhoon.'
   if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(voice+'.ready')}
@@ -363,9 +365,9 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
  }
  const violent=()=>!/^(Taksi hızı|Pist dışına çıktın|İrtifa|Bağlantı)/.test(f.crash)
  const actions={
-  gear:()=>notify(f.toggleGear()),speed:()=>{if(!f.heavy)f.speedbrake=!f.speedbrake},
-  smoke:()=>{if(f.heavy)return;f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
-  chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>shield.drop('flare'),probe:()=>f.awacs?veri.toggle():asena.probe(),wing:()=>wing.press(),chaff:()=>shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
+  gear:()=>notify(f.toggleGear()),speed:()=>{if(f.airliner)notify(f.toggleSpoiler());else if(!f.heavy)f.speedbrake=!f.speedbrake},
+  smoke:()=>{if(f.airliner)notify(f.toggleReverse());if(f.heavy)return;f.smoke=!f.smoke;press(el("smoke"),f.smoke);notify(f.smoke?(f.phase<4?"Duman motor çalışınca başlayacak":"Kanat dumanı açık"):"Kanat dumanı kapalı")},
+  chute:()=>notify(f.lightning?f.toggleLift():f.toggleChute()),fire:()=>f.airliner?el('parking').onclick():stores.fire(),lock:()=>stores.lock(),chase:()=>stores.chase(),flare:()=>f.airliner?notify(f.trimBy(1)):shield.drop('flare'),probe:()=>f.awacs?veri.toggle():asena.probe(),wing:()=>wing.press(),chaff:()=>f.airliner?notify(f.trimBy(-1)):shield.drop('chaff'),idle:()=>{f.autoTaxi=false;f.power=0},full:()=>{f.autoTaxi=false;f.power=1},
   hide:()=>ui(!hidden),audio:()=>set('audio',audio.toggle()?'Ses kapalı':'Ses açık'),
   map:liveMap,target:liveMap,restart:()=>{if(!war.active)start(true)},pause:()=>stop()
  }
@@ -383,7 +385,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
   if(f.onGround&&f.speed<1.2&&f.phase===5){
    f.parking=!f.parking
    notify(f.parking?'Park freni çekildi':'Park freni bırakıldı')
-  }
+  }else if(f.airliner)notify('Park freni yalnız uçak yerde dururken çekilir')
  }
  el('planStart').onclick=()=>{
   if(!field.value&&!dest.value)return
@@ -482,9 +484,9 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
   set('hdg',String(Math.round(f.heading)%360||360).padStart(3,'0')+'°')
   const pct=Math.round(f.power*100);set('powerN',pct+'%');el('throttle').value=pct
   el('power').classList.toggle('hot',f.burner>.05);set('ab',f.burner>.05?'A/B':'GAZ')
-  el('parking').hidden=!f.phantom||!f.onGround||f.phase!==5||f.speed>=1.2
+  el('parking').hidden=!f.airliner&&(!f.phantom||!f.onGround||f.phase!==5||f.speed>=1.2)
   press(el('parking'),f.parking)
-  press(el('smoke'),f.smoke);press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.lightning?f.vtol:f.deployed);press(el('brake'),hold||key('brake'))
+  press(el('smoke'),f.airliner?f.reverse:f.smoke);press(el('gear'),f.gearDown);press(el('speed'),f.speedbrake);press(el('chute'),f.lightning?f.vtol:f.deployed);press(el('brake'),hold||key('brake'))
   if(f.lightning)set('chute',f.exiting?'Geçiş':f.liftMode>0&&f.liftMode<1?'VTOL…':f.vtol?(f.power<.47?'İniş ↓':f.power>.53?'Tırman ↑':'Askıda'):'VTOL')
   if(f.heavy){set('chute','Flap '+f.flapName());press(el('chute'),f.lever>0)}
   set('gear',f.gear>.01&&f.gear<.99?'Takım…':'Takım')

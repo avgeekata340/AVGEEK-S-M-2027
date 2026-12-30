@@ -108,9 +108,10 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    return
   }
   if(t.kind==='asili'){multi.fight(null);w=null;const c=open('konya');fly([c.x-6000,c.z],[c.x,c.z],320,95);return}
-  if(['rota','inis','hiz','ikmal'].includes(t.kind)){
-   multi.fight(null);w=null
-   if(t.kind==='inis'){f.reset('landing',t.where);return}
+  if(['rota','inis','hiz','ikmal','sefer'].includes(t.kind)){
+   multi.fight(null);w=null;memo.calm=100
+   if(t.kind==='inis'){f.reset('landing',t.where);if(t.fuel)f.fuel=f.fuelMax*t.fuel;return}
+   if(t.kind==='sefer'){f.reset('runway',t.where[0],t.where[1]);memo.to=routes.find(r=>r.key===t.where[1]);return}
    if(t.kind==='rota'){memo.way=t.where.map(p=>at(...p));const [a,b]=memo.way,d=Math.hypot(b[0]-a[0],b[1]-a[1]);fly([a[0]-(b[0]-a[0])/d*9000,a[1]-(b[1]-a[1])/d*9000],a,t.low?700:1500,210);return}
    const c=open(t.where);fly([c.x-9000,c.z],[c.x+30000,c.z],t.kind==='hiz'?5200:2600,t.kind==='hiz'?270:200);return
   }
@@ -257,6 +258,11 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
   const t=task
   if(show.on){const r=show.update(dt);if(r){if(r.score!==undefined&&r.score>(done().gosteri_puan||0))note({gosteri_puan:r.score});end(r.score===undefined||r.score>=(t.mark||0),r.why)}return}
   if(DUTY.includes(t.kind)){duty();return}
+  if(t.limit&&clock>t.limit)return end(false,'Süre doldu')
+  if(t.fuel&&f.fuel<=0&&!f.onGround)return end(false,'Yakıt bitti')
+  // Comfort: steep banks, hard pulls and steep descents spill the tea.
+  if(t.calm&&!f.onGround){const hard=Math.max(0,Math.abs(f.roll||0)-.52)*22+Math.max(0,Math.abs(f.nz-1)-.32)*26+Math.max(0,-f.vertical-17)*.5;memo.calm=Math.max(0,memo.calm-Math.min(14,hard)*dt);if(memo.calm<t.calm)return end(false,'Yolcular çok sarsıldı · Konfor %'+Math.floor(memo.calm))}
+  if(t.kind==='sefer'){const g=f.hasFlown&&f.onGround&&f.speed<28&&landing(f);if(g){const there=Math.hypot(f.pos.x-memo.to.x,f.pos.z-memo.to.z)<4500;end(there&&g.mark>=t.mark,there?'İniş notun '+g.mark+' · Konfor %'+Math.round(memo.calm)+(g.mark<t.mark?' · En az '+t.mark+' gerekiyordu':''):'Başka bir meydana indin')}return}
   if(t.kind==='asili'){memo.still=!f.onGround&&f.speed<13&&f.agl>12?(memo.still||0)+dt:0;if(memo.still>=20)end(true,'Havada kıpırdamadan durdun');return}
   if(t.kind==='rota'){
    const p=memo.way[step],d=Math.hypot(p[0]-f.pos.x,p[1]-f.pos.z)
@@ -288,9 +294,10 @@ export function missions({f,el,multi,army,notify,speak,launch,train,finish,cams,
    if(s.limit){const k=Math.max(0,Math.ceil(s.limit*60-clock));t.push('Kalan '+Math.floor(k/60)+':'+String(k%60).padStart(2,'0'))}
    text=t.join(' · ')||'Serbest uçuş'
   }else if(!w&&task.kind){
-   if(task.kind==='rota'){const p=memo.way[step];text=(step+1)+'/'+memo.way.length+'. nokta'+(task.low?' · '+task.low+' m altında geç · Şimdi '+Math.round(f.agl)+' m':'');goal={pos:tilt.set(p[0],f.pos.y,p[1])}}
+   if(task.kind==='rota'){const p=memo.way[step];text=(step+1)+'/'+memo.way.length+'. nokta'+(task.low?' · '+task.low+' m altında geç · Şimdi '+Math.round(f.agl)+' m':'')+(task.calm?' · Konfor %'+Math.round(memo.calm):'');goal={pos:tilt.set(p[0],f.pos.y,p[1])}}
    else if(task.kind==='asili')text=(f.speed<13?'Asılı kal':'Dikey moda geç ve dur · '+Math.round(f.speed*kts)+' kt')+' · '+Math.floor(memo.still||0)+'/20 saniye'
    else if(task.kind==='hiz')text='Mach '+f.mach.toFixed(2).replace('.',',')+' · '+Math.floor(memo.fast||0)+'/20 saniye'
+   else if(task.kind==='sefer'){text=f.onGround?(f.hasFlown?'Yavaşla':'Tam gaz, 150 knotta burnu kaldır'):memo.to.label+' · İniş en az '+task.mark+' puan · Konfor %'+Math.round(memo.calm);if(!f.onGround)goal={pos:tilt.set(memo.to.x,f.pos.y,memo.to.z)}}
    else if(task.kind==='inis')text=f.onGround?'Yavaşla':'Takım açık, yumuşak ve ortaya · En az '+task.mark+' puan'
    else{text='Asena 01’e yanaş ve yakıt al';if(asena.state!=='off')goal={pos:asena.pos}}
   }

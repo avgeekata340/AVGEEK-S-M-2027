@@ -1,7 +1,7 @@
 // Orders written for one aircraft each: what that machine is really used for. The
 // first is open, each one opens the next. `scramble`: starts on the runway.
 // `back`: after the work is done the aircraft has to be landed as well.
-const S='Solotürk, ',F='Pençe, ',R='Raptor, ',E='Tayfun, ',J='Şimşek, ',H='Hornet, ',T='Asena 01, ',K='Barış 01, ',M='MMU Kaan, '
+const S='Solotürk, ',F='Pençe, ',R='Raptor, ',E='Tayfun, ',J='Şimşek, ',H='Hornet, ',T='Asena 01, ',K='Barış 01, ',M='MMU Kaan, ',A='Turkish 1923, '
 const u=(kind,line,fuel,at,drain)=>({kind,name:['Solotürk ','Pençe ','Raptor ','Tayfun ','Şimşek ',,,'Hornet ','Kaan '][kind]+(11+(at*3+kind*7)%80),line,fuel,at,drain})
 const rows={
  0:['F-16 SOLOTÜRK görevleri',[
@@ -72,7 +72,17 @@ const rows={
   ['hava','trakya','Gökdoğan’ın ilk atışı',M+'iki hedef. Gökdoğan’ı görünmeden, uzaktan ateşle.',{foes:[2,2]}],
   ['yer','igdir','SOM-J denemesi',M+'iki radar ve bir rampa. SOM-J’yi yuvadan bırak, menzile girmeden dön.',{kit:'sead',radar:2,sam:1}],
   ['yer','malatya','GİZLİ · Yuva kapalı',M+'gece gir, radarı ve iki konteyneri vur. Kimse geldiğini bilmeyecek.',{radar:1,store:2,sam:1,hour:1}],
-  ['hava','diyarbakir','Milli Muharip',M+'dört uçak hava sahamızda. Durdur, sonra eve dön ve in. Sana güveniyoruz.',{foes:[4,4],back:50}]]]
+  ['hava','diyarbakir','Milli Muharip',M+'dört uçak hava sahamızda. Durdur, sonra eve dön ve in. Sana güveniyoruz.',{foes:[4,4],back:50}]]],
+ 9:['THY A350-900 seferleri',[
+  ['rota',[[41.24,29.12],[41.08,29.05],[40.99,28.97],[41.0,28.6]],'Boğaz turu',A+'yolcular pencerede. Karadeniz’den Marmara’ya Boğaz’ın üstünden geç.',{calm:70}],
+  ['inis','LTFM-35R','İstanbul’a iniş',A+'İstanbul Havalimanı’na in. En az 55 puan istiyorum.',{mark:55}],
+  ['sefer',['LTFM-35R','LTFJ-06L'],'İlk sefer',A+'İstanbul’dan Sabiha Gökçen’e. Yolcular çay içiyor, sert dönme.',{mark:50,calm:70}],
+  ['inis','LTCG-29','Denizin kıyısı',A+'Trabzon pisti denizin hemen kenarında. Ters itkiyi hazır tut, en az 60 puan.',{mark:60}],
+  ['sefer',['LTAZ-11','LTAU-07'],'Kapadokya seferi',A+'sabahın ilk uçuşu, balonlar havada. Kapadokya’dan Kayseri’ye.',{mark:55,calm:75,hour:7}],
+  ['inis','LTAI-36R','Gece Antalya',A+'gece, pist ışıkları önünde. Antalya’ya yumuşak in, en az 65 puan.',{mark:65,hour:22}],
+  ['sefer',['LTFE-10L','LTBS-01'],'ACİL · Hasta yolcu',A+'acil. Yolculardan biri rahatsızlandı, Dalaman’da ambulans bekliyor. On bir dakikan var.',{mark:40,calm:50,limit:660}],
+  ['inis','LTBJ-34R','Yakıt az',A+'yakıtın az, ikinci deneme yok. İzmir’e ilk seferde in.',{mark:55,fuel:.02}],
+  ['sefer',['LTFJ-06L','LTFM-17L'],'Son sefer',A+'gece, uçak dolu. Bu iniş seninle anılacak. En az 70 puan ve 80 konfor. Sana güveniyoruz.',{mark:70,calm:80,hour:21.5}]]]
 }
 const KIT={yer:'ground',konvoy:'armour',tank:'armour'}
 export const SERIES=Object.fromEntries(Object.entries(rows).map(([kind,[title,list]])=>[kind,{title,list:list.map(([k,where,name,text,more={}],i)=>({id:'u'+kind+'-'+(i+1),plane:+kind,step:i+1,kind:k,where,title:name,text,kit:KIT[k],...more}))}]))

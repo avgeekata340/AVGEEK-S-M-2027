@@ -1,6 +1,6 @@
 # Landing gear of the A350-900, run by airbus.py: two four-wheel trucks that fold
 # inwards into the belly, a twin nose wheel that folds forwards, wells and doors.
-GROUND=-5.5;holder=bpy.data.objects.new('Gear',None);bpy.context.collection.objects.link(holder)
+GROUND=-5.5;STRUT=mat('StrutGrey',(150,155,158),.3,.45);holder=bpy.data.objects.new('Gear',None);bpy.context.collection.objects.link(holder)
 def pop(name,at,parent=None,axis=None):
  """Joins what has been built since under one name with its origin at `at`."""
  os=[o for n in list(parts) if n.startswith('g_') for o in parts.pop(n)]
@@ -40,7 +40,7 @@ for s,k in((-1,'L'),(1,'R')):
   rod('g_s',STEEL,dn(q*AX,-1.0,ax),dn(q*AX,1.0,ax),.095,.095,16)
   for e in(-1,1):rod('g_s',DISC,dn(q*AX,e*.33,ax),dn(q*AX,e*.56,ax),.33,.33,28)
  # the leg door hangs outside the leg and closes the slot in the wing when it folds
- g=[(MD+a,s*(MX+.42),h) for a,h in((-.62,-2.1),(.62,-2.1),(.5,-4.0),(-.5,-4.0))];g+=[(d,x+s*.05,h) for d,x,h in g];add('g_d',g,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],PLAIN,smooth=False);outward(parts['g_d'][-1])
+ g=[(MD+a,s*(MX+.42),h) for a,h in((-.95,-1.98),(.82,-1.98),(.92,-3.35),(-.42,-4.0))];g+=[(d,x+s*.05,h) for d,x,h in g];add('g_d',g,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],PLAIN,smooth=False);outward(parts['g_d'][-1])
  for h in(-2.4,-3.2):rod('g_s',STEEL,dn(0,.2,h),dn(0,.43,h),.035,.035,8)
  leg=pop('Main'+k,hub,holder)
  for i,q in((1,-1),(2,1)):

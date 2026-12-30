@@ -58,6 +58,7 @@ export function tankerFrame(scene,jet,studio,profile){
  const nav=(rig?rig.nav:two?[[-17.85,.93,1.6],[17.85,.93,1.6],[0,1.95,13.6]]:[[-19.9,1.95,7.4],[19.9,1.95,7.4],[0,1.7,21.1]]).map((p,i)=>glow(body,...p,[0xff2e1a,0x00ffa3,0xffffff][i],i<2?.8:.6,spark))
  const strobe=(rig?rig.strobe:two?[[0,2.15,-8.5],[0,-1.75,-7.5]]:[[0,2.75,-1.5],[0,-2.05,-2.5]]).map(p=>glow(body,...p,0xff2710,1.2,spark))
  const shine=[-1,1].map(s=>glow(nose,s*(rig?.shine[0]??.17),rig?.shine[1]??-.64,rig?.shine[2]??-.32,0xfff3d8,.9,spark))
+ const sleeves=['SleeveL','SleeveR'].map(n=>root.getObjectByName(n)).filter(Boolean)
  let ailer=0,elev=0,rud=0,dump=0
  if(boom)boom.rotation.x=-STOWED
  return {root,body,boom,nozzle,part,reflections(k){for(const m of materials)m.envMapIntensity=k*.72},
@@ -87,6 +88,7 @@ export function tankerFrame(scene,jet,studio,profile){
    turn(rudder,rud*20*deg)
    dump+=((f.speedBrakeAngle||0)/60-dump)*soft
    for(const o of spoilers){const s=right(o)?1:-1;turn(o,-Math.max(dump*52,clamp(ailer*s-.12,0,1)*30)*deg)}
+   for(const o of sleeves)o.position.z=(o.userData.home0??=o.position.z)+.72*(f.sleeve||0)
    const n=.6+(f.spool||0)*42;for(const o of fans)if(f.phase!==0)o.rotation.z+=dt*(f.phase<3?0:n)
    const on=f.phase!==0,phase=flashes(f.time||0)
    for(const o of nav)o.visible=on;strobe[0].visible=on&&phase;strobe[1].visible=on&&flashes((f.time||0)+.6)
