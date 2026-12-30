@@ -133,7 +133,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  air.extra=()=>active&&active.id!==gun&&!active.hit?seen:null
  const decoy=(kind,spark)=>air.decoy(kind,spark)
  // With weapons on and nothing chosen, nobody should meet an armed opponent empty-handed.
- const fighter=()=>(f.heavy?Array(7).fill(''):f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.kaan?['BOZDOĞAN','GÖKDOĞAN','GÖKDOĞAN','','GÖKDOĞAN','GÖKDOĞAN','BOZDOĞAN']:f.raptor||f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
+ const fighter=()=>(f.heavy?Array(7).fill(''):f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.kaan?['AIM-9X Sidewinder','AIM-120C AMRAAM','GÖKDOĞAN','','GÖKDOĞAN','AIM-120C AMRAAM','AIM-9X Sidewinder']:f.raptor||f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
   f.phantom?['AIM-9M Sidewinder','AIM-7 Sparrow','AIM-7 Sparrow','','AIM-7 Sparrow','AIM-7 Sparrow','AIM-9M Sidewinder']:
   ['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','Kızılötesi kamera','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']).map(n=>items.findIndex(o=>o.name===n))
  function setRack(){
@@ -182,7 +182,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
  // The KAAN: heat seekers in the cheek bays, everything else on the centre line; nothing hangs outside.
- const inside=(name,i)=>i!==3&&(i===0||i===6?/^(BOZDOĞAN|AIM-9)/.test(name):!/^(BOZDOĞAN|AIM-9)/.test(name)&&(!/SOM|HGK|KGK|LGK|TEBER|GÖKÇE/.test(name)||i===2||i===4))
+ const inside=(name,i)=>i!==3&&(i===0||i===6?/^(BOZDOĞAN|AIM-9)/.test(name):!/^(BOZDOĞAN|AIM-9)/.test(name)&&(/^(GÖK(DOĞAN|HAN|BORA)|AIM-120)/.test(name)||i===2||i===4))
  const euro=o=>o.category.startsWith('Typhoon')
  const station=i=>i===3?'':i===0||i===6?'AIM-9X Sidewinder':'AIM-120C AMRAAM'
  const visible=(o,i)=>f.heavy?false:f.kaan?i===gun||KAAN.includes(o.name):f.hornet?i===gun||NAVY.includes(o.name):f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM'].includes(o.name):f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
@@ -216,7 +216,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=f.lightning||rivals.armed?fighter():f.kaan?['BOZDOĞAN','GÖKDOĞAN','SOM-J','','SOM-J','GÖKDOĞAN','BOZDOĞAN'].map(n=>items.findIndex(o=>o.name===n)):f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.hornet?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-12 Paveway','Drop tank','GBU-12 Paveway','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=f.lightning||rivals.armed?fighter():f.kaan?['AIM-9X Sidewinder','AIM-120C AMRAAM','SOM-J','','SOM-J','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.hornet?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-12 Paveway','Drop tank','GBU-12 Paveway','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){

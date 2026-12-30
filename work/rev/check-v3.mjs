@@ -111,7 +111,7 @@ assert.ok(!valid(Array(7).fill(8)))
 assert.ok(!valid([8,-1,-1,-1,-1,-1,-1]))
 assert.ok(!valid([-1,-1,1,-1,1,-1,-1]))
 assert.ok(!valid([-1,-1,-1,gun,-1,-1,-1]))
-assert.equal(items.filter(x=>x.type==='air'&&!x.usable&&!x.sam).length,11) // Meteor and ASRAAM came with the Typhoon
+assert.equal(items.filter(x=>x.type==='air'&&!x.usable&&!x.sam).length,13) // Meteor and ASRAAM came with the Typhoon, GÖKHAN and GÖKBORA with the KAAN
 assert.equal(items.filter(x=>x.sam).length,2);for(const i of SAM)assert.ok(!valid([-1,-1,-1,i,-1,-1,-1])) // only air defence fires these, no aircraft carries them
 console.log('V4 yük, denge, donanım ve çevrimdışı kontrolü geçti',items.length)
 

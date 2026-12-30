@@ -14,6 +14,7 @@ const SPEC=[
  [/AIM-9X/,{max:35,cone:80,mach:2.6,g:50,burn:5,fool:.22}],[/BOZDOĞAN/,{max:25,cone:75,mach:2.7,g:48,burn:5,fool:.22}],
  [/AIM-4 /,{max:10,cone:24,mach:2.4,g:20,burn:3,fool:.6}],[/AIM-7/,{max:70,cone:50,mach:3,g:25,burn:9,fool:.45}],
  [/AIM-120B/,{max:75,cone:60,mach:3.4,g:34,burn:8,fool:.3}],[/AIM-120C/,{max:105,cone:60,mach:3.6,g:38,burn:9,fool:.22}],
+ [/GÖKHAN|GÖKBORA/,{max:150,cone:60,mach:4,g:38,burn:26,fool:.18}],[/ÇAKIR/,{max:150,mach:.85}],[/KUZGUN/,{max:40,mach:.8}],[/AKBABA/,{max:120,mach:2.4}],
  [/GÖKDOĞAN/,{max:65,cone:60,mach:3.4,g:36,burn:8,fool:.24}],
  [/AGM-65/,{max:25,mach:.95}],[/AGM-88E/,{max:110,mach:2}],[/AGM-88/,{max:148,mach:2.4}],[/AGM-154/,{max:130,mach:.8}],[/SLAM/,{max:270,mach:.8}],[/AGM-84/,{max:124,mach:.85}],
  [/JASSM-ER/,{max:925,mach:.8}],[/JASSM/,{max:370,mach:.8}],[/SOM/,{max:250,mach:.85}],[/MALD/,{max:900,mach:.9}],

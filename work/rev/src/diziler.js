@@ -1,7 +1,7 @@
 // Orders written for one aircraft each: what that machine is really used for. The
 // first is open, each one opens the next. `scramble`: starts on the runway.
 // `back`: after the work is done the aircraft has to be landed as well.
-const S='Solotürk, ',F='Pençe, ',R='Raptor, ',E='Tayfun, ',J='Şimşek, ',H='Hornet, ',T='Asena 01, ',K='Barış 01, ',M='Kaan, '
+const S='Solotürk, ',F='Pençe, ',R='Raptor, ',E='Tayfun, ',J='Şimşek, ',H='Hornet, ',T='Asena 01, ',K='Barış 01, ',M='MMU Kaan, '
 const u=(kind,line,fuel,at,drain)=>({kind,name:['Solotürk ','Pençe ','Raptor ','Tayfun ','Şimşek ',,,'Hornet ','Kaan '][kind]+(11+(at*3+kind*7)%80),line,fuel,at,drain})
 const rows={
  0:['F-16 SOLOTÜRK görevleri',[

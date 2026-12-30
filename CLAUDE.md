@@ -83,8 +83,10 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Kanopi koyu; içerideki pilot yalnız hafif bir gölge gibi görünür.
   - Ana iniş takımında dikey dikmenin yanında onu destekleyen çapraz çubuk var.
   - Silahlar yalnız yuvada taşınır: F-16'nın füzeleri ve Türkiye'nin bütün yerli füze ve bombaları.
+  - İniş takımı kapanırken teker kapağın içinden geçmez: bacak önce geriye katlanır, yuvada yatar.
   - Kokpit: boydan boya tek dokunmatik ekran (tuşları çalışır), yan kol, HUD camı yok, göstergeler kasktan.
-- Kule ve yaklaşma sesi resmî, düzgün bir kadın sesi olur; cırtlak ya da "vılı vılı" ses istenmiyor.
+- **THY A350-900** (sürülebilen yolcu uçağı): menüde İstanbul Havalimanı'nda, açık havada, yanında hiçbir şey olmadan 3B gösterilir. Telsizde o da aynı kule sesini duyar.
+- Kule, yaklaşma, yer ve gemi (bütün hava trafik) sesi resmî, düzgün bir kadın sesidir (`kule.py`); cırtlak ya da "vılı vılı" ses istenmiyor. Pilotun kendi sesi aynı kalır.
 - Paraşüt **yalnız pistte, tekerler yerdeyken** denenir; havada denenmez.
 - Bütün uçaklarda flare ve chaff var; paraşüt gerçekte olanlarda (F/A-18E, tanker ve E-7T'de yok).
 - **Tanklar oyuncuya hiçbir şey yapmaz**: namlu en fazla 20° kalkar, gerçek top mermisiyle yalnız birbirlerine ve yer hedeflerine atarlar. Uçağa füzeyi yalnız **hava savunma sistemi** atar (büyük füze, dik fırlatma).
@@ -126,7 +128,8 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
 - Flap ve kanatçıklar (F/A-18E, tanker, E-7T) tek yerden: `tanker.py` `cutsurface` (yuvarlak burunlu flap kanat altından kayar, `carry` mekanizma kapağını flapla taşır). Bu üç model değişince `src/models.js` içindeki sürüm yazısını artır, yoksa tarayıcı eskisini gösterir.
 - Kokpit uyarıları ve iniş notu `uyari.js`; kadın sesi `betty.py` ile yapılır (`telsiz.py` → `ikaz.py` → `betty.py` sırası). Nefes sesi `sound.js`, tutunma kaybı `flight.js` (`stall`).
 - 50 görevin tablosu `seferler.js` (yer, hedef sayısı, süre, saat, konuşma). Rütbe basamakları dört yerde aynı olmalı: `ranks.js`, `yerel.js`, `api/oyun.php`, `story-server.mjs`.
-- KAAN: model `kaan.py` (`kaan_gear.py`, `kaan_bay.py`, boya `kaan_paint.py`) → `konya/kaan.bin`; oyundaki kısmı `kaan.js` (numarası 8, `f.kaan`), kokpit `kaanpit.js`. Basılabilen kokpit tuşları `dugme.js`.
+- KAAN: model `kaan.py` (`kaan_gear.py`, `kaan_bay.py`, boya `kaan_paint.py`) → `konya/kaan.bin`; oyundaki kısmı `kaan.js` (numarası 8, `f.kaan`), kokpit `kaanpit.js`. Basılabilen kokpit tuşları `dugme.js`. Yerli silahlar `yerli.py` → `konya/yerli.bin`, oyunda `yerli.js`.
+- Hava trafik sesi `kule.py` (Supertonic 3, sherpa-onnx); `telsiz.py`, `ikaz.py`, `betty.py`, `gemises.py`'den sonra çalıştırılır.
 - Fırlatma koltuğu ve pilot paraşütü `koltuk.js` (model `koltuk.py`); radar uyarı ekranı ve kol emirleri (O tuşu) `emir.js`.
 - Kopan kanat `kanat.js` (parça gerçek kanat ucudur, kopup yere düşer), hasar ve yavaş yavaş artan yana çekme `hasar.js`.
 - İnsanlar: model `insan.py` → `konya/insan.bin`, kıyafet ve hareketler `insan.js`, uçağın etrafındaki ekip ve yakıt tankeri `ekip.js`.

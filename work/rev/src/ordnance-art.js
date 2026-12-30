@@ -190,7 +190,9 @@ function build(name,type){
  return o
 }
 
+import {yerli} from './yerli.js'
 export function display(item){
+ const own=yerli(item.name);if(own)return own
  const {name,type}=item
  if(!cache.has(name)){
   // Bound retained texture memory after many loadout swaps. Active meshes

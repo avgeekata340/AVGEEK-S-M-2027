@@ -344,7 +344,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
    // AMRAAMs move to the centre line when bombs take the outer stations
    const mixed=(f.load||[]).some(id=>/SDB|JDAM|CBU/.test(items[id]?.name||''))
    for(const id of f.load||[]){
-    const name=items[id]?.name||'',kind=/AIM-9|BOZDOĞAN/.test(name)?'sidewinder':/AIM-120|GÖKDOĞAN/.test(name)?'amraam':/SDB/.test(name)?'sdb':/JDAM|CBU|SOM|HGK|KGK|LGK|TEBER|GÖKÇE/.test(name)?'bomb':null
+    const name=items[id]?.name||'',kind=/AIM-9|BOZDOĞAN/.test(name)?'sidewinder':/AIM-120|GÖK(DOĞAN|HAN|BORA)/.test(name)?'amraam':/SDB/.test(name)?'sdb':/JDAM|CBU|SOM|HGK|KGK|LGK|TEBER|GÖ[KZ][ÇD]E|ÇAKIR|KUZGUN|AKBABA|LAÇİN|TOLUN|NEB|SARB/.test(name)?'bomb':null
     if(!kind)continue
     const spot=ac.stations?.[{sidewinder:'side',amraam:mixed?'mixed':'amraam',bomb:'jdam',sdb:'sdb'}[kind]]?.[next[kind]++]
     if(spot||f.kaan)items_.push([kind,spot,name])

@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {billow} from './alev.js'
 
-export const radarGuided=name=>/AIM-120|AIM-7|GÖKDOĞAN|Meteor|48N6|SİPER/.test(name)
+export const radarGuided=name=>/AIM-120|AIM-7|GÖK(?:DOĞAN|HAN|BORA)|Meteor|48N6|SİPER/.test(name)
 export const carried=profile=>profile.phantom?{flare:60,chaff:90}:profile.typhoon?{flare:64,chaff:80}:{flare:60,chaff:60}
 
 // One cloud of points is one draw call, however many sparks are in it.

@@ -20,6 +20,10 @@ export const groups=[
  ['Typhoon · Hava-hava','air','Meteor|ASRAAM'],
  ['Typhoon · Güdümlü','glide','Paveway IV|Enhanced Paveway II'],
  ['Typhoon · Hava-yer','dart','Brimstone|Storm Shadow'],
+ ['Türkiye · Yeni nesil hava-hava','air','GÖKHAN|GÖKBORA'],
+ ['Türkiye · Yeni nesil hava-yer','dart','ÇAKIR|KUZGUN|AKBABA'],
+ ['Türkiye · Yeni nesil bomba','glide','LAÇİN|TOLUN'],
+ ['Türkiye · Delici bomba','drop','SARB-83'],
  ['Dahili · Sabit','gun','20 mm M61A1 Vulcan']
 ]
 // Rounded game masses, including the mounting hardware.
@@ -28,7 +32,7 @@ const masses={
  drop:[150,300,450,600,300,300,450,300,450],
  glide:[450,300,600,450,300,300,150,600],gun:[0]
 }
-const own={'Paveway IV':300,'Enhanced Paveway II':600,Brimstone:150,'Storm Shadow':1300}
+const own={'ÇAKIR':300,KUZGUN:150,AKBABA:300,TOLUN:150,'LAÇİN':300,'SARB-83':450,'Paveway IV':300,'Enhanced Paveway II':600,Brimstone:150,'Storm Shadow':1300}
 export const items=groups.flatMap(([category,type,labels])=>labels.split('|').map((name,i)=>({
  category,type,name,kg:own[name]??masses[type][i]??masses[type][0],cost:({tank:1,ir:1,air:1,dart:3,glide:2,drop:2,gun:0})[type],
  scale:[.86,1.04,1.25][i%3],usable:['dart','glide','drop','gun'].includes(type)
