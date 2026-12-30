@@ -161,9 +161,8 @@ if bpy is None:
   g.rectangle([ox*K,WY0*K,(ox+1970)*K,(WY0+1530)*K],fill=(202,205,208));strip(.16,.72,(186,190,194) if not k else (204,207,210))
   for c in(.16,.42,.72):g.line([at(y,c) for y in ys],fill=(172,176,180),width=3)
   for y in(6,8.6,11.5,14,16.6,19,21.6,24.4,26.8):g.line([at(y,.16),at(y,.72)],fill=(180,184,188),width=2)
-  e=Image.open(ART.parent/'thy'/'kus.png').transpose(Image.TRANSPOSE).transpose(Image.ROTATE_180);tip=[i/20 for i in range(21)] # red tips
+  tip=[i/20 for i in range(21)] # red tips
   g.polygon([at(upto(RED0+(WAY-RED0)*q),.05) for q in tip]+[at(upto(RED1+(WAY-RED1)*q),1.4) for q in tip[::-1]]+[at(upto(RED1),1),at(upto(RED0),.05)],fill=RED)
-  cx,cy=at(upto(2.55),.52);w_,h_=round(.77*.8*WX*K),round(.8*WX*K);e=e.resize((w_,h_),Image.LANCZOS);im.paste((250,250,250),(round(cx-w_/2),round(cy-h_/2)),e)
   for y0,y1 in((4.8,9.7),(11.6,15.4),(15.5,19.2),(19.3,22.9),(23,26),(26.1,28.8)):
    if not k:Y=[y0+(y1-y0)*i/6 for i in range(7)];g.line([at(y0,0)]+[at(y,.1 if y>6 else .08) for y in Y]+[at(y1,0)],fill=(150,155,160),width=4)
   if k:
@@ -296,6 +295,20 @@ for i in range(9):
 o=add('WReg',v,[(i*25+j,i*25+j+1,(i+1)*25+j+1,(i+1)*25+j) for i in range(8) for j in range(24)],SKIN,uv);face(o,Vector((0,0,1)))
 fh=[1.6,2.1,2.3,2.6,2.9,3.3,3.7,4.4,5.4,6.6,7.8,9,10.2,10.6,10.9,11.2,11.4,11.5,11.56,TOP]
 cutsurface('Fin',fh,fin,lambda h:(.1-.04*max(0,1-(h-2.1)/1.8))*(1 if h<11.3 else m.sqrt(max(.004,1-((h-11.3)/.301)**2))),lambda d,h,z:(d,z,h),lambda t,h,d:((1010 if t else 0)+(d-FD)*FX,FY0+(TOP+.1-h)*FX),[('Rudder',2.6,11.2,.67,.5)],[],(Vector((1,0,0)),Vector((-1,0,0))))
+# the emblem on both faces of both upright tips: up is towards the tip, forward is to the leading edge
+TIPR=.37;TIPS=3.2
+def tipmarks():
+ for s in(-1,1):
+  for top in(1,0):
+   v,uv,f=[],[],[];n,l=9,36
+   for i in range(n+1):
+    for j in range(l):
+     r_=1.035*i/n;q,e=r_*m.cos(j/l*2*m.pi),r_*m.sin(j/l*2*m.pi);y=upto(TIPS+e*TIPR);yc=upto(TIPS);a,b=wing(yc);A,B=wing(y)
+     d=a+(b-a)*.565+q*TIPR;z=foil(max(0,min(1,(d-A)/(B-A))))[0 if top else 1]*taper(y)*tipk(y)*(B-A)+(.01 if top else -.01)
+     v.append((d,s*(y-z*m.sin(lean(y))),lift(y)+z*m.cos(lean(y))+.016*(A+B-2*d)*max(0,1-y/HALF)));uv.append((2320+600*(.5-q*.475),TY+600*(.5-e*.475)))
+     if i:f.append(((i-1)*l+j,(i-1)*l+(j+1)%l,i*l+(j+1)%l,i*l+j))
+   o=add('WReg',v,f,SKIN,uv);w_=lean(upto(TIPS));face(o,Vector((0,-s*m.sin(w_),m.cos(w_)))*(1 if top else -1))
+tipmarks()
 # the emblem on the fin, just proud of its skin and clear of the rudder
 half_=lambda d,h:(lambda a,b:foil(max(0,min(1,(d-a)/(b-a)))))(*fin(h))
 def finside(d,h,s):a,b=fin(h);u=foil((d-a)/(b-a));T=(.1-.04*max(0,1-(h-2.1)/1.8))*(b-a);return (d,(u[0] if s>0 else u[1])*T+s*.012,h)
