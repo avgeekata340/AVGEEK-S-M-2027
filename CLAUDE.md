@@ -88,7 +88,8 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Kokpit: boydan boya tek dokunmatik ekran (tuşları çalışır), yan kol, HUD camı yok, göstergeler kasktan.
 - **THY A350-900** (sürülebilen yolcu uçağı): menüde İstanbul Havalimanı'nda, açık havada, yanında hiçbir şey olmadan 3B gösterilir. Telsizde o da aynı kule sesini duyar.
   - Boya yalnız gerçek THY A350 fotoğraflarına göre (A320, A321, A330 fotoğrafı kullanılmaz): kuyrukta gerçek logo (`texture/thy`), burunda Star Alliance, düz TURKISH AIRLINES harfleri, Türk bayrağı, AIRBUS A350-900, gri lale, kanat ucunda logo, karında kırmızı logo ve yazı, burun takım kapağında LGA. **Motorda logo yok**, motorun içi koyu. Yazılar düz durur, kaymaz.
-  - Kokpit camları tek düzgün eğridir, gerçek yan fotoğraftan çizildi (`airbus.py` `UPPER`, `LOWER`); basamaklı ya da benekli durmaz. Karın yazısı bölünmez.
+  - Burun, kokpit camları ve kanat, iki gerçek fotoğrafın (TC-LHH yandan, TC-LGH alttan) kamerası bulunup üstüne bindirilerek ölçüldü (`airbus.py` `BODY`, `PINCH`, `UPPER`, `LOWER`, `rise`); değiştirme. Burun üstten dardır, cam köşeleri yuvarlaktır. Kanat 28,9 m'ye kadar neredeyse düz, sonra tek kavisle dikleşip incelir; yalnız dik uç kırmızıdır. Karın yazısı bölünmez.
+  - Kokpitin içi geniş camlı, ince direkli, serin gridir; Boeing gibi dar camlı olmaz.
   - Flare ve chaff tuşu **yok**. Tuşları: solda trim ve park freni; sağda takım, spoiler, ters itki, flap, fren. Ters itki yalnız tekerler yerdeyken açılır, motorun arka kaportası geriye kayar.
 - Kule, yaklaşma, yer ve gemi (bütün hava trafik) sesi resmî, düzgün bir kadın sesidir (`kule.py`); cırtlak ya da "vılı vılı" ses istenmiyor. Pilotun kendi sesi aynı kalır.
 - **Hiçbir uçağın altı yere sürtmez**: kalkışta, inişte ve gemi rampasında uçak ana tekerlerinin üstünde döner, burun açısı kuyruk payına göre sınırlıdır, kesilince temiz tırmanır.

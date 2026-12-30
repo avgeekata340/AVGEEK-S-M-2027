@@ -51,7 +51,7 @@ def mat(name,col,rough=.7,wear=0,bump=0,scale=60,quilt=0,img=None,emit=0):
    n2=n.new('ShaderNodeTexNoise');n2.inputs['Scale'].default_value=scale*8;l.new(tc.outputs['Object'],n2.inputs['Vector']);l.new(n2.outputs[0],bu.inputs['Height'])
   l.new(bu.outputs[0],p.inputs['Normal'])
  return q
-LINING=mat('Lining',0x7f868c if AB else 0x8b8d8c if K737 else 0x80857d,.85);QUILT=mat('Quilt',0x5f666d if AB else 0x74787a if K737 else 0x62685f,.95,quilt=0 if K737 or AB else .55);FRAME=mat('Frame',0x6d747a if AB else 0x565d5e,.7 if AB else .6,wear=0 if AB else .3)
+LINING=mat('Lining',0x8d959b if AB else 0x8b8d8c if K737 else 0x80857d,.85);QUILT=mat('Quilt',0x566069 if AB else 0x74787a if K737 else 0x62685f,.95,quilt=0 if K737 or AB else .55);FRAME=mat('Frame',0x3f474e if AB else 0x565d5e,.7 if AB else .6,wear=0 if AB else .3)
 PANEL=mat('Panel',0x47525c if AB else 0x6e7274 if K737 else 0x5c6467,.6,wear=.08 if AB else .3 if K737 else .4);SHIELD=mat('Shield',0x0d0e0f,.95);BLACK=mat('Black',0x141516,.55,wear=.28);RUBBER=mat('Rubber',0x0e0f10,.8);EDGE=mat('Edge',0x33383b,.6,wear=.3)
 CLOTH=mat('Cloth',0x2b3440 if AB else 0x39434f if K737 else 0x46523f,1);LEATHER=mat('Leather',0x1c1d1e,.6);CREAM=mat('Cream',0xd8d5c4,.6);RED=mat('Red',0xb4241a,.5);YELLOW=mat('Yellow',0xd7a51f,.6);FLOOR=mat('Floor',0x3a3d3b,.95);BELT=mat('Belt',0x8b8a72,.9)
 STEEL=bpy.data.materials.new('Steel');STEEL.use_nodes=True;_p=STEEL.node_tree.nodes['Principled BSDF'];_p.inputs['Base Color'].default_value=(.52,.53,.53,1);_p.inputs['Metallic'].default_value=.85;_p.inputs['Roughness'].default_value=.36
@@ -137,8 +137,12 @@ font=lambda s,b=True:ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVu
 S0,S1,S2,S3=(0,-.19,-1.42),(.73,-.19,-1.18),(1.03,-.2,-.56),(1.1,-.21,.12);H0,H1,H2,H3=[0,.33,-1.1],[.61,.33,0],[.89,.33,0],[.965,.32,.12]
 def onplane(a,b,c,q):
  n=(V(b)-V(a)).cross(V(c)-V(a));q[2]=a[2]-(n.x*(q[0]-a[0])+n.y*(q[1]-a[1]))/n.z
+if AB: # the A350: wide panes, slim posts, the side windows reach back beside the pilots
+ S0,S1,S2,S3=(0,-.2,-1.62),(.82,-.2,-1.3),(1.2,-.2,-.62),(1.3,-.2,.2);H0,H1,H2,H3=[0,.4,-1.16],[.66,.4,0],[1.0,.4,0],[0,.4,.2]
 onplane(S0,S1,H0,H1);onplane(S1,S2,H1,H2)
-R0,R1,R2,R3=(0,.55,-.74),(.4,.56,-.62),(.6,.57,-.3),(.63,.57,.12);BACK=1.3
+if AB:
+ n_=(V(S3)-V(S2)).cross(V(H2)-V(S2));H3[0]=S2[0]-(n_.y*(H3[1]-S2[1])+n_.z*(H3[2]-S2[2]))/n_.x;print('H3',H3)
+R0,R1,R2,R3=((0,.55,-.8),(.44,.56,-.68),(.66,.57,-.32),(.7,.57,.2)) if AB else ((0,.55,-.74),(.4,.56,-.62),(.6,.57,-.3),(.63,.57,.12));BACK=1.3
 bm=bmesh.new();vv={}
 def vert(p):
  k=tuple(round(c,4) for c in p)
@@ -157,10 +161,11 @@ bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
 frame('Shell',weight=1);shell=emitmesh(bm,LINING,24);shell.data.materials.append(QUILT)
 for p in shell.data.polygons:
  c=p.center
- if c.y<.3 and c.z<-.4 or c.y<-.2 and c.z>-.4:p.material_index=1
-mod=shell.modifiers.new('s','SOLIDIFY');mod.thickness=.075;mod.offset=1;mod.use_even_offset=True
+ if AB:p.material_index=1 if c.y<.41 and c.z<.21 else 0
+ elif c.y<.3 and c.z<-.4 or c.y<-.2 and c.z>-.4:p.material_index=1
+mod=shell.modifiers.new('s','SOLIDIFY');mod.thickness=.05 if AB else .075;mod.offset=1;mod.use_even_offset=True
 dg=bpy.context.evaluated_depsgraph_get();me=bpy.data.meshes.new_from_object(shell.evaluated_get(dg))
-if max(v.co.x for v in me.vertices)<1.15:mod.offset=-1
+if max(v.co.x for v in me.vertices)<(1.33 if AB else 1.15):mod.offset=-1
 mod=shell.modifiers.new('b','BEVEL');mod.width=.022;mod.segments=3;mod.limit_method='ANGLE';mod.angle_limit=m.radians(12)
 def inset(q,e,r,k=6):
  "quad (2D, ccw) moved in by e per edge, with round corners"
@@ -188,8 +193,9 @@ for s in(-1,1):
   mid=np.mean(q,axis=0)
   E=[]
   for j in range(4):
-   e=np.array(q[(j+1)%4])-np.array(q[j]);E.append(.05 if abs(e[1])<abs(e[0]) else (.052 if i else .046))
-  loop=lambda more,r,z:[a+X*float(p[0])+Y*float(p[1])+N*z for p in inset(q,[k+more for k in E],r)]
+   e=np.array(q[(j+1)%4])-np.array(q[j]);E.append((.03 if AB else .05) if abs(e[1])<abs(e[0]) else (.034 if i else .03) if AB else (.052 if i else .046))
+  dr=(.03 if i<2 else .08) if AB else 0;fw=.6 if AB else 1
+  loop=lambda more,r,z:[a+X*float(p[0])+Y*float(p[1])+N*z for p in inset(q,[k+(more*fw if more<-.01 else more) for k in E],r+dr)]
   lo,hi=[[cut.verts.new(p) for p in loop(0,.05,z)] for z in(-.2,.12)];n=len(lo);cut.faces.new(lo);cut.faces.new(hi[::-1])
   for j in range(n):cut.faces.new((lo[j],hi[j],hi[(j+1)%n],lo[(j+1)%n]))
   # retaining frame with its screws, then the rubber that holds the glass
@@ -206,8 +212,8 @@ dg=bpy.context.evaluated_depsgraph_get();me=bpy.data.meshes.new_from_object(shel
 bpy.data.objects.remove(knife)
 for p in me.polygons:p.use_smooth=True
 me.set_sharp_from_angle(angle=m.radians(40))
-sheet(FLOOR,[[(-1.12,-1.2,-1.4),(1.12,-1.2,-1.4)],[(-1.12,-1.2,BACK),(1.12,-1.2,BACK)]])
-box(LINING,0,-.35,BACK,2.3,1.9,.03);box(FRAME,0,-.36,BACK-.02,.7,1.72,.025,.01);box(PANEL,0,-.38,BACK-.04,.6,1.6,.025,.012);rod(STEEL,(.23,-.42,BACK-.05),(.23,-.42,BACK-.09),.016,.022)
+sheet(FLOOR,[[(-1.4,-1.2,-1.4),(1.4,-1.2,-1.4)],[(-1.4,-1.2,BACK),(1.4,-1.2,BACK)]])
+box(LINING,0,-.35,BACK,2.8 if AB else 2.3,1.9,.03);box(FRAME,0,-.36,BACK-.02,.7,1.72,.025,.01);box(PANEL,0,-.38,BACK-.04,.6,1.6,.025,.012);rod(STEEL,(.23,-.42,BACK-.05),(.23,-.42,BACK-.09),.016,.022)
 for s in(-1,1):
  box(PANEL,s*.74,-.12,BACK-.09,.58,.92,.14,.01)
  for i in range(5):
@@ -217,6 +223,7 @@ for s in(-1,1):
     for v in(-1,1):screw((x+u*.12,y+v*.066,z-.01),(0,0,-1))
  # ledge below the side windows: oxygen regulator, map pocket, ash-tray, lamp
  box(PANEL,s*1.0,-.5,-.2,.19,.07,.98,.014,3);box(PANEL,s*1.05,-.8,-.2,.1,.56,.94,.02,3)
+ if AB:box(PANEL,s*1.2,-.5,-.2,.26,.07,.98,.014,3);box(PANEL,s*1.08,-.5,-.84,.26,.07,.34,.014,3)
  if AB: # side stick on its console, steering tiller ahead of it, tray for the charts
   C=V((s*.945,-.452,-.3));rod(BLACK,(C.x,-.468,C.z),(C.x,-.448,C.z),.052,.046,28);rod(RUBBER,(C.x,-.45,C.z),(C.x,-.43,C.z),.034,.02,24)
   rod(EDGE,(s*.955,-.466,-.56),(s*.955,-.448,-.56),.047,.045,28);box(BLACK,s*.955,-.437,-.56,.03,.022,.082,.009,4);rod(CREAM,(s*.955,-.4275,-.53),(s*.955,-.425,-.53),.004,n=10)
@@ -249,7 +256,7 @@ for s in(-1,1):
 
 # --- 2. glare shield: soft black vinyl, reaching right under the windshield
 frame('Desk',(0,0,0),weight=.45)
-near=lambda x:-.735-.055*(1-abs(x/1.0)**2.6);reach=lambda x:-1.45+.33*abs(x)
+near=lambda x:-.735-.055*(1-abs(x/1.0)**2.6);reach=lambda x:-1.67+.38*abs(x) if AB else -1.45+.33*abs(x)
 rows=[]
 for a in np.linspace(0,1,14):
  rows.append([(x,-.222+.02*m.sin(a*2.2)+.018*a,near(x)*(1-a)+reach(x)*a) for x in np.linspace(-1.0,1.0,49)])
@@ -259,7 +266,7 @@ for a in np.linspace(-.35,1,12): # rolled front edge
  q=a*pi;rows.append([(x,-.238+.0165*m.cos(q),near(x)+.004+.02*m.sin(max(0,q))-(.03 if a<-.3 else 0)) for x in np.linspace(-1.0,1.0,65)])
 sheet(LEATHER,rows,70)
 sheet(SHIELD,[[(x,-.254,near(x)) for x in np.linspace(-1,1,49)],[(x,-.262,near(x)-.12) for x in np.linspace(-1,1,49)]])
-for s in(-1,1):sheet(SHIELD,[[(s*1.0,-.25,z),(s*1.12,-.33,z)] for z in(-.74,-1.1)])
+for s in(-1,1):sheet(SHIELD,[[(s*1.0,-.25,z),(s*(1.3 if AB else 1.12),-.33,z)] for z in(-.74,-1.3 if AB else -1.1)])
 for x in(-.86,-.3,.3,.86): # little floodlights under the lip
  rod(EDGE,(x,-.262,near(x)-.05),(x,-.275,near(x)-.055),.014,.012)
 

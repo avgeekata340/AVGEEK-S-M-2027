@@ -25,9 +25,9 @@ export const kartal={
 // Its two four-wheel trucks fold inward behind doors that close again once the legs are out.
 export const a350={
  heavy:true,airliner:true,nation:'THY',hang:V(0,5.5,-13.29),registration:'TC-LGA',name:'THY A350-900',variant:'TÜRK HAVA YOLLARI    /    GENİŞ GÖVDELİ YOLCU UÇAĞI',file:'a350',floor:'jet',far:118,size:3.7,
- wheels:[5.3,0],wing:{root:[2.98,-11.4,2.6,3.8],tip:[32.2,11.7,12.8,9.2]},smokePorts:[[-31,8,11],[31,8,11]],engines:[],decoys:{flare:[1.4,2.4,6],chaff:[1.4,2.4,6.4]},
+ wheels:[5.3,0],wing:{root:[2.98,-11.4,2.6,3.8],tip:[32.2,11.7,12.8,9.5]},smokePorts:[[-31,8,11],[31,8,11]],engines:[],decoys:{flare:[1.4,2.4,6],chaff:[1.4,2.4,6.4]},
  gun:{at:[0,1,0],rounds:0,rate:55},seat:[-.53,6.42,-29.72],sight:-.1,look:[150,72,70],stick:[-.95,-.6,-.4],lamp:[0,2.2,-29],frame:tankerFrame,
- rig:{low:[5.1,-3.2,13.29],front:[0,-3.05,-15.25],shift:[.9,.45],nav:[[-32.15,3.72,25.9],[32.15,3.72,25.9],[0,1.3,45.45]],strobe:[[0,3.28,4.5],[0,-3.82,5]],shine:[.27,-1.2,-.55]}
+ rig:{low:[5.1,-3.2,13.29],front:[0,-3.05,-15.25],shift:[.9,.45],nav:[[-32.15,4.04,25.9],[32.15,4.04,25.9],[0,1.3,45.45]],strobe:[[0,3.28,4.5],[0,-3.82,5]],shine:[.27,-1.2,-.55]}
 }
 export function tankerFrame(scene,jet,studio,profile){
  const root=group(scene),body=group(root,...profile.hang.toArray()),two=!!profile.awacs,rig=profile.rig,materials=new Set(),part=n=>jet.getObjectByName(n),spark=blob('#ffffff')
