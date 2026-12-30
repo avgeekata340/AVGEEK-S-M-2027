@@ -2,17 +2,13 @@ import * as T from 'three'
 import {V,clamp,mix,rng} from './geo.js'
 import {day} from './daylight.js'
 import {device} from './kademe.js'
-// Weather: now and then a rain front passes. The clock of the real world and
-// the place decide, so friends in one session stand under the same sky.
-const key='avgeek.hava',slot=720,cell=110000
-export const moods=[['oto','Kendiliğinden'],['acik','Açık'],['yagmur','Yağmur']]
-export const weather={mood:'oto',rain:0,cloud:0,wet:0}
-try{const v=localStorage.getItem(key);if(moods.some(m=>m[0]===v))weather.mood=v}catch{}
-export function setMood(v){weather.mood=v;try{localStorage.setItem(key,v)}catch{}}
-const lot=(a,b,c)=>{const q=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return q-Math.floor(q)}
-/** How hard it rains by itself at a place: mostly not at all. */
-export function forecast(x,z,seconds=Date.now()/1000){
- const v=lot(Math.floor(x/cell),Math.floor(z/cell),Math.floor(seconds/slot)%9973);return v<.13?.55+v*3.4:0
+// No saved or location-driven precipitation. A new session always starts dry.
+export const moods=[['acik','Açık'],['yagmur','Yağmur'],['kar','Kar']]
+export const weather={mood:'acik',rain:0,snow:0,cloud:0,wet:0}
+export function setMood(v){
+ weather.mood=moods.some(([k])=>k===v)?v:'acik'
+ weather.rain=weather.snow=weather.wet=0
+ weather.cloud=weather.mood==='yagmur'?.85:weather.mood==='kar'?.64:0
 }
 export function rainfall(scene){
  const n=device.phone?700:device.good?3200:1800,box=26,rand=rng(5150),A=new Float32Array(n*12),K=new Float32Array(n*8),idx=[]
@@ -22,18 +18,25 @@ export function rainfall(scene){
   idx.push(i*4,i*4+1,i*4+2,i*4+2,i*4+1,i*4+3)
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(A,3));g.setAttribute('look',new T.BufferAttribute(K,2));g.setIndex(idx)
- const u={shift:{value:V()},trail:{value:V(0,-.3,0)},shade:{value:new T.Color()},thick:{value:0},near:{value:1}}
+ const u={flakes:{value:0},clock:{value:0},shift:{value:V()},trail:{value:V(0,-.3,0)},shade:{value:new T.Color()},thick:{value:0},near:{value:1}}
  // Every drop is a short streak along its way past the camera.
  const m=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
-  vertexShader:`attribute vec2 look;uniform vec3 shift,trail;uniform float near;varying float side,fade;
+  vertexShader:`attribute vec2 look;uniform vec3 shift,trail;uniform float near,flakes,clock;varying vec2 flakeUV;varying float side,fade;
   void main(){
-   vec3 p=mod(position*${box}.-shift,${box}.)-${box/2}.;float d=length(p);
+   vec3 p=mod(position*${box}.-shift,${box}.)-${box/2}.;if(flakes>.5)p.xz+=.22*vec2(sin(clock*1.34+position.z*63.),cos(clock*.89+position.x*47.));
+   float d=length(p);
    vec4 a=viewMatrix*vec4(cameraPosition+p,1.),b=viewMatrix*vec4(cameraPosition+p+trail,1.);
    vec4 v=mix(a,b,look.y);vec2 w=b.xy-a.xy;w=length(w)>1e-4?normalize(w):vec2(0.,1.);
    v.xy+=vec2(-w.y,w.x)*look.x*max(.0022,.00062*d);
+   flakeUV=vec2(look.x,look.y*2.-1.);
+   if(flakes>.5){
+    v=a;
+    v.xy+=flakeUV*max(.009,.0017*d)*(.72+.64*position.y);
+    v.xyz+=mat3(viewMatrix)*trail*look.y;
+   }
    side=look.x;fade=smoothstep(near,near+1.4,d)*(1.-smoothstep(8.,12.5,d));gl_Position=projectionMatrix*v;}`,
-  fragmentShader:`varying float side,fade;uniform vec3 shade;uniform float thick;
-  void main(){gl_FragColor=vec4(shade,thick*fade*(1.-abs(side)*.7));}`})
+  fragmentShader:`varying float side,fade;uniform vec3 shade;uniform float thick,flakes;varying vec2 flakeUV;
+  void main(){gl_FragColor=vec4(shade,thick*fade*mix(1.-abs(side)*.7,1.-smoothstep(.3,1.,length(flakeUV)),flakes));}`})
  const drops=new T.Mesh(g,m);drops.frustumCulled=false;drops.renderOrder=40;drops.visible=false;drops.userData.noShadow=true;scene.add(drops)
  // Water on the windshield: beads that sit, and runs the airflow draws back.
  const s={time:{value:0},wet:{value:0},pace:{value:0},shade:u.shade}
@@ -56,24 +59,29 @@ export function rainfall(scene){
    float alpha=v.y*(.16+.42*v.x)*smoothstep(-.3,-.05,d.y);if(alpha<.004)discard;
    gl_FragColor=vec4(shade*mix(.45,1.5,v.x),alpha*min(1.,wet*2.));}`}))
  glass.frustumCulled=false;glass.renderOrder=39;glass.visible=false;glass.scale.setScalar(3);glass.userData.noShadow=true;scene.add(glass)
- const old=V(),flow=V(),fall=V(1.6,-8.5,.9);let then=0,fresh=true
+ const flow=V(),fall=V()
  function update(f,time,cam,base,inside){
-  const gap=clamp(time-then,0,.5);then=time
-  const want=f.training||day.held?0:weather.mood==='yagmur'?.85:weather.mood==='acik'?0:forecast(f.pos.x,f.pos.z)
-  // A front needs a while to arrive; a new flight begins in the right weather.
-  const ease=fresh||time<.2?1:gap/18;fresh=false
-  weather.cloud+=clamp(want-weather.cloud,-ease,ease);
+  const allowed=!f.training&&!day.held
+  const snow=allowed&&weather.mood==='kar',rain=allowed&&weather.mood==='yagmur'
   const below=clamp((base+260-cam.position.y)/300)
-  weather.rain=clamp(weather.cloud*1.6-.45,0,1)*below
-  weather.wet+=clamp(Math.min(1,weather.rain*1.3)-weather.wet,-gap/70,ease>=1?1:gap/12)
-  const on=weather.rain>.02;drops.visible=on;glass.visible=inside&&on
-  if(!on){old.copy(cam.position);return}
+  weather.cloud=rain?.85:snow?.64:0
+  weather.rain=rain?below:0
+  weather.snow=snow?1:0
+  weather.wet=rain?1:0
+  const on=(snow||rain)&&below>.02
+  drops.visible=on;glass.visible=inside&&rain&&on
+  if(!on)return
+  u.flakes.value=snow?1:0
+  u.clock.value=time%300
+  if(snow)fall.set(.62,-1.52,.35)
+  else fall.set(1.6,-8.5,.9)
   flow.copy(fall).addScaledVector(f.vel,f.onGround&&f.speed<1?0:-1)
   const c=cam.position;for(const k of ['x','y','z'])u.shift.value[k]=(((c[k]-fall[k]*time)%box)+box)%box
   // A frame's worth of movement, as the eye of a camera draws it.
-  u.trail.value.copy(flow).multiplyScalar(-1/34).clampLength(.16,2.6);u.near.value=inside?2.6:1.1
+  u.trail.value.copy(flow).multiplyScalar(snow?-.001:-1/34).clampLength(snow?0:.16,snow?.055:2.6);u.near.value=inside?2.6:1.1
   u.shade.value.copy(scene.fog.color).lerp(new T.Color(1,1,1),.35*day.light);u.thick.value=weather.rain*mix(.3,.42,day.light)
-  if(inside){glass.position.copy(c);glass.quaternion.copy(f.att);s.time.value=time%900;s.wet.value=weather.rain;s.pace.value=clamp((f.ias||0)/90,0,1.6)}
+  if(snow){u.thick.value=.82*below;u.shade.value.setScalar(.48+.5*day.light)}
+  if(glass.visible){glass.position.copy(c);glass.quaternion.copy(f.att);s.time.value=time%900;s.wet.value=weather.rain;s.pace.value=clamp((f.ias||0)/90,0,1.6)}
  }
  return {update}
 }

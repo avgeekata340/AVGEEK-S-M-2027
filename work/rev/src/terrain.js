@@ -28,7 +28,7 @@ export function terrain(scene,r,t,prefs){
   s.vertexShader='varying float heightM,steep;varying vec2 plan,lean;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n heightM=position.y;steep=normal.y;lean=vec2(normal.x,-normal.z);vec4 planar=modelMatrix*vec4(position,1.);plan=vec2(planar.x,-planar.z);')
   s.fragmentShader=`varying float heightM,steep;varying vec2 plan,lean;
   uniform vec2 anchor,eye,shiftFine,shiftFar;uniform float flow,daylight,night;uniform vec4 beam,aim;uniform vec4 fieldPos[3],fieldDim[3],fieldEnds[3];uniform float fieldWest[3];
-  uniform sampler2D cloudMap;uniform vec4 cloudShift,soak,tread;uniform vec2 cloudLean,treadBy;
+  uniform sampler2D cloudMap;uniform vec4 cloudShift,soak,tread;uniform float snowCover;uniform vec2 cloudLean,treadBy;
   ${coverCode}
   uniform sampler2D lanes,biomes,biomesFar,signs,shade0,shade1,shade2,pave,grit,rock;
   float dash(float d,float w,float a){a=max(.0002,a*.59);return clamp((w+a-abs(d))/(2.*a),0.,min(1.,w/a));}
@@ -170,6 +170,11 @@ export function terrain(scene,r,t,prefs){
   vec2 st=(airport+vec2(768.,2048.))/vec2(1536.,4096.);
   if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)shadow=fieldId==0?texture2D(shade0,st).r:fieldId==1?texture2D(shade1,st).r:texture2D(shade2,st).r;
   ground*=mix(1.,.4+.6*shadow,daylight);
+  }
+  // Keep cleared runways, taxi lines and open water readable in winter.
+  if(snowCover>.0){
+   float coat=(1.-wet)*mix(.86,.055,blend)*(1.-smoothstep(.36,.95,steep));
+   ground=mix(ground,vec3(.66,.731,.79)*(.75+.31*flake+.24*mottle),coat*snowCover);
   }
   // The clouds overhead throw their shade across the land.
   if(cloudShift.w>.01){vec2 at=vec2(wide.x,-wide.y)+cloudShift.xy-cloudLean*heightM*cloudShift.z;ground*=1.-cloudShift.w*cloudiness(at);}

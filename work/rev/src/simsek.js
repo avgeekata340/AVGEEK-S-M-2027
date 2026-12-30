@@ -66,7 +66,9 @@ export function storms(scene,u,coarse){
    const p=cam.position,[best,near]=nearest(p)
    if(time>state.until||time<then-5){if(state.until)state.on=!state.on&&Math.random()<.12;state.until=time+(state.on?260:300)}
    const gap=clamp(time-then,0,1);then=time;swell+=clamp((state.on?hours(day.minutes):0)-swell,-gap/40,gap/40)
-   const on=best?clamp((74000-near)/14000)*swell:0
+   const enabled=day.weather?.mood==='yagmur'&&day.weather.cloud>0
+   if(!enabled)heard=null
+   const on=enabled&&best?clamp((74000-near)/14000)*swell:0
    storm.value.set(best?best.x-p.x:0,best?best.z-p.z:0,best?.r||1,on)
    // A rain front spreads its own ceiling over the aircraft.
    const front=day.weather?.cloud||0;if(front>on)storm.value.set(0,0,30000,front*.93)

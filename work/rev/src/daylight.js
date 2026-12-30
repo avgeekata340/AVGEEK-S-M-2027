@@ -17,7 +17,7 @@ export function sunAt(minutes,out=V()){
  return out.set(east,up,-north)
 }
 export const day={minutes:1110,speed:60,sun:sunAt(1110),light:1,night:0,held:false,beams:{dir:V(0,1,0),color:V(1,1,1),power:0},
- uniforms:{daylight:{value:1},night:{value:0},soak:{value:new T.Vector4()},tread:{value:new T.Vector4(0,0,0,1)},treadBy:{value:new T.Vector2()},shadeDir:{value:new T.Vector2(1,1)},cloudMap:{value:null},sunDir:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3()},skyLight:{value:new T.Vector3()},landLight:{value:new T.Vector3()},cloudShift:{value:new T.Vector4()},cloudLean:{value:new T.Vector2()}}}
+ uniforms:{daylight:{value:1},night:{value:0},snowCover:{value:0},soak:{value:new T.Vector4()},tread:{value:new T.Vector4(0,0,0,1)},treadBy:{value:new T.Vector2()},shadeDir:{value:new T.Vector2(1,1)},cloudMap:{value:null},sunDir:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3()},skyLight:{value:new T.Vector3()},landLight:{value:new T.Vector3()},cloudShift:{value:new T.Vector4()},cloudLean:{value:new T.Vector2()}}}
 try{const s=JSON.parse(localStorage.getItem('avgeek.saat'));if(s&&Number.isFinite(s.m)&&speeds.some(v=>v[0]===s.r)){day.minutes=clamp(s.m,0,1439);day.speed=s.r}}catch{}
 export const clock=()=>{const m=Math.floor(day.minutes)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
 export function phaseName(){
@@ -87,6 +87,8 @@ export function atmosphere(scene,r,tex,prefs){
   else{lampCol.set(.44,.52,.72).multiplyScalar(.36*ramp(-.03,-.16,e)*ramp(-.02,.22,moon.y));lamp.copy(moon);lamp.y=Math.max(.05,lamp.y)}
   lamp.normalize()
   // Under a rain front the sun is only a paler part of the ceiling.
+  rain.update(f,t,cam,clouds.uniforms.floorTop.value.x,day.inside)
+  day.uniforms.snowCover.value=weather.snow
   const front=day.weather.cloud*clamp((clouds.uniforms.floorTop.value.x+500-f.pos.y)/400);lampCol.multiplyScalar(1-.86*front)
   // Shade of a cloud between the aircraft and the sun.
   const base=clouds.uniforms.floorTop.value.x,climb=Math.max(0,base+500-f.pos.y)/Math.max(.12,lamp.y),under=f.training||f.pos.y>base+700?0:shadeAt(noise,f.pos.x+lamp.x*climb+clouds.drift.x,f.pos.z+lamp.z*climb+clouds.drift.y)
@@ -127,7 +129,7 @@ export function atmosphere(scene,r,tex,prefs){
   if(e>-.07&&u.sunCol.value.x>lampCol.x){lampCol.copy(u.sunCol.value);lamp.copy(s);lamp.y=Math.max(.02,lamp.y);lamp.normalize()}
   day.uniforms.soak.value.set(weather.wet,weather.rain,t%600,front)
   {const h=f.heading*rad,o=scene.position;day.uniforms.tread.value.set(f.pos.x+o.x,-(f.pos.z+o.z),Math.sin(h),Math.cos(h));day.uniforms.treadBy.value.set(f.track||1.2,f.onGround?clamp((f.speed-4)/12)*weather.wet:0)}
-  rain.update(f,t,cam,clouds.uniforms.floorTop.value.x,day.inside)
+
   clouds.update(cam,t,ground,lamp,lampCol,night,snap)
  }
 }
