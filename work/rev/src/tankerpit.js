@@ -22,7 +22,7 @@ export function tankerPit(camera,profile={}){
  const look={A:new T.MeshBasicMaterial({color:0,fog:false}),B:new T.MeshBasicMaterial({color:0,fog:false})},metal=mat(0x9a9d9e,.8,.34),part={}
  const loader=new T.TextureLoader()
  // the pictures belong to one version of the room, so a browser must not keep the old ones
- const fresh=u=>ab&&u.startsWith('konya/')?u+'?v=4':u
+ const fresh=u=>ab&&u.startsWith('konya/')?u+'?v=5':u
  for(const k of ['A','B'])loader.load(fresh(asset(room+k+'.webp')),m=>{m.flipY=false;m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;look[k].map=m;look[k].needsUpdate=true})
  model(room).then(d=>{release(room);return new GLTFLoader().parseAsync(d,'')}).then(({scene:g})=>{
   g.traverse(o=>{if(o.isMesh){o.material=o.material.name==='Steel'?metal:o.material.name==='PitA'?look.A:look.B;o.castShadow=o.receiveShadow=false;o.frustumCulled=false}})
@@ -99,7 +99,7 @@ export function tankerPit(camera,profile={}){
    text(c,f.boomNote||'KOL TOPLU',180,140,f.boomNote?AM:'#7f8b85',15,'center')}fuel.needsUpdate=true}
  function drawCDU(f){const c=start(cdu,256);c.fillStyle='#04100a';c.fillRect(0,0,256,320);if(alive(f)){const d=f.hasRoute?direction(f):null,r=(a,b,y)=>{text(c,a,10,y,'#7bbf90',21);text(c,b,246,y,GR,23,'right')};text(c,'UÇUŞ PLANI',128,32,CY,22,'center');r('KALKIŞ',f.origin.code,78);r('VARIŞ',f.hasRoute?f.target.code+' '+f.target.number:'---',118);r('MESAFE',d?(d.distance/1852).toFixed(0)+' NM':'---',158);r('SÜRE',d&&f.speed>30?Math.round(d.distance/f.speed/60)+' DK':'---',198);r('ÇAĞRI','ASENA 01',238);r('TELSİZ',f.tower||'243.000',278)}cdu.needsUpdate=true}
  const pens={start,text,line,round},slow=ng?[f=>six.nav(f,pens),f=>six.engine(f,pens),f=>six.net(f,pens),f=>six.small(f,pens),ab?f=>six.small(f,pens):drawCDU]:[drawDials,drawHSI,drawPower,drawFuel,drawCDU],attitude=ng?f=>six.fly(f,pens):drawADI,still=new T.Color(0x0f2a16),glowing=new T.Color(0x46ff70),moving=new T.Color(0xff4030)
- const shade=ab?.42:1 // the real A350 deck is a dark blue-grey
+ const shade=ab?.35:1 // the real A350 deck is a dark blue-grey
  let last=-1,turn=0,wind=0
  cabin.visible=false
  return function(f,show){
