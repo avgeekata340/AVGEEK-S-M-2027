@@ -1,6 +1,7 @@
 import {display} from './ordnance-art.js'
 import {arms,kindOf} from './typhoon.js'
 import {RAILS,NAVY,fits,navyStore} from './hornet.js'
+import {KAAN} from './kaan.js'
 import {inDropZone,releaseIn,fallTime} from './drop-zone.js'
 import {gimbal} from './gimbal.js'
 import * as T from 'three'
@@ -45,8 +46,8 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(f.lightning){const m=group(rack,Math.sign(n)*(a===3?4.47:a*.56),a===3?1.62:1.11,a===3?2.1:.3);if(a===3)box(m,mat(0x545963),0,.19,0,.071,.31,1.14);else group(m);return m}
   if(f.hornet)return group(rack,Math.sign(n)*RAILS[a][0],RAILS[a][1],RAILS[a][2]).add(new T.Group()) // its pylons are part of the airframe
   if(f.typhoon){const m=group(rack,Math.sign(n)*HOOKS[a][0],HOOKS[a][1],HOOKS[a][2]);m.add(group(m));return m} // its pylons belong to the airframe
-  const y=f.raptor?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
-  const m=group(rack,n*(f.raptor?(a===3?.52:.34):f.phantom?1.4:1.29),y,f.raptor?(a===3?-1:.5):a?.32+a*.39:.38)
+  const y=f.raptor||f.kaan?(a===3?1.5:1.15):f.phantom?(a?.79+a*.116:.64):a?1.43+a*.041:.39
+  const m=group(rack,n*(f.raptor||f.kaan?(a===3?.52:.34):f.phantom?1.4:1.29),y,f.raptor?(a===3?-1:.5):f.kaan?-2.4:a?.32+a*.39:.38)
   box(m,mat(0x38434a),0,a?.23:.24,0,.11,a?.42:.32,1.12)
   return m
  })
@@ -132,13 +133,13 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  air.extra=()=>active&&active.id!==gun&&!active.hit?seen:null
  const decoy=(kind,spark)=>air.decoy(kind,spark)
  // With weapons on and nothing chosen, nobody should meet an armed opponent empty-handed.
- const fighter=()=>(f.heavy?Array(7).fill(''):f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.raptor||f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
+ const fighter=()=>(f.heavy?Array(7).fill(''):f.typhoon?['ASRAAM','Meteor','Meteor','Kızılötesi kamera','Meteor','Meteor','ASRAAM']:f.kaan?['BOZDOĞAN','GÖKDOĞAN','GÖKDOĞAN','','GÖKDOĞAN','GÖKDOĞAN','BOZDOĞAN']:f.raptor||f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']:
   f.phantom?['AIM-9M Sidewinder','AIM-7 Sparrow','AIM-7 Sparrow','','AIM-7 Sparrow','AIM-7 Sparrow','AIM-9M Sidewinder']:
   ['AIM-9X Sidewinder','AIM-120C AMRAAM','AIM-120C AMRAAM','Kızılötesi kamera','AIM-120C AMRAAM','AIM-120C AMRAAM','AIM-9X Sidewinder']).map(n=>items.findIndex(o=>o.name===n))
  function setRack(){
   for(const [i,m] of mounts.entries()){
    m.visible=f.load[i]>-1&&f.load[i]!==1
-   const hidden=f.raptor||f.lightning&&i!==0&&i!==6 // carried inside: the model is only needed at release
+   const hidden=f.raptor||f.kaan||f.lightning&&i!==0&&i!==6 // carried inside: the model is only needed at release
    if(m.children.length>1)m.remove(m.children[1])
    if(!m.visible)continue
    const type=f.typhoon&&f.load[i]!==1?kindOf(items[f.load[i]]):items[f.load[i]].type
@@ -156,6 +157,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   sel=-1;missileMenu=false
   if(restore&&valid(f.plan,true))plan=f.plan.slice()
   f.plan=(rivals.plan||(rivals.armed&&plan.every(i=>i<0)?rivals.spare||fighter():plan)).slice()
+  if(f.kaan)f.plan=f.plan.map((id,i)=>items[id]&&KAAN.includes(items[id].name)&&inside(items[id].name,i)?id:-1)
   if(f.hornet)f.plan=f.plan.map((id,i)=>items[id]&&NAVY.includes(items[id].name)&&fits(items[id].name,i)?id:-1)
   if(f.lightning)f.plan=f.plan.map((id,i)=>items[id]?.name===station(i)?id:-1)
   if(!restore||!Array.isArray(f.load)||!f.load.every((v,i)=>v===-1||v===f.plan[i])||f.load.length!==7){f.load=f.plan.slice();f.rounds=profile.gun.rounds}
@@ -179,9 +181,11 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   el('practice').hidden=locked;el('equip').textContent=locked?'İkmal et':'Yükü kaydet'
   el('filterLoad').value='';el('categoryLoad').value='';draw();dialog.showModal()
  }
+ // The KAAN: heat seekers in the cheek bays, everything else on the centre line; nothing hangs outside.
+ const inside=(name,i)=>i!==3&&(i===0||i===6?/^(BOZDOĞAN|AIM-9)/.test(name):!/^(BOZDOĞAN|AIM-9)/.test(name)&&(!/SOM|HGK|KGK|LGK|TEBER|GÖKÇE/.test(name)||i===2||i===4))
  const euro=o=>o.category.startsWith('Typhoon')
  const station=i=>i===3?'':i===0||i===6?'AIM-9X Sidewinder':'AIM-120C AMRAAM'
- const visible=(o,i)=>f.heavy?false:f.hornet?i===gun||NAVY.includes(o.name):f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM'].includes(o.name):f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
+ const visible=(o,i)=>f.heavy?false:f.kaan?i===gun||KAAN.includes(o.name):f.hornet?i===gun||NAVY.includes(o.name):f.lightning?['AIM-9X Sidewinder','AIM-120C AMRAAM'].includes(o.name):f.typhoon?i===gun||euro(o)||TYPHOON.includes(o.name):euro(o)?false:f.raptor?i===gun||i===0||RAPTOR.includes(o.name):f.phantom?(i===gun||i<4||[7,9,32].includes(i)||i>=13&&i<=29||o.category.startsWith('F-4')):!o.category.startsWith('F-4')
  const names=Array.from(new Set(items.filter(visible).map(a=>a.category)))
  for(const n of names)el('categoryLoad').add(new Option(n,n))
  function draw(){
@@ -193,7 +197,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   el('equip').disabled=el('practice').disabled=!!error
   const q=el('filterLoad').value.toLocaleUpperCase('tr'),cat=el('categoryLoad').value
   el('catalog').innerHTML=items.map((o,i)=>{
-   if(f.lightning&&o.name!==station(slot)||f.hornet&&i!==gun&&!fits(o.name,slot)||!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
+   if(f.kaan&&i!==gun&&!inside(o.name,slot)||f.lightning&&o.name!==station(slot)||f.hornet&&i!==gun&&!fits(o.name,slot)||!visible(o,i)||(cat&&o.category!==cat)||!(o.name+' '+o.category).toLocaleUpperCase('tr').includes(q))return ''
    if(i===gun)return '<button disabled>'+(profile.gun.name||o.name)+'<em>Sabit · '+profile.gun.rounds+' mermi</em></button>'
    const trial=draft.slice();trial[slot]=i
    const next=inspect(trial)
@@ -212,7 +216,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
  }
  el('filterLoad').oninput=el('categoryLoad').onchange=draw
  el('unload').onclick=()=>{draft[slot]=-1;draw()}
- el('preset').onclick=()=>{draft=f.lightning||rivals.armed?fighter():f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.hornet?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-12 Paveway','Drop tank','GBU-12 Paveway','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
+ el('preset').onclick=()=>{draft=f.lightning||rivals.armed?fighter():f.kaan?['BOZDOĞAN','GÖKDOĞAN','SOM-J','','SOM-J','GÖKDOĞAN','BOZDOĞAN'].map(n=>items.findIndex(o=>o.name===n)):f.typhoon?['ASRAAM','Paveway IV','Meteor','Kızılötesi kamera','Meteor','Paveway IV','ASRAAM'].map(n=>items.findIndex(o=>o.name===n)):f.hornet?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-12 Paveway','Drop tank','GBU-12 Paveway','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.raptor?['AIM-9X Sidewinder','AIM-120C AMRAAM','GBU-32 JDAM','','GBU-32 JDAM','AIM-120C AMRAAM','AIM-9X Sidewinder'].map(n=>items.findIndex(o=>o.name===n)):f.phantom?[51,13,0,1,0,13,51]:[8,13,0,1,0,13,8];draw()}
  el('clearLoad').onclick=()=>{draft=empty();draw()}
  el('cancelLoad').onclick=()=>dialog.close()
  function apply(){
@@ -287,14 +291,14 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(!s.inRange){notify(s.close?'Hedef çok yakın':'Menzil dışı · Hedef '+(s.range/1000).toFixed(1).replace('.',',')+' km, menzil '+(s.env.max/1000).toFixed(1).replace('.',',')+' km');return}
   if(i<0||f.time-cool<.6)return
   cool=f.time;const start=V().copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
-  f.load[i]=-1;if(f.raptor||f.lightning)openBay(id)
+  f.load[i]=-1;if(f.raptor||f.kaan||f.lightning)openBay(id)
   air.fire(id,start,f.vel);callout(items[id].name==='Meteor'?'typhoon.meteor':items[id].type==='air'?radarGuided(items[id].name)?'w.fox3':'w.fox2':'rifle')
   panel.hidden=true;setRack();checkpoint(f)
  }
  // Stores leave from inside: the bay that holds them opens first.
  function openBay(id){
   if(f.lightning){if(!/AIM-9/.test(items[id].name)){if(!(f.time<f.armsUntil))f.armsFrom=f.time-.1;f.armsUntil=f.time+2.4}return}
-  if(/AIM-9/.test(items[id].name)){f.sideUntil=f.time+2.4;f.sideOpen=Math.max(f.sideOpen||0,.45)}else{f.bayUntil=f.time+2.4;f.bayOpen=Math.max(f.bayOpen||0,.45)}
+  if(/AIM-9|BOZDOĞAN/.test(items[id].name)){f.sideUntil=f.time+2.4;f.sideOpen=Math.max(f.sideOpen||0,.45)}else{f.bayUntil=f.time+2.4;f.bayOpen=Math.max(f.bayOpen||0,.45)}
  }
  function fire(){
   if(f.onGround||dialog.open)return
@@ -311,7 +315,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   if(i<0||(!items[id].usable&&!(hot()&&items[id].type==='air')))return
   start.copy(mounts[i].position).applyQuaternion(f.att).add(f.pos)
   fall.add(mounts[i].children[1].clone());f.load[i]=-1;fx.release();if(!isBomb(id))fx.launch(0,true)
-  if(f.raptor)openBay(id)
+  if(f.raptor||f.kaan)openBay(id)
   const airtime=isBomb(id)?fallTime(start.y-f.surface(start.x,start.z)):0
   const end=start.clone().addScaledVector(f.vel,airtime||1.1);end.y=f.surface(end.x,end.z)+.6
   // Freeze the visual endpoint on release, even if the camera moves.
@@ -323,7 +327,7 @@ export function payload(scene,root,f,el,notify,clear,startRange,checkpoint,rival
   active={start,end,victim,time:f.time,id,duration:victim?clamp(start.distanceTo(end)/850,1,15):items[id].type==='dart'?1.56:airtime||2.15,att:f.att.clone()}
   if(!isBomb(id))fall.add(spark(fall.children[0]))
   if(rivals.armed)rivals.report('shot',[id,start.x,start.y,start.z,f.vel.x,f.vel.y,f.vel.z,victim?victim.id:0])
-  if(f.raptor)callout('raptor.bay')
+  if(f.raptor||f.kaan)callout('raptor.bay')
   else callout(items[id].type==='air'?radarGuided(items[id].name)?'fox3':'fox2':items[id].type==='dart'?'rifle':'pickle')
   fall.position.copy(start);fall.visible=true;panel.hidden=true;setRack();checkpoint(f)
  }

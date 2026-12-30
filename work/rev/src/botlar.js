@@ -54,7 +54,7 @@ export function bots({surface,emit,foes,threats,flying,now}){
   if(s<.02&&c<0){want.crossVectors(fwd,up);s=1}
   if(s>1e-5)want.multiplyScalar(Math.min(Math.atan2(s,c)*1.35,1)*v/s)
   lift.copy(up).addScaledVector(fwd,-fwd.y).multiplyScalar(G).add(want)
-  const ill=b.harm,cap=Math.min(most*G*(ill?1-.4*Math.abs(ill.wing)-.25*ill.control:1),qS*(b.kind===2?1.95:b.kind===3?1.82:b.kind===4?1.76:b.kind===7?1.8:1.7)/M),need=Math.min(cap,lift.length())
+  const ill=b.harm,cap=Math.min(most*G*(ill?1-.4*Math.abs(ill.wing)-.25*ill.control:1),qS*(b.kind===2?1.95:b.kind===3?1.82:b.kind===4?1.76:b.kind===7?1.8:b.kind===8?1.86:1.7)/M),need=Math.min(cap,lift.length())
   // Roll towards the lift that is wanted.
   b.up.addScaledVector(fwd,-b.up.dot(fwd)).normalize();lift.normalize()
   const off=Math.atan2(side.crossVectors(b.up,lift).dot(fwd),b.up.dot(lift)),rate=(b.kind===1?2.6:b.kind>1?3.8:3.5)*clamp(v/150,.35,1)
@@ -80,7 +80,7 @@ export function bots({surface,emit,foes,threats,flying,now}){
   if(down>0&&agl<radius*(1-Math.sqrt(1-down*down))+down*v*1.8+220)need=Math.max(need,.4)
   if(wish.y<need){wish.y=0;wish.normalize();wish.y=Math.min(1.4,need+.04);wish.normalize()}
  }
- const kit=b=>b.kind===2||b.kind===4?{radar:90000,ir:60000,delay:.3}:b.kind===3||b.kind===7?{radar:55000,ir:30000,delay:.4}:b.kind===1?{radar:12000,ir:4000,delay:1.1}:{radar:24000,ir:7000,delay:.6}
+ const kit=b=>b.kind===2||b.kind===4||b.kind===8?{radar:90000,ir:60000,delay:.3}:b.kind===3||b.kind===7?{radar:55000,ir:30000,delay:.4}:b.kind===1?{radar:12000,ir:4000,delay:1.1}:{radar:24000,ir:7000,delay:.6}
  function danger(b,dt){
   let worst=null
   for(const m of threats(b.id)){

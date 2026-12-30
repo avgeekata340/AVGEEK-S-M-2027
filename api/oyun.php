@@ -168,7 +168,7 @@ function gear($raw): ?array {
  if (!$s) return null;
  $s = array_map('intval', $s); $g = $s[6] ?? -1; $c = $s[7] ?? 0;
  foreach ([$s[2], $s[4], $g] as $v) if ($v < -1 || $v > 99) return null;
- return $s[0] < 0 || ($s[0] > 4 && $s[0] !== 7) || $s[1] < 0 || $s[1] > 8 || $s[3] < 0 || $s[5] < 0 || $c < 0 || $s[3] + $s[5] + $c > 6 ? null : $s;
+ return $s[0] < 0 || ($s[0] > 4 && $s[0] !== 7 && $s[0] !== 8) || $s[1] < 0 || $s[1] > 8 || $s[3] < 0 || $s[5] < 0 || $c < 0 || $s[3] + $s[5] + $c > 6 ? null : $s;
 }
 // The rank a browser remembers for an account this server has lost, within what those fights could have given.
 function restored($raw): ?array {

@@ -1,8 +1,8 @@
 // Orders written for one aircraft each: what that machine is really used for. The
 // first is open, each one opens the next. `scramble`: starts on the runway.
 // `back`: after the work is done the aircraft has to be landed as well.
-const S='Solotürk, ',F='Pençe, ',R='Raptor, ',E='Tayfun, ',J='Şimşek, ',H='Hornet, ',T='Asena 01, ',K='Barış 01, '
-const u=(kind,line,fuel,at,drain)=>({kind,name:['Solotürk ','Pençe ','Raptor ','Tayfun ','Şimşek ',,,'Hornet '][kind]+(11+(at*3+kind*7)%80),line,fuel,at,drain})
+const S='Solotürk, ',F='Pençe, ',R='Raptor, ',E='Tayfun, ',J='Şimşek, ',H='Hornet, ',T='Asena 01, ',K='Barış 01, ',M='Kaan, '
+const u=(kind,line,fuel,at,drain)=>({kind,name:['Solotürk ','Pençe ','Raptor ','Tayfun ','Şimşek ',,,'Hornet ','Kaan '][kind]+(11+(at*3+kind*7)%80),line,fuel,at,drain})
 const rows={
  0:['F-16 SOLOTÜRK görevleri',[
   ['rota',[[37.98,32.6],[38.2,32.85],[37.85,33.05],[37.98,32.6]],'Gösteri provası',S+'gösteri hattını tanı. Dört noktadan 400 metrenin altında geç.',{low:400}],
@@ -65,7 +65,14 @@ const rows={
   ['yer','harran','Radar susturma',H+'iki radar ve bir rampa. HARM’ları erken at, yaklaşma.',{kit:'sead',radar:2,sam:1}],
   ['hava','izmir','Filonun kalkanı',H+'gemiye üç uçak geliyor. AMRAAM’larla uzaktan karşıla.',{foes:[3,2]}],
   ['tank','polatli','Zırh avı',H+'altı tank ilerliyor. Maverick’lerle durdur, bizim dört tank arkanda.',{ours:4,tank:6}],
-  ['hava','izmir','Gece dönüşü',H+'karanlıkta dört uçak. Hepsini durdur, sonra gemiye ya da meydana in. Sana güveniyoruz.',{foes:[4,3],hour:22,back:50}]]]
+  ['hava','izmir','Gece dönüşü',H+'karanlıkta dört uçak. Hepsini durdur, sonra gemiye ya da meydana in. Sana güveniyoruz.',{foes:[4,3],hour:22,back:50}]]],
+ 8:['TUSAŞ KAAN görevleri',[
+  ['rota',[[40.08,32.57],[40.3,32.9],[40.05,33.2],[39.85,32.9]],'İlk uçuş',M+'Mürted’in çevresinde dört nokta. Türkiye seni izliyor, sakin uç.',{low:1500}],
+  ['hiz','konya','Ses üstü denemesi',M+'yirmi saniye 1,2 Mach’ın üstünde kal. Mühendisler verileri bekliyor.'],
+  ['hava','trakya','Gökdoğan’ın ilk atışı',M+'iki hedef. Gökdoğan’ı görünmeden, uzaktan ateşle.',{foes:[2,2]}],
+  ['yer','igdir','SOM-J denemesi',M+'iki radar ve bir rampa. SOM-J’yi yuvadan bırak, menzile girmeden dön.',{kit:'sead',radar:2,sam:1}],
+  ['yer','malatya','GİZLİ · Yuva kapalı',M+'gece gir, radarı ve iki konteyneri vur. Kimse geldiğini bilmeyecek.',{radar:1,store:2,sam:1,hour:1}],
+  ['hava','diyarbakir','Milli Muharip',M+'dört uçak hava sahamızda. Durdur, sonra eve dön ve in. Sana güveniyoruz.',{foes:[4,4],back:50}]]]
 }
 const KIT={yer:'ground',konvoy:'armour',tank:'armour'}
 export const SERIES=Object.fromEntries(Object.entries(rows).map(([kind,[title,list]])=>[kind,{title,list:list.map(([k,where,name,text,more={}],i)=>({id:'u'+kind+'-'+(i+1),plane:+kind,step:i+1,kind:k,where,title:name,text,kit:KIT[k],...more}))}]))

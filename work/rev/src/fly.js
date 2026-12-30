@@ -1,3 +1,4 @@
+import {pressed} from './dugme.js'
 import './eski.js'
 import {opened} from './gl1.js'
 import {cockpitSkin} from './cockpit-skin.js'
@@ -68,7 +69,7 @@ async function init(profile){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,98000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
- f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy;f.hornet=!!profile.hornet
+ f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy;f.hornet=!!profile.hornet;f.kaan=!!profile.kaan
  if(f.lightning)el("chute").textContent="VTOL"
  if(f.hornet)el("chute").style.display="none" // it has a hook, no braking parachute
  if(f.heavy){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])el(id).style.display="none"}
@@ -81,7 +82,7 @@ async function init(profile){
  const [t,studio,{scene:jet},mobileData,canopy]=await Promise.all([textures(r),
   new EXRLoader().loadAsync(globalThis.packedFlight?.['studio.exr']||'studio.exr'),
   profile.build?{scene:profile.build()}:model(profile.file,x=>{el('bar').value=x*85}).then(data=>new GLTFLoader().parseAsync(data,'')),
-  touch&&!f.phantom&&!f.heavy&&!f.hornet&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
+  touch&&!f.phantom&&!f.heavy&&!f.hornet&&!f.kaan&&!profile.build?fetch(asset('mobile.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null,
   f.kind&&!f.lightning&&!f.heavy&&!f.hornet?model('chute').then(data=>new GLTFLoader().parseAsync(data,'')).then(g=>g.scene):null])
  set('msg','Pist ve uçuş sistemleri hazırlanıyor…');el('bar').value=90
  await new Promise(ok=>setTimeout(ok,30))
@@ -329,12 +330,12 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
   const counts=f.flares+'/'+f.chaff
   if(counts!==shown){shown=counts;el('flare').textContent='Flare '+f.flares;el('chaff').textContent='Chaff '+f.chaff}
   // Each aircraft reports for itself, by its own name.
-  const voice=CALLSIGNS[f.kind][0],raptor=f.raptor?'raptor.':'typhoon.'
+  const voice=CALLSIGNS[f.kind][0],raptor=f.raptor||f.kaan?'raptor.':'typhoon.'
   if(f.phase!==0&&!hello&&!f.training){hello=true;comms.call(voice+'.ready')}
   const now={brake:!f.heavy&&(f.speedBrakeAngle||0)>6,chute:f.cord>.5,gear:f.gear>.99&&f.gearDown,lift:!!f.vtol,hover:!!f.vtol&&f.liftMode===1&&f.agl>4,forward:!!f.exiting&&!f.onGround,land:!!f.vtol&&f.liftMode===1&&f.onGround}
   for(const k in now){if(now[k]&&told[k]===false&&!f.training)comms.call((k in LIFT?'lightning.':'typhoon.')+k);told[k]=now[k]}
   // Only the Raptor and the Typhoon hold it without reheat; the others announce the crossing itself.
-  const fast=f.mach>1.02&&(f.kind!==2&&f.kind!==3||f.burner<.05)&&!f.onGround
+  const fast=f.mach>1.02&&(![2,3,8].includes(f.kind)||f.burner<.05)&&!f.onGround
   if(fast&&!cruise)comms.call(raptor+'cruise')
   cruise=fast||cruise&&f.mach>.98
   if(Math.abs(f.nz)>7.6&&!strain){strain=true;comms.call(raptor+'g')}else if(Math.abs(f.nz)<5)strain=false
@@ -343,10 +344,10 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
    // AMRAAMs move to the centre line when bombs take the outer stations
    const mixed=(f.load||[]).some(id=>/SDB|JDAM|CBU/.test(items[id]?.name||''))
    for(const id of f.load||[]){
-    const name=items[id]?.name||'',kind=/AIM-9/.test(name)?'sidewinder':/AIM-120/.test(name)?'amraam':/SDB/.test(name)?'sdb':/JDAM|CBU/.test(name)?'bomb':null
+    const name=items[id]?.name||'',kind=/AIM-9|BOZDOĞAN/.test(name)?'sidewinder':/AIM-120|GÖKDOĞAN/.test(name)?'amraam':/SDB/.test(name)?'sdb':/JDAM|CBU|SOM|HGK|KGK|LGK|TEBER|GÖKÇE/.test(name)?'bomb':null
     if(!kind)continue
     const spot=ac.stations?.[{sidewinder:'side',amraam:mixed?'mixed':'amraam',bomb:'jdam',sdb:'sdb'}[kind]]?.[next[kind]++]
-    if(spot)items_.push([kind,spot,name])
+    if(spot||f.kaan)items_.push([kind,spot,name])
    }
    ac.hang(items_)
   }
@@ -439,6 +440,12 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
  }
  pointer(stick,move,move,release)
  pointer(el('brake'),()=>hold=true,()=>{},()=>hold=false)
+ // A key of the cockpit under the finger does its work; anything else is a tap at the world outside.
+ function cabinKey(e){
+  if(cams.mode!==1||war.out||stores.grip)return false
+  const a=pressed(cam,e.clientX,e.clientY);if(!a)return false
+  audio.click?.();const go=typeof a==='function'?a:actions[a]||el(a)?.onclick;go?.({currentTarget:el(typeof a==='string'?a:'')});return true
+ }
  // Track only touches that began on the view. Stick/throttle touches
  // never participate in a pinch, even when dragged over the image.
  const distance=(a,b)=>Math.max(12,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
@@ -464,7 +471,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
   fingers.set(e.pointerId,e)
  }
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  if(e.type==='pointerup'&&tap?.pointerId===e.pointerId&&fingers.has(e.pointerId)&&!war.out)stores.tap(e.clientX,e.clientY,e.pointerType==='touch')
+  if(e.type==='pointerup'&&tap?.pointerId===e.pointerId&&fingers.has(e.pointerId)&&!war.out&&!cabinKey(e))stores.tap(e.clientX,e.clientY,e.pointerType==='touch')
   tap=null;fingers.delete(e.pointerId)
  }
  canvas.onwheel=e=>{if(running)(war.out?war:stores.grip?stores:cams).closer(e.deltaY)}

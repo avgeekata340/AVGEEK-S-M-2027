@@ -15,7 +15,7 @@ import {landing} from './uyari.js'
 import {day,setTime} from './daylight.js'
 import {kts} from './flight.js'
 const tilt=V(),at=(lat,lon)=>[(lon-35.2)*89040,(36.97-lat)*110970],named=n=>items.findIndex(o=>o.name===n)
-const AIR=[['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['AIM-9M Sidewinder',2,'AIM-7 Sparrow',4],['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['ASRAAM',2,'Meteor',4],,,,['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4]]
+const AIR=[['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['AIM-9M Sidewinder',2,'AIM-7 Sparrow',4],['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['ASRAAM',2,'Meteor',4],,,,['AIM-9X Sidewinder',2,'AIM-120C AMRAAM',4],['BOZDOĞAN',2,'GÖKDOĞAN',4]]
 // Stations from left to right, for F-16, F-4, F-22 and Typhoon. A Raptor has only its bays.
 const KITS={
  ground:[['AIM-9X Sidewinder','AGM-65 Maverick','GBU-12 Paveway','Kızılötesi kamera','GBU-12 Paveway','AGM-65 Maverick','AIM-9X Sidewinder'],['AIM-9M Sidewinder','AGM-65A Maverick','GBU-12 Paveway','GBU-12 Paveway','GBU-12 Paveway','AGM-65A Maverick','AIM-9M Sidewinder'],
@@ -27,7 +27,7 @@ const KITS={
 }
 const own_navy={ground:['AIM-9X Sidewinder','AGM-65 Maverick','GBU-12 Paveway','Kızılötesi kamera','GBU-12 Paveway','AGM-65 Maverick','AIM-9X Sidewinder'],armour:['AIM-9X Sidewinder','AGM-65 Maverick','AGM-65 Maverick','Kızılötesi kamera','AGM-65 Maverick','AGM-65 Maverick','AIM-9X Sidewinder'],
  sead:['AIM-9X Sidewinder','AGM-88 HARM','AGM-88 HARM','Kızılötesi kamera','AGM-88 HARM','AGM-88 HARM','AIM-9X Sidewinder']}
-for(const k in KITS)KITS[k][7]=own_navy[k]
+for(const k in KITS){KITS[k][7]=own_navy[k];const g={ground:'HGK',armour:'TEBER',sead:'SOM-J'}[k];KITS[k][8]=['BOZDOĞAN','GÖKDOĞAN',g,'',g,'GÖKDOĞAN','BOZDOĞAN']}
 export const groundKit=(plane,kind='ground')=>KITS[kind][plane].map(named)
 const airKit=k=>rack(k,[named(AIR[k][0]),AIR[k][1],named(AIR[k][2]),AIR[k][3]])
 export const MISSIONS=[

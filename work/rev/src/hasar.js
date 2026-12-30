@@ -3,7 +3,7 @@
 import {items,gun} from './stores.js'
 import {radarGuided} from './tedbir.js'
 import {clamp} from './geo.js'
-export const twinOf=f=>!!(f.phantom||f.raptor||f.typhoon||f.heavy||f.hornet)
+export const twinOf=f=>!!(f.phantom||f.raptor||f.typhoon||f.heavy||f.hornet||f.kaan)
 export const fresh=()=>({hp:1,engine:0,side:0,fire:0,wing:0,control:0,leak:0,torn:0,hyd:0,press:1,calm:0,rest:0})
 // How much one hit takes: [least, most].
 const power=id=>id===gun?[.13,.21]:items[id]?.type==='air'?radarGuided(items[id].name)?[.74,1.3]:[.55,1.08]:[1.4,2]

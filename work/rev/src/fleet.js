@@ -1,10 +1,10 @@
-import {solo,phantom,raptor,typhoon,f35,asena,kartal,hornet} from './aircraft.js'
+import {solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan} from './aircraft.js'
 import {bay} from './bay.js'
 import {release} from './models.js'
 import {recalled} from './savas.js'
 export function hangar(el,launch){
  const straight=recalled() // Story Mode has just changed the aircraft: go on without stopping here
- const fleet=[solo,phantom,raptor,typhoon,f35,asena,kartal,hornet],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
+ const fleet=[solo,phantom,raptor,typhoon,f35,asena,kartal,hornet,kaan],screen=el('garage'),state=el('bayState'),storage='avgeek.aircraft'
  let index=0,view=null
  try{index=Math.max(0,fleet.findIndex(p=>p.file===localStorage.getItem(storage)))}catch{}
  const hint=(matchMedia('(pointer:coarse)').matches?'SÜRÜKLE: DÖNDÜR　·　İKİ PARMAK: YAKINLAŞ':'SÜRÜKLE: DÖNDÜR　·　TEKERLEK: YAKINLAŞ')

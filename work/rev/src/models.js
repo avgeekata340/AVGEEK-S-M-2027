@@ -2,7 +2,7 @@ import {FileLoader} from 'three'
 import {asset} from './world.js'
 import {gunzip} from './eski.js'
 // Aircraft files are shared by the hangar and the flight scene, one download each.
-const version={hornet:'?v=flap-1',tanker:'?v=flap-1',kartal:'?v=flap-1',jet:'?v=blender-e147039a',phantom:'?v=gear-20-1',chute:'?v=solo-1',teker:'?v=2',arsenal:'?v=17-4',hangar:'?v=17-4'}
+const version={kaan:'?v=1',hornet:'?v=flap-1',tanker:'?v=flap-1',kartal:'?v=flap-1',jet:'?v=blender-e147039a',phantom:'?v=gear-20-1',chute:'?v=solo-1',teker:'?v=2',arsenal:'?v=17-4',hangar:'?v=17-4'}
 const store=new Map()
 export const link=(name,type)=>asset(name+type)+(globalThis.packedFlight?'':(version[name]||'?v=17-4')+'-p1')
 // paketle.py stores a model without any loss: bytes of equal weight side by
