@@ -2,9 +2,10 @@
 // clothing are chosen per person, and the joints are moved here.
 import * as T from 'three'
 import {link} from './models.js'
+import {gunzip} from './eski.js'
 let store=null
 async function open(){
- const raw=new Response((await fetch(link('insan','.bin'))).body.pipeThrough(new DecompressionStream('gzip')));const data=await raw.arrayBuffer()
+ const data=await gunzip(await (await fetch(link('insan','.bin'))).arrayBuffer())
  const n=new DataView(data).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,n)));return {head,data,base:4+n}
 }
 export const people=()=>store??=open().catch(e=>{store=null;throw e})

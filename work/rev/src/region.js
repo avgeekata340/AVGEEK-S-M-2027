@@ -1,5 +1,6 @@
 // Open country between Adana, Alanya Gazipaşa and Konya, in 5 km cells.
 // Beyond the surveyed area the land repeats by reflection and the south is sea.
+import {gunzip} from './eski.js'
 import {clamp,mix} from './geo.js'
 export const west=-330000,east=60000,north=-170000,south=120000,cell=5000,nx=78,nz=58
 const span=east-west,band=150000
@@ -18,7 +19,7 @@ export function foldZ(z){
 }
 export async function unpack(response){
  if(!response.ok)throw Error(response.url)
- return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ return gunzip(await response.arrayBuffer())
 }
 export function heights(buf){
  const d=new Int16Array(buf),W=1951,H=1451,h=new Uint16Array(W*H)

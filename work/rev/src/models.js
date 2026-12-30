@@ -1,5 +1,6 @@
 import {FileLoader} from 'three'
 import {asset} from './world.js'
+import {gunzip} from './eski.js'
 // Aircraft files are shared by the hangar and the flight scene, one download each.
 const version={hornet:'?v=flap-1',tanker:'?v=flap-1',kartal:'?v=flap-1',jet:'?v=blender-e147039a',phantom:'?v=gear-20-1',chute:'?v=solo-1',teker:'?v=2',arsenal:'?v=17-4',hangar:'?v=17-4'}
 const store=new Map()
@@ -10,7 +11,7 @@ export async function unfold(data){
  const v=new DataView(data);if(v.getUint32(0,true)!==0x4b505641)return data
  const h=v.getUint32(4,true),z=v.getUint32(8,true),size=v.getUint32(12,true)
  const {plan,gltf}=JSON.parse(new TextDecoder().decode(new Uint8Array(data,16,h)))
- const flat=new Uint8Array(await new Response(new Blob([new Uint8Array(data,16+h,z)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+ const flat=new Uint8Array(await gunzip(new Uint8Array(data,16+h,z)))
  let text=new TextEncoder().encode(JSON.stringify(gltf));const j=(text.length+3)&~3,out=new ArrayBuffer(28+j+size),o=new DataView(out),b=new Uint8Array(out)
  for(const [at,n] of [[0,0x46546c67],[4,2],[8,out.byteLength],[12,j],[16,0x4e4f534a],[20+j,size],[24+j,0x4e4942]])o.setUint32(at,n,true)
  b.fill(32,20,20+j);b.set(text,20)

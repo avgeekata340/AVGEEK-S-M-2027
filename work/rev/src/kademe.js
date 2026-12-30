@@ -1,3 +1,4 @@
+import {gl1} from './gl1.js'
 // Phones, ordinary computers and strong computers each have settings of their
 // own. The graphics card's name decides where to start; the measured frame
 // rate then trims the resolution so that flying stays smooth.
@@ -15,6 +16,8 @@ export function recognise(r,touch){
   device.good=strong;device.kind=strong?'iyi':'bilgisayar';device.label=strong?'İyi bilgisayar':'Bilgisayar'
   device.start=huge?'ultra':strong?'sharp':is(/SwiftShader|llvmpipe|Basic Render/i)?'low':is(/HD Graphics|UHD|GeForce (MX|GT )|Mali|Adreno/i)?'fast':'balanced'
  }
+ // Without WebGL 2 each picture costs more calls: begin one step lower.
+ if(gl1.on){device.good=false;if(device.kind==='iyi')device.kind='bilgisayar';device.start=device.start==='low'?'low':'fast'}
  return device
 }
 // Six levels each: [largest pixel ratio, pixel budget, density, scenery reach].

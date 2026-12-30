@@ -1,3 +1,4 @@
+import {opened} from './gl1.js'
 import {dressCarts} from './ordnance-art.js'
 import {hangarAO,hangarGrade} from './preferences.js'
 import {ambientOcclusion} from './occlusion.js'
@@ -53,7 +54,7 @@ const floorShader={
 /** Live hangar behind the aircraft menu. Renders only when something moves. */
 export function bay(canvas,report){
  const touch=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches
- const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const r=new T.WebGLRenderer(opened({canvas,antialias:true,powerPreference:'high-performance'}))
  const ao=ambientOcclusion(r,touch),intensity=hangarAO(touch),grade=hangarGrade()
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.06
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false

@@ -1,3 +1,4 @@
+import {gl1} from './gl1.js'
 import * as T from 'three'
 import {device} from './kademe.js'
 
@@ -89,8 +90,17 @@ export function ambientOcclusion(renderer,mobile=false){
     return rgb;
     #endif
    }
+   ${gl1.on?`// WebGL 1 cannot smooth edges inside a picture, so it is done here (FXAA).
+   vec4 smoothed(){
+    const vec3 L=vec3(.299,.587,.114);vec4 mid=texture2D(frameRGB,screen);
+    float m=dot(mid.rgb,L),a=dot(texture2D(frameRGB,screen+pixel*vec2(-.5,-.5)).rgb,L),b=dot(texture2D(frameRGB,screen+pixel*vec2(.5,-.5)).rgb,L),c=dot(texture2D(frameRGB,screen+pixel*vec2(-.5,.5)).rgb,L),d=dot(texture2D(frameRGB,screen+pixel*vec2(.5,.5)).rgb,L);
+    float lo=min(m,min(min(a,b),min(c,d))),hi=max(m,max(max(a,b),max(c,d)));if(hi-lo<max(.04,hi*.11))return mid;
+    vec2 v=vec2(c+d-a-b,a+c-b-d);v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03125,.0078)),-8.,8.)*pixel;
+    vec3 p=.5*(texture2D(frameRGB,screen-v/6.).rgb+texture2D(frameRGB,screen+v/6.).rgb),q=p*.5+.25*(texture2D(frameRGB,screen-v*.5).rgb+texture2D(frameRGB,screen+v*.5).rgb);
+    float y=dot(q,L);return vec4(y<lo||y>hi?p:q,mid.a);
+   }`:''}
    void main(){
-    vec4 source=texture2D(frameRGB,screen);
+    vec4 source=${gl1.on?'smoothed()':'texture2D(frameRGB,screen)'};
     float z=distanceAt(screen);
     source.rgb=sweep(source.rgb,z);
     if(strength<=0.||z>380.||z<.12){gl_FragColor=vec4(glass(gradeRGB(beams(source.rgb))),source.a);return;}
@@ -152,7 +162,7 @@ export function ambientOcclusion(renderer,mobile=false){
    release()
    const samples=w*h>(mobile?1700000:device.good?9500000:3200000)?0:Math.min(4,renderer.capabilities.maxSamples)
    target=new T.WebGLRenderTarget(w,h,{depthTexture:new T.DepthTexture(w,h),samples,
-    minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})
+    minFilter:gl1.on?T.LinearFilter:T.NearestFilter,magFilter:gl1.on?T.LinearFilter:T.NearestFilter,generateMipmaps:false})
    // Display-referred target: use Three's display output path to retain per-material
    // tone mapping (including SOLOTÜRK's AgX) and resolve MSAA before shading.
    target.isXRRenderTarget=true

@@ -1,3 +1,5 @@
+import './eski.js'
+import {opened} from './gl1.js'
 import {cockpitSkin} from './cockpit-skin.js'
 import {ambientOcclusion} from './occlusion.js'
 import {effects} from './efekt.js'
@@ -57,7 +59,7 @@ const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
 const kol=navigator.getGamepads?gamepad({}):{stick:{x:0,y:0,yaw:0,gas:0,brake:0},held:new Set(),fly(){}}
 async function init(profile){
  const canvas=el('sim'),hud=el('hud')
- const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const r=new T.WebGLRenderer(opened({canvas,antialias:true,powerPreference:'high-performance'}))
  recognise(r,touch)
  const prefs=preferences(el,touch)
  r.shadowMap.enabled=prefs.shadow;r.shadowMap.type=T.PCFSoftShadowMap
@@ -561,6 +563,6 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
  el('load').hidden=true;window.ready=true;el('mapPrefs').disabled=false;resume.hidden=!lastFlight(f);set('planStart','Uçuşa başla  →');navigation.sync();war.ready()
 }
 hangar(el,profile=>init(profile).catch(e=>{
- el('mapDialog').close();console.error(e);set('msg','Sahne yüklenemedi. WebGL 2 destekli güncel bir tarayıcıda tekrar dene.')
+ el('mapDialog').close();console.error(e);set('msg',/WebGL/.test(e?.message)?'Bu tarayıcı 3B görüntüyü açamıyor. Donanım hızlandırmayı aç ya da başka bir tarayıcı dene.':'Sahne yüklenemedi. Sayfayı yenileyip tekrar dene.')
  el('bar').hidden=true;el('home').hidden=false
 }))

@@ -107,12 +107,13 @@ export function vapor(scene,body,wing,prefs={}){
  // Tip vortices: a ribbon left behind in the air at each wing tip.
  const COUNT=64,LIFE=1.5
  const ribbon=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
-  vertexShader:`attribute float fade;varying float a;varying float x;void main(){a=fade;x=mod(float(gl_VertexID),2.)*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  vertexShader:`attribute float fade,side;varying float a;varying float x;void main(){a=fade;x=side;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform float uLight;varying float a,x;void main(){float k=a*(1.-x*x);if(k<.004)discard;gl_FragColor=vec4(vec3(.95,.965,1.)*uLight,k);}`})
  const trails=[-1,1].map(s=>{
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.BufferAttribute(new Float32Array(COUNT*6),3).setUsage(T.DynamicDrawUsage))
   g.setAttribute('fade',new T.BufferAttribute(new Float32Array(COUNT*2),1).setUsage(T.DynamicDrawUsage))
+  g.setAttribute('side',new T.BufferAttribute(Float32Array.from({length:COUNT*2},(_,i)=>i%2*2-1),1))
   const idx=[];for(let i=0;i<COUNT-1;i++)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);g.setIndex(idx)
   const m=new T.Mesh(g,ribbon);m.frustumCulled=false;m.renderOrder=4;m.visible=false;scene.add(m)
   return {mesh:m,hand:s,at:new T.Vector3(s*(tip[0]+.05),tip[3],tip[2]-.2),points:[],last:-9}

@@ -128,7 +128,7 @@ export function settlements(scene,t,prefs,r){
     // Shop light falls on the reveals and the pavement side of the wall.
     if(shop)totalEmissiveRadiance+=night*diffuseColor.rgb*(1.-front.glass)*vec3(1.,.8,.55)*.28;`))
   s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
-   float breadth=length(instanceMatrix[abs(normal.x)>.5?2:0].xyz),row=length(instanceMatrix[0].xyz);
+   float breadth=length(abs(normal.x)>.5?instanceMatrix[2].xyz:instanceMatrix[0].xyz),row=length(instanceMatrix[0].xyz);
    tallM=length(instanceMatrix[1].xyz)-2.;works=step(.5,floor(instanceMatrix[0].y*1.e4+.5));
    parts=row>27.&&works<.5?floor(row/17.+.5):1.;runs=(position.x+.5)*parts;
    float bays=max(1.,floor(breadth/6.4+.5));if(abs(normal.x)<.5)bays=max(1.,floor(bays/parts+.5))*parts;

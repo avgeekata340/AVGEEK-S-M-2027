@@ -22,7 +22,7 @@ export function forest(scene,r,t,prefs,coarse,{step,row,cover,shift,size}){
  // Ground of a stadium, mosque or shopping centre is marked in the height table.
  bool barred=false;
  float heightAt(vec2 p){
-  vec2 q=(p-corner0)/grid;ivec2 i=clamp(ivec2(floor(q)),ivec2(0),ivec2(${HN-2}));vec2 f=q-vec2(i);
+  vec2 q=(p-corner0)/grid;ivec2 i=ivec2(clamp(floor(q),vec2(0.),vec2(${HN-2})));vec2 f=q-vec2(i);
   float a=texelFetch(heights,i,0).r,b=texelFetch(heights,i+ivec2(1,0),0).r,c=texelFetch(heights,i+ivec2(0,1),0).r,d=texelFetch(heights,i+ivec2(1,1),0).r;
   barred=min(min(a,b),min(c,d))<-9000.;vec4 all4=vec4(a,b,c,d);all4+=20000.*vec4(lessThan(all4,vec4(-9000.)));a=all4.x;b=all4.y;c=all4.z;d=all4.w;
   return f.x+f.y<=1.?a*(1.-f.x-f.y)+b*f.x+c*f.y:d*(f.x+f.y-1.)+b*(1.-f.y)+c*(1.-f.x);
