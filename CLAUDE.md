@@ -94,6 +94,7 @@ Bu dosya her oturumun başında okunur. Kullanıcının söylediği kalıcı kur
   - Flare ve chaff tuşu **yok**. Tuşları: solda trim ve park freni; sağda takım, spoiler, ters itki, flap, fren. Ters itki yalnız tekerler yerdeyken açılır, motorun arka kaportası geriye kayar.
 - **THY Boeing 777-300ER** (TC-JJR "Erciyes", telsiz adı TURKISH 1923): A350 gibi menüde İstanbul Havalimanı'nda tek başına durur.
   - Ölçüler Boeing'in resmî çiziminden (73,86 m boy, 64,8 m açıklık, 18,5 m yükseklik); boya yalnız gerçek THY 777 fotoğraflarına göre. Motorda logo yok, flare ve chaff yok.
+  - Dikey kuyruktaki logo büyüktür ve kuyruğu doldurur: üstü ön kenara değer, altı gövdede biter, arkaya ya da yukarı kaymaz (`BADGE`).
   - Ana takımda altışar teker var, takım içe katlanır; GE90 motorun ters itkisi yalnız tekerler yerdeyken açılır.
   - Kokpit gerçek 777-300ER fotoğrafından: kahverengi paneller, siperlikte otopilot paneli, yan yana beş kare ekran, altta ortada takım ve fren ekranı, iki kumanda ekranı, siyah lövyeler, solda hız freni, sağda flap kolu.
 - Kule, yaklaşma, yer ve gemi (bütün hava trafik) sesi resmî, düzgün bir kadın sesidir (`kule.py`); cırtlak ya da "vılı vılı" ses istenmiyor. Pilotun kendi sesi aynı kalır.
