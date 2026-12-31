@@ -188,14 +188,14 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
  // --- what the server says ------------------------------------------------------
  function got(m){
   if(m&&m.id===quitting)m=null
+  if(w&&(!m||m.id!==w.id||!m.seats?.some(s=>s.uid===multi.id)))return
+  if(flag&&!m&&performance.now()<resumeUntil)return
   const old=match;match=m
   if(!m){
-   if(w&&!ended){over()}
    if(view==='lobby'&&old&&!w){view='build';notify('Savaş iptal edildi');draw()}
    if(flag){flag=0;if(dialog.open){view='build';draw()}error('Savaş bu sırada iptal edilmiş.')}
    return
   }
-  if(w&&m.id!==w.id){match=old;over();match=m} // begun elsewhere with the same account
   // Ground units are counted by kind: Tank 1, Tank 2, Radar.
   for(const x of m.seats)if(x.seat>7){const like=m.seats.filter(y=>y.seat>7&&sideOf(y.seat)===sideOf(x.seat)&&y.d[0]===x.d[0]);x.name=NAMES[x.d[0]]+(like.length>1?' '+(like.indexOf(x)+1):'')}
   const s=mySeat();if(!s)return
@@ -366,6 +366,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
   if(!dialog.open||view!=='build'||busy)return
   const now=[multi.me?.id,multi.me?.career?.points,...multi.group.map(p=>p.id+':'+p.on)].join();if(now!==seen){seen=now;if(!dialog.querySelector('select:focus'))draw()}
  },1000)
+ const resumeUntil=performance.now()+45000
  try{flag=Number(sessionStorage.getItem(FLAG))||0;sessionStorage.removeItem(FLAG)}catch{}
  const api={got,call,fell,left(){view='build';match=null;draw()},nameOf:id=>seatOf(id)?.name,back(){draw()},get waiting(){return !!flag||view==='lobby'&&dialog.open}}
  multi.story(api)

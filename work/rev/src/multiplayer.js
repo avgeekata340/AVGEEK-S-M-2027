@@ -67,7 +67,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    const r=await request('sync',{mode:at?'match':mode,armed,s:!at&&mode==='off'||f.training?null:pack(),e:sent,after,...(at&&{m:at.id,h:at.able()?1:0,b:at.bots.pack()})}),now=performance.now(),arrival=now-(now-before)/2
    if(user!==me||at!==war||channel!==mode)return
    if(!Array.isArray(r?.players)||!Array.isArray(r.events)||!Array.isArray(r.group)||!Array.isArray(r.invites))throw Error('Eksik sunucu yanıtı')
-   if(at&&(!r.match||r.match.id!==at.id||!r.match.seats?.some(s=>s.uid===user.id)))throw Error('Maç bilgisi bekleniyor')
+   if(at&&(!r.match||r.match.id!==at.id||!r.match.seats?.some(s=>s.uid===user.id))){sent.length=0;throw Error('Maç bilgisi bekleniyor')}
    if(lost)notify('Çok oyunculu bağlantı geri geldi')
    lost=false;heard=now;pace=now-before;failed=0;online=r.online;if(r.id)me.id=r.id
 
@@ -141,7 +141,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  el('groupLeave').onclick=async()=>{try{await request('leave');group=[];draw();sync()}catch(e){error(e.message)}}
  async function open(){
   clear();error('');set('groupState','');draw();if(!dialog.open)dialog.showModal()
-  if(!me&&!asking&&!authBusy)try{const p=await request('me');if(p&&!me&&!authBusy){me=p;draw();sync()}}catch(e){error(e.message)}
+  if(!me&&!asking&&!authBusy)try{const p=await request('me');if(p&&!me&&!authBusy){me=p;if(p.guest)mode='off';draw();sync()}}catch(e){error(e.message)}
  }
  el('openMulti').onclick=open
  el('multiClose').onclick=el('multiDone').onclick=()=>dialog.close()
@@ -275,7 +275,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  addEventListener('online',()=>{failed=0;sync()})
  addEventListener('pageshow',e=>{if(e.persisted)sync()})
  addEventListener('pagehide',()=>{if(me&&!me.local)request('sync',{mode,armed:false,s:pack()},true).catch(()=>{})})
- let asking=true;request('me').then(p=>{if(p&&!me){me=p;sync()}}).catch(()=>{}).finally(()=>{asking=false;form.classList.remove('wait');draw();story?.back?.()});form.classList.add('wait');draw()
+ let asking=true;request('me').then(p=>{if(p&&!me&&!authBusy){me=p;if(p.guest)mode='off';sync()}}).catch(()=>{}).finally(()=>{asking=false;form.classList.remove('wait');draw();story?.back?.()});form.classList.add('wait');draw()
  // Seen by everybody in the sky, armed or not.
  function countermeasure(kind,pos,vel,worked){
   if(active()){out.push(['cm',[(kind==='chaff'?1:0)+(worked?2:0),pos.x,pos.y,pos.z,vel.x,vel.y,vel.z].map(v=>+v.toFixed(2))]);soon()}

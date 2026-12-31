@@ -9,9 +9,9 @@ function guest(){
  try{const c=JSON.parse(sessionStorage.getItem(guestKey));if(c)p.career=c;sessionStorage.setItem(guestKey,JSON.stringify(p.career))}catch{}
  here=null;return now=p
 }
-async function call(op,data={},last=false){
+async function call(op,data={},last=false,cookieOnly=false){
  if(now?.guest)throw Error('Çevrimiçi işlemler için misafir oturumundan çıkıp giriş yap.')
- let response;const key=vault().key
+ let response;const key=!cookieOnly&&vault().key
  try{response=await fetch((location.pathname.toLowerCase()==='/game'?location.pathname+'/':'')+'api/oyun.php?op='+op,{method:'POST',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:globalThis.AbortSignal?.timeout?.(op==='me'?4000:op==='sync'?6000:12000)})}catch{}
  if(!response)throw Error('Oyun sunucusuna ulaşılamadı. İnternetini kontrol et.')
  if(response.status===403)throw Error('Oyun sunucusu erişimi reddetti (403). Yeniden kaydolma, mevcut hesabını kullan.')
@@ -28,9 +28,19 @@ function signed(p,data,server){
  const s=vault();s.key=server?p.key||'':'';s.who={name:p.name};sessionPass=data.pass;if(server)here=null
  const a=remember(p,data.pass,data.answer,server);navigator.storage?.persist?.().catch(()=>{});now=server?p:profileOf(a);return now
 }
+async function restoreCookie(saved){
+ const prior=saved&&find(saved.name)
+ if(!vault().key||!prior?.server)return null
+ const p=await call('me',{},false,true)
+ if(!p||p.id!==prior.id||p.name!==prior.name||vault().who!==saved)return null
+ vault().key=p.key||'';save()
+ return p
+}
 function renew(){
  return renewing??=(async()=>{
-  const saved=vault().who;if(!saved||!sessionPass||now?.guest)return false
+  const saved=vault().who;if(!saved||now?.guest)return false
+  if(await restoreCookie(saved))return true
+  if(!sessionPass)return false
   const who={name:saved.name,pass:sessionPass}
   const t=Date.now();renewals=renewals.filter(v=>t-v<60000);if(renewals.length>=8)return false
   renewals.push(t)
@@ -51,7 +61,7 @@ async function sign(op,data,onlineOnly){
    throw Error(own?'Kayıt bu cihazda var. Sunucu hesabı bulamadı. Yeniden kayıt açmadan sunucu bağlantısını kontrol et.':'Bu oyun sunucusunda bu nick bulunamadı. Oyun hesabının nickini kontrol et.')
   }
   if(!absent(e))throw e
-  if(onlineOnly||op!=='login')throw Error('Oyun sunucusuna ulaşılamadı. Hesap değişmedi. Tek kişilik oyun için Story Mode’da misafir olarak devam edebilirsin.')
+  if(onlineOnly||op!=='login'){if(e.message.includes('(403)'))throw e;throw Error('Oyun sunucusuna ulaşılamadı. Hesap değişmedi. Tek kişilik oyun için Story Mode’da misafir olarak devam edebilirsin.')}
  }
  if(op==='login'&&!own)throw Error('Sunucuya ulaşılamıyor. Tekrar kaydolma. Bağlantı gelince giriş yap veya misafir olarak oyna.')
  if(op==='login'&&!mine()||op==='register'&&own&&!mine())throw Error(op==='login'?'Şifre yanlış.':'Bu nick bu cihazda kayıtlı, şifresi farklı.')
@@ -63,7 +73,7 @@ async function who(){
  const saved=vault().who
  if(saved?.pass){sessionPass=saved.pass;delete saved.pass;save()}
  try{
-  let p=await call('me');if(!p&&await renew())p=await call('me')
+  let p=await call('me');if(!p&&sessionPass&&await renew())p=await call('me');else if(!p&&!sessionPass)p=await restoreCookie(saved)
   if(p){here=null;if(find(p.name)||vault().who)remember(p,null,null,true);return now=p}
   if(vault().key){vault().key='';save()}
   if(!saved||find(saved.name)?.server)return null

@@ -15,6 +15,9 @@ export function access(form,enter,error){
   if(reset){e.preventDefault();mode(false);return}
   if(ask.hidden){e.preventDefault();ask.hidden=false;pass.autocomplete='new-password';other.textContent='Kaydı tamamla';answer.focus();error('Güvenlik sorusunu yanıtlayıp kaydı tamamla.')}
  }
+ answer.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing&&!reset&&!ask.hidden){e.preventDefault();form.requestSubmit(other)}
+ }
  form.onsubmit=async e=>{
   e.preventDefault();const op=e.submitter?.value||(reset?'reset':'login'),data={name:form.elements.name.value,pass:pass.value}
   if(op==='register'&&!answer.value.trim()){ask.hidden=false;answer.focus();error('Güvenlik sorusunu da cevapla. Şifreni unutursan onunla yenilersin.');return}
@@ -26,6 +29,9 @@ export function access(form,enter,error){
  }
 }
 export function reminder(form,me,said){
+ answer.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing&&!reset&&!ask.hidden){e.preventDefault();form.requestSubmit(other)}
+ }
  form.onsubmit=async e=>{e.preventDefault();try{await request('guard',{answer:form.elements.answer.value});me().guard=true;form.reset();form.hidden=true;said('Güvenlik cevabın kaydedildi')}catch(x){said(x.message)}}
  return ()=>{form.hidden=!me()||me().guard!==false}
 }
