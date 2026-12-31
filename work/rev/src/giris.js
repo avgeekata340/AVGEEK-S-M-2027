@@ -29,9 +29,6 @@ export function access(form,enter,error){
  }
 }
 export function reminder(form,me,said){
- answer.onkeydown=e=>{
-  if(e.key==='Enter'&&!e.isComposing&&!reset&&!ask.hidden){e.preventDefault();form.requestSubmit(other)}
- }
  form.onsubmit=async e=>{e.preventDefault();try{await request('guard',{answer:form.elements.answer.value});me().guard=true;form.reset();form.hidden=true;said('Güvenlik cevabın kaydedildi')}catch(x){said(x.message)}}
  return ()=>{form.hidden=!me()||me().guard!==false}
 }
