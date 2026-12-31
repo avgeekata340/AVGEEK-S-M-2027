@@ -1,10 +1,10 @@
-// The remote apron of Istanbul Airport for the menu: the A350 stands there alone, and
+// The remote apron of Istanbul Airport for the menu: the A350 or the 777 stands there alone, and
 // far behind it the long terminal with its vaulted roof and the tulip control tower.
 import * as T from 'three'
 import {asset} from './world.js'
 import {group,mat,mesh,box,rod,paint,rng,batch} from './geo.js'
 const FOG=0xbfd0de
-export function istanbulApron(touch,redraw){
+export function istanbulApron(touch,redraw,stop){
  const root=new T.Group(),random=rng(23)
  const sky=paint(2048,1024,(c,w,h)=>{
   let g=c.createLinearGradient(0,0,0,h*.5);g.addColorStop(0,'#2d68b2');g.addColorStop(.55,'#74a6d8');g.addColorStop(1,'#cbdae6');c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -26,7 +26,7 @@ export function istanbulApron(touch,redraw){
   const line=(col,k,draw)=>{c.strokeStyle=col;c.lineWidth=k;c.beginPath();draw();c.stroke()}
   line('#22252855',.75,()=>{c.moveTo(-X,-72);c.lineTo(X,-72)});line('#e2b322',.3,()=>{c.moveTo(-X,-72);c.lineTo(X,-72)})
   line('#22252855',.75,()=>{c.moveTo(-34,-72);c.quadraticCurveTo(0,-72,0,-44);c.lineTo(0,4)});line('#e2b322',.3,()=>{c.moveTo(-34,-72);c.quadraticCurveTo(0,-72,0,-44);c.lineTo(0,4)})
-  line('#e2b322',.3,()=>{c.moveTo(-3.2,-28.7);c.lineTo(3.2,-28.7)})
+  line('#e2b322',.3,()=>{c.moveTo(-3.2,stop);c.lineTo(3.2,stop)})
   line('#c23327',.28,()=>c.rect(-38,-40,76,82));line('#f2f2ee',.22,()=>{c.moveTo(-X,54);c.lineTo(X,54);c.moveTo(-X,62);c.lineTo(X,62)})
   c.setLineDash([3,3]);line('#f2f2ee',.18,()=>{c.moveTo(-X,58);c.lineTo(X,58)});c.setLineDash([])
   c.fillStyle='#e2b322';c.font='bold 4.6px sans-serif';c.textAlign='center';c.save();c.translate(9,-32);c.fillText('F12',0,0);c.restore()

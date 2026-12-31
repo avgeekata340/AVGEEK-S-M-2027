@@ -115,7 +115,7 @@ export function atmosphere(scene,r,tex,prefs){
   if(key.shadow.mapSize.x!==size){key.shadow.mapSize.setScalar(size);key.shadow.map?.dispose();key.shadow.map=null}
   detail.shadow=35/size
   // Aloft only the aircraft itself casts, so the map can close in on it.
-  const reach=f.cord>.3?30:own&&f.agl>48?10.4:13,wide=f.airliner?38:f.heavy?(f.agl>60?22.5:26):0,view=key.shadow.camera
+  const reach=f.cord>.3?30:own&&f.agl>48?10.4:13,wide=f.triple?42:f.airliner?38:f.heavy?(f.agl>60?22.5:26):0,view=key.shadow.camera
   const span=wide||reach;if(view.right!==span){Object.assign(view,{left:-span,right:span,top:span,bottom:-span});view.updateProjectionMatrix()}
   // The Typhoon's long, plain curves show every step of a grazing shadow.
   key.shadow.normalBias=f.typhoon?.1:f.heavy?.05:.017

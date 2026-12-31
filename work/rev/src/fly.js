@@ -70,7 +70,7 @@ async function init(profile){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,innerWidth/innerHeight,.4,98000)
  const f=new Flight(),keys=new Set(),field=el('field'),dest=el('destination')
  let mode='runway',running=false,paused=false,hidden=false,hold=false,x=0,y=0
- f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy;f.hornet=!!profile.hornet;f.kaan=!!profile.kaan;f.airliner=!!profile.airliner
+ f.phantom=!!profile.phantom;f.raptor=!!profile.raptor;f.typhoon=!!profile.typhoon;f.kind=profile.kind;f.lightning=!!profile.lightning;f.tanker=!!profile.tanker;f.awacs=!!profile.awacs;f.heavy=!!profile.heavy;f.hornet=!!profile.hornet;f.kaan=!!profile.kaan;f.airliner=!!profile.airliner;f.triple=!!profile.triple
  if(f.lightning)el("chute").textContent="VTOL"
  if(f.hornet)el("chute").style.display="none" // it has a hook, no braking parachute
  if(f.heavy){for(const id of ["speed","smoke","chooseLoad","ordnance","bomb","refill"])if(!f.airliner||id!=="speed"&&id!=="smoke")el(id).style.display="none"}
@@ -549,7 +549,7 @@ war.arm(stores.air);gorev.arm(stores.air,()=>stores.rearm(),asena,veri,gala);el(
    else if(running&&f.crash&&!war.out&&violent()){collapse();finale(0)}
    const special=ending?1:stores.update(cam,flying?dt:0)|war.camera(dt);if(special)skin(false);multi.names();f.others=multi.pilots;panel3D(f,cams.mode===1&&!special&&!fan);prefs.seen=ac.root.visible;lamps();day.inside=cams.mode===1&&!special&&!fan;env(f,f.time,cam);f.rain=day.weather.rain;f.wet=day.weather.wet;f.track=profile.wheels[0];surf.update(f,flying?dt:0,day.light);surf.mirror(f,[ac.root],ac.root.visible&&cams.mode!==1)
    const glare=.05+.95*day.light;if(Math.abs(glare-lit)>.012){lit=glare;ac.reflections(prefs.reflection*lit);multi.reflections(prefs.reflection*lit)}
-   ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:cam.position.distanceTo(f.pos)+(profile.airliner?40:profile.heavy?27:14)})
+   ao.render(scene,cam,prefs.occlusion,prefs.grading,prefs.level>0?day.beams:null,prefs.nd,{time:f.time,light:day.light,sweep:prefs.level>1&&running,own:cams.mode===1?6:cam.position.distanceTo(f.pos)+(profile.airliner?42:profile.heavy?27:14)})
    dirty=false
    if(!running||f.crash||flying&&f.phase<3)audio.quiet()
    else if(flying)audio.update(f,cams.mode,range,rate)

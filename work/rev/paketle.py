@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 root=Path(__file__).resolve().parents[2]/'konya'
-NAMES=['jet','phantom','chute','teker','hangar','arsenal','filo-jet','filo-phantom','tanker','tankerpit','kartal','kartalpit','hornet','kaan','a350','a350pit','donanma','yerli','koltuk','gemi','tersane','cami']
+NAMES=['jet','phantom','chute','teker','hangar','arsenal','filo-jet','filo-phantom','tanker','tankerpit','kartal','kartalpit','hornet','kaan','a350','a350pit','b777','b777pit','donanma','yerli','koltuk','gemi','tersane','cami']
 SIZE={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4};COUNT={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
 def lossless(raw):
  im=Image.open(io.BytesIO(raw))

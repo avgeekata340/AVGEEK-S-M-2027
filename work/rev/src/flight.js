@@ -17,7 +17,7 @@ export class Flight {
   // Fuel in kilograms, wind in metres per second at a few hundred feet. Both stay
   // out of the way until a free flight switches them on.
   this.windX=this.windZ=0;this.safe=false;this.burns=false
-  this.fuelMax=this.fuel=this.airliner?110000:this.tanker?90000:this.heavy?26000:this.kaan?8600:this.hornet?6530:this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
+  this.fuelMax=this.fuel=this.triple?145500:this.airliner?110000:this.tanker?90000:this.heavy?26000:this.kaan?8600:this.hornet?6530:this.lightning?6050:this.phantom?5600:this.raptor?8200:this.typhoon?5000:3200
   const final=mode==='landing'
   // At sea: on board, hook (0 up, 1 down), the wire it has caught, launch in hand.
   this.sea=!!r.sea&&!final;this.hook=0;this.wire=null;this.boost=false;this.tilt=0
@@ -59,7 +59,7 @@ export class Flight {
  }
  // One button for the flap lever: down notch by notch, and from the last one up again.
  // The 737 marks the same five notches 0, 5, 15, 30 and 40.
- flapName(v=this.lever){return this.airliner?{0:0,20:1,30:2,40:3,50:'FULL'}[v]:this.awacs?{0:0,20:5,30:15,40:30,50:40}[v]:v}
+ flapName(v=this.lever){return this.triple?{0:0,20:5,30:15,40:20,50:30}[v]:this.airliner?{0:0,20:1,30:2,40:3,50:'FULL'}[v]:this.awacs?{0:0,20:5,30:15,40:30,50:40}[v]:v}
  toggleFlap(){
   const n=[0,20,30,40,50],i=n.indexOf(this.lever);if(i<=0)this.raise=false;if(i===4)this.raise=true
   const to=n[clamp(i+(this.raise?-1:1),0,4)]
@@ -336,8 +336,8 @@ export class Flight {
   }
   this.lower(dt)
   this.vertical=approach(this.vertical,this.vel.y,6,dt)
-  const mainRadius=this.airliner?.7:heavy?.62:this.lightning?.41:this.phantom?.394:this.raptor?.45:this.hornet?.38:this.kaan?.48:this.typhoon?.355:.338
-  const noseRadius=this.airliner?.525:heavy?.48:this.lightning?.3:this.phantom?.286:this.raptor?.31:this.hornet?.28:this.kaan?.28:this.typhoon?.235:.338*23.64/35.35
+  const mainRadius=this.triple?.665:this.airliner?.7:heavy?.62:this.lightning?.41:this.phantom?.394:this.raptor?.45:this.hornet?.38:this.kaan?.48:this.typhoon?.355:.338
+  const noseRadius=this.triple?.546:this.airliner?.525:heavy?.48:this.lightning?.3:this.phantom?.286:this.raptor?.31:this.hornet?.28:this.kaan?.28:this.typhoon?.235:.338*23.64/35.35
   this.wheelOmega=approach(this.wheelOmega,ground?v/mainRadius:0,ground?25:(this.gearDown?.5:4),dt)
   // Integrate front phase before wrapping. Multiplying the wrapped main
   // phase by the radius ratio produced a half-turn jump each revolution.

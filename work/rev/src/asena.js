@@ -29,6 +29,14 @@ export const a350={
  gun:{at:[0,1,0],rounds:0,rate:55},seat:[-.53,6.42,-29.72],sight:-.1,look:[150,72,70],stick:[-.95,-.6,-.4],lamp:[0,2.2,-29],frame:tankerFrame,
  rig:{low:[5.1,-3.2,13.29],front:[0,-3.05,-15.25],shift:[.9,.45],nav:[[-32.15,4.04,25.9],[32.15,4.04,25.9],[0,1.3,45.45]],strobe:[[0,3.28,4.5],[0,-3.82,5]],shine:[.27,-1.2,-.55]}
 }
+// The 777-300ER of Turkish Airlines. Model: boeing.py and boeing_gear.py -> konya/b777.bin.
+// Six-wheel trucks, GE90 engines and raked wing tips.
+export const b777={
+ heavy:true,airliner:true,triple:true,nation:'THY',hang:V(0,5.55,-17.11),registration:'TC-JJR',name:'THY Boeing 777-300ER',variant:'TÜRK HAVA YOLLARI    /    UZUN MENZİLLİ YOLCU UÇAĞI',file:'b777',floor:'jet',far:128,size:4,
+ wheels:[5.485,0],wing:{root:[3.1,-10.2,3.1,3.9],tip:[32.2,10.8,11.9,8.2]},smokePorts:[[-31,7.7,10.6],[31,7.7,10.6]],engines:[],decoys:{flare:[1.4,2.4,6],chaff:[1.4,2.4,6.4]},
+ gun:{at:[0,1,0],rounds:0,rate:55},seat:[-.53,6.3,-33.75],sight:-.1,look:[150,72,70],stick:[-.53,-.6,-.5],lamp:[0,2.2,-33],frame:tankerFrame,
+ rig:{low:[5.285,-3.2,17.11],front:[0,-3.05,-13.99],shift:[.9,.45],nav:[[-32.2,2.62,28.4],[32.2,2.62,28.4],[0,1.05,53.1]],strobe:[[0,3.2,4.6],[0,-3.45,8]],shine:[.27,-1.2,-.55]}
+}
 export function tankerFrame(scene,jet,studio,profile){
  const root=group(scene),body=group(root,...profile.hang.toArray()),two=!!profile.awacs,rig=profile.rig,materials=new Set(),part=n=>jet.getObjectByName(n),spark=blob('#ffffff')
  body.add(jet);let beam=null,cabin=null
@@ -40,7 +48,7 @@ export function tankerFrame(scene,jet,studio,profile){
   if(m.map)m.map.anisotropy=8;m.envMap=studio;materials.add(m)
  })
  const pivot=n=>{const o=part(n);o.userData.home=o.position.clone();return o}
- const legs=['L','R'].map(k=>({leg:pivot('Main'+k),axles:[part('Axle'+k+1),part('Axle'+k+2)].filter(Boolean),brace:pivot('Brace'+k),slot:part('Slot'+k),door:part('Door'+k)&&pivot('Door'+k),s:k==='L'?1:-1}))
+ const legs=['L','R'].map(k=>({leg:pivot('Main'+k),axles:[part('Axle'+k+1),part('Axle'+k+2),part('Axle'+k+3)].filter(Boolean),brace:pivot('Brace'+k),slot:part('Slot'+k),door:part('Door'+k)&&pivot('Door'+k),s:k==='L'?1:-1}))
  const nose=pivot('Nose'),steer=part('Steer'),axle=part('AxleN'),stay=pivot('BraceN'),leaves=['L','R'].flatMap(k=>part('NoseDoor'+k+1)?[part('NoseDoor'+k+1),part('NoseDoor'+k+2)]:[part('NoseDoor'+k)])
  const flaps=[],ailerons=[],spoilers=[],elevators=['ElevatorL','ElevatorR'].map(pivot),rudder=pivot('Rudder')
  for(const k of 'LR'){for(const i of [1,2]){flaps.push(pivot('Flap'+i+k));if(part('Aileron'+i+k))ailerons.push(pivot('Aileron'+i+k))}for(const i of [1,2,3,4])spoilers.push(pivot('Spoiler'+i+k))}

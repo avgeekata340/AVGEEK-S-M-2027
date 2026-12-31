@@ -16,14 +16,15 @@ export function cameras(cam,ground,settings={shake:1},profile=solo){
  // Frame the actual silhouette in camera space rather than driving zoom by airspeed.
  const outline=[V(0,1.55,-7.98),V(0,5.24,6.65),V(0,5.19,5.45),V(0,1.12,6.75),V(0,2.54,6.7),V(0,3.4,-3.76)]
  for(const s of [-1,1])outline.push(V(5.08*s,2,.72),V(5.08*s,2,3.46),V(2.95*s,1.74,6.56),V(1.32*s,0,1.23))
- if(profile.airliner){outline.length=0;outline.push(V(0,4,-33.3),V(0,17.1,33.3),V(0,17,30),V(0,6.8,32),V(0,8.5,-22));for(const s of [-1,1])outline.push(V(32.3*s,9.3,12.6),V(12.5*s,2.7,-11.3),V(9.4*s,7.7,33),V(6.2*s,0,0))}
+ if(profile.airliner&&!profile.triple){outline.length=0;outline.push(V(0,4,-33.3),V(0,17.1,33.3),V(0,17,30),V(0,6.8,32),V(0,8.5,-22));for(const s of [-1,1])outline.push(V(32.3*s,9.3,12.6),V(12.5*s,2.7,-11.3),V(9.4*s,7.7,33),V(6.2*s,0,0))}
+ if(profile.triple){outline.length=0;outline.push(V(0,5,-37.1),V(0,18.6,34),V(0,18.5,31),V(0,6.6,36),V(0,8.7,-24));for(const s of [-1,1])outline.push(V(32.4*s,8.3,11.7),V(11.6*s,2.7,-11.6),V(10.7*s,7.6,35),V(6.4*s,0,0))}
  else if(profile.awacs){outline.length=0;outline.push(V(0,2.9,-16.6),V(0,12.6,16),V(0,12.6,12.5),V(0,4.6,17),V(0,8.3,2));for(const s of [-1,1])outline.push(V(17.8*s,4.2,5),V(13*s,1.4,-1),V(7.1*s,5.1,16.9),V(3.4*s,0,0))}
  else if(profile.tanker){outline.length=0;outline.push(V(0,2.6,-18.6),V(0,13.2,21),V(0,12.8,17.5),V(0,4.6,22.6),V(0,5.4,-13));for(const s of [-1,1])outline.push(V(19.9*s,4.8,8.8),V(14*s,1.6,-1.6),V(6*s,5,20.5),V(3.6*s,0,0))}
  if(profile.phantom)outline.push(V(0,2,-10),V(0,5.2,8.96),V(5.9,2.1,3.6),V(-5.9,2.1,3.6),V(0,1.4,8.7))
  if(profile.kaan)outline.push(V(0,2.4,-11.6),V(2.4,5.1,5.2),V(-2.4,5.1,5.2),V(4.7,2.3,8.6),V(-4.7,2.3,8.6),V(6.8,2.4,2),V(-6.8,2.4,2))
  if(profile.hornet)outline.push(V(0,1.7,-10.6),V(1.8,4.9,7.2),V(-1.8,4.9,7.2),V(6.8,2,3),V(-6.8,2,3),V(0,2,7.7))
  if(profile.typhoon)outline.push(V(0,2.3,-8.6),V(0,5.3,6.6),V(5.5,1.9,5.2),V(-5.5,1.9,5.2),V(0,2.1,7.4))
- const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,profile.airliner?-28.66:profile.awacs?-12.6:profile.tanker?-13.9:-2.73)
+ const eye=V(),dir=new T.Quaternion(),gearTip=V(0,0,profile.triple?-31.22:profile.airliner?-28.66:profile.awacs?-12.6:profile.tanker?-13.9:-2.73)
  let aperture=0,glance=0
  const vibrationScale=matchMedia('(pointer:coarse)').matches?.32:.72
  const orbit=(dx,dy)=>{

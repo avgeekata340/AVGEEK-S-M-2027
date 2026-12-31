@@ -2,7 +2,7 @@ import {airports,byKey,ways,sea} from './airports.js'
 import {landing} from './uyari.js'
 // The pilot's logbook and an airline of one's own. Both live in the browser;
 // every landing writes a line, every contract flown well feeds the airline.
-const key='avgeek.defter',kinds=['F-16C','F-4E','F-22A','Eurofighter','F-35B','KC-135R','E-7T','F/A-18E','MMU KAAN','A350-900']
+const key='avgeek.defter',kinds=['F-16C','F-4E','F-22A','Eurofighter','F-35B','KC-135R','E-7T','F/A-18E','MMU KAAN','A350-900','777-300ER']
 const RANKS=[[0,'Yerel havayolu',450],[400,'Bölgesel havayolu',800],[1200,'Ulusal havayolu',1300],[3000,'Bayrak taşıyıcı',2200]]
 const fresh=()=>({log:[],hours:0,flights:0,best:0,air:null})
 function load(){try{const s=JSON.parse(localStorage.getItem(key));if(s&&Array.isArray(s.log))return {...fresh(),...s}}catch{}return fresh()}

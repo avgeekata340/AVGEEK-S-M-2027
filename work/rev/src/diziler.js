@@ -82,8 +82,18 @@ const rows={
   ['inis','LTAI-36R','Gece Antalya',A+'gece, pist ışıkları önünde. Antalya’ya yumuşak in, en az 65 puan.',{mark:65,hour:22}],
   ['sefer',['LTFE-10L','LTBS-01'],'ACİL · Hasta yolcu',A+'acil. Yolculardan biri rahatsızlandı, Dalaman’da ambulans bekliyor. On bir dakikan var.',{mark:40,calm:50,limit:660}],
   ['inis','LTBJ-34R','Yakıt az',A+'yakıtın az, ikinci deneme yok. İzmir’e ilk seferde in.',{mark:55,fuel:.02}],
-  ['sefer',['LTFJ-06L','LTFM-17L'],'Son sefer',A+'gece, uçak dolu. Bu iniş seninle anılacak. En az 70 puan ve 80 konfor. Sana güveniyoruz.',{mark:70,calm:80,hour:21.5}]]]
+  ['sefer',['LTFJ-06L','LTFM-17L'],'Son sefer',A+'gece, uçak dolu. Bu iniş seninle anılacak. En az 70 puan ve 80 konfor. Sana güveniyoruz.',{mark:70,calm:80,hour:21.5}]]],
+ 10:['THY 777-300ER seferleri',[
+  ['rota',[[41.33,28.95],[41.2,29.35],[40.95,29.3],[41.0,28.75]],'İlk kalkış',A+'uzun ve ağır bir uçak. İstanbul’un çevresinde dört nokta, burnu yavaş kaldır.',{calm:70}],
+  ['inis','LTFM-17L','Altı teker',A+'İstanbul’a in. İki yanda altışar teker var, hepsini aynı anda yumuşak koy. En az 55 puan.',{mark:55}],
+  ['sefer',['LTFM-35R','LTBJ-34R'],'İzmir seferi',A+'uçak dolu. İstanbul’dan İzmir’e, dönüşleri geniş al.',{mark:50,calm:70}],
+  ['inis','LTAI-36L','Kısa duruş',A+'Antalya’ya in. Yere değince spoiler, ters itki ve fren; en az 60 puan.',{mark:60}],
+  ['sefer',['LTAC-03R','LTCE-08L'],'Doğuya sabah seferi',A+'gün doğarken Ankara’dan Erzurum’a. Dağların üstünde sakin uç.',{mark:55,calm:75,hour:7}],
+  ['inis','LTFM-35L','Gece dönüşü',A+'uzun yoldan dönüyorsun, gece. İstanbul’a en az 65 puanla in.',{mark:65,hour:23}],
+  ['sefer',['LTAI-36R','LTAC-03R'],'ACİL · Kalp nakli',A+'acil. Uçakta nakil bekleyen bir organ var. Ankara’da ekip hazır, on iki dakikan var.',{mark:40,calm:50,limit:720}],
+  ['inis','LTCG-29','Yakıt az',A+'yakıtın az, pist denizin yanında. Trabzon’a ilk seferde in.',{mark:55,fuel:.02}],
+  ['sefer',['LTBS-01','LTFM-17L'],'Kaptanın son seferi',A+'gece, kabin dolu. Dalaman’dan eve. En az 70 puan ve 80 konfor. Sana güveniyoruz.',{mark:70,calm:80,hour:21.5}]]]
 }
 const KIT={yer:'ground',konvoy:'armour',tank:'armour'}
 export const SERIES=Object.fromEntries(Object.entries(rows).map(([kind,[title,list]])=>[kind,{title,list:list.map(([k,where,name,text,more={}],i)=>({id:'u'+kind+'-'+(i+1),plane:+kind,step:i+1,kind:k,where,title:name,text,kit:KIT[k],...more}))}]))
-export const seriesOf=id=>{const m=/^u(\d)-/.exec(id||'');return m&&SERIES[m[1]].list.find(o=>o.id===id)||null}
+export const seriesOf=id=>{const m=/^u(\d+)-/.exec(id||'');return m&&SERIES[m[1]].list.find(o=>o.id===id)||null}
