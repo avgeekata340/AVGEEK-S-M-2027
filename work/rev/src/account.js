@@ -39,7 +39,8 @@ async function restoreCookie(saved){
 function renew(){
  return renewing??=(async()=>{
   const saved=vault().who;if(!saved||now?.guest)return false
-  if(await restoreCookie(saved))return true
+  const restored=await restoreCookie(saved)
+  if(restored){here=null;now=restored;remember(restored,null,null,true);return true}
   if(!sessionPass)return false
   const who={name:saved.name,pass:sessionPass}
   const t=Date.now();renewals=renewals.filter(v=>t-v<60000);if(renewals.length>=8)return false
