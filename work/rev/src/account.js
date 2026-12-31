@@ -1,12 +1,20 @@
 // AVGEEK Games account: one nick and password for Story Mode and multiplayer.
 // The address is relative, so the game works at any folder of the site.
-// The browser remembers every account used here (yerel.js). A server that forgets one gets
-// it back, rank included; without a server the account simply works on this device.
+// Online identity comes from the server. A local flight never creates a server account.
 import {vault,save,opened,find,same,remember,answers,profileOf,create,solo,fighting,blank} from './yerel.js'
+const guestKey='avgeek.story.guest'
+let checking=null,sessionPass=null
+function guest(){
+ const p={id:999999999,name:'Misafir',local:true,guest:true,guard:true,career:blank()}
+ try{const c=JSON.parse(sessionStorage.getItem(guestKey));if(c)p.career=c;sessionStorage.setItem(guestKey,JSON.stringify(p.career))}catch{}
+ here=null;return now=p
+}
 async function call(op,data={},last=false){
+ if(now?.guest)throw Error('Çevrimiçi işlemler için misafir oturumundan çıkıp giriş yap.')
  let response;const key=vault().key
- try{response=await fetch((location.pathname.toLowerCase()==='/game'?location.pathname+'/':'')+'api/oyun.php?op='+op,{method:'POST',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:globalThis.AbortSignal?.timeout?.(12000)})}catch{}
+ try{response=await fetch((location.pathname.toLowerCase()==='/game'?location.pathname+'/':'')+'api/oyun.php?op='+op,{method:'POST',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:globalThis.AbortSignal?.timeout?.(op==='me'?4000:op==='sync'?6000:12000)})}catch{}
  if(!response)throw Error('Oyun sunucusuna ulaşılamadı. İnternetini kontrol et.')
+ if(response.status===403)throw Error('Oyun sunucusu erişimi reddetti (403). Yeniden kaydolma, mevcut hesabını kullan.')
  if(!response.headers.get('content-type')?.includes('application/json'))throw Object.assign(Error('Bu adreste oyun sunucusu yok.'),{code:0})
  const result=await response.json()
  if(!response.ok)throw Object.assign(Error(result.error),{code:response.status})
@@ -17,19 +25,20 @@ const absent=e=>!e.code||e.code>=500
 let here=null,now=null,renewing=null,renewals=[]
 const missing=e=>e.code===401&&/hesap yok/.test(e.message)
 function signed(p,data,server){
- const s=vault();if(p.key)s.key=p.key;s.who={name:data.name,pass:data.pass};if(server)here=null
+ const s=vault();s.key=server?p.key||'':'';s.who={name:p.name};sessionPass=data.pass;if(server)here=null
  const a=remember(p,data.pass,data.answer,server);navigator.storage?.persist?.().catch(()=>{});now=server?p:profileOf(a);return now
 }
-// What the server needs to open a forgotten account again, with the rank it had.
-const again=who=>{const c=find(who.name)?.career;return c?.points||c?.losses?{...who,career:[c.points,c.wins,c.losses,c.kills,c.downs]}:who}
-// A host that forgets a session, or even the whole account, must not throw the pilot out.
 function renew(){
  return renewing??=(async()=>{
-  const who=vault().who;if(!who)return false
+  const saved=vault().who;if(!saved||!sessionPass||now?.guest)return false
+  const who={name:saved.name,pass:sessionPass}
   const t=Date.now();renewals=renewals.filter(v=>t-v<60000);if(renewals.length>=8)return false
   renewals.push(t)
-  try{signed(await call('login',who),who,true);return true}catch(e){if(e.code!==401)throw e;if(!missing(e)){if(find(who.name)?.server!==false){vault().who=null;save()}return false}}
-  try{signed(await call('register',again(who)),who,true);return true}catch(e){if(e.code!==409)throw e;return false}
+  try{
+   const p=await call('login',who)
+   if(vault().who!==saved)return false
+   signed(p,who,true);return true
+  }catch(e){if(e.code!==401)throw e;return false}
  })().finally(()=>{renewing=null})
 }
 async function sign(op,data,onlineOnly){
@@ -37,31 +46,41 @@ async function sign(op,data,onlineOnly){
  try{return signed(await call(op,data),data,true)}catch(e){
   // The wrong one of the two buttons: the account exists and the password fits.
   if(op==='register'&&e.code===409)try{return signed(await call('login',data),data,true)}catch(x){throw x.code===401?Error('Bu nick alınmış. Senin hesabınsa şifreyi kontrol et, değilse başka bir nick seç.'):x}
-  if(op==='login'&&missing(e)&&mine())return signed(await call('register',again(data)),data,true)
+  if(op==='login'&&missing(e)){
+   if(own&&!own.server&&mine()&&!onlineOnly){here=own;return signed(profileOf(own),data,false)}
+   throw Error(own?'Kayıt bu cihazda var. Sunucu hesabı bulamadı. Yeniden kayıt açmadan sunucu bağlantısını kontrol et.':'Bu oyun sunucusunda bu nick bulunamadı. Oyun hesabının nickini kontrol et.')
+  }
   if(!absent(e))throw e
-  if(onlineOnly)throw Error('Çok oyunculu sunucuya bağlanılamadı. Çevrimiçi giriş için yeniden dene.')
+  if(onlineOnly||op!=='login')throw Error('Oyun sunucusuna ulaşılamadı. Hesap değişmedi. Tek kişilik oyun için Story Mode’da misafir olarak devam edebilirsin.')
  }
- if(op==='login'&&!own)throw Error('Bu cihazda bu nickte hesap yok. Kaydol düğmesine bas.')
+ if(op==='login'&&!own)throw Error('Sunucuya ulaşılamıyor. Tekrar kaydolma. Bağlantı gelince giriş yap veya misafir olarak oyna.')
  if(op==='login'&&!mine()||op==='register'&&own&&!mine())throw Error(op==='login'?'Şifre yanlış.':'Bu nick bu cihazda kayıtlı, şifresi farklı.')
  if(op==='reset'&&!answers(own,data.answer))throw Error('Nick veya güvenlik cevabı yanlış.')
  here=own||create(data);return signed(profileOf(here),data,false)
 }
 async function who(){
+ try{if(sessionStorage.getItem(guestKey))return guest()}catch{}
+ const saved=vault().who
+ if(saved?.pass){sessionPass=saved.pass;delete saved.pass;save()}
  try{
   let p=await call('me');if(!p&&await renew())p=await call('me')
   if(p){here=null;if(find(p.name)||vault().who)remember(p,null,null,true);return now=p}
   if(vault().key){vault().key='';save()}
+  if(!saved||find(saved.name)?.server)return null
  }catch(e){if(!absent(e)&&e.code!==429)throw e}
  // Nobody to ask: the account of this device.
- const own=vault().who&&find(vault().who.name)||vault().who&&create(vault().who);if(!own)return null
+ const own=saved&&find(saved.name);if(!own)return null
  here=own;return now=profileOf(own)
 }
-const gained=c=>{const a=here||now&&find(now.name);if(a){a.career={...c};save()}if(now)now.career={...c}}
+const gained=c=>{if(now?.guest){now.career={...c};try{sessionStorage.setItem(guestKey,JSON.stringify(c))}catch{}return}const a=here||now&&find(now.name);if(a){a.career={...c};save()}if(now)now.career={...c}}
 const mine=()=>({id:now.id,name:now.name,career:{...(now.career||blank())}})
 export async function request(op,data={},last=false,onlineOnly=false){
  await opened
  if(op==='login'||op==='register'||op==='reset')return sign(op,data,onlineOnly)
- if(op==='me')return who()
+ if(op==='me')return checking??=who().finally(()=>{checking=null})
+ if(op==='guest')return guest()
+ if(now?.guest&&op==='logout'){try{sessionStorage.removeItem(guestKey)}catch{}now=null;return {}}
+ if(now?.guest&&op==='reconnect')throw Error('Misafir oturumundan çıkıp giriş yap.')
  if(op==='reconnect'){
   if(!here)return now
   const local=here
@@ -77,9 +96,12 @@ export async function request(op,data={},last=false,onlineOnly=false){
  }
  if(op==='logout'){
   if(!here)try{await call('logout')}catch(e){if(!absent(e)&&e.code!==401)throw e}
-  Object.assign(vault(),{who:null,key:''});here=now=null;save();return {}
+  sessionPass=null;Object.assign(vault(),{who:null,key:''});here=now=null;save();return {}
  }
- if(now&&(here||fighting(data)&&(op==='sync'?!data.mode||data.mode==='match':['ready','go','quit'].includes(op))))return solo(op,data,mine(),gained)
+ if(now&&(here||now.guest||fighting(data,now.id)&&(op==='sync'||['ready','go','quit'].includes(op)))){
+  if(op==='match'&&[...data.us,...data.them].some(s=>s[0]&&s[0]!==now.id))throw Error('Arkadaşla oynamak için çevrimiçi giriş yap.')
+  return solo(op,data,mine(),gained)
+ }
  let r
  try{r=await call(op,data,last)}catch(e){
   // The server has gone: a match without friends is played here.

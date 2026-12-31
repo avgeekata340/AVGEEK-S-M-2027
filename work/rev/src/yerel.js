@@ -79,8 +79,9 @@ function view(me){
  return {id:m.id,owner:me.id,status:m.status,won:m.won,host:true,home:m.home,away:m.away,air:m.air,t:Date.now()-m.at,...(m.status===2&&{career:{...me.career}}),
   seats:m.seats.map(s=>({seat:s.seat,uid:s.uid,id:idOf(s),name:s.uid?me.name:nameOf(s),r:s.uid?rankOf(me.career.points):s.seat>7?0:s.data[1],d:s.data,ready:s.ready,gone:s.gone?1:0,killer:s.killer,score:s.score,kills:m.seats.filter(x=>x.gone&&sideOf(x.seat)!==sideOf(s.seat)&&x.killer===idOf(s)).length}))}
 }
-export const fighting=input=>!!m&&(input?.id===undefined||input.id===m.id)
+export const fighting=(input,uid)=>!!m&&m.seats[0].uid===uid&&(input?.id===undefined||input.id===m.id)
 export function solo(op,input,me,gain){
+ if(m&&m.seats[0].uid!==me.id){m=null;hold()}
  if(op==='match'){
   const seats=[];for(const [list,first] of [[input.us,0],[input.them,4]])list.forEach((r,i)=>seats.push({seat:first+i,uid:!first&&!i?me.id:0,data:r.slice(1)}))
   const n=[8,16];for(const [side,...r] of input.yer||[])if(n[side]<8+side*8+8)seats.push({seat:n[side]++,uid:0,data:r})

@@ -151,7 +151,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
  const label=()=>set('openCareer','Story Mode')
  function draw(){
   label();if(!dialog.open)return
-  const me=multi.me;el('savasAccess').hidden=!!me;el('savasAccess').classList.toggle('wait',!!multi.asking);el('savasDesk').hidden=!me||view!=='build';el('lobby').hidden=!me||view!=='lobby';el('result').hidden=!me||view!=='result'
+  const me=multi.me;el('guestStory').hidden=!!me||multi.asking;el('savasAccess').hidden=!!me;el('savasAccess').classList.toggle('wait',!!multi.asking);el('savasDesk').hidden=!me||view!=='build';el('lobby').hidden=!me||view!=='lobby';el('result').hidden=!me||view!=='result'
   dialog.classList.toggle('slim',!me||view!=='build')
   if(!me)return
   nudge()
@@ -167,6 +167,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
   try{const r=await request(op,data);busy=false;return r||{}}catch(e){busy=false;error(e.message);if(!dialog.open)notify(e.message);draw();return false}
  }
  async function start(){
+  if(!multi.me)return
   if(!multi.me.career){error('Sunucudaki api klasörü eski. api klasörünü yeniden yükle.');return}
   const d=draft(),pal=s=>typeof s.who==='number',row=s=>[s.who==='me'?multi.id:s.who==='bot'?0:s.who,s.plane,pal(s)?(s.own?1:0):s.rank,...s.load],field=code=>fields.find(a=>a.code===code)
   for(const s of [...d.us,...d.them])if(pal(s)){const p=friends().find(p=>p.id===s.who);if(p)met(p)}
@@ -330,6 +331,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
  el('openCareer').onclick=()=>{error('');if(view==='result')view='build';show();if(multi.me&&!multi.me.local)look()}
  el('savasClose').onclick=()=>{if(view==='lobby'&&match&&match.status===0)cancel();else dialog.close();if(view==='result')view='build'}
  dialog.addEventListener('cancel',e=>{if(view==='lobby'){e.preventDefault();cancel()}else if(view==='result')view='build'})
+ el('guestStory').onclick=async()=>{const bad=await multi.account('guest',{});error(bad);draw()}
  access(el('savasAccess'),async(op,data)=>{const bad=await multi.account(op,data);error(bad);if(!bad)el('savasAccess').elements.pass.value='';draw();return bad},error)
  const nudge=reminder(el('savasDesk').querySelector('.guardForm'),()=>multi.me,m=>error(m))
  el('ranking').ontoggle=async()=>{
@@ -353,7 +355,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
    keep();draw();set('mates',p.name+(side==='us'?' takımında':' sana karşı')+(p.on?' · Savaşı başlatınca ekranına çağrı gider.':' · Şu an çevrimdışı; oyunu açıp giriş yapsın.'))
   }catch(x){error(x.message)}
  }
- function cancel(){const id=match?.id;view='build';if(id)quit(id);match=null;draw()}
+ function cancel(){flag=0;const id=match?.id;view='build';if(id)quit(id);match=null;draw()}
  el('lobbyLeave').onclick=cancel
  el('lobbyGo').onclick=async()=>{if(await ask('go',{id:match.id}))multi.sync()}
  el('resultAgain').onclick=()=>{view='build';start()};el('resultEdit').onclick=()=>{view='build';draw()};el('resultClose').onclick=()=>{view='build';dialog.close()}
@@ -369,7 +371,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
  multi.story(api)
  return {place,update,tick,camera,score,bail,arm(a){air=a},quit:desert,crew,
   orbit(dx,dy){az-=dx*.006;tilt=clamp(tilt+dy*.005,-.3,1.4)},closer(d){zoom=clamp(zoom*Math.exp(d*.001),.4,8)},tap:()=>next(),
-  ready(){if(flag){view='lobby';show();multi.sync();setTimeout(()=>{if(flag){flag=0;view='build';draw()}},15000)}},
+  ready(){if(flag){view='lobby';show();multi.sync();setTimeout(()=>{if(flag){error('Bağlantı bekleniyor. Hazır olduğunda savaş açılacak.');multi.sync()}},15000)}},
   get active(){return !!w},get out(){return out},get match(){return match}}
 }
 export const recalled=()=>{try{return !!sessionStorage.getItem(FLAG)}catch{return false}}

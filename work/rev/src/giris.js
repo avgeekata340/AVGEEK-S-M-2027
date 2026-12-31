@@ -11,12 +11,18 @@ export function access(form,enter,error){
  // The nick used last on this device is already filled in.
  opened.then(()=>{if(!form.elements.name.value)form.elements.name.value=lastNick()})
  forgot.onclick=()=>{mode(true);(form.elements.name.value?answer:form.elements.name).focus()}
- other.onclick=()=>{if(reset){setTimeout(()=>mode(false));}}
+ other.onclick=e=>{
+  if(reset){e.preventDefault();mode(false);return}
+  if(ask.hidden){e.preventDefault();ask.hidden=false;pass.autocomplete='new-password';other.textContent='Kaydı tamamla';answer.focus();error('Güvenlik sorusunu yanıtlayıp kaydı tamamla.')}
+ }
  form.onsubmit=async e=>{
   e.preventDefault();const op=e.submitter?.value||(reset?'reset':'login'),data={name:form.elements.name.value,pass:pass.value}
   if(op==='register'&&!answer.value.trim()){ask.hidden=false;answer.focus();error('Güvenlik sorusunu da cevapla. Şifreni unutursan onunla yenilersin.');return}
   if(op!=='login')data.answer=answer.value
-  if(!await enter(op,data)&&reset)mode(false)
+  if(form.dataset.busy)return
+  form.dataset.busy='1'
+  try{if(!await enter(op,data)){mode(false);form.elements.name.value=data.name.trim()}}
+  finally{delete form.dataset.busy}
  }
 }
 export function reminder(form,me,said){
