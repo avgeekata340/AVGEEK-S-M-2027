@@ -12,7 +12,7 @@ function guest(){
 async function call(op,data={},last=false,cookieOnly=false){
  if(now?.guest)throw Error('Çevrimiçi işlemler için misafir oturumundan çıkıp giriş yap.')
  let response;const key=!cookieOnly&&vault().key
- try{response=await fetch((location.pathname.toLowerCase()==='/game'?location.pathname+'/':'')+'api/oyun.php?op='+op,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:globalThis.AbortSignal?.timeout?.(op==='me'?4000:op==='sync'?6000:12000)})}catch{}
+ try{response=await fetch('api/oyun.php?op='+op,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:globalThis.AbortSignal?.timeout?.(op==='me'?4000:op==='sync'?6000:12000)})}catch{}
  if(!response)throw Error('Oyun sunucusuna ulaşılamadı. İnternetini kontrol et.')
  if(response.status===403)throw Error('Oyun sunucusu erişimi reddetti (403). Yeniden kaydolma, mevcut hesabını kullan.')
  if(!response.headers.get('content-type')?.includes('application/json'))throw Object.assign(Error('Bu adreste oyun sunucusu yok.'),{code:0})

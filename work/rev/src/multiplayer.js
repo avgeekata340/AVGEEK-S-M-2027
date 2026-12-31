@@ -126,9 +126,9 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  let authBusy=false
  async function enter(op,data={name:el('multiNick').value,pass:el('multiPass').value}){
   if(authBusy)return 'Giriş işlemi sürüyor.'
-  authBusy=true;error('');let trouble=''
+  authBusy=true;let trouble=''
   const buttons=[...form.querySelectorAll('button')];for(const b of buttons)b.disabled=true
-  try{me=await request(op,data,false,dialog.open);denials=0;if(me.guest){mode='off';group=[];fleet.clear()}if(!me.key&&!me.local)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.elements.pass.value='';after=-1;notify(me.guest?'Misafir uçuşu · Bu sekmede':me.local?'Cihaz hesabı · Çevrimdışı':'Hoş geldin '+me.name);draw();soon();sync()}catch(e){error(trouble=e.message)}
+  try{me=await request(op,data,false,dialog.open);denials=0;error('');if(me.guest){mode='off';group=[];fleet.clear()}if(!me.key&&!me.local)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.elements.pass.value='';after=-1;notify(me.guest?'Misafir uçuşu · Bu sekmede':me.local?'Cihaz hesabı · Çevrimdışı':'Hoş geldin '+me.name);draw();soon();sync()}catch(e){error(trouble=e.message)}
   authBusy=false;for(const b of buttons)b.disabled=false
   return trouble
  }

@@ -24,8 +24,11 @@ export function access(form,enter,error){
   if(op!=='login')data.answer=answer.value
   if(form.dataset.busy)return
   form.dataset.busy='1'
+  // A slow server may need several seconds: say so, and take no second press meanwhile.
+  const buttons=[...form.querySelectorAll('button')];for(const b of buttons)b.disabled=true
+  error(op==='register'?'Hesabın açılıyor…':op==='reset'?'Şifren yenileniyor…':'Giriş yapılıyor…')
   try{if(!await enter(op,data)){mode(false);form.elements.name.value=data.name.trim()}}
-  finally{delete form.dataset.busy}
+  finally{delete form.dataset.busy;for(const b of buttons)b.disabled=false}
  }
 }
 export function reminder(form,me,said){
