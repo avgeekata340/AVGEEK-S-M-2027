@@ -161,9 +161,10 @@ const server=http.createServer(async(req,res)=>{
  const fail=(n,error)=>send(n,{error})
  try{
   // The game works from the root and from a subfolder such as /Game/.
-  const url=new URL(req.url,'http://localhost'),full=decodeURIComponent(url.pathname),base=full.match(/^\/game(?=\/|$)/i)?.[0]||''
+  const url=new URL(req.url,'http://localhost'),full=decodeURIComponent(url.pathname),base=full.match(/^\/(?:game|games\/avgeek-sim-2027)(?=\/|$)/i)?.[0]||''
   if(base&&full===base){res.writeHead(301,{Location:base+'/'});return res.end()}
   let path=full.slice(base.length)
+  if(path.startsWith('/api/'))res.setHeader('Cache-Control','private, no-store')
   if(path==='/api/oyun.php')path='/api/story/'+(url.searchParams.get('op')||'')
   res.setHeader('X-Content-Type-Options','nosniff')
   if(!path.startsWith('/api/story/')){
