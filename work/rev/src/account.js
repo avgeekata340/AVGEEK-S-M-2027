@@ -12,7 +12,7 @@ function guest(){
 async function call(op,data={},last=false,cookieOnly=false){
  if(now?.guest)throw Error('Çevrimiçi işlemler için misafir oturumundan çıkıp giriş yap.')
  let response;const key=!cookieOnly&&vault().key
- try{response=await fetch((location.pathname.toLowerCase()==='/game'?location.pathname+'/':'')+'api/oyun.php?op='+op,{method:'POST',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:globalThis.AbortSignal?.timeout?.(op==='me'?4000:op==='sync'?6000:12000)})}catch{}
+ try{response=await fetch((location.pathname.toLowerCase()==='/game'?location.pathname+'/':'')+'api/oyun.php?op='+op,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Avgeek':'story'},credentials:'same-origin',keepalive:last,body:JSON.stringify(key?{...data,k:key}:data),signal:globalThis.AbortSignal?.timeout?.(op==='me'?4000:op==='sync'?6000:12000)})}catch{}
  if(!response)throw Error('Oyun sunucusuna ulaşılamadı. İnternetini kontrol et.')
  if(response.status===403)throw Error('Oyun sunucusu erişimi reddetti (403). Yeniden kaydolma, mevcut hesabını kullan.')
  if(!response.headers.get('content-type')?.includes('application/json'))throw Object.assign(Error('Bu adreste oyun sunucusu yok.'),{code:0})
@@ -83,7 +83,7 @@ async function who(){
   }
   if(!p&&sessionPass&&await renew())p=await call('me');else if(!p&&!sessionPass)p=await restoreCookie(saved)
   if(p){here=null;if(find(p.name)||vault().who)remember(p,null,null,true);return now=p}
-  if(vault().key){vault().key='';save()}
+  // Keep the last session key until explicit logout or a successful new sign-in.
   if(!saved||find(saved.name)?.server)return null
  }catch(e){if(!absent(e)&&e.code!==429)throw e}
  // Nobody to ask: the account of this device.
@@ -125,18 +125,17 @@ export async function request(op,data={},last=false,onlineOnly=false){
   // The server has gone: a match without friends is played here.
   if(op==='match'&&absent(e)&&now&&[...data.us,...data.them].every(s=>!s[0]||s[0]===now.id))return solo(op,data,mine(),gained)
   if(e.code!==401||last)throw e
-  // An unauthorized sync was rejected before any events were processed.
-  // Retry that session once before attempting to renew, never replay a timeout.
-  const user=now
-  if(op==='sync'&&user&&!user.local){
-   await new Promise(done=>setTimeout(done,550))
-   if(now!==user)throw e
-   try{r=await call(op,data)}catch(retry){if(retry.code!==401)throw retry}
+  // A rejected session can be transient. Never replace the token by silently
+  // logging in again during flight. Only retry an explicit rejection.
+  const user=now,key=vault().key
+  if(!user||user.local||!['sync','match','ready','go','quit','find','invite','answer'].includes(op))throw e
+  const delays=op==='sync'?[350]:[350,950,1800]
+  for(const delay of delays){
+   await new Promise(done=>setTimeout(done,delay+Math.random()*200))
+   if(now!==user||vault().key!==key)throw e
+   try{r=await call(op,data);break}catch(retry){if(retry.code!==401)throw retry}
   }
-  if(!r){
-   if(now!==user||!await renew()||now?.id!==user?.id)throw e
-   r=await call(op,data)
-  }
+  if(!r)throw Object.assign(Error('Sunucu oturumu doğrulayamadı. Yeniden kayıt açmadan bağlantıyı kontrol et.'),{code:401})
  }
  if(op==='sync'&&r.match?.career)gained(r.match.career)
  return r

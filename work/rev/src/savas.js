@@ -182,14 +182,25 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
    try{localStorage.setItem('avgeek.aircraft',FILES[plane]);sessionStorage.setItem(FLAG,String(id))}catch{}
    notify('Uçağın değişiyor: '+PLANES[plane]);location.reload();return
   }
-  joined=id;view='lobby';show();if(await ask('ready',{id,...(d&&{d})}))multi.sync();else{view='build';draw()}
+  missingSince=0;joined=id;view='lobby';show();if(await ask('ready',{id,...(d&&{d})}))multi.sync();else{view='build';draw()}
  }
  function show(){if(!dialog.open){clear();dialog.showModal()}draw()}
  // --- what the server says ------------------------------------------------------
+ let missingSince=0
  function got(m){
   if(m&&m.id===quitting)m=null
   if(w&&(!m||m.id!==w.id||!m.seats?.some(s=>s.uid===multi.id)))return
   if(flag&&!m&&performance.now()<resumeUntil)return
+  if(!w&&joined&&view==='lobby'&&(!m||m.id!==joined||!m.seats?.some(s=>s.uid===multi.id))){
+   missingSince||=performance.now()
+   if(performance.now()-missingSince<45000){
+    set('lobbyText','Maç bilgisi bekleniyor…')
+    return
+   }
+   joined=0;match=null;view='build';draw();error('Maç bilgisi alınamadı. Yeniden katılabilirsin.')
+   return
+  }
+  missingSince=0
   const old=match;match=m
   if(!m){
    if(view==='lobby'&&old&&!w){view='build';notify('Savaş iptal edildi');draw()}
@@ -355,7 +366,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
    keep();draw();set('mates',p.name+(side==='us'?' takımında':' sana karşı')+(p.on?' · Savaşı başlatınca ekranına çağrı gider.':' · Şu an çevrimdışı; oyunu açıp giriş yapsın.'))
   }catch(x){error(x.message)}
  }
- function cancel(){flag=0;const id=match?.id;view='build';if(id)quit(id);match=null;draw()}
+ function cancel(){flag=0;const id=joined||match?.id;missingSince=0;view='build';if(id)quit(id);match=null;draw()}
  el('lobbyLeave').onclick=cancel
  el('lobbyGo').onclick=async()=>{if(await ask('go',{id:match.id}))multi.sync()}
  el('resultAgain').onclick=()=>{view='build';start()};el('resultEdit').onclick=()=>{view='build';draw()};el('resultClose').onclick=()=>{view='build';dialog.close()}
