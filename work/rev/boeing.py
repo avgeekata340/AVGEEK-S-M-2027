@@ -48,7 +48,7 @@ SLE=table([(.3,63.03),(10,70.93),(10.35,71.27),(10.55,71.55),(10.69,71.85),(TAIL
 def stab(y):return SLE(y),71.42+.38*(y-4)
 def fin(h):
  le=62.43+.985*(h-4.2)
- if h<4.4:le-=2.55*((4.4-h)/1.4)**3.4
+ if h<4.4:le-=2.55*((4.4-max(h,2.6))/1.4)**3.4
  if h>12.2:le+=1.1*((h-12.2)/.65)**2.6
  return le,69.9+.393*(h-4.2)
 TOP=12.85
@@ -69,7 +69,7 @@ def pane(q,u,v,rim=0):
  A,Bb,C,D=q;return tuple(((A[e]*(1-u)+Bb[e]*u)*(1-v)+(D[e]*(1-u)+C[e]*u)*v)*(m.pi/180 if e else 1) for e in(0,1))
 # Lettering measured on photographs of TC-JJR: title from behind the first door to d=25.7, the flag after it.
 _b=angle(12,.8);TITLE=(8.6,27.6,_b-1.52/3.1,_b+.13/3.1);REG=(61.0,62.9,angle(62,1.75),angle(62,1.2));STAR=(4.55,5.67,angle(5,1.3),angle(5,.18));KIND=(55.4,58.4,angle(57,-.1),angle(57,-.5));NAME=(4.2,5.7,angle(5,-.42),angle(5,-.7))
-WREG=(17.6,22.8,.41,1.0);BADGE=(68.4,7.25,2.4)
+WREG=(17.6,22.8,.41,1.0);BADGE=(66.62,5.08,3.24)
 ATLAS=4096;UX=55;FH=1152;WX=60;WY0=1180;WD=26.3;FX=62;FY0=2720;FD=58.0;SO=(2030,2740);SD=62.9;NX=3480;TY=3470
 WHITE=(243,244,245);LOW=(172,178,182);RED=(201,0,25);NAVY=(33,56,134)
 try:import bpy
@@ -257,17 +257,17 @@ for s,(y0,y1) in((1,WREG[:2]),(-1,(21.6,26.4))):
    v.append((d,s*y,lift(y)+foil(c)[0 if s>0 else 1]*taper(y)*(b-a)+.016*(a+b-2*d)*(1-y/HALF)+s*.012));uv.append((3690+400*j/24,TY+110*i/8))
  o=add('WReg',v,[(i*25+j,i*25+j+1,(i+1)*25+j+1,(i+1)*25+j) for i in range(8) for j in range(24)],SKIN,uv);face(o,Vector((0,0,s)))
 thick=lambda h:.1-.045*max(0,1-(h-2.9)/2)
-fh=[2.6,2.9,3.1,3.4,3.7,4.0,4.4,5.4,6.6,7.8,9,10.2,11.2,11.9,12.2,12.3,12.5,12.65,12.75,12.81,TOP]
+fh=[2.15,2.4,2.62,2.9,3.1,3.4,3.7,4.0,4.4,5.4,6.6,7.8,9,10.2,11.2,11.9,12.2,12.3,12.5,12.65,12.75,12.81,TOP]
 cutsurface('Fin',fh,fin,lambda h:thick(h)*(1 if h<12.5 else m.sqrt(max(.004,1-((h-12.5)/.351)**2))),lambda d,h,z:(d,z,h),lambda t,h,d:((1010 if t else 0)+(d-FD)*FX,FY0+(TOP+.1-h)*FX),[('Rudder',3.4,12.3,.685,.5)],[],(Vector((1,0,0)),Vector((-1,0,0))))
 # the emblem on the fin, just proud of its skin and clear of the rudder
 half_=lambda d,h:(lambda a,b:foil(max(0,min(1,(d-a)/(b-a)))))(*fin(h))
 def finside(d,h,s):a,b=fin(h);u=foil((d-a)/(b-a));T=thick(h)*(b-a);return (d,(u[0] if s>0 else u[1])*T+s*.012,h)
 for s in(-1,1):
  cx,cy,rr=BADGE
- for c0,c1,own in((.03,.683,0),(.705,.985,1)): # one piece on the fin, one that turns with the rudder
+ for c0,c1,own,h0,h1 in((.03,.683,0,2.2,20),(.683,.985,0,2.2,3.36),(.705,.985,1,3.44,20)): # on the fin, behind it under the rudder, and one that turns with the rudder
   v,uv=[],[];n,l=26,24 if own<1 else 12
   for i in range(n+1):
-   h=cy-rr+2*rr*i/n;a,b=fin(h)
+   lo=max(h0,cy-rr);h=lo+(min(h1,cy+rr)-lo)*i/n;a,b=fin(h)
    for j in range(l+1):d=a+(b-a)*(c0+(c1-c0)*j/l);v.append(finside(d,h,s));q=(d-cx)/rr;e=(h-cy)/rr;uv.append((2320+600*(.5-q*.475),TY+600*(.5-e*.475)))
   f=[q for i in range(n) for j in range(l) for q in[(i*(l+1)+j,i*(l+1)+j+1,(i+1)*(l+1)+j+1,(i+1)*(l+1)+j)] if all(abs(uv[z][0]-2620)<=300 for z in q)]
   o=add('Mark',v,f,SKIN,uv);face(o,Vector((s,0,0)))

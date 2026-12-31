@@ -14,7 +14,7 @@ import {airbus} from './airbuspit.js'
 const SEAT=.53,WH='#f2f4ee',GR='#6df08c',AM='#ffbe4a',RD='#ff5442',CY='#7fdcf0',MG='#ff8df2'
 // The E-7T has the flight deck of the 737 instead: six flat displays (kartalpit).
 export function tankerPit(camera,profile={}){
- const ab=!!profile.airliner,ng=!!profile.awacs||ab,room=ab?'a350pit':ng?'kartalpit':'tankerpit'
+ const bo=!!profile.triple,own=!!profile.airliner,ab=own&&!bo,ng=!!profile.awacs||own,room=bo?'b777pit':ab?'a350pit':ng?'kartalpit':'tankerpit'
  const cabin=group(camera),deck=group(cabin,SEAT,0,0),mobile=matchMedia('(pointer:coarse)').matches
  const face=(g,x,y,z,w,h,m)=>{const o=mesh(g,new T.PlaneGeometry(w,h),m,x,y,z);o.castShadow=o.receiveShadow=false;return o}
  // The room comes from Blender with the light of the sky already in its pictures
@@ -22,7 +22,7 @@ export function tankerPit(camera,profile={}){
  const look={A:new T.MeshBasicMaterial({color:0,fog:false}),B:new T.MeshBasicMaterial({color:0,fog:false})},metal=mat(0x9a9d9e,.8,.34),part={}
  const loader=new T.TextureLoader()
  // the pictures belong to one version of the room, so a browser must not keep the old ones
- const fresh=u=>ab&&u.startsWith('konya/')?u+'?v=5':u
+ const fresh=u=>own&&u.startsWith('konya/')?u+(bo?'?v=1':'?v=5'):u
  for(const k of ['A','B'])loader.load(fresh(asset(room+k+'.webp')),m=>{m.flipY=false;m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;look[k].map=m;look[k].needsUpdate=true})
  model(room).then(d=>{release(room);return new GLTFLoader().parseAsync(d,'')}).then(({scene:g})=>{
   g.traverse(o=>{if(o.isMesh){o.material=o.material.name==='Steel'?metal:o.material.name==='PitA'?look.A:look.B;o.castShadow=o.receiveShadow=false;o.frustumCulled=false}})
@@ -45,13 +45,13 @@ export function tankerPit(camera,profile={}){
  for(const [k,m] of [M.dials,M.power].entries()){const o=mesh(P,mergeGeometries(faces[k]),m);o.castShadow=o.receiveShadow=false}
  face(P,0,-.421,.0008,.36,.082,M.fuel)
  }
- const six=ng&&(ab?airbus:modern)({P,deck,face,tex,lit,M,mobile})
+ const six=ng&&(ab?airbus:modern)({P,deck,face,tex,lit,M,mobile,bo})
  // four fire handles over their engines, three greens, two master cautions
  const fire=(ng?[]:[0,1,2,3]).map(i=>{const m=flat(0x7e1a14,{fog:false});face(P,(i-1.5)*.09,-.008,.0025,.058,.0175,m);return m})
- const greens=[0,1,2].map(i=>{const m=flat(0x0f2a16,{fog:false}),o=mesh(P,new T.CircleGeometry(.0064,14),m,(ab?.204:.216)+.016*i,ab?-.12:-.085,ab?.0025:.002);o.castShadow=o.receiveShadow=false;return m})
- const caution=[-1,1].map(s=>{const m=flat(0x2c2008,{fog:false});ab?face(deck,s*.405,-.2355,-.7535,.02,.02,m):ng?face(deck,s*.6,-.224,-.7505,.03,.022,m):face(P,s*.53+.03,.012,.0072,.024,.012,m);return m})
- const slope=group(deck,0,-.775,-.7);slope.rotation.x=-.9;if(!ab)for(const s of [-1,1])face(slope,s*.092,.056,.0112,.105,.078,M.cdu)
- const radio=flat(0x7dff9a,{fog:false});for(let i=ab?8:0;i<8;i++){const o=face(deck,(i%2?.093:-.093),-.7286,-.212+.077*(i>>1),.05,.012,radio);o.rotation.x=-pi/2}
+ const greens=[0,1,2].map(i=>{const m=flat(0x0f2a16,{fog:false}),o=mesh(P,new T.CircleGeometry(.0064,14),m,(bo?.152:ab?.204:.216)+.016*i,own?-.12:-.085,own?.0025:.002);o.castShadow=o.receiveShadow=false;return m})
+ const caution=[-1,1].map(s=>{const m=flat(0x2c2008,{fog:false});bo?face(deck,s*.445,-.2168,-.7538,.038,.026,m):ab?face(deck,s*.405,-.2355,-.7535,.02,.02,m):ng?face(deck,s*.6,-.224,-.7505,.03,.022,m):face(P,s*.53+.03,.012,.0072,.024,.012,m);return m})
+ const slope=group(deck,0,-.775,-.7);slope.rotation.x=-.9;if(!own)for(const s of [-1,1])face(slope,s*.092,.056,.0112,.105,.078,M.cdu)
+ const radio=flat(0x7dff9a,{fog:false});for(let i=own?8:0;i<8;i++){const o=face(deck,(i%2?.093:-.093),-.7286,-.212+.077*(i>>1),.05,.012,radio);o.rotation.x=-pi/2}
 
  // --- pictures -----------------------------------------------------------------
  const start=(t,w)=>{const c=t.image.getContext('2d'),k=t.image.width/w;c.setTransform(k,0,0,k,0,0);c.lineCap='butt';return c}
@@ -98,8 +98,8 @@ export function tankerPit(camera,profile={}){
    text(c,'TOPLAM',270,18,'#b9c0ba',11);text(c,(f.fuelMax*left/1000).toFixed(1)+' t',352,42,GR,24,'right',700);text(c,'VERİLEN',270,66,'#b9c0ba',11);text(c,((f.given||0)/1000).toFixed(1)+' t',352,90,CY,22,'right',700)
    text(c,f.boomNote||'KOL TOPLU',180,140,f.boomNote?AM:'#7f8b85',15,'center')}fuel.needsUpdate=true}
  function drawCDU(f){const c=start(cdu,256);c.fillStyle='#04100a';c.fillRect(0,0,256,320);if(alive(f)){const d=f.hasRoute?direction(f):null,r=(a,b,y)=>{text(c,a,10,y,'#7bbf90',21);text(c,b,246,y,GR,23,'right')};text(c,'UÇUŞ PLANI',128,32,CY,22,'center');r('KALKIŞ',f.origin.code,78);r('VARIŞ',f.hasRoute?f.target.code+' '+f.target.number:'---',118);r('MESAFE',d?(d.distance/1852).toFixed(0)+' NM':'---',158);r('SÜRE',d&&f.speed>30?Math.round(d.distance/f.speed/60)+' DK':'---',198);r('ÇAĞRI','ASENA 01',238);r('TELSİZ',f.tower||'243.000',278)}cdu.needsUpdate=true}
- const pens={start,text,line,round},slow=ng?[f=>six.nav(f,pens),f=>six.engine(f,pens),f=>six.net(f,pens),f=>six.small(f,pens),ab?f=>six.small(f,pens):drawCDU]:[drawDials,drawHSI,drawPower,drawFuel,drawCDU],attitude=ng?f=>six.fly(f,pens):drawADI,still=new T.Color(0x0f2a16),glowing=new T.Color(0x46ff70),moving=new T.Color(0xff4030)
- const shade=ab?.35:1 // the real A350 deck is a dark blue-grey
+ const pens={start,text,line,round},slow=ng?[f=>six.nav(f,pens),f=>six.engine(f,pens),f=>six.net(f,pens),f=>six.small(f,pens),own?f=>six.small(f,pens):drawCDU]:[drawDials,drawHSI,drawPower,drawFuel,drawCDU],attitude=ng?f=>six.fly(f,pens):drawADI,still=new T.Color(0x0f2a16),glowing=new T.Color(0x46ff70),moving=new T.Color(0xff4030)
+ const shade=bo?.34:ab?.35:1 // the real A350 deck is a dark blue-grey, the 777 brown and in the shade
  let last=-1,turn=0,wind=0
  cabin.visible=false
  return function(f,show){
@@ -114,7 +114,7 @@ export function tankerPit(camera,profile={}){
    else for(const s of 'LR'){part['Yoke'+s].rotation.x=p*.17;part['Wheel'+s].rotation.z=-b*1.1}
    for(let i=0;i<(ng?2:4);i++)part['Thr'+(i+1)].rotation.x=.42-.95*clamp(f.power+jitter[i]*.6)
    part.FlapLever.rotation.x=-.5+(f.lever||0)/50;part.BrakeLever.rotation.x=-.5+.9*clamp((f.speedBrakeAngle||0)/56)
-   const q=f.gearDown?ab?-.252:-.228:ab?-.172:-.115,o=part.GearLever;o.position.set(o.userData.at.x,o.userData.at.y+q*Math.cos(.15),o.userData.at.z-q*Math.sin(.15))
+   const q=f.gearDown?own?-.252:-.228:own?-.172:-.115,o=part.GearLever;o.position.set(o.userData.at.x,o.userData.at.y+q*Math.cos(.15),o.userData.at.z-q*Math.sin(.15))
    wind+=((f.flap||0)*.05+p*2-wind)*.05;if(part.TrimL)part.TrimL.rotation.x=part.TrimR.rotation.x=wind*3
   }
   for(const m of greens)m.color.copy(f.phase===0?still:f.gear>.98?glowing:f.gear>.01?moving:still)
@@ -127,16 +127,30 @@ export function tankerPit(camera,profile={}){
 }
 
 // The six displays of the 737: flight and navigation for each pilot, engines in the
-// middle, and below them the picture of the radar on the back (veri.js).
-function modern({P,deck,face,tex,lit,M,mobile}){
+// middle, and below them the picture of the radar on the back (veri.js). The 777 (`bo`) shows
+// the same pictures on five displays in one row, wheels and brakes below, and three control units.
+function modern({P,deck,face,tex,lit,M,mobile,bo}){
  const Q=mobile?320:512,pfd=tex(Q,Q),nav=tex(Q,Q),eng=tex(Q,Q),net=tex(Q,Q),small=tex(384,256),bar=tex(mobile?384:640,mobile?18:30)
  for(const [k,t] of Object.entries({pfd,nav,eng,net,small,bar}))M['ng'+k]=lit(t)
+ let cdu=null
+ if(bo){
+  for(const s of [-1,1]){face(P,s*.555,-.15,.0006,.192,.192,M.ngpfd);face(P,s*.335,-.15,.0006,.192,.192,M.ngnav)}
+  face(P,0,-.15,.0006,.192,.192,M.ngeng);const o=face(P,-.168,-.13,.0008,.07,.07,M.ngsmall),q=o.geometry.attributes.uv;for(let i=0;i<4;i++)q.setXY(i,q.getX(i)/3,.5+q.getY(i)/2)
+  // places as in boeingpit.py: the sloping front of the centre stand, the pedestal, the autopilot panel
+  const front=group(deck,0,-.6875,-.69);front.rotation.x=-.939;face(front,0,.05,.0006,.192,.192,M.ngnet)
+  cdu=tex(256,200);M.ngcdu=lit(cdu);for(const s of [-1,1])face(front,s*.187,.096,.0106,.108,.084,M.ngcdu)
+  const ped=group(deck,0,-.7868,0);ped.rotation.x=-pi/2;face(ped,0,-.049,.0065,.108,.084,M.ngcdu)
+  const freq=tex(256,96),c=freq.image.getContext('2d');c.fillStyle='#060504';c.fillRect(0,0,256,96);c.font='600 52px sans-serif';c.textAlign='center';c.fillStyle='#ffb35c';c.fillText('118.100',128,66);M.ngfreq=lit(freq)
+  for(const s of [-1,1])for(const u of [-1,1])face(ped,s*.172+u*.043,-.055,.0046,.066,.024,M.ngfreq)
+  const g=group(deck,0,-.2125,-.7625);for(const [i,x] of [[1,-.145],[2,0],[4,.078],[3,.165]]){const o=face(g,x,.0265,.0012,.052,.0195,M.ngbar),q=o.geometry.attributes.uv;for(let n=0;n<4;n++)q.setX(n,(i+q.getX(n))/5)}
+ }else{
  for(const s of [-1,1]){face(P,s*.735,-.142,.0006,.196,.196,M.ngpfd);face(P,s*.507,-.142,.0006,.196,.196,M.ngnav)}
  face(P,0,-.142,.0006,.196,.196,M.ngeng);face(P,0,-.372,.0006,.196,.196,M.ngnet)
  const part=(m,x,y,w,h,u,v,a,b)=>{const o=face(P,x,y,.0011,w,h,m),q=o.geometry.attributes.uv;for(let i=0;i<4;i++)q.setXY(i,(u+q.getX(i)*a)/384,1-(v+(1-q.getY(i))*b)/256)}
  const disc=(x,y,r,i,j)=>{const g=new T.CircleGeometry(r,30),q=g.attributes.uv;for(let n=0;n<q.count;n++)q.setXY(n,(64+128*i+(q.getX(n)-.5)*124)/384,1-(64+128*j-(q.getY(n)-.5)*124)/256);const o=mesh(P,g,M.ngsmall,x,y,.0009);o.castShadow=o.receiveShadow=false}
  part(M.ngsmall,-.225,-.09,.09,.09,0,0,128,128);disc(-.262,-.205,.029,1,0);disc(-.19,-.205,.029,2,0);disc(.292,-.205,.033,0,1);for(const s of [-1,1]){disc(s*.8,-.29,.03,1,1);disc(s*.8,-.38,.03,2,1)}
  const g=group(deck,0,-.224,-.752);for(let i=0;i<5;i++){const o=face(g,(i-2)*.128,.012,.0008,.062,.019,M.ngbar),q=o.geometry.attributes.uv;for(let n=0;n<4;n++)q.setX(n,(i+q.getX(n))/5)}
+ }
  const deg3=v=>String(Math.round(v+359)%360+1).padStart(3,'0')
  const dark=(c,t)=>{c.fillStyle='#030405';c.fillRect(0,0,256,256);t.needsUpdate=true}
  // Attitude in the middle, speed tape left, height tape right, compass below.
@@ -173,13 +187,23 @@ function modern({P,deck,face,tex,lit,M,mobile}){
   const w=[];if(h?.fire)w.push(['MOTOR YANGINI',RD]);if(h?.engine)w.push(['MOTOR '+(h.side<0?1:2),AM]);if(h?.hyd)w.push(['HİDROLİK',AM]);if(f.stall>.2)w.push(['TUTUNMA',RD]);if(left<.1)w.push(['YAKIT AZ',AM]);for(const [i,[t,col]] of w.slice(0,3).entries())text(c,t,206,198+18*i,col,13,'center',700);if(!w.length)text(c,'SİSTEMLER NORMAL',206,200,'#7d888d',9.5,'center')
   text(c,'YAĞ '+Math.round(f.phase<3?0:44+8*clamp(f.spool)),84,226,WH,12,'center')}
  // What the radar on the back sees: north of the nose is up, one ring is half the range.
- function net_(f,{start,text,line}){const c=start(net,256);dark(c,net);if(!f.phase)return
+ function net_(f,{start,text,line}){if(bo)return wheels(f,{start,text,line});const c=start(net,256);dark(c,net);if(!f.phase)return
   const p=f.net||{on:false,range:120,list:[]},R=104,X=128,Y=136;c.fillStyle='#04140c';c.beginPath();c.arc(X,Y,R,0,7);c.fill();for(const k of [.33,.66,1]){c.strokeStyle='#2a5a40';c.lineWidth=1;c.beginPath();c.arc(X,Y,R*k,0,7);c.stroke()}
   for(let i=0;i<12;i++){const a=(i*30-f.heading)*rad;line(c,'#2a5a40',1,X+Math.sin(a)*R*.94,Y-Math.cos(a)*R*.94,X+Math.sin(a)*R,Y-Math.cos(a)*R);if(!i)text(c,'K',X+Math.sin(a)*R*.86,Y-Math.cos(a)*R*.86+4,GR,12,'center')}
   if(p.on){const a=(f.time*36%360)*rad;for(let i=0;i<8;i++)line(c,'rgba(90,240,140,'+(.34-.04*i)+')',2,X,Y,X+Math.sin(a-i*.045)*R,Y-Math.cos(a-i*.045)*R)}
   for(const o of p.list){const a=(o.bearing-f.heading)*rad,r=Math.min(1,o.km/p.range)*R,x=X+Math.sin(a)*r,y=Y-Math.cos(a)*r,col=o.foe?RD:CY;c.strokeStyle=c.fillStyle=col;c.lineWidth=1.8;c.beginPath();if(o.foe){c.moveTo(x-5,y+4);c.lineTo(x,y-5);c.lineTo(x+5,y+4);c.closePath()}else c.arc(x,y,4.4,0,7);if(o.land)c.fill();else c.stroke();const t=(o.track-f.heading)*rad;if(!o.land)line(c,col,1.4,x,y,x+Math.sin(t)*13,y-Math.cos(t)*13);if(o.picked){c.strokeStyle=WH;c.strokeRect(x-9,y-9,18,18)}}
   c.fillStyle=WH;c.beginPath();c.moveTo(X,Y-6);c.lineTo(X-4,Y+5);c.lineTo(X+4,Y+5);c.fill()
   text(c,'MESA',6,14,CY,12);text(c,p.on?p.range+' km':'KAPALI',6,28,p.on?GR:AM,12);const n=p.list.filter(o=>o.foe).length;text(c,n?n+' DÜŞMAN':'TEMİZ',250,14,n?RD:GR,13,'right',700);text(c,'VERİ '+(p.on?'AÇIK':'YOK'),250,28,p.on?GR:'#7d888d',12,'right')}
+// The gear page of the 777: six wheels a side with their brakes, doors, fuel and hydraulics.
+ function wheels(f,{start,text,line}){let c=start(net,256);dark(c,net);if(!f.phase)return
+  const g=f.gear??1,col=g>.98?GR:g<.02?'#6d787e':AM,hot=f.onGround?90+(f.brake||0)*Math.min(320,(f.speed||0)*4):45
+  text(c,'TAKIM VE FREN',128,16,CY,13,'center');const wheel=(x,y,t)=>{c.strokeStyle=t===null?col:hot>300?AM:WH;c.lineWidth=1.5;c.beginPath();c.roundRect(x-9,y-11,18,22,4);c.stroke();if(t!==null&&g>.02)text(c,(t/100).toFixed(1),x,y+4,hot>300?AM:WH,9.5,'center')}
+  for(const u of [-1,1]){wheel(128+u*11,44,null);for(let j=0;j<3;j++)for(const v of [-1,1])wheel(128+u*66+v*13,92+30*j,hot+((j*7+v*3+u*5)%11))}
+  text(c,g>.98?'AÇIK':g<.02?'KAPALI':'HAREKET',128,74,col,12,'center',700);text(c,'FREN ISISI',128,118,'#9aa5ab',10,'center');text(c,'x100 °C',128,131,'#9aa5ab',9,'center')
+  line(c,'#59636a',1,8,182,248,182);const h=f.harm;text(c,'HİDROLİK',12,202,CY,11);for(const [i,n] of ['SOL','ORTA','SAĞ'].entries()){const low=h?.hyd&&i!==1;text(c,n,100+54*i,202,'#9aa5ab',10,'center');text(c,low?'900':'3000',100+54*i,218,low?AM:GR,13,'center',700)}
+  text(c,'OTO FREN',12,240,CY,11);text(c,f.onGround&&f.brake>.4?'ÇALIŞIYOR':'2',100,240,GR,12,'center');text(c,'SPOILER',150,240,CY,11);text(c,(f.speedBrakeAngle||0)>3?'AÇIK':f.speedbrake?'KURULU':'KAPALI',246,240,(f.speedBrakeAngle||0)>3||f.speedbrake?GR:WH,12,'right')
+  c=start(cdu,256);c.fillStyle='#050607';c.fillRect(0,0,256,200);cdu.needsUpdate=true;const d=f.hasRoute?direction(f):null,row=(a,b,y,k=GR)=>{text(c,a,8,y,WH,15);text(c,b,248,y,k,16,'right')}
+  text(c,'ROTA  1/2',128,20,CY,17,'center');row('KALKIŞ',f.origin.code+' '+f.origin.number,50);row('VARIŞ',f.hasRoute?f.target.code+' '+f.target.number:'-----',77,MG);row('MESAFE',d?(d.distance/1852).toFixed(0)+' NM':'---',104);row('SÜRE',d&&f.speed>30?Math.round(d.distance/f.speed/60)+' DK':'---',131);row('SEFER','TURKISH 1923',158);row('KULE','118.100',185)}
  function little(f,{start,text,line,round}){
   let c=start(small,384);c.fillStyle='#050607';c.fillRect(0,0,384,256);small.needsUpdate=true
   if(f.phase){c.save();c.beginPath();c.rect(0,0,128,128);c.clip();c.translate(64,64);c.rotate(-f.roll);c.translate(0,f.pitch/rad*2.1);c.fillStyle='#1c6fc0';c.fillRect(-200,-300,400,300);c.fillStyle='#7d5324';c.fillRect(-200,0,400,300);line(c,WH,1.6,-200,0,200,0);for(const j of [-2,-1,1,2])line(c,WH,1.2,-14,-j*21,14,-j*21);c.restore();line(c,AM,3,34,64,54,64);line(c,AM,3,74,64,94,64);c.fillStyle='#000b';c.fillRect(0,50,30,22);c.fillRect(92,50,36,22);text(c,String(Math.round(f.ias*kts)),27,66,WH,13,'right');text(c,String(Math.round(f.pos.y*feet/100)),124,66,WH,13,'right')}
@@ -187,6 +211,6 @@ function modern({P,deck,face,tex,lit,M,mobile}){
   const l=[0,20,30,40,50],v=f.flap||0;let k=0;while(k<3&&v>l[k+1])k++;const at=(k+clamp((v-l[k])/(l[k+1]-l[k])))/4;round(c,64,192,60,at,{marks:4,name:'FLAP',labels:[0,5,15,30,40],from:-110,sweep:220})
   const s=Math.floor(f.time||0);round(c,192,192,60,(f.time||0)%60/60,{marks:12,name:'SÜRE',value:String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'),from:0,sweep:360});round(c,320,192,60,f.onGround&&f.brake?.7:.32,{marks:8,name:'FREN',labels:[0,,1,,2,,3,,4]})
   c=start(bar,320);c.fillStyle='#070605';c.fillRect(0,0,320,20);bar.needsUpdate=true;const d=f.hasRoute?direction(f):null
-  for(const [i,t] of [d?deg3(d.bearing):deg3(f.heading),String(Math.round(f.ias*kts)),deg3(f.heading),String(Math.max(0,Math.round(f.pos.y*feet/100)*100)),(f.vertical<0?'-':'+')+Math.abs(Math.round(f.vertical*1.9685)*100)].entries())if(f.phase)text(c,t,60+64*i,16.5,'#ffb35c',17,'right',700)}
+  for(const [i,t] of [d?deg3(d.bearing):deg3(f.heading),String(Math.round(f.ias*kts)),deg3(f.heading),String(Math.max(0,Math.round(f.pos.y*feet/100)*100)),(f.vertical<0?'-':'+')+Math.abs(Math.round(f.vertical*1.9685)*100)].entries())if(f.phase)text(c,t,60+64*i,16.5,bo?WH:'#ffb35c',17,'right',700)}
  return {fly,nav:draw,engine,net:net_,small:little}
 }

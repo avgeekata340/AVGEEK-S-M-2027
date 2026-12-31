@@ -344,7 +344,7 @@ if SHOW:
     if k[0]==node:
      for o in v:o.location.z+=GY1
  sc.cycles.samples=SPP;sc.cycles.use_denoising=True;sc.render.resolution_x=880;sc.render.resolution_y=495;sc.view_settings.view_transform='Standard';sc.render.image_settings.file_format='JPEG'
- for n,p,yaw,pit,fov in(('on',(-.53,0,0),0,-7.5,81),('sag',(-.53,0,0),-52,-12,81),('sol',(-.53,0,0),58,-14,81),('asagi',(-.53,0,0),-25,-42,81),('arka',(0,.13,.62),0,-10,84),('ust',(-.53,0,.1),-20,42,81)):
+ for n,p,yaw,pit,fov in(('on',(-.53,0,0),0,-7.5,81),('sag',(-.53,0,0),-52,-12,81),('sol',(-.53,0,0),58,-14,81),('asagi',(-.53,0,0),-25,-42,81),('arka',(0,.13,.62),0,-10,84),('ust',(-.53,0,.1),-20,42,81),('yak',(.3,-.1,-.1),-75,-30,60)):
   if len(SHOW.split(':'))>1 and n not in SHOW.split(':')[1].split(','):continue
   cm.angle=m.radians(fov);co.matrix_world=C_@AT(*p)@RY(m.radians(yaw))@RX(m.radians(pit));sc.render.filepath=SHOW.split(':')[0]+'/'+n+'.jpg';bpy.ops.render.render(write_still=True)
  sys.exit()

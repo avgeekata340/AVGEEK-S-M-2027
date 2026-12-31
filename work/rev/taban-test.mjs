@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 import {Flight,kts} from './src/flight.js'
 import {deckAt,sea,byKey} from './src/airports.js'
 import {V} from './src/geo.js'
-const NAMES=['F-16','F-4','F-22','Typhoon','F-35B','KC-135','E-7T','F/A-18E','KAAN','A350'],P=JSON.parse(readFileSync(new URL('./taban-olcu.json',import.meta.url))),dt=1/60,p=V(),at=V()
+const NAMES=['F-16','F-4','F-22','Typhoon','F-35B','KC-135','E-7T','F/A-18E','KAAN','A350','777'],P=JSON.parse(readFileSync(new URL('./taban-olcu.json',import.meta.url))),dt=1/60,p=V(),at=V()
 const floor=(x,z)=>deckAt({x,z})??(Math.hypot(x-sea.x,z-sea.z)<9000?0:byKey('LTFM-17R').h)
-function make(k){const f=new Flight(floor);Object.assign(f,{kind:k,phantom:k===1,raptor:k===2,typhoon:k===3,lightning:k===4,tanker:k===5,awacs:k===6,hornet:k===7,kaan:k===8,airliner:k===9,heavy:k===5||k===6||k===9});return f}
+function make(k){const f=new Flight(floor);Object.assign(f,{kind:k,phantom:k===1,raptor:k===2,typhoon:k===3,lightning:k===4,tanker:k===5,awacs:k===6,hornet:k===7,kaan:k===8,airliner:k>8,triple:k===10,heavy:k===5||k===6||k>8});return f}
 // Clearance of tyres and of everything else, as drawn.
 function gap(f,k){let tyre=99,body=99
  for(const [x,y,z] of P[k])for(const s of [1,-1]){p.set(x*s,y,z).applyQuaternion(f.att);at.copy(f.pos).add(p);at.y+=f.rise
@@ -26,8 +26,8 @@ function watch(f,k,name,go,time){
  const ok=!f.crash&&tyre>-.12&&body>.05&&jump<.12;if(!ok)bad++
  console.log((ok?'tamam ':'HATA  ')+NAMES[k].padEnd(8),name.padEnd(16),'teker',tyre.toFixed(2),'govde',body.toFixed(2),'burun',(nose*57.3).toFixed(1),'sicrama',jump.toFixed(2),off?'kalkis '+off.toFixed(0)+' kt, 4 sn sonra '+(after??0).toFixed(0)+' m':'inis '+f.touchSpeed.toFixed(0)+' kt '+f.impact.toFixed(1)+' m/s',f.crash)
 }
-for(let k=0;k<10;k++){
- const f=make(k),fast=[70,80,70,68,70,76,74,70,70,80][k]
+for(let k=0;k<11;k++){
+ const f=make(k),fast=[70,80,70,68,70,76,74,70,70,80,84][k]
  f.reset('runway','LTFM-17R');watch(f,k,'cubuk sonuna dek',f=>({gas:1,pitch:f.ias>fast||!f.onGround?1:0}),45)
  f.reset('runway','LTFM-17R');watch(f,k,'yumusak',f=>({gas:1,pitch:f.ias>fast&&f.onGround?.8:0}),50)
  // A pilot on the slope who pulls right back before the wheels meet the runway.

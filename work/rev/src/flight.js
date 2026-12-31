@@ -292,7 +292,7 @@ export class Flight {
    force-=Math.min(mass*g*(roll+this.brake*(.44-.13*(this.wet||0))*(this.harm?.hyd?.35+.65*this.harm.press:1)*clamp(1-Math.max(0,normal)/(mass*g),.36,1)),Math.max(0,mass*v/dt+force))
    if(this.sea)force=this.board(force,v,dt)
    this.vel.addScaledVector(fwd,force*dt/mass)
-   if(normal>mass*g*1.015 && this.aoa>.042 && !this.deployed && !this.tilt){this.onGround=false;this.hasFlown=true;this.tookOff=this.time;this.pos.y+=this.rise;this.vel.y=Math.max(0,this.vel.y)+.24;this.vel.x-=wx;this.vel.z-=wz}
+   if(normal>mass*g*1.015 && this.aoa>(this.airliner?.02:.042) && !this.deployed && !this.tilt){this.onGround=false;this.hasFlown=true;this.tookOff=this.time;this.pos.y+=this.rise;this.vel.y=Math.max(0,this.vel.y)+.24;this.vel.x-=wx;this.vel.z-=wz}
    if(this.taxi&&v>24){this.taxi=null;this.autoTaxi=false} // a run-up: from here on it is a take-off
    if(field && v>62)this.crash='Pist dışına çıktın'
   }else{

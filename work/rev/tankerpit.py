@@ -9,7 +9,7 @@ import numpy as np
 from mathutils import Vector as V,Matrix as M,Euler
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
-K737='kartal' in sys.argv;AB='airbus' in sys.argv;OUT='a350pit' if AB else 'kartalpit' if K737 else 'tankerpit'
+K737='kartal' in sys.argv;AB='airbus' in sys.argv;B7='boeing' in sys.argv;OUT='b777pit' if B7 else 'a350pit' if AB else 'kartalpit' if K737 else 'tankerpit'
 root=Path(__file__).resolve().parents[2];pi=m.pi;SEAT=.53
 def clean(a,r,sig):
  "bilateral blur: the grain of the light samples goes, edges, screws and lettering stay"
@@ -479,7 +479,7 @@ for k,obs in sets.items():
   st=[i for i,x in enumerate(o.data.materials) if x==STEEL];idx=[1 if p.material_index in st else 0 for p in o.data.polygons];o.data.materials.clear();o.data.materials.append(q);o.data.materials.append(STEEL)
   for p,i in zip(o.data.polygons,idx):p.material_index=i
   o.data.uv_layers.remove(o.data.uv_layers['img'])
-for n in '' if AB else 'LR':
+for n in '' if AB and not B7 else 'LR':
  c,p=nodes['Wheel'+n],nodes['Yoke'+n];loc=c.location-p.location;c.parent=p;c.location=loc
 for o in list(bpy.data.objects):
  if o.type!='MESH':bpy.data.objects.remove(o)
