@@ -360,7 +360,7 @@ drafts=PRESETS.map((p,i)=>sound(drafts?.[i])?drafts[i]:p.make());if(!PRESETS[pic
  el('lobbyGo').onclick=async()=>{if(await ask('go',{id:match.id}))multi.sync()}
  el('resultAgain').onclick=()=>{view='build';start()};el('resultEdit').onclick=()=>{view='build';draw()};el('resultClose').onclick=()=>{view='build';dialog.close()}
  el('izleUs').onclick=()=>next(true);el('izleThem').onclick=()=>next(false);el('izleQuit').onclick=()=>desert()
- function desert(){if(!w)return;const id=w.id;match=null;quit(id);over();multi.sync()}
+ function desert(){if(!w)return;match=null;over();multi.sync()}
  let seen=''
  setInterval(()=>{ // friends come and go while the table is open
   if(!dialog.open||view!=='build'||busy)return

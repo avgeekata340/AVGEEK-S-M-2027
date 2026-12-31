@@ -47,7 +47,7 @@ function renew(){
   renewals.push(t)
   try{
    const p=await call('login',who)
-   if(vault().who!==saved)return false
+   if(vault().who!==saved||now&&!now.local&&now.id!==p.id)return false
    signed(p,who,true);return true
   }catch(e){if(e.code!==401)throw e;return false}
  })().finally(()=>{renewing=null})
@@ -57,6 +57,7 @@ async function sign(op,data,onlineOnly){
  try{return signed(await call(op,data),data,true)}catch(e){
   // The wrong one of the two buttons: the account exists and the password fits.
   if(op==='register'&&e.code===409)try{return signed(await call('login',data),data,true)}catch(x){throw x.code===401?Error('Bu nick alınmış. Senin hesabınsa şifreyi kontrol et, değilse başka bir nick seç.'):x}
+  if(op==='login'&&e.code===401&&own?.server&&mine())throw Error('Sunucu daha önce kullandığın giriş bilgilerini doğrulayamadı. Kaydın bu cihazda duruyor. Yeniden kaydolma.')
   if(op==='login'&&missing(e)){
    if(own&&!own.server&&mine()&&!onlineOnly){here=own;return signed(profileOf(own),data,false)}
    throw Error(own?'Kayıt bu cihazda var. Sunucu hesabı bulamadı. Yeniden kayıt açmadan sunucu bağlantısını kontrol et.':'Bu oyun sunucusunda bu nick bulunamadı. Oyun hesabının nickini kontrol et.')
@@ -74,7 +75,13 @@ async function who(){
  const saved=vault().who
  if(saved?.pass){sessionPass=saved.pass;delete saved.pass;save()}
  try{
-  let p=await call('me');if(!p&&sessionPass&&await renew())p=await call('me');else if(!p&&!sessionPass)p=await restoreCookie(saved)
+  let p=await call('me')
+  if(!p&&saved&&vault().key){
+   await new Promise(done=>setTimeout(done,500))
+   if(vault().who!==saved)return now
+   p=await call('me')
+  }
+  if(!p&&sessionPass&&await renew())p=await call('me');else if(!p&&!sessionPass)p=await restoreCookie(saved)
   if(p){here=null;if(find(p.name)||vault().who)remember(p,null,null,true);return now=p}
   if(vault().key){vault().key='';save()}
   if(!saved||find(saved.name)?.server)return null
@@ -117,8 +124,19 @@ export async function request(op,data={},last=false,onlineOnly=false){
  try{r=await call(op,data,last)}catch(e){
   // The server has gone: a match without friends is played here.
   if(op==='match'&&absent(e)&&now&&[...data.us,...data.them].every(s=>!s[0]||s[0]===now.id))return solo(op,data,mine(),gained)
-  if(e.code!==401||last||!await renew())throw e
-  r=await call(op,data)
+  if(e.code!==401||last)throw e
+  // An unauthorized sync was rejected before any events were processed.
+  // Retry that session once before attempting to renew, never replay a timeout.
+  const user=now
+  if(op==='sync'&&user&&!user.local){
+   await new Promise(done=>setTimeout(done,550))
+   if(now!==user)throw e
+   try{r=await call(op,data)}catch(retry){if(retry.code!==401)throw retry}
+  }
+  if(!r){
+   if(now!==user||!await renew()||now?.id!==user?.id)throw e
+   r=await call(op,data)
+  }
  }
  if(op==='sync'&&r.match?.career)gained(r.match.career)
  return r

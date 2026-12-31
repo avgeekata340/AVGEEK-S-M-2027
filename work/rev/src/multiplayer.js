@@ -12,7 +12,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
  const fleet=wingmen(scene,studio,touch),tags=el('tags'),labels=new Map()
  let me=null,mode='off',armed=false,out=[],after=-1,group=[],online=0,heard=0,crowd=new Map(),timer=0,due=Infinity,busy=false,failed=0,started=performance.now(),invite=null,safe=0,lost=false,pace=0
  // Story Mode while a match is being flown: {id,side,able(),bots,got(match),call(match)}. See savas.js.
- let war=null,story=null
+ let war=null,story=null,denials=0
  const fallen=new Set(),absent=new Map()
 
  try{const s=JSON.parse(localStorage.getItem('avgeek.coklu'));if(s){mode=['all','group'].includes(s.mode)?s.mode:'off';armed=!!s.armed}}catch{}
@@ -69,7 +69,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    if(!Array.isArray(r?.players)||!Array.isArray(r.events)||!Array.isArray(r.group)||!Array.isArray(r.invites))throw Error('Eksik sunucu yanıtı')
    if(at&&(!r.match||r.match.id!==at.id||!r.match.seats?.some(s=>s.uid===user.id))){sent.length=0;throw Error('Maç bilgisi bekleniyor')}
    if(lost)notify('Çok oyunculu bağlantı geri geldi')
-   lost=false;heard=now;pace=now-before;failed=0;online=r.online;if(r.id)me.id=r.id
+   denials=0;lost=false;heard=now;pace=now-before;failed=0;online=r.online;if(r.id)me.id=r.id
 
    // A missing snapshot is not a departure. Hold the last pose, never
    // extrapolate indefinitely, and expire it on the same clock as wingmen.
@@ -88,10 +88,13 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
    group=r.group;if(grown?.length)notify(grown.map(p=>p.name).join(', ')+' gruba katıldı')
    story?.got(r.match);ask(r.invites[0]||story?.call(r.match));if(dialog.open)draw();else label()
   }catch(e){
-   if(user!==me)return
+   if(user!==me||at!==war||channel!==mode)return
    if(me.local&&dialog.open)error(e.message)
    out.unshift(...sent)
-   if(e.code===401&&!war){me=null;story?.left();fleet.clear();crowd.clear();draw();if(mode!=='off')notify('Oturum kapandı · Çok oyunculu menüsünden giriş yap')}
+   if(e.code===401){
+    if(++denials===1)notify('Sunucu oturumu doğrulayamadı. Bağlantı yeniden deneniyor.')
+   }else denials=0
+   if(denials>=3&&!war){denials=0;out=[];me=null;story?.left();fleet.clear();crowd.clear();draw();if(mode!=='off')notify('Oturum kapandı · Çok oyunculu menüsünden giriş yap')}
    // A few lost answers must not empty the sky.
    else if(++failed>3&&performance.now()-heard>12000&&!lost){lost=true;if(mode!=='off')notify('Çok oyunculu bağlantı zayıf, yeniden deneniyor')}
   }finally{busy=false;soon()}
@@ -124,7 +127,7 @@ export function multiplayer(scene,cam,f,el,{studio,touch,notify,clear,flying,fro
   if(authBusy)return 'Giriş işlemi sürüyor.'
   authBusy=true;error('');let trouble=''
   const buttons=[...form.querySelectorAll('button')];for(const b of buttons)b.disabled=true
-  try{me=await request(op,data,false,dialog.open);if(me.guest){mode='off';group=[];fleet.clear()}if(!me.key&&!me.local)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.elements.pass.value='';after=-1;notify(me.guest?'Misafir uçuşu · Bu sekmede':me.local?'Cihaz hesabı · Çevrimdışı':'Hoş geldin '+me.name);draw();soon();sync()}catch(e){error(trouble=e.message)}
+  try{me=await request(op,data,false,dialog.open);denials=0;if(me.guest){mode='off';group=[];fleet.clear()}if(!me.key&&!me.local)notify('Sunucudaki api/oyun.php eski · api klasörünü yeniden yükle');form.elements.pass.value='';after=-1;notify(me.guest?'Misafir uçuşu · Bu sekmede':me.local?'Cihaz hesabı · Çevrimdışı':'Hoş geldin '+me.name);draw();soon();sync()}catch(e){error(trouble=e.message)}
   authBusy=false;for(const b of buttons)b.disabled=false
   return trouble
  }
